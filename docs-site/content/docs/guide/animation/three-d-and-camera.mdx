@@ -25,7 +25,9 @@ that should be solid their own Extrude & Bevel.
 Select a flat member (a label, a card) and choose <Click><Ui kind="menu">Object</Ui><Ui>Place in 3D…</Ui></Click>.
 Set **z**, its depth in points off the page (towards the viewer of an untilted camera), and turn on **face** for a
 label that should stay upright. Extruded solids run into the page from their front face, so the page is the plane
-of their tops: a label at a small positive z sits just above a block. Click <Click><Ui kind="button">OK</Ui></Click>.
+of their tops: a label at a small positive z sits just above a block, and one beside or behind a block's walls needs
+a negative z between 0 and minus the block's depth (−80 is halfway down a block 160 deep). Click
+<Click><Ui kind="button">OK</Ui></Click>.
 </Step>
 <Step>
 Animate the camera: key the scene's turn on the Timeline with
@@ -203,9 +205,15 @@ $$
 
 enters the solid's box, $\mathbf{lo} \le \mathbf{r}(s) \le \mathbf{hi}$ for some $s$: per axis $k$ the ray is inside
 for $s$ between $(lo_k - p_k)/d_k$ and $(hi_k - p_k)/d_k$, and it enters the box when those three intervals meet at
-some positive $s$. Among the solids that cover the label's point on the page, the label is drawn just before the
-first that hides it, or else just after the last it lies in front of. For an orthographic camera this is exact for
-boxes; for solids standing on one floor, "hidden" and "in front" can't disagree.
+some positive $s$. The label is a card facing the viewer at its point's depth, so the test is made over its whole
+extent, not only its centre: a grid of $5 \times 3$ points $\mathbf{p}_{ij}$ on the card, each found from its page
+offset $(\Delta x, \Delta y)$ by solving $J\,\Delta\mathbf{p} = (\Delta x, \Delta y, 0)$ with $J$ the Jacobian of
+$(\pi, \delta)$ at $\mathbf{p}$ (and $\mathbf{d}$ from $J\,\mathbf{d} = (0, 0, 1)$, which follows the line of sight
+with perspective too). Among the solids whose page box overlaps the label's, the label is hidden by one when a ray
+from a grid point lying over that solid on the page enters it; it is drawn just before the first solid that hides it,
+or else just after the last it lies in front of. A label passing behind a block therefore goes under it as soon as
+any part of it is covered, not only once its centre is. For an orthographic camera this is exact for boxes; for
+solids standing on one floor, "hidden" and "in front" can't disagree.
 
 <Figure file="bg-place-layering" caption="(a) A scene drawn by the engine: three extruded blocks under a camera tilted 55° and turned 20°, each with a label just above its top (Face camera, upright). Two labels sit halfway down the middle block: A behind it, hidden and drawn under it; B in front of it, drawn after it. (b) The rule in side view: the ray from A towards the viewer enters the block's box (orange: where it is inside), so the block is drawn after A; the ray from B never enters it, so B is drawn last." />
 

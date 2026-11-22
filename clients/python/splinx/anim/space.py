@@ -40,7 +40,8 @@ def _ids(obj) -> list[int]:
 def place(obj, z: float | None = None, face: bool | None = None) -> dict:
     """Place ``obj`` (an object, id or list) in its 3D scene (``object.place3d``): ``z`` points off the page, and
     ``face=True`` keeps it upright facing the camera at its projected centre (labels). Extruded solids run into
-    the page from their front face, so a small positive ``z`` sits just above a block's top. The depth animates as
+    the page from their front face, so a small positive ``z`` sits just above a block's top and a label beside or
+    behind its walls takes a negative ``z`` (down to minus the block's depth). The depth animates as
     the property ``"z"``. Returns ``{placed}``."""
     p = {k: v for k, v in (("z", z), ("face", face)) if v is not None}
     return _session().ex("object.place3d", ids=_ids(obj), **p)
