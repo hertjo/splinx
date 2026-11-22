@@ -87,8 +87,10 @@ Three more changes work letter by letter:
   `effectColor:type.animate:fill`.
 - **Tracking** (pt): space added after each selected letter, so the letters after it move along. Keyed from 0 to
   a negative value with the range running, a word draws itself together.
-- **Z** (pt): a depth for each selected letter. Inside a 3D scene (Effect › 3D and Materials › Scene) each letter
-  is then placed at its own depth and turns with the camera; outside one it has no effect.
+- **Z** (pt): how far each selected letter comes towards you. A letter brought forward is drawn larger about its own
+  middle, the letters after it move along to make room, and nearer letters cover farther ones. 300 pt draws a fully
+  selected letter about 1.4 times its size; negative values send letters back and draw them smaller. Inside a 3D
+  scene (Effect › 3D and Materials › Scene) the word turns with the camera as one piece of type.
 
 From a script: `effect.apply {effect: "type.animate", params: {fill: "#E8590C", tracking: 6, z: 40, …}}`.
 
@@ -197,12 +199,21 @@ the text still work: `value` is the number its keyed text starts with, so a fiel
 
 Tracking moves glyph $i$ of a line along its baseline by $\tau \sum_{j<i} s_j$, the tracking $\tau$ times the
 selections of the glyphs before it (spaces included), so a selected letter pushes everything after it and the
-line keeps its start. Depth gives glyph $i$ its own $z_i = z_0 + s_i\,Z$ with $z_0$ the text's own depth. A 3D scene
-draws text that has depth as its glyphs, each a member placed at its $z_i$, projected through the scene's camera
-and painted back to front with the other members, so letters coming forward grow with perspective and cover the
-ones behind. Outside a scene, depth changes nothing.
+line keeps its start. Depth gives glyph $i$ the depth $z_i = s_i\,Z$ towards the viewer and draws it as an eye
+$E = 1000$ pt in front of the type would see it: scaled by
 
-<Figure file="bg-letter-depth" caption="One animator each, its range a soft bump 30 % of the word wide sent along it by keying the offset from −30 to 100 % over two seconds, rendered by the engine. Tracking (14 pt): the chosen letters open gaps after them. Depth (35 pt) in a scene turned 30° with perspective: the chosen letters come forward, larger, and cover their neighbours." />
+$$
+k_i = \frac{E}{E - z_i}
+$$
+
+about the middle of its advance (the middle of its ink across the line), with every later glyph on the line moved on
+by $\sum_{j<i} (k_j - 1)\,a_j$, where $a_j$ is the advance of glyph $j$. A grown letter's advance box widens by
+exactly what the letters after it move, so neighbours never cover each other, and the glyphs are painted in order of
+depth, nearer last. $E$ is the document camera's focal length, so letters and camera depth agree; depth is kept
+below $0.8\,E$ (five times the size). Inside a 3D scene the glyphs grown and spaced this way are turned and
+projected with the text as one member, so a letter coming forward never slides sideways onto its neighbour.
+
+<Figure file="bg-letter-depth" caption="One animator per row, its range a round bump 40 % of the word wide sent along it by keying the offset from −40 to 100 % over two seconds; frames rendered by the engine. Tracking (14 pt): the chosen letters open gaps after them. Depth (300 pt): the chosen letters grow about their own middles and the line opens to make room. 3D scene: the same depth in a scene turned 28° with perspective. Size: the scale k of the first, fourth and last letter over time, peaking at 1/(1 − 0.3) ≈ 1.43." />
 
 ### Trade-offs
 
