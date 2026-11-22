@@ -207,6 +207,16 @@ pub(crate) struct ShadowEntry {
     pub(crate) stamp: u64,
 }
 
+impl ShadowEntry {
+    pub(crate) fn bytes(&self) -> usize {
+        self.image.width() as usize * self.image.height() as usize * 4
+    }
+}
+
+/// The most bytes of shadow rasters kept before those not drawn lately go (moving shadowed objects make new ones
+/// every frame).
+pub(crate) const SHADOW_BYTES: usize = 256 << 20;
+
 /// Box sizes approximating a Gaussian of `sigma` with three box blurs.
 fn gauss_boxes(sigma: f64) -> [usize; 3] {
     let n = 3.0;
@@ -433,7 +443,7 @@ impl Renderer {
         let key = Arc::as_ptr(a) as usize;
         if cache
             && let Some((node, art)) = self.fx_arts.get(&key)
-            && Arc::ptr_eq(node, a)
+            && node.is(a)
         {
             return art.clone();
         }
@@ -468,7 +478,7 @@ impl Renderer {
             if self.fx_arts.len() > 1024 {
                 self.fx_arts.clear();
             }
-            self.fx_arts.insert(key, (a.clone(), art.clone()));
+            self.fx_arts.insert(key, (crate::Held::of(a), art.clone()));
         }
         art
     }

@@ -22,12 +22,12 @@ use vello_cpu::peniko;
 use crate::{Frame, Renderer};
 
 type Expanded = Arc<Vec<Arc<Node>>>;
-type MeshEntry = (Arc<Node>, Arc<Vec<MeshQuad>>, u64);
+type MeshEntry = (crate::Held, Arc<Vec<MeshQuad>>, u64);
 
 /// Per-renderer cache of evaluated live objects.
 #[derive(Default)]
 pub(crate) struct LiveCache {
-    expanded: HashMap<usize, (Arc<Node>, Expanded, u64, u64)>,
+    expanded: HashMap<usize, (crate::Held, Expanded, u64, u64)>,
     meshes: HashMap<(usize, usize), MeshEntry>,
     stamp: u64,
 }
@@ -41,6 +41,12 @@ impl LiveCache {
         if self.meshes.len() > 256 {
             self.meshes.retain(|_, e| stamp - e.2 <= 3);
         }
+    }
+
+    /// Drop the entries of nodes gone from every document (see [`crate::Held`]).
+    pub(crate) fn sweep(&mut self) {
+        self.expanded.retain(|_, e| e.0.alive());
+        self.meshes.retain(|_, e| e.0.alive());
     }
 }
 
@@ -86,7 +92,7 @@ impl Renderer {
         let resources = resources_key(doc, a);
         if cache
             && let Some(e) = self.live.expanded.get_mut(&key)
-            && Arc::ptr_eq(&e.0, a)
+            && e.0.is(a)
             && e.3 == resources
         {
             e.2 = self.live.stamp;
@@ -97,7 +103,7 @@ impl Renderer {
             None => Arc::new(crate::effects::expand_live(Some(doc), a).into_iter().map(Arc::new).collect()),
         };
         if cache {
-            self.live.expanded.insert(key, (a.clone(), v.clone(), self.live.stamp, resources));
+            self.live.expanded.insert(key, (crate::Held::of(a), v.clone(), self.live.stamp, resources));
         }
         v
     }
@@ -106,14 +112,14 @@ impl Renderer {
         let key = (Arc::as_ptr(a) as usize, level);
         if cache
             && let Some(e) = self.live.meshes.get_mut(&key)
-            && Arc::ptr_eq(&e.0, a)
+            && e.0.is(a)
         {
             e.2 = self.live.stamp;
             return e.1.clone();
         }
         let q = Arc::new(m.quads(level));
         if cache {
-            self.live.meshes.insert(key, (a.clone(), q.clone(), self.live.stamp));
+            self.live.meshes.insert(key, (crate::Held::of(a), q.clone(), self.live.stamp));
         }
         q
     }

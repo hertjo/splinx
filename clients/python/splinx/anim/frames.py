@@ -44,7 +44,8 @@ def render_frames(dir: str, format: str = "png", start: float | None = None, end
 
     ``format`` is ``"png"`` or ``"ppm"`` (raw pixels, the fastest to write); ``start`` and ``end`` limit it to a
     stretch in seconds; ``fps`` and ``scale`` (pixels per point, 1) default to the animation's and the page's;
-    ``transparent`` leaves out the white page (png only); ``threads`` sets how many frames render at once. A looping
+    ``transparent`` leaves out the white page (png only); ``threads`` caps the threads it renders on, each then on one
+    core (without it, ``RAYON_NUM_THREADS`` caps them, else about half the cores render). A looping
     animation stops one frame before its end, which is the first frame again. A frame in which nothing changed is a
     copy of the one before, not drawn again. Returns ``{frames, drawn, dir, width, height, seconds, fps}``, where
     ``drawn`` counts the frames actually drawn and ``fps`` how many frames were written per second.
@@ -62,13 +63,14 @@ def render_frames(dir: str, format: str = "png", start: float | None = None, end
 def export(path: str, start: float | None = None, end: float | None = None, fps: float | None = None,
            scale: float | None = None, crf: float | None = None, artboard: int | None = None,
            transparent: bool | None = None, motion_blur: float | None = None, blur_samples: int | None = None,
-           audio: bool | str | None = None) -> dict:
+           audio: bool | str | None = None, threads: int | None = None) -> dict:
     """Render the document's animation into a video at ``path`` (``.mp4``, ``.webm``, ``.gif`` or ``.mov``) with
     ffmpeg (``anim.export``); the frames go to the encoder through a pipe, never through image files.
 
     ``scale`` is pixels per point (2: sharp on high-density screens); ``crf`` the encoder's quality, lower is better
     (18 for mp4, 30 for webm); ``transparent`` keeps the background clear (webm and mov). Frames in which nothing
-    changed are sent again without being drawn. ``motion_blur`` and ``blur_samples`` as for :func:`render_frames`.
+    changed are sent again without being drawn. ``motion_blur``, ``blur_samples`` and ``threads`` as for
+    :func:`render_frames` (capped threads also cap the encoder's).
 
     The video carries the document's sound effects, mixed as :func:`soundtrack` writes them (in the app: its whole
     narration mix, voices and music included). ``audio=False`` leaves the sound out; a file's path puts that sound
@@ -77,7 +79,7 @@ def export(path: str, start: float | None = None, end: float | None = None, fps:
     ``{source, seconds}`` or None."""
     return _session().ex("anim.export", **_opts(path=path, **{"from": start}, to=end, fps=fps, scale=scale, crf=crf,
                                                  artboard=artboard, transparent=transparent, motionBlur=motion_blur,
-                                                 blurSamples=blur_samples, audio=audio))
+                                                 blurSamples=blur_samples, audio=audio, threads=threads))
 
 
 def soundtrack(path: str, start: float | None = None, end: float | None = None) -> dict:

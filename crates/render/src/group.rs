@@ -203,7 +203,7 @@ impl Renderer {
         }
         let key = Arc::as_ptr(a) as usize;
         if let Some(e) = self.blends.get_mut(&key)
-            && Arc::ptr_eq(&e.0, a)
+            && e.0.is(a)
         {
             e.2 = self.stamp;
             return e.1;
@@ -213,7 +213,7 @@ impl Renderer {
             let g = self.stamp;
             self.blends.retain(|_, e| g - e.2 <= 3);
         }
-        self.blends.insert(key, (a.clone(), v, self.stamp));
+        self.blends.insert(key, (crate::Held::of(a), v, self.stamp));
         v
     }
 
