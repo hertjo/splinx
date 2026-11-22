@@ -64,10 +64,15 @@ with sx.doc("stage", 400, 300):
 
 </Example>
 
+To check a label's place over time (that it stays on the artboard, or clear of a card), measure it where it is
+drawn: `anim.boundsAt {id, t}` of a scene member gives its bounds on the page through the scene's camera at that
+time (its turn, target and zoom then), and names the scene. In Python that is `rig.bounds_at(label, t)`.
+
 | Command | Does |
 |---|---|
 | `object.place3d {ids, z?, face?, remove?}` | a flat object's depth in its scene, and whether it faces the camera |
 | `anim.setKey {prop: "z", …}` | animates the depth like any number |
+| `anim.boundsAt {id, t}` | where the scene's camera draws a member (a label, a solid, a group of them) on the page at `t` |
 | `effect:threeD.scene:rotateX` / `rotateZ` | the scene's camera tilt and turn (an orbit round the stage), keyable and open to expressions |
 | `camera.frame {ids?, t?, margin?, ease?, scene?}` | aims and zooms the camera so members (the selection) fill the artboard, keyed at `t` or set |
 | `effect:threeD.scene:targetX` … `targetZ`, `zoom`, `viewX`, `viewY` | the camera's target, zoom (%) and view point, keyable |
@@ -200,7 +205,10 @@ after the tilt.) A solid on a stage is moved up by $-z_\text{min}$ so it stands 
 to a point on the page $\pi(\mathbf{c})$ and a depth $\delta(\mathbf{c})$ (larger is nearer). A member lying in its
 plane is drawn with every point of its outline projected the same way, so it tilts and foreshortens with the camera.
 A member that **faces the camera** is only moved: its art is translated by $\pi(\mathbf{c}) - \mathbf{c}$ and keeps
-its own shape, which is why its text stays sharp and level while the scene turns under it.
+its own shape, which is why its text stays sharp and level while the scene turns under it. `anim.boundsAt` measures
+a member the same way: an upright one is its own bounds moved by $\pi(\mathbf{c}) - \mathbf{c}$, one lying in its
+plane the box of its projected outline, a solid the box of its projected corners, each then placed by the lens
+($q \mapsto v + z\,(q - t_{xy})$, see below).
 
 ### The painter's order, and labels among solids
 

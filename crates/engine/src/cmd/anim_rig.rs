@@ -57,7 +57,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Animated Bounds",
             [],
             None,
-            "{id, t: s} → {x, y, width, height, center: [x, y]}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied, and a clip instance's clip at its time)",
+            "{id, t: s} → {x, y, width, height, center: [x, y], scene?: id}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied, and a clip instance's clip at its time); a member of a 3D scene (or a group of members, or an object inside a flat member) is measured where the scene's camera draws it on the page at t (its turn, target and zoom then), and scene names the scene",
             has_doc,
             bounds_at
         ),
@@ -332,6 +332,20 @@ fn bounds_at(s: &mut Session, p: &Value) -> Result<Value> {
     // posed as frames are drawn: keys, expressions, parents, and clips playing in their instances
     let anim = doc.animation.as_deref().cloned().unwrap_or_default();
     let posed = splinx_doc::posecache::PoseCache::new().pose(&anim, doc, t).doc;
+    // a member of a 3D scene: where the scene's camera draws it then
+    let mut scene = posed.parent_of(id);
+    while let Some(sid) = scene {
+        let Some(n) = posed.node(sid) else { break };
+        if let Some(fx) = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == splinx_render::effects::THREE_D_SCENE) {
+            let params = splinx_render::effects::merged_params(&fx.id, &fx.params);
+            if let Some(b) = splinx_render::effects::scene_member_bounds(n, &params, id) {
+                let c = b.center();
+                return Ok(json!({"x": b.x0, "y": b.y0, "width": b.width(), "height": b.height(), "center": [c.x, c.y], "scene": sid.0}));
+            }
+            break;
+        }
+        scene = posed.parent_of(sid);
+    }
     let b = posed.node(id).and_then(|n| n.geometric_bounds()).ok_or_else(|| bad(C, format!("object {} has no bounds", id.0)))?;
     let c = b.center();
     Ok(json!({"x": b.x0, "y": b.y0, "width": b.width(), "height": b.height(), "center": [c.x, c.y]}))
@@ -464,6 +478,50 @@ mod tests {
         assert!(s.execute("object.place3d", &json!({"ids": [label]})).is_err());
         s.execute("object.place3d", &json!({"ids": [label], "remove": true})).unwrap();
         assert!(s.doc().unwrap().doc.node(splinx_doc::NodeId(label)).unwrap().place3d.is_none());
+    }
+
+    /// A label in a 3D scene is measured where the camera draws it: as the turn animates, its bounds follow the
+    /// drawing (they used to stay at its page bounds at every time).
+    #[test]
+    fn bounds_at_of_a_scene_member_follow_the_camera() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 400, "height": 400})).unwrap();
+        let floor = s.execute("shape.rectangle", &json!({"x": 50, "y": 50, "width": 300, "height": 300})).unwrap()["id"].as_u64().unwrap();
+        let label = s.execute("shape.rectangle", &json!({"x": 280, "y": 190, "width": 30, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        s.execute("object.place3d", &json!({"ids": [label], "z": 40, "face": true})).unwrap();
+        s.execute("select.set", &json!({"ids": [floor, label]})).unwrap();
+        let g = s.execute("object.group", &json!({})).unwrap()["id"].as_u64().unwrap();
+        s.execute("effect.apply", &json!({"effect": "threeD.scene", "ids": [g], "params": {"rotateZ": 0, "shadows": false}})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [g], "prop": "effect:threeD.scene:/rotateZ", "t": 0, "value": 0})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [g], "prop": "effect:threeD.scene:/rotateZ", "t": 2, "value": 90})).unwrap();
+        let at = |s: &mut Session, t: f64| s.execute("anim.boundsAt", &json!({"id": label, "t": t})).unwrap();
+        let (a, b) = (at(&mut s, 0.0), at(&mut s, 2.0));
+        assert_eq!(a["scene"], json!(g));
+        // upright: its own size at every turn
+        for r in [&a, &b] {
+            assert!((r["width"].as_f64().unwrap() - 30.0).abs() < 1e-6 && (r["height"].as_f64().unwrap() - 20.0).abs() < 1e-6, "{r}");
+        }
+        // a quarter turn about the floor's centre carries it from the right of the centre to the front or back of it
+        let (ca, cb) = (a["center"].clone(), b["center"].clone());
+        assert!(ca[0].as_f64().unwrap() > 270.0 && (cb[0].as_f64().unwrap() - 200.0).abs() < 1.0, "{ca} → {cb}");
+        // 40 pt above the floor: drawn above the floor point it stands on
+        assert!(ca[1].as_f64().unwrap() < 200.0 - 20.0, "{ca}");
+        // the drawn art agrees
+        let doc = s.doc().unwrap().doc.clone();
+        let posed = doc.animation.as_deref().unwrap().frame(&doc, 2.0);
+        let art = splinx_render::effects::three_d_art(posed.node(splinx_doc::NodeId(g)).unwrap()).unwrap();
+        let mut drawn = None;
+        art.walk(&mut |n: &splinx_doc::Node| {
+            if n.id == splinx_doc::NodeId(label) {
+                drawn = n.geometric_bounds();
+            }
+        });
+        let d = drawn.unwrap();
+        assert!((d.center().x - cb[0].as_f64().unwrap()).abs() < 1e-6 && (d.center().y - cb[1].as_f64().unwrap()).abs() < 1e-6, "{d:?} vs {cb}");
+        // an object outside any scene keeps its page bounds
+        let r = s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap()["id"].as_u64().unwrap();
+        let o = s.execute("anim.boundsAt", &json!({"id": r, "t": 1})).unwrap();
+        assert_eq!((o["center"].clone(), o.get("scene").is_none()), (json!([5.0, 5.0]), true));
     }
 
     #[test]

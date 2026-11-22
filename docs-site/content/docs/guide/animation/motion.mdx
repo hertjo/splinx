@@ -202,7 +202,7 @@ A parent's animation is applied from its rest pose, so a child follows how the p
 drawn: parenting an object to a still one changes nothing until the parent is animated. A child inside a group
 already moves with the group, so it can't also be parented to it. The commands are `anim.parent {ids, parent}`,
 `anim.null {x, y, name?, parentSelection?}` and `anim.boundsAt {id, t}`, which gives where an object is drawn at a
-time, parents included.
+time, parents included (a member of a 3D scene where the scene's camera draws it).
 
 ## Anchor points
 

@@ -5567,7 +5567,7 @@
   "label": "Animated Bounds",
   "menu": [],
   "shortcut": null,
-  "params": "{id, t: s} → {x, y, width, height, center: [x, y]}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied, and a clip instance's clip at its time)"
+  "params": "{id, t: s} → {x, y, width, height, center: [x, y], scene?: id}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied, and a clip instance's clip at its time); a member of a 3D scene (or a group of members, or an object inside a flat member) is measured where the scene's camera draws it on the page at t (its turn, target and zoom then), and scene names the scene"
  },
  {
   "id": "anim.moveKeys",
