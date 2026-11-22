@@ -189,7 +189,7 @@ width and height renders exactly that size: the artboard is fitted inside, its a
 with white (or left transparent), so a 16:9 page in the vertical preset becomes a 1080 × 1920 video with the page
 across its middle.
 
-<Clip name="guide-animation-render-queue" caption="A card that slides in, queued four ways (1080p video, GIF, Lottie and a PNG sequence with alpha) in File › Render Queue; Render renders them one after another and each line shows its result." />
+<Clip name="guide-animation-render-queue" caption="A card that slides in, queued five ways (1080p video, GIF, Lottie, a PNG sequence with alpha and 4K video) in File › Render Queue; Render renders them one after another in the background, each finished line shows its result and the 4K line its progress, until Cancel Rendering stops it." />
 
 <Steps>
 <Step>
@@ -200,8 +200,15 @@ Choose a **Preset**, check where it will be saved (the extension follows the pre
 <Click><Ui kind="button">Add to Queue</Ui></Click>. Repeat for every output; ✕ takes one off.
 </Step>
 <Step>
-Click <Click><Ui kind="button">Render</Ui></Click>. The outputs render in order; each line then shows *done* and its
-frame count, or *failed* with the reason on hover, and the others still render.
+Click <Click><Ui kind="button">Render</Ui></Click>. The outputs render in order on a thread of their own, so you can
+keep working (edits made meanwhile are not in this render: it renders the document as it was when you clicked). The
+line being rendered shows a progress bar with its frame count; each finished line shows *done* and its frame count,
+or *failed* with the reason on hover, and the others still render.
+</Step>
+<Step>
+To stop, click <Click><Ui kind="button">Cancel Rendering</Ui></Click>: the output being rendered is marked
+*cancelled* (a video cut short is deleted, frames already written stay) and the rest stay waiting for the next
+Render.
 </Step>
 </Steps>
 
@@ -215,9 +222,10 @@ frame count, or *failed* with the reason on hover, and the others still render.
 | webmAlpha | VP9 WebM with transparency, exactly 1920 × 1080 |
 
 Saved presets sit beside the built-ins. From a script or the agent: `anim.queue.add {preset, path, from, to}`,
-`anim.queue.list`, `anim.queue.remove {id | all | done}`, `anim.queue.run`, `anim.queue.presets` and
+`anim.queue.list` (with `frame` and `frames` on the line rendering), `anim.queue.remove {id | all | done}`,
+`anim.queue.run {background}` (`background: true` returns at once), `anim.queue.cancel`, `anim.queue.presets` and
 `anim.queue.savePreset {name, format, width, height, fps, transparent, audio}`; in Python `frames.queue_add(…)`,
-`frames.queue_run()`, `frames.render_presets()` and `frames.save_render_preset(…)`.
+`frames.queue_run(background=True)`, `frames.queue_cancel()`, `frames.render_presets()` and `frames.save_render_preset(…)`.
 
 ## Export a script's animation
 
@@ -517,6 +525,12 @@ pixels, which H.264 and VP9 need. `anim.export` and `anim.renderFrames` take the
 `height`. Each queued output becomes one engine
 command (`anim.export`, `anim.renderFrames` or `anim.exportLottie`) with these settings, run in order; a failure
 is caught and recorded, so one bad path never stops the rest.
+
+In the background, the queue renders from a copy of the document taken when Render is clicked (documents share
+their unchanged parts, so the copy costs almost nothing), in a session of its own on its own thread. The render
+counts the frames it has handed on and checks a cancel flag between frames: progress is that count over the
+item's frame count, and a cancel stops within a frame or two (each rendering thread finishes the frame it is on),
+deletes a video cut short and leaves the rest of the queue waiting.
 
 <Figure file="bg-render-queue" caption="A card sliding in, on a wide 16:9 page and a tall 9:16 one. Each row is a preset and its output size in pixels: a box preset renders exactly its box, the artboard fitted inside and the rest padded (shaded here, white in the file); the GIF preset scales the artboard to 640 px wide. Queue: the wide page's four outputs rendered one after another, timed when this page was built." />
 

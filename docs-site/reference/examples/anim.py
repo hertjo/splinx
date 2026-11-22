@@ -56,6 +56,11 @@ EXAMPLES = {
         ("anim.queue.add", {"preset": "lottie", "path": "/tmp/splinx-ref-queue/ball"}),
         ("anim.queue.add", {"preset": "gif", "path": "/tmp/splinx-ref-queue/ball"}),
         ("anim.queue.run", {})]},
+    "anim.queue.cancel": {"title": "Render in the background, then stop", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.queue.remove", {"all": True}),
+        ("anim.queue.add", {"preset": "4k", "path": "/tmp/splinx-ref-queue/ball-4k"}),
+        ("anim.queue.run", {"background": True}),
+        ("anim.queue.cancel", {})]},
     "anim.queue.presets": {"title": "The render presets", "picture": False, "calls": [
         ("anim.queue.presets", {})]},
     "anim.queue.savePreset": {"title": "A 720p preset of your own", "picture": False, "calls": [
