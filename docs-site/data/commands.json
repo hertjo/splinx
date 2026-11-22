@@ -5742,6 +5742,15 @@
   "params": "{ids?: [id] (the selection), pins?: [[x, y]] page points | \"auto\" (place these pins, replacing any; the first call without pins places automatic ones at the centre and the end of each limb), add?: [x, y] (one more pin), pin?: index with to: [x, y] (move that pin so it lands there: keyed at t when t is given, else its rest offset), t?: s (also the time the points are read at), ease?: of that key, removePin?: index, resolution?: mesh cells across (20, 6–60), expand?: pt (3), remove?: true} live puppet pins: an Effect › Motion › Puppet Pins live effect bends the outline as rigidly as possible so each pin lands where it is moved; the drawn outline stays as it is. Each pin's dx and dy are keyable (effect:distort.puppet:/pins/0/dx) (one undo step) → {puppets: [{id, pins: [{x, y (where it sits), at: [x, y] (where it is now), keyed}]}]}"
  },
  {
+  "id": "anim.particles",
+  "label": "Particles…",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection, each an emitter), shape?: \"dot\" | \"copy\" | \"symbol\", symbol?: name, from?: \"point\" | \"box\", rate?: per s (20), speed?: pt/s (120), speedVar?: % (20), direction?: deg (90 up), spread?: deg (30), gravity?: pt/s² down (0), life?: s (2), lifeVar?: % (20), spin?: deg/s (0), size?, sizeEnd?: pt (8), opacity?, opacityEnd?: % (100, 0), seed?: int, emitter?: bool (show the object itself), t?: s (count the particles then), remove?: true} vector particles: an Effect › Motion › Particles live effect sends out dots, copies of the object or instances of a symbol (a clip plays from each particle's birth), worked out from the time alone, so any frame draws on its own. Every number is keyable (effect:motion.particles:/rate; the rate is integrated, the rest taken at each birth) (one undo step) → {emitters: [{id, params, alive (particles at t)}]}"
+ },
+ {
   "id": "anim.velocity",
   "label": "Keyframe Velocity",
   "menu": [],

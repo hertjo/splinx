@@ -1,6 +1,6 @@
 ---
 title: "Motion and morphing"
-description: "Send objects along a path on the Timeline, make objects follow others with parenting and null objects, bend shapes with keyed puppet pins, draw strokes on, move along paths and morph one shape into another from Python, apply and save animation presets, and reuse animated templates."
+description: "Send objects along a path on the Timeline, make objects follow others with parenting and null objects, bend shapes with keyed puppet pins, send out vector particles, draw strokes on, move along paths and morph one shape into another from Python, apply and save animation presets, and reuse animated templates."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -296,6 +296,42 @@ trembles) and the graph editor like any property. From a script or the agent:
 `anim.puppet {ids, pins: [[x, y], …]}` places pins at page points, `anim.puppet {ids, pin, to: [x, y], t}` keys one
 where it should be at `t`, `add`, `removePin` and `remove: true` change the set; in Python
 `keys.puppet(arm, pins=[(60, 100), (340, 100)])` and `keys.puppet(arm, pin=1, to=(330, 40), t=1)`.
+
+## Particles
+
+A **particle emitter** sends out a stream of small vector shapes: sparks from a point, confetti from a box, bubbles
+that rise and fade, symbols that tumble. Any object can be the emitter. Its particles are round dots in its fill
+colour, copies of the object itself, or instances of a symbol, so a particle can be any drawing, and an animated
+symbol (a clip) plays in each particle from the moment it is born. The particles stay vectors in every frame and
+export.
+
+<Clip name="guide-animation-particles" caption="A small dot made an emitter (30 dots a second, upward, a 40° spread, gravity, shrinking and fading over 1.6 s), its rate keyed from 30 at 2.4 s down to 0 at 3.2 s, played: a fountain of dots rises and arcs over, then dies away." />
+
+<Steps>
+<Step>
+Select the object to emit from and choose <Click><Ui kind="menu">Object</Ui><Ui>Particles…</Ui></Click> (or
+<Click><Ui kind="menu">Effect</Ui><Ui>Motion</Ui><Ui>Particles…</Ui></Click> for every number). Set the **shape**,
+the **rate** (particles a second), **speed** (points a second), **direction** (90° is up) and **spread** (the width
+of the cone), **gravity** (points a second squared, downwards) and **life** (seconds), and click
+<Click><Ui kind="button">OK</Ui></Click>.
+</Step>
+<Step>
+Open the Timeline and play. The particles show while it plays, in rendered frames and video, and on the canvas
+while paused; the emitter itself is hidden in frames unless **emitter** is on.
+</Step>
+<Step>
+Key any number from <Click><Ui kind="button">+ Key ▾</Ui></Click>: the rate from 30 down to 0 for a fountain that
+stops, the direction for a sprinkler that sweeps. A particle takes the numbers in effect at its birth, so a change
+reaches the particles born after it; move the emitter and new particles leave from where it is.
+</Step>
+</Steps>
+
+Size and opacity change over each particle's life, from **size** to **sizeEnd** and from **opacity** to
+**opacityEnd**; **speedVar** and **lifeVar** vary each particle by up to that percentage, **spin** turns copies and
+symbols, **from: box** lets particles leave from anywhere in the emitter's box, and **seed** picks another random
+pattern. From a script or the agent: `anim.particles {ids, shape: dot|copy|symbol, symbol, rate, speed, direction,
+spread, gravity, life, size, sizeEnd, opacity, opacityEnd, …}` (`remove: true` takes it off; `t` counts the
+particles alive then); in Python `keys.particles(dot, rate=30, speed=180, spread=40, gravity=300)`.
 
 ## Morph one shape into another
 
@@ -653,6 +689,33 @@ it is moved to; turning or scaling the object itself is better done on a group a
 box upright.
 
 <Figure file="bg-puppet" caption="A bar with three pins, the right one keyed up at 1 s, down at 2 s and back at 3 s, frames rendered by the engine (pins as dots); below, that pin's vertical offset over time with its keys. The pinned left end never moves, and the bar keeps its thickness through the bend: each part of it is only moved and turned." />
+
+### Particles from the time alone
+
+Every particle is worked out from the time, with nothing carried from one frame to the next, so a frame can be
+drawn on its own, out of order or on another thread, and scrubbing gives the same picture as playing. The $k$-th
+particle is born when the count of particles emitted so far, the rate integrated over time, reaches $k$:
+
+$$
+\int_0^{t_k} r(s)\,\mathrm{d}s = k ,
+$$
+
+which for a fixed rate is simply $t_k = k / r$ (a keyed rate is integrated in steps of $1/240$ s from 0 s, so the
+birth times never depend on the frame asked for). Its random numbers $u_1, u_2, \dots \in [0, 1)$ come from a hash
+of the seed, the emitter and $k$. At time $t$ it is $\tau = t - t_k$ old and lives while $\tau < L_k$, with
+$L_k = L\,(1 + v_L(2u_1 - 1))$; it left the emitter's position $e(t_k)$ at speed $v_k = v\,(1 + v_v(2u_2 - 1))$ in
+direction $\theta_k = \theta + \sigma\,(u_3 - \tfrac12)$, and is at
+
+$$
+p_k(t) = e(t_k) + v_k\,\tau\,(\cos\theta_k, -\sin\theta_k) + \tfrac12\,g\,\tau^2\,(0, 1),
+$$
+
+the page's $y$ running down. Its size and opacity move linearly from their start to their end values over
+$\tau / L_k$. Each number is read at $t_k$ (its key or expression then), which is why a change reaches only the
+particles born after it. The cost of a frame is one evaluation per particle born so far, and at most 5,000
+particles are drawn at once per emitter.
+
+<Figure file="bg-particles" caption="A fountain (rate 6 a second, speed 220 ± 25 %, spread 40°, gravity 300, life 1.6 s), frames rendered by the engine; below, each particle's height over time from the formula, starting at its birth. A frame at time t draws the particles where its vertical line crosses the arcs (points at 1, 2 and 3 s), which is why any frame can be drawn on its own." />
 
 ### Morphing one shape into another
 

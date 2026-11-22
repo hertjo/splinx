@@ -31,6 +31,7 @@ pub mod anim_keys;
 pub mod anim_echo;
 pub mod anim_wobble;
 pub mod anim_puppet;
+pub mod anim_particles;
 pub mod anim_onion;
 pub mod anim_paths;
 pub mod anim_tools;
@@ -349,6 +350,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(anim_echo::specs());
         v.extend(anim_wobble::specs());
         v.extend(anim_puppet::specs());
+        v.extend(anim_particles::specs());
         v.extend(anim_velocity::specs());
         v.extend(anim_presets::specs());
         v.extend(anim_audio::specs());

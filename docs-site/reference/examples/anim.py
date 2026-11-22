@@ -1,6 +1,17 @@
 """Examples for the anim.* commands. The picture shows the rest pose; the results show the keys."""
 
+PIN = {"fill": "#16143C", "stroke": "#FFFFFF", "width": 1.5}
+
 FIXTURES = {
+    "anim-puppet": [
+        (None, "file.new", {"width": 560, "height": 220}),
+        (None, "shape.rectangle", {"x": 30, "y": 100, "width": 220, "height": 22, "appearance": {"fill": "#3B5BDB", "stroke": None}}),
+        (None, "shape.ellipse", {"x": 35, "y": 106, "width": 10, "height": 10, "appearance": PIN}),
+        (None, "shape.ellipse", {"x": 135, "y": 106, "width": 10, "height": 10, "appearance": PIN}),
+        (None, "shape.ellipse", {"x": 235, "y": 106, "width": 10, "height": 10, "appearance": PIN}),
+        (None, "text.create", {"x": 122, "y": 190, "text": "rest", "size": 13}),
+        ("bar", "shape.rectangle", {"x": 310, "y": 100, "width": 220, "height": 22, "appearance": {"fill": "#3B5BDB", "stroke": None}}),
+    ],
     "anim-ball": [
         (None, "file.new", {"width": 320, "height": 200}),
         ("ball", "shape.ellipse", {"x": 40, "y": 80, "width": 40, "height": 40}),
@@ -9,7 +20,8 @@ FIXTURES = {
         (None, "anim.setKey", {"ids": ["$ball"], "prop": "x", "t": 2, "value": 200}),
     ],
 }
-FIXTURE_NOTES = {"anim-ball": "a document with a ball keyed to move 200 pt right over two seconds"}
+FIXTURE_NOTES = {"anim-ball": "a document with a ball keyed to move 200 pt right over two seconds",
+                 "anim-puppet": "an arm drawn twice: at rest with its pins marked (left) and the one the example bends (right)"}
 
 EXAMPLES = {
     "anim.setKey": {"title": "Key a fade-in", "picture": False, "calls": [
@@ -157,11 +169,21 @@ EXAMPLES = {
         ("anim.velocity", {"ids": ["$ball"], "prop": "x", "t": 1})]},
     "anim.wobble": {"title": "Let the ball's outline drift as it rolls", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.wobble", {"ids": ["$ball"], "speed": 2, "size": 6})]},
-    "anim.puppet": {"title": "Bend a bar by moving the pin at its end", "calls": [
-        ("bar", "shape.rectangle", {"x": 40, "y": 110, "width": 240, "height": 22}),
-        ("paint.setFill", {"color": "#3B5BDB"}),
-        ("anim.puppet", {"ids": ["$bar"], "pins": [[50, 121], [160, 121], [270, 121]]}),
-        ("anim.puppet", {"ids": ["$bar"], "pin": 2, "to": [255, 50]})]},
+    "anim.puppet": {"title": "Bend an arm by moving the pin at its end", "fixture": "anim-puppet", "calls": [
+        ("anim.puppet", {"ids": ["$bar"], "pins": [[320, 111], [420, 111], [520, 111]]}),
+        ("anim.puppet", {"ids": ["$bar"], "pin": 2, "to": [505, 45]}),
+        # where the pins are now, and where the moved one sat
+        (None, "shape.line", {"x1": 520, "y1": 111, "x2": 505, "y2": 45, "appearance": {"stroke": "#E8590C", "width": 1.2, "dash": [4, 3]}}),
+        (None, "shape.ellipse", {"x": 516, "y": 107, "width": 8, "height": 8, "appearance": {"fill": "#FFFFFF", "stroke": "#E8590C", "width": 1.5}}),
+        (None, "shape.ellipse", {"x": 315, "y": 106, "width": 10, "height": 10, "appearance": PIN}),
+        (None, "shape.ellipse", {"x": 415, "y": 106, "width": 10, "height": 10, "appearance": PIN}),
+        (None, "shape.ellipse", {"x": 500, "y": 40, "width": 10, "height": 10, "appearance": {"fill": "#E8590C", "stroke": "#FFFFFF", "width": 1.5}}),
+        (None, "text.create", {"x": 360, "y": 190, "text": "pin 2 moved", "size": 13}),
+        (None, "select.none", {})]},
+    "anim.particles": {"title": "Send a fountain of dots up from a small dot", "picture": False, "calls": [
+        ("dot", "shape.ellipse", {"x": 155, "y": 175, "width": 10, "height": 10, "appearance": {"fill": "#3B5BDB", "stroke": None}}),
+        ("anim.particles", {"ids": ["$dot"], "rate": 30, "speed": 180, "spread": 40, "gravity": 300, "life": 1.5}),
+        ("anim.particles", {"ids": ["$dot"], "t": 1})]},
     "anim.echo": {"title": "Give the moving ball a trail of five copies", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.echo", {"ids": ["$ball"], "copies": 5, "interval": 0.08})]},
     "anim.onion": {"title": "One picture of the ball with three ghosts each side", "fixture": "anim-ball", "picture": False, "calls": [

@@ -209,6 +209,11 @@
   "ok": true,
   "prints": "{'moved': 2, 'keys': [{'id': 2, 'prop': 'x', 't': 1.0}, {'id': 2, 'prop': 'x', 't': 2.5}]}"
  },
+ "splinx.anim.keys.particles": {
+  "media": "shot",
+  "ok": true,
+  "prints": "21"
+ },
  "splinx.anim.keys.paste_keys": {
   "media": "shot",
   "ok": true,

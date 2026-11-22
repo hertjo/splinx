@@ -49,6 +49,8 @@ impl PoseCache {
     /// `anim` at `t` on the rest pose `doc`, sharing every unchanged node with the frame posed before.
     pub fn pose(&mut self, anim: &Animation, doc: &Document, t: f64) -> Posed {
         let mut out = anim.frame(doc, t);
+        // particles (before clips, so particles that are clip instances play)
+        anim.add_particles(doc, &mut out, t);
         // instances of animated symbols play their clips
         crate::clips::expand(&mut out, doc, t);
         // echo trails: copies of moving objects as they were a moment before

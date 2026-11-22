@@ -1419,6 +1419,45 @@ Returns:
 
 </Example>
 
+### Particles… [#anim-particles]
+
+`anim.particles`
+
+```text
+{ids?: [id] (the selection, each an emitter), shape?: "dot" | "copy" | "symbol", symbol?: name, from?: "point" | "box", rate?: per s (20), speed?: pt/s (120), speedVar?: % (20), direction?: deg (90 up), spread?: deg (30), gravity?: pt/s² down (0), life?: s (2), lifeVar?: % (20), spin?: deg/s (0), size?, sizeEnd?: pt (8), opacity?, opacityEnd?: % (100, 0), seed?: int, emitter?: bool (show the object itself), t?: s (count the particles then), remove?: true}
+```
+
+vector particles: an Effect › Motion › Particles live effect sends out dots, copies of the object or instances of a symbol (a clip plays from each particle's birth), worked out from the time alone, so any frame draws on its own. Every number is keyable (effect:motion.particles:/rate; the rate is integrated, the rest taken at each birth) (one undo step) → \{emitters: [\{id, params, alive (particles at t)\}]\}
+
+<Example title="Send a fountain of dots up from a small dot">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+dot = s.ex(
+    "shape.ellipse",
+    x=155,
+    y=175,
+    width=10,
+    height=10,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("anim.particles", ids=[dot], rate=30, speed=180, spread=40, gravity=300, life=1.5)
+s.ex("anim.particles", ids=[dot], t=1)
+```
+
+Returns:
+
+```json
+{"emitters": [{"id": 2, "params": {"shape": "dot", "symbol": "", "from": "point", "rate": 30.0, "speed": 180.0, "speedVar": 20.0, "direction": 90.0, "spread": 40.0, "gravity": 300.0, "life": 1.5, "lifeVar": 20.0, "spin": 0.0, "size": 8.0, "sizeEnd": 8.0, "opacity": 100.0, "opacityEnd": 0.0, "seed": 0, "emitter": false}, "alive": 31}]}
+```
+
+</Example>
+
 ### Paste Keyframes [#anim-pasteKeys]
 
 `anim.pasteKeys`
@@ -1598,19 +1637,100 @@ Returns:
 
 live puppet pins: an Effect › Motion › Puppet Pins live effect bends the outline as rigidly as possible so each pin lands where it is moved; the drawn outline stays as it is. Each pin's dx and dy are keyable (effect:distort.puppet:/pins/0/dx) (one undo step) → \{puppets: [\{id, pins: [\{x, y (where it sits), at: [x, y] (where it is now), keyed\}]\}]\}
 
-<Example title="Bend a bar by moving the pin at its end">
+<Example title="Bend an arm by moving the pin at its end">
 
 ```python
 from splinx import Session
 
 s = Session()
-# a new 320 × 200 pt document
-s.ex("file.new", width=320, height=200)
+# an arm drawn twice: at rest with its pins marked (left) and the one the example bends (right)
+s.ex("file.new", width=560, height=220)
+s.ex(
+    "shape.rectangle",
+    x=30,
+    y=100,
+    width=220,
+    height=22,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=35,
+    y=106,
+    width=10,
+    height=10,
+    appearance=dict(fill="#16143C", stroke="#FFFFFF", width=1.5),
+)
+s.ex(
+    "shape.ellipse",
+    x=135,
+    y=106,
+    width=10,
+    height=10,
+    appearance=dict(fill="#16143C", stroke="#FFFFFF", width=1.5),
+)
+s.ex(
+    "shape.ellipse",
+    x=235,
+    y=106,
+    width=10,
+    height=10,
+    appearance=dict(fill="#16143C", stroke="#FFFFFF", width=1.5),
+)
+s.ex("text.create", x=122, y=190, text="rest", size=13)
+bar = s.ex(
+    "shape.rectangle",
+    x=310,
+    y=100,
+    width=220,
+    height=22,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
 
-bar = s.ex("shape.rectangle", x=40, y=110, width=240, height=22)["id"]
-s.ex("paint.setFill", color="#3B5BDB")
-s.ex("anim.puppet", ids=[bar], pins=[[50, 121], [160, 121], [270, 121]])
-s.ex("anim.puppet", ids=[bar], pin=2, to=[255, 50])
+s.ex("anim.puppet", ids=[bar], pins=[[320, 111], [420, 111], [520, 111]])
+s.ex("anim.puppet", ids=[bar], pin=2, to=[505, 45])
+s.ex(
+    "shape.line",
+    x1=520,
+    y1=111,
+    x2=505,
+    y2=45,
+    appearance=dict(stroke="#E8590C", width=1.2, dash=[4, 3]),
+)
+s.ex(
+    "shape.ellipse",
+    x=516,
+    y=107,
+    width=8,
+    height=8,
+    appearance=dict(fill="#FFFFFF", stroke="#E8590C", width=1.5),
+)
+s.ex(
+    "shape.ellipse",
+    x=315,
+    y=106,
+    width=10,
+    height=10,
+    appearance=dict(fill="#16143C", stroke="#FFFFFF", width=1.5),
+)
+s.ex(
+    "shape.ellipse",
+    x=415,
+    y=106,
+    width=10,
+    height=10,
+    appearance=dict(fill="#16143C", stroke="#FFFFFF", width=1.5),
+)
+s.ex(
+    "shape.ellipse",
+    x=500,
+    y=40,
+    width=10,
+    height=10,
+    appearance=dict(fill="#E8590C", stroke="#FFFFFF", width=1.5),
+)
+s.ex("text.create", x=360, y=190, text="pin 2 moved", size=13)
+s.ex("select.none")
 ```
 
 <Shot name="ref/anim-puppet" small alt="The result of anim.puppet" />
@@ -1618,7 +1738,7 @@ s.ex("anim.puppet", ids=[bar], pin=2, to=[255, 50])
 Returns:
 
 ```json
-{"puppets": [{"id": 2, "pins": [{"x": 50.0, "y": 121.0, "at": [50.0, 121.0], "keyed": false}, {"x": 160.0, "y": 121.0, "at": [160.0, 121.0], "keyed": false}, {"x": 270.0, "y": 121.0, "at": [255.0, 50.0], "keyed": false}]}]}
+{"puppets": [{"id": 7, "pins": [{"x": 320.0, "y": 111.0, "at": [320.0, 111.0], "keyed": false}, {"x": 420.0, "y": 111.0, "at": [420.0, 111.0], "keyed": false}, {"x": 520.0, "y": 111.0, "at": [505.0, 45.0], "keyed": false}]}]}
 ```
 
 </Example>

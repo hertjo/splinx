@@ -293,6 +293,13 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
             json!({"pins": [], "resolution": 20, "expand": 3.0}),
         ),
         g(
+            splinx_doc::animation::PARTICLES,
+            "Particles…",
+            MOTION,
+            "{shape: \"dot\" (round, the object's fill) | \"copy\" (copies of the object) | \"symbol\" (instances of `symbol`; a clip plays from each particle's birth), symbol: name, from: \"point\" (the object's centre) | \"box\" (anywhere in its box), rate: per s (20), speed: pt/s (120), speedVar: % (20), direction: deg (90 up, counter-clockwise from the right), spread: deg (30, the whole cone), gravity: pt/s² down (0), life: s (2), lifeVar: % (20), spin: deg/s at most, either way (0), size, sizeEnd: pt (8; a dot's diameter, else the larger side), opacity, opacityEnd: % (100, 0), seed: int (0), emitter: bool (false: the object itself is hidden in frames)} the object sends out vector particles while the Timeline plays (frames, rendered frames, video; the paused canvas too). Each particle is worked out from the time alone (seeded), so any frame draws on its own; every number is keyable, the rate integrated over time and the rest taken at each particle's birth",
+            splinx_doc::animation::particle_defaults(),
+        ),
+        g(
             splinx_doc::animation::ECHO,
             "Echo…",
             MOTION,
@@ -560,6 +567,7 @@ pub fn is_geometry(id: &str) -> bool {
         && !is_adjustment(id)
         && id != CROP_MARKS
         && id != splinx_doc::animation::ECHO
+        && id != splinx_doc::animation::PARTICLES
         && !is_three_d(id)
         && (catalog_index().contains_key(id) || splinx_plugins::effect::plugin_id(id).is_some())
 }

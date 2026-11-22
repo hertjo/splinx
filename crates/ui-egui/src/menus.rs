@@ -3996,6 +3996,12 @@ pub fn invoke(app: &mut SplinxApp, id: &str, p: Value) {
         crate::dialogs::clip_controls::open(app);
         return;
     }
+    // Particles…: the main numbers of a new emitter
+    if id == "anim.particles" && p.as_object().is_none_or(|o| o.is_empty()) {
+        let fields = json!({"shape": "dot", "rate": 20.0, "speed": 120.0, "direction": 90.0, "spread": 30.0, "gravity": 0.0, "life": 2.0, "size": 8.0});
+        let _ = app.run("ui.paramDialog", json!({"command": id, "label": "Particles", "params": fields}));
+        return;
+    }
     // Wobble…: the kind and the speed
     if id == "anim.wobble" && p.as_object().is_none_or(|o| o.is_empty()) {
         let _ = app.run("ui.paramDialog", json!({"command": id, "label": "Wobble", "params": {"kind": "roughen", "speed": 2.0}}));

@@ -232,6 +232,8 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
     let animated = animated.or_else(|| crate::timeline::onion(app));
     // objects soloed on the Timeline: only they show (a view only)
     let animated = crate::timeline::solo(app, animated);
+    // particles of emitters while paused (played frames have them from the pose cache): a view copy
+    let animated = crate::timeline::particles(app, animated, plain_frame);
     // track mattes on a picture the pose cache didn't make (at rest, or paused): a view copy
     let animated = crate::timeline::mattes(app, animated, plain_frame);
     // clip instances with controls, at rest or paused: each with its own values (a view copy)

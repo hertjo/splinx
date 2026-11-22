@@ -110,6 +110,8 @@ pub struct Timeline {
     /// The still view with clip instances' control values ([`controls`]): (the layers it came from, the rest pose
     /// whose values it shows, the time) and it.
     controls_cache: Option<ControlsView>,
+    /// The paused view with particles ([`particles`]): (the layers it came from, the rest pose, the time) and it.
+    particles_cache: Option<ControlsView>,
 }
 
 /// A still view with clip controls: the layers it came from, the rest pose whose values it shows, the time's bits,
@@ -521,6 +523,38 @@ pub fn mattes(app: &mut SplinxApp, shown: Option<Arc<Document>>, posed_by_cache:
     anim.apply_mattes(&mut out);
     let out = Arc::new(out);
     app.timeline.matte_cache = Some((base.layers.clone(), out.clone()));
+    Some(out)
+}
+
+/// The canvas picture with the particles of emitters, while paused with the Timeline open (the pose cache adds them
+/// to played frames): a view copy, never edited. `shown` itself without emitters.
+pub fn particles(app: &mut SplinxApp, shown: Option<Arc<Document>>, posed_by_cache: bool) -> Option<Arc<Document>> {
+    if posed_by_cache || !app.timeline.open {
+        return shown;
+    }
+    let Some(rest) = rest_doc(app) else { return shown };
+    let Some(anim) = rest.animation.as_deref() else { return shown };
+    let emits = rest.layers.iter().any(|l| {
+        let mut any = false;
+        l.walk(&mut |n| any |= n.appearance.effects.iter().any(|e| e.visible && e.id == splinx_doc::animation::PARTICLES));
+        any
+    });
+    if !emits {
+        return shown;
+    }
+    let base = shown.clone().or_else(|| app.session.active().map(|s| s.doc.clone()))?;
+    let t = anim.time(app.timeline.t);
+    if let Some((l, r, k, d)) = &app.timeline.particles_cache
+        && same_layers(l, &base.layers)
+        && Arc::ptr_eq(r, &rest)
+        && *k == t.to_bits()
+    {
+        return Some(d.clone());
+    }
+    let mut out = (*base).clone();
+    anim.add_particles(&rest, &mut out, t);
+    let out = Arc::new(out);
+    app.timeline.particles_cache = Some((base.layers.clone(), rest, t.to_bits(), out.clone()));
     Some(out)
 }
 
@@ -4206,5 +4240,22 @@ mod tests {
         let posed = super::frame(&mut app, &doc, 1, 1).expect("posed");
         let h = |d: &splinx_doc::Document| d.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap().height();
         assert!(h(&posed) > 60.0, "the row curls up: {} → {}", h(&doc), h(&posed));
+    }
+
+    /// Paused with the Timeline open, the canvas shows the particles at the playhead as a view: the document keeps
+    /// only the emitter.
+    #[test]
+    fn paused_canvas_shows_the_particles_as_a_view() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
+        let id = app.run("shape.ellipse", json!({"x": 145, "y": 245, "width": 10, "height": 10})).unwrap()["id"].as_u64().unwrap();
+        app.run("anim.particles", json!({"ids": [id], "rate": 10, "life": 1, "lifeVar": 0})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        app.run("timeline.seek", json!({"t": 0.55})).unwrap();
+        let view = super::particles(&mut app, None, false).expect("a view");
+        let groups: usize = view.layers[0].children().unwrap().iter().filter(|n| n.name.as_deref() == Some("Particles")).map(|n| n.children().map_or(0, |c| c.len())).sum();
+        assert_eq!(groups, 6);
+        let doc = app.session.active().unwrap().doc.clone();
+        assert_eq!(doc.layers[0].children().unwrap().len(), 1, "the document keeps the emitter alone");
     }
 }

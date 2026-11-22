@@ -368,6 +368,40 @@ with sx.doc("keys-puppet", 960, 150):
         keys.puppet(bar, pin=2, to=(x0 + 152 - 10 * u, 101 - 60 * u))
         sx.text(f"{f:g} s", x0 + 80, 140, 9, DIM, anchor="center")
 
+# %% particles
+import os
+import tempfile
+
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+DIM = "#62667E"
+tmp = tempfile.mkdtemp()
+with sx.doc("fountain", 200, 160, out=tmp):
+    dot = sx.circle(100, 150, 4, fill="#3B5BDB", stroke=None)
+    out = keys.particles(dot, rate=20, speed=170, spread=50, gravity=300, life=1.4, size=9, sizeEnd=5, t=1)
+    print(out[0]["alive"])                                            # how many particles are alive at 1 s
+    keys.settings(duration=2, fps=30)
+    for i, t in enumerate((0.25, 0.5, 1, 1.5, 2)):
+        frames.render_frames(os.path.join(tmp, f"f{i}"), format="ppm", fps=1, start=t, end=t, scale=1)
+
+
+def ppm(path):
+    head = open(path, "rb").read().split(b"\n", 3)
+    w, h = map(int, head[1].split())
+    return np.frombuffer(head[3], np.uint8).reshape(h, w, 3)
+
+
+# what it does: the frames at 0.25, 0.5, 1, 1.5 and 2 s, each worked out from its time alone
+with sx.doc("keys-particles", 960, 190):
+    for i, t in enumerate((0.25, 0.5, 1, 1.5, 2)):
+        x0 = 20 + 190 * i
+        sx.rect(x0, 10, 170, 136, radius=5, fill="#FFFFFF", stroke="#C9CCDA", width=0.9)
+        sx.image(ppm(os.path.join(tmp, f"f{i}", "f-00001.ppm")), x0 + 1, 11, 168, 134, smooth=True)
+        sx.text(f"{t:g} s", x0 + 85, 170, 9, DIM, anchor="center")
+
 # %% echo
 from splinx import draw as sx
 from splinx.anim import keys
