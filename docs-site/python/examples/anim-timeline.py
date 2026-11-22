@@ -840,6 +840,36 @@ with sx.doc("narrator", 340, 150):
         sx.rect(80, y, unit * d * 0.82, 20, radius=3, fill=["#9FD3F5", "#3B5BDB", "#16143C"][k], stroke=None)
         sx.text(f"{d:.1f} s", 86 + unit * d * 0.82, y + 14, 10, "#16143C")
 
+# %% pronounce  [no picture]
+from splinx import draw as sx
+
+sx.pronounce("SDE", "S D E")                               # said letter by letter; captions keep "SDE"
+sx.pronounce(r"v(\d+)", r"version \1", kind="regex")       # v2 → "version 2"
+from splinx.anim import speech
+from splinx.anim.lexicon import respell
+
+print(respell("The SDE in v2.", speech.lexicon())[0])    # what sx.voiceover(text=…) has the voice say
+
+# %% effect_sound
+import subprocess
+import numpy as np
+from splinx import draw as sx
+
+names = ["whoosh", "impact", "chime", "riser", "click", "tick"]
+with sx.doc("effect-sounds", 420, 40 + 34 * len(names)):
+    for k, name in enumerate(names):
+        path = sx.effect_sound(name)                        # the built-in effect as a WAV (cached)
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "s16le", "-ac", "1", "-ar", "4000", "-"],
+                             capture_output=True).stdout
+        s = np.frombuffer(raw, "<i2") / 32768
+        env = np.abs(s[: len(s) // 20 * 20]).reshape(-1, 20).max(1)    # 200 per second
+        y = 30 + 34 * k
+        sx.text(name, 70, y + 4, 10, "#62667E", anchor="right")
+        xs = 80 + 120 * np.arange(len(env)) / 200            # 120 pt a second
+        top = env / max(env.max(), 1e-9) * 12
+        sx.poly(np.c_[np.r_[xs, xs[::-1]], np.r_[y - top, (y + top)[::-1]]], fill="#3B5BDB", stroke=None, closed=True)
+        sx.text(f"{len(s) / 4000:.2f} s", 80 + 120 * len(s) / 4000 + 8, y + 4, 9, "#16143C")
+
 # %% at_word
 from splinx import draw as sx
 

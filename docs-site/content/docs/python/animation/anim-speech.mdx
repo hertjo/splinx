@@ -137,7 +137,8 @@ with sx.doc("engines", 340, 90):
 ### lexicon [#lexicon]
 
 The pronunciation list in force: `$SPLINX_LEXICON` (a JSON list the app passes with the document's and the
-global entries), else none (the maths reading table still applies).
+global entries), then the script's own (`pronounce`), which win for the same written form; with neither,
+none (the maths reading table still applies).
 
 ```python
 splinx.anim.speech.lexicon() -> list[dict]
@@ -183,7 +184,7 @@ with sx.doc("speech-lexicon", 380, 40 + 26 * len(entries) + 50):
 Set the voice, speaking rate and engine of narration from now on.
 
 ```python
-splinx.anim.speech.narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None)
+splinx.anim.speech.narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None, wpm: float | None = None)
 ```
 
 `voice` is a voice of the engine: for `"kokoro"` a name such as `"af_heart"` or `"bm_george"` (see
@@ -191,7 +192,8 @@ splinx.anim.speech.narrator(voice: str | None = None, rate: float | None = None,
 the neural engine, any other name the system's. `rate` is in words a minute, about 150–190 by default; a calm
 explainer reads well at 150–165. `engine` is `"kokoro"`, `"neural"` (the best neural engine installed),
 `"system"`, one of `"say"`, `"sapi"`, `"espeak-ng"`, `"espeak"`, or None for the best installed.
-None keeps each default.
+`wpm`: a measured pace instead of `rate` (see `speak`): a line of n words, pauses included, lasts
+n / wpm minutes. None keeps each default.
 
 <Example title="narrator">
 
@@ -216,17 +218,50 @@ with sx.doc("narration-timing", 380, 130):
 
 </Example>
 
+### pronounce [#pronounce]
+
+Say `written` as `spoken` (or the phoneme spelling `ipa`, for the neural voice) in this script's
+narration, as the Narration panel's pronunciation list does for a document. `kind`: "word" (a word or phrase),
+"regex" (a pattern matched against a whole word, `spoken` may use `\1`) or "latex" (a LaTeX command for
+the maths reader); `case`: match case. Captions keep the written text. `spoken=None` and `ipa=None`
+removes the entry. Returns the script's entries.
+
+```python
+splinx.anim.speech.pronounce(written: str, spoken: str | None = None, ipa: str | None = None, kind: str = 'word', case: bool = False) -> list[dict]
+```
+
+<Example title="pronounce">
+
+```python
+from splinx import draw as sx
+from splinx.anim import speech
+from splinx.anim.lexicon import respell
+
+sx.pronounce("DDPM", "D D P M")                            # this script's own entries, after the app's
+sx.pronounce("Kokoro", ipa="kˈOkəɹO")                      # a phoneme spelling for the neural voice
+print(respell("The DDPM paper, read by Kokoro.", speech.lexicon())[0])
+```
+
+Prints:
+
+```text
+The D D P M paper, read by Kokoro.
+```
+
+</Example>
+
 ### speak [#speak]
 
 Return an audio file of `text` spoken aloud, made once and then taken from the cache.
 
 ```python
-splinx.anim.speech.speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None, lexicon: list[dict] | None = None) -> str
+splinx.anim.speech.speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None, lexicon: list[dict] | None = None, wpm: float | None = None) -> str
 ```
 
 `voice`, `rate` and `engine` default to those set with `narrator`; `lexicon` (default
-`lexicon`) respells words before the voice reads them (see `splinx.anim.lexicon`). Next to the file,
-`<file>.words.json` says when each written word is spoken (`words`).
+`lexicon`) respells words before the voice reads them (see `splinx.anim.lexicon`). `rate` sets the
+voice's speed (about that many words a minute); `wpm` (default `narrator`'s) instead asks for a measured
+pace: a line of n words, pauses included, lasts n / wpm minutes, within 2 % (a few tries, each cached). Next to the file, `<file>.words.json` says when each written word is spoken (`words`).
 
 <Example title="speak">
 
@@ -323,5 +358,33 @@ with sx.doc("speech-words", 440, 170):
 ```
 
 <Shot name="py/anim-speech-words" small alt="The figure the example draws with words" />
+
+</Example>
+
+### wpm [#wpm]
+
+The words a minute of a spoken line: its written words over the file's length (pauses included).
+
+```python
+splinx.anim.speech.wpm(path: str) -> float
+```
+
+<Example title="wpm">
+
+```python
+from splinx.anim import speech
+
+line = "A diffusion model learns to undo noise, one small step at a time, until a clear picture is left."
+for pace in (140, 180):
+    path = speech.speak(line, wpm=pace)                    # a measured pace, pauses included
+    print(pace, "asked,", round(speech.wpm(path)), "measured")
+```
+
+Prints:
+
+```text
+140 asked, 139 measured
+180 asked, 181 measured
+```
 
 </Example>

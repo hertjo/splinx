@@ -41,7 +41,8 @@
  },
  "splinx.anim.export.Anim": {
   "media": "clip",
-  "ok": true
+  "ok": true,
+  "prints": "24 frames\nwrote ./orbit.gif (24 frames, 12 fps)\nwrote ./orbit.mp4 (24 frames, 12 fps)"
  },
  "splinx.anim.export.contact_sheet": {
   "media": "shot",
@@ -635,6 +636,11 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.speech.pronounce": {
+  "media": null,
+  "ok": true,
+  "prints": "The D D P M paper, read by Kokoro."
+ },
  "splinx.anim.speech.speak": {
   "media": "shot",
   "ok": true
@@ -646,6 +652,11 @@
  "splinx.anim.speech.words": {
   "media": "shot",
   "ok": true
+ },
+ "splinx.anim.speech.wpm": {
+  "media": null,
+  "ok": true,
+  "prints": "140 asked, 139 measured\n180 asked, 181 measured"
  },
  "splinx.anim.textanim.SHAPES": {
   "media": null,
@@ -907,6 +918,10 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.timeline.effect_sound": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.timeline.inset": {
   "media": "clip",
   "ok": true
@@ -922,6 +937,11 @@
  "splinx.anim.timeline.play": {
   "media": "clip",
   "ok": true
+ },
+ "splinx.anim.timeline.pronounce": {
+  "media": null,
+  "ok": true,
+  "prints": "The S D E in version 2."
  },
  "splinx.anim.timeline.remove": {
   "media": "clip",

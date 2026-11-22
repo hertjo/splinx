@@ -40,7 +40,7 @@ __all__ = [
     "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "Blink", "ChangeSpeed", "Type", "Value", "ValueTracker", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
-    "add", "remove", "background", "inset", "slide", "next_slide", "sound", "voiceover", "audio_duration", "narrator", "speak",
+    "add", "remove", "background", "inset", "slide", "next_slide", "sound", "voiceover", "audio_duration", "narrator", "speak", "pronounce", "effect_sound",
     "at_word", "Spoken",
 ]
 
@@ -1975,7 +1975,8 @@ class Sequence:
     next_slide = slide
 
     def sound(self, path: str, volume: float = 1.0, offset: float = 0.0):
-        """Play the audio file ``path`` from now, without changing the timing of what follows.
+        """Play the audio file ``path`` (or a built-in effect: "whoosh", "impact", "chime", "riser", "click",
+        "tick") from now, without changing the timing of what follows.
 
         Playback starts ``offset`` seconds into the file, at ``volume`` (1: as recorded). It doesn't change the timing: what follows starts now too. MP4, MOV and WebM exports mix every sound into
         the video's audio track; :attr:`sounds` lists them."""
@@ -2570,6 +2571,9 @@ def _audio_file(path) -> str:
     """``path`` as an absolute path to an audio file that exists."""
     if not isinstance(path, (str, os.PathLike)):
         raise TypeError(f"an audio file's path, not {type(path).__name__}")
+    name = path[len("builtin:"):] if isinstance(path, str) and path.startswith("builtin:") else path
+    if name in EFFECT_SOUNDS and not os.path.isfile(name):
+        return effect_sound(name)
     p = os.path.abspath(os.fspath(path))
     if not os.path.isfile(p):
         raise FileNotFoundError(f"no audio file {path!r}")
@@ -2613,16 +2617,54 @@ def at_word(word: str, n: int = 1, end: bool = False) -> Sequence:
     return _DEFAULT.at_word(word, n, end)
 
 
-def narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None):
-    """Set the voice, rate and engine of ``sx.voiceover(text=…)`` narration from now on (see :mod:`splinx.anim.speech`)."""
+def narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None,
+             wpm: float | None = None):
+    """Set the voice, rate (or measured pace ``wpm``) and engine of ``sx.voiceover(text=…)`` narration from now on
+    (see :mod:`splinx.anim.speech`)."""
     from . import speech
-    speech.narrator(voice, rate, engine)
+    speech.narrator(voice, rate, engine, wpm)
 
 
-def speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None) -> str:
+def speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None,
+          wpm: float | None = None) -> str:
     """Return an audio file of ``text`` spoken by the computer, offline and cached (see :mod:`splinx.anim.speech`)."""
     from . import speech
-    return speech.speak(text, voice, rate, engine)
+    return speech.speak(text, voice, rate, engine, wpm=wpm)
+
+
+def pronounce(written: str, spoken: str | None = None, ipa: str | None = None, kind: str = "word",
+              case: bool = False) -> list:
+    """Say ``written`` as ``spoken`` (or ``ipa``) in this script's narration; captions keep the written text (see
+    :mod:`splinx.anim.speech`)."""
+    from . import speech
+    return speech.pronounce(written, spoken, ipa, kind, case)
+
+
+EFFECT_SOUNDS = ("whoosh", "impact", "chime", "riser", "click", "tick")
+
+
+def effect_sound(name: str) -> str:
+    """Return a WAV file of the built-in sound effect ``name`` ("whoosh", "impact", "chime", "riser", "click",
+    "tick"; the Narration panel's effects), made once by the engine and kept in the cache. :func:`sound` takes the
+    name directly: ``sx.sound("whoosh")``."""
+    if name not in EFFECT_SOUNDS:
+        raise ValueError(f"no built-in sound {name!r}: {', '.join(EFFECT_SOUNDS)}")
+    import subprocess
+
+    from .. import storage
+    from ..client import find_cli
+    cli = find_cli()
+    st = os.stat(cli)
+    folder = storage.cache_dir("sfx")
+    path = os.path.join(folder, f"{name}-{st.st_size:x}{int(st.st_mtime):x}.wav")
+    if not os.path.isfile(path):
+        os.makedirs(folder, exist_ok=True)
+        part = f"{path}.{os.getpid()}.part.wav"
+        r = subprocess.run([cli, "audio", "sfx", name, part], capture_output=True, text=True)
+        if r.returncode != 0 or not os.path.isfile(part):
+            raise RuntimeError(f"couldn't make the sound {name!r}: {r.stderr.strip() or r.stdout.strip()}")
+        os.replace(part, path)
+    return path
 
 
 _DRAWING = [0]  # > 0 while a moment of a sequence is being drawn

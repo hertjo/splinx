@@ -10,6 +10,7 @@ MCP tools.
     a.mp4()           # wave.mp4, rendered by the engine (scale=2 by default)
     a.web()           # wave.html (+ wave.json): a canvas player, smooth at the display's frame rate
     a.preview()       # in the app's Script panel: every frame kept for its timeline (scrub, play, loop)
+    a.stills(times=[0.5, 2, 3.5])   # a contact sheet of those moments, to check the animation at a glance
 
 In export mode, when ``$SPLINX_EXPORT`` holds a JSON spec (the app's Export… button and the ``timeline_export`` MCP
 tool run the Script panel's script that way), :meth:`Anim.preview` renders the export instead — ``{"format":
@@ -1261,6 +1262,33 @@ class Anim:
             _EXPORTING = False
         _progress(done=done)
         return done.get("html") or done.get("pdf") or ""
+
+    def stills(self, times=None, frames=None, sheet=True, folder: str | None = None, fps=None, scale: float = 1.0,
+               cols: int | None = None, bg: str | None = "#ffffff", workers: int = 1) -> dict:
+        """Render chosen moments as a contact sheet (and/or single PNGs), to check an animation at a glance.
+
+        ``times``: seconds (each snaps to the nearest frame at ``fps``, default the animation's), or ``frames``:
+        frame numbers counted from 1 (a list, or text such as "1,60-90:10,last"); neither: 12 spread evenly.
+        ``sheet``: a path, True for ``<OUT>/<name>-sheet.png``, or False; ``folder``: also write each frame as
+        ``<folder>/<name>-00120.png``. ``bg``: None keeps transparency. Returns ``{"sheet", "files", "frames",
+        "times"}`` (the frames' own times). Writes nothing in export mode, like the other exports."""
+        fps = fps or self.fps
+        n = self.n_frames(fps)
+        if times is not None:
+            span = n if self.loop else n - 1
+            ks = [min(n, max(1, 1 + round(float(t) / self.duration * span))) for t in times]
+            ks = list(dict.fromkeys(ks))
+        else:
+            ks = _pick_frames({"frames": frames}, n)
+        out = {"sheet": None, "files": [], "frames": ks, "times": [self.duration * self.t(k, n) for k in ks]}
+        if self._skip():
+            return out
+        if not sheet and not folder:
+            raise SplinxError("stills: give a sheet path (or True) or a folder, or both")
+        self._auto_preview()
+        with _backdrops(bg is not None):
+            out["files"], out["sheet"] = self._stills(ks, n, folder, sheet, scale, workers, bg, cols)
+        return out
 
     def _stills(self, ks: list, n: int, folder: str | None, sheet, scale: float, workers: int, bg, cols=None):
         """Frames ``ks`` of n as ``<folder>/<name>-00120.png`` … (when ``folder``) and/or one contact sheet of

@@ -18,6 +18,7 @@ a.frames()        # wave-1.pdf … wave-120.pdf (slides)
 a.mp4()           # wave.mp4, rendered by the engine (scale=2 by default)
 a.web()           # wave.html (+ wave.json): a canvas player, smooth at the display's frame rate
 a.preview()       # in the app's Script panel: every frame kept for its timeline (scrub, play, loop)
+a.stills(times=[0.5, 2, 3.5])   # a contact sheet of those moments, to check the animation at a glance
 ```
 
 In export mode, when `$SPLINX_EXPORT` holds a JSON spec (the app's Export… button and the `timeline_export` MCP
@@ -90,9 +91,18 @@ anim = sx.Anim("orbit", 300, 160, scene=scene, duration=2.0, fps=12)
 print(anim.n_frames(), "frames")
 anim.gif(scale=0.5)                                         # ... exported as GIF, WebP, PNG frames, a web player ...
 anim.mp4()                                                  # ... or an H.264 MP4 (2x the size in pt)
+anim.stills(times=[0, 0.5, 1.0, 1.5])                       # ... and a contact sheet of chosen moments
 ```
 
 <Clip name="py/anim-export-anim-c" />
+
+Prints:
+
+```text
+24 frames
+wrote ./orbit.gif (24 frames, 12 fps)
+wrote ./orbit.mp4 (24 frames, 12 fps)
+```
 
 </Example>
 

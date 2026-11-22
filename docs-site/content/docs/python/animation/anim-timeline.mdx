@@ -1780,6 +1780,43 @@ with sx.doc("easings", 420, 210):
 
 </Example>
 
+### effect_sound [#effect_sound]
+
+Return a WAV file of the built-in sound effect `name` ("whoosh", "impact", "chime", "riser", "click",
+"tick"; the Narration panel's effects), made once by the engine and kept in the cache. `sound` takes the
+name directly: `sx.sound("whoosh")`.
+
+```python
+sx.effect_sound(name: str) -> str
+```
+
+<Example title="effect_sound">
+
+```python
+import subprocess
+import numpy as np
+from splinx import draw as sx
+
+names = ["whoosh", "impact", "chime", "riser", "click", "tick"]
+with sx.doc("effect-sounds", 420, 40 + 34 * len(names)):
+    for k, name in enumerate(names):
+        path = sx.effect_sound(name)                        # the built-in effect as a WAV (cached)
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "s16le", "-ac", "1", "-ar", "4000", "-"],
+                             capture_output=True).stdout
+        s = np.frombuffer(raw, "<i2") / 32768
+        env = np.abs(s[: len(s) // 20 * 20]).reshape(-1, 20).max(1)    # 200 per second
+        y = 30 + 34 * k
+        sx.text(name, 70, y + 4, 10, "#62667E", anchor="right")
+        xs = 80 + 120 * np.arange(len(env)) / 200            # 120 pt a second
+        top = env / max(env.max(), 1e-9) * 12
+        sx.poly(np.c_[np.r_[xs, xs[::-1]], np.r_[y - top, (y + top)[::-1]]], fill="#3B5BDB", stroke=None, closed=True)
+        sx.text(f"{len(s) / 4000:.2f} s", 80 + 120 * len(s) / 4000 + 8, y + 4, 9, "#16143C")
+```
+
+<Shot name="py/anim-timeline-effect_sound" small alt="The figure the example draws with effect_sound" />
+
+</Example>
+
 ### inset [#inset]
 
 Add a magnifying inset to the default sequence and return it (see `inset`).
@@ -1811,10 +1848,11 @@ sx.Anim("inset", 300, 170, fps=12).mp4()
 
 ### narrator [#narrator]
 
-Set the voice, rate and engine of `sx.voiceover(text=…)` narration from now on (see `splinx.anim.speech`).
+Set the voice, rate (or measured pace `wpm`) and engine of `sx.voiceover(text=…)` narration from now on
+(see `splinx.anim.speech`).
 
 ```python
-sx.narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None)
+sx.narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None, wpm: float | None = None)
 ```
 
 <Example title="narrator">
@@ -1888,6 +1926,36 @@ sx.Anim("play", 300, 160, fps=12).mp4()
 ```
 
 <Clip name="py/anim-timeline-play" />
+
+</Example>
+
+### pronounce [#pronounce]
+
+Say `written` as `spoken` (or `ipa`) in this script's narration; captions keep the written text (see
+`splinx.anim.speech`).
+
+```python
+sx.pronounce(written: str, spoken: str | None = None, ipa: str | None = None, kind: str = 'word', case: bool = False) -> list
+```
+
+<Example title="pronounce">
+
+```python
+from splinx import draw as sx
+
+sx.pronounce("SDE", "S D E")                               # said letter by letter; captions keep "SDE"
+sx.pronounce(r"v(\d+)", r"version \1", kind="regex")       # v2 → "version 2"
+from splinx.anim import speech
+from splinx.anim.lexicon import respell
+
+print(respell("The SDE in v2.", speech.lexicon())[0])    # what sx.voiceover(text=…) has the voice say
+```
+
+Prints:
+
+```text
+The S D E in version 2.
+```
 
 </Example>
 
@@ -2012,7 +2080,7 @@ sx.Anim("sound", 300, 160, fps=12).mp4()
 Return an audio file of `text` spoken by the computer, offline and cached (see `splinx.anim.speech`).
 
 ```python
-sx.speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None) -> str
+sx.speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None, wpm: float | None = None) -> str
 ```
 
 <Example title="speak">
