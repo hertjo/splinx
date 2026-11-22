@@ -111,6 +111,33 @@ with sx.doc("tour", 480, 270):
 Without `t` the camera is set rather than keyed. Framing puts the view point (`viewX`, `viewY`), where the target
 is shown, at the centre of the artboard the scene stands on, so every framing is centred in the picture.
 
+## Depth of field
+
+A 3D scene can keep one depth sharp and blur what lies in front of it or behind it, more the farther away it is:
+the eye goes to the member in focus, and a focus pulled from one member to another moves attention with it. It
+works for vector scenes (each member blurred with the live Gaussian blur) as well as ray-traced ones.
+
+<Clip name="guide-animation-depth-of-field" caption="Three cards placed at different depths in a 3D scene; the focus is keyed on the back card at 0 s and the front card at 1.5 s, then played: the sharp card moves from back to front while the others blur." />
+
+<Steps>
+<Step>
+Select the member to keep sharp and choose <Click><Ui kind="menu">Object</Ui><Ui>Focus Camera</Ui></Click>. The scene's
+**focus** is set to that member's depth and its **aperture** to 20 pt (or the scene's own).
+</Step>
+<Step>
+To pull focus, open the Timeline, move the playhead, select another member and choose Focus Camera again: with
+the Timeline open it keys the focus at the playhead. The focus eases from one key to the next.
+</Step>
+<Step>
+Change the strength in the scene's effect (<Click><Ui kind="menu">Window</Ui><Ui>Appearance</Ui></Click>, the
+Scene effect): **aperture** is how far, in points, something one scene size off the focus spreads; 0 turns depth
+of field off.
+</Step>
+</Steps>
+
+From a script or the agent: `camera.focus {ids, aperture?, t?, ease?}` (focus and aperture are also keyable as
+`effect:threeD.scene:focus` and `…:aperture`); in Python `space.focus(card, aperture=30, t=1.5)`.
+
 ## The document camera
 
 A 3D scene's camera turns about solids inside a group; the **document camera** films the whole page. It is a frame
@@ -226,6 +253,24 @@ third. Its size changes by $(F + d)/(F/z + d)$, so zooming in twice enlarges it 
 An object the camera has reached, $F/z + d < F/100$, is not drawn. Attached objects skip the map.
 
 <Figure file="bg-document-camera" caption="(a) Four frames rendered by the engine as the camera pans right and zooms in from 1× to 1.6×: the hills (2000 pt behind), the trees (500 pt behind) and the foreground (on the page) move and grow by different amounts, and the attached title stays. (b) How far an object moves for a pan of the page, F/(F/z + d), at zoom 1 and 2, against its depth." />
+
+### Depth of field
+
+Each member of a scene has a view depth $z$: the mean depth of its points after the camera's turn, measured from
+the camera's target, larger towards the viewer (the same depth that orders the painting). With aperture $A$ and
+focus $f$, a member is drawn with a Gaussian blur of radius
+
+$$
+r = \frac{A\,\lvert z - f\rvert}{2\,S},
+$$
+
+where $S$ is the scene's size (the diagonal of the box around its members): something one scene size off the focus spreads
+over $A$ points, half of that as the blur's radius. A member's faces are blurred together, so a solid stays one
+soft shape. `camera.focus` sets $f$ to the mean depth of the members it is given; keyed, $f$ eases between them and
+every member's blur follows. The vector blur is per member, not per point: a long member reaching through depth is
+blurred evenly at its mean depth, where a ray-traced scene blurs each point by its own depth.
+
+<Figure file="bg-depth-of-field" caption="Three cards at depths −80, 0 and 80 pt in one scene, the focus keyed from the back card (0 s) to the front card (1.5 s); frames rendered by the engine. Below, each card's blur radius over time, from the formula with the scene's aperture: the card in focus at 0, the others growing with their distance from the focus." />
 
 ### Trade-offs
 

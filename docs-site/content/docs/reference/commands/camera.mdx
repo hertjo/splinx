@@ -9,6 +9,73 @@ The numbers it writes are the scene effect's target, zoom and view point, keyabl
 
 Each entry below gives the command's id, where it is in the app, its parameters and result, and an example that runs in a headless engine with the picture it draws.
 
+### Focus Camera [#camera-focus]
+
+`camera.focus`
+
+```text
+{ids?: members to keep sharp (the selection), scene?: the scene's id (default: the scene holding the first of ids), aperture?: pt (how far what lies one scene size off the focus spreads; 0 turns depth of field off; unset: the scene's, else 20), t?: s (key the focus there; without t it is set), ease?: (smooth)}
+```
+
+depth of field on a 3D scene (vector or ray traced): its focus set to the depth of ids, so they stay sharp and what lies in front of or behind them blurs with distance; keyed at several times the focus pulls from one to the next → \{scene, focus, aperture, t\}
+
+<Example title="Keep the back card sharp, the nearer ones blurred">
+
+```python
+from splinx import Session
+
+s = Session()
+# three cards at depths −80, 0 and 80 pt in a 3D scene
+s.ex("file.new", width=480, height=240)
+back = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=120,
+    height=76,
+    appearance=dict(fill="#7048E8", stroke=None),
+)["id"]
+mid = s.ex(
+    "shape.rectangle",
+    x=180,
+    y=85,
+    width=120,
+    height=76,
+    appearance=dict(fill="#0C8599", stroke=None),
+)["id"]
+front = s.ex(
+    "shape.rectangle",
+    x=320,
+    y=120,
+    width=120,
+    height=76,
+    appearance=dict(fill="#E8590C", stroke=None),
+)["id"]
+s.ex("object.place3d", ids=[back], z=-80, face=True)
+s.ex("object.place3d", ids=[front], z=80, face=True)
+s.ex("select.set", ids=[back, mid, front])
+stage = s.ex("object.group")["id"]
+s.ex(
+    "effect.apply",
+    effect="threeD.scene",
+    ids=[stage],
+    params=dict(rotateX=0, rotateY=0, rotateZ=0),
+)
+s.ex("select.none")
+
+s.ex("camera.focus", ids=[back], aperture=60)
+```
+
+<Shot name="ref/camera-focus" small alt="The result of camera.focus" />
+
+Returns:
+
+```json
+{"scene": 5, "focus": -80.0, "aperture": 60.0, "t": null}
+```
+
+</Example>
+
 ### Frame with Camera [#camera-frame]
 
 `camera.frame`

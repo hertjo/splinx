@@ -1322,7 +1322,36 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             }
         }
     }
+    depth_of_field(&mut layers, p, size);
     Some(lens.frame(group_like(n, layers.into_iter().flat_map(|(_, l, _)| l).collect())))
+}
+
+/// The blur radius (pt) depth of field gives art at view depth `depth`: with the lens's `aperture` (pt: what lies one
+/// scene `size` off the focus spreads over that many points) and the sharp depth `focus`, a spread of
+/// aperture · |depth − focus| / size, drawn as a Gaussian of half that radius. 0 without an aperture.
+pub fn blur_at(aperture: f64, focus: f64, size: f64, depth: f64) -> f64 {
+    if !(aperture > 0.0 && depth.is_finite()) {
+        return 0.0;
+    }
+    (aperture * (depth - focus).abs() / size.max(1e-6) / 2.0).min(200.0)
+}
+
+/// Depth of field for a vector scene (`aperture`, `focus`): each member's art blurred by its distance from the focus
+/// depth, with the live Gaussian blur (a group around the member's art, so a solid's faces blur as one).
+fn depth_of_field(layers: &mut [SceneLayer], p: &Value, size: f64) {
+    let (aperture, focus) = (num(p, "aperture", 0.0), num(p, "focus", 0.0));
+    if aperture <= 0.0 {
+        return;
+    }
+    for (depth, art, _) in layers.iter_mut() {
+        let r = blur_at(aperture, focus, size, *depth);
+        if r < 0.05 || art.is_empty() {
+            continue;
+        }
+        let mut g = Node::group(art[0].id, std::mem::take(art));
+        g.appearance.effects.push(splinx_doc::Effect { id: "blur.gaussian".into(), params: serde_json::json!({ "radius": r }), visible: true });
+        *art = vec![Arc::new(g)];
+    }
 }
 
 /// A scene's camera beyond its turn: the point it looks at and turns about (`targetX/Y/Z`), where that point is
@@ -1377,6 +1406,39 @@ pub fn scene_lens(n: &Node, p: &Value) -> Option<Lens> {
 /// holding them) as large as fits in `area` (x0, y0, x1, y1: the artboard), shown at its centre, less `margin` (a
 /// share of its width and height on each side), at the scene's camera turn `p`. Without an area, the area the whole
 /// scene takes on the page at rest, about the scene's view point.
+/// The view depth (pt from the camera's target, + towards the viewer) of members `ids` of scene `n` (and what lies
+/// inside them), the mean of their corners': the `focus` that keeps them sharp.
+pub fn member_depth(n: &Node, p: &Value, ids: &[splinx_doc::NodeId]) -> Option<f64> {
+    let members = scene_members(n, false);
+    let (center, size) = scene_frame(&members)?;
+    let (camera, _) = view(p);
+    let pr = camera.projector(Lens::of(p, center).target, size);
+    let mut chosen = std::collections::HashSet::new();
+    n.walk(&mut |c: &Node| {
+        if ids.contains(&c.id) {
+            c.walk(&mut |d: &Node| {
+                chosen.insert(d.id);
+            });
+        }
+    });
+    let (mut sum, mut cnt) = (0.0, 0usize);
+    for m in &members {
+        let pts: Vec<[f64; 3]> = match m {
+            Member::Solid(c, b) if chosen.contains(&c.id) => b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten().copied()).collect(),
+            Member::Flat(c) if chosen.contains(&c.id) => {
+                let z = c.place3d.unwrap_or_default().z;
+                c.geometric_bounds().map(|r| vec![[(r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0, z]]).unwrap_or_default()
+            }
+            _ => vec![],
+        };
+        for q in pts {
+            sum += pr.project(q).1;
+            cnt += 1;
+        }
+    }
+    (cnt > 0).then(|| sum / cnt as f64)
+}
+
 pub fn scene_fit(n: &Node, p: &Value, ids: &[splinx_doc::NodeId], margin: f64, area: Option<[f64; 4]>) -> Option<Lens> {
     let members = scene_members(n, false);
     let (center, size) = scene_frame(&members)?;
@@ -2165,6 +2227,35 @@ mod tests {
         let first_chip = faces.iter().position(|f| f.appearance.fill().and_then(|f| f.paint.color()).is_some_and(|c| c.to_rgb()[0] > 0.5)).unwrap();
         let last_plate = faces.iter().rposition(|f| f.appearance.fill().and_then(|f| f.paint.color()).is_some_and(|c| c.to_rgb()[0] < 0.3)).unwrap();
         assert!(first_chip > last_plate, "{first_chip} vs {last_plate}");
+    }
+
+    /// Depth of field in a vector scene: flat members placed at three depths, the focus on the middle one; it stays
+    /// sharp, the others are blurred by their distance from it (the nearer and farther equally), and without an
+    /// aperture nothing is.
+    #[test]
+    fn depth_of_field_blurs_members_by_their_distance_from_the_focus() {
+        let sq = |x: f64| PathData::single(SubPath::polyline(&[Point::new(x, 0.0), Point::new(x + 40.0, 0.0), Point::new(x + 40.0, 40.0), Point::new(x, 40.0)], true));
+        let card = |id: u64, x: f64, z: f64| {
+            let mut c = Node::path(NodeId(id), sq(x), Appearance::basic(Paint::solid(Color::rgb(0.2, 0.3, 0.9)), Paint::None, 0.0));
+            c.place3d = Some(splinx_doc::Place3d { z, face: true });
+            Arc::new(c)
+        };
+        let scene = |params: Value| {
+            let mut g = Node::group(NodeId(1), vec![card(2, 0.0, -100.0), card(3, 60.0, 0.0), card(4, 120.0, 100.0)]);
+            g.appearance.effects.push(Effect { id: SCENE.into(), params, visible: true });
+            three_d_art(&g).unwrap()
+        };
+        let blur = |n: &Node| n.appearance.effects.iter().find(|e| e.id == "blur.gaussian").and_then(|e| e.params["radius"].as_f64()).unwrap_or(0.0);
+        let radii = |art: &Node| -> Vec<f64> { art.children().unwrap().iter().map(|c| blur(c)).collect() };
+        let plain = scene(json!({"rotateX": 0, "rotateY": 0, "rotateZ": 0}));
+        assert!(radii(&plain).iter().all(|r| *r == 0.0), "no aperture: sharp");
+        let r = radii(&scene(json!({"rotateX": 0, "rotateY": 0, "rotateZ": 0, "aperture": 40, "focus": 0})));
+        assert_eq!(r.len(), 3, "{r:?}");
+        let mut sorted = r.clone();
+        sorted.sort_by(f64::total_cmp);
+        assert_eq!(sorted[0], 0.0, "the member in focus stays sharp: {r:?}");
+        assert!(sorted[1] > 1.0 && (sorted[1] - sorted[2]).abs() < 1e-9, "100 pt in front and behind blur alike: {r:?}");
+        assert!((blur_at(40.0, 0.0, 200.0, 100.0) - 10.0).abs() < 1e-9, "40 pt over a 200 pt scene at 100 pt: a spread of 20, radius 10");
     }
 
     #[test]

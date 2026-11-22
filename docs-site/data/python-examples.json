@@ -587,6 +587,11 @@
   "ok": true,
   "prints": "{'linear': True, 'bend': 100.0, 'firstVertex': True, 'quality': 0.0, 'spacing': 0.0, 'polyline': False}\n{'linear': False, 'bend': 100.0, 'firstVertex': True, 'quality': 0.0, 'spacing': 0.0, 'polyline': False}"
  },
+ "splinx.anim.space.focus": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'scene': 5, 'focus': -80.0, 'aperture': 40.0, 't': 0.0}\n{'scene': 5, 'focus': 80.0, 'aperture': 40.0, 't': 1.5}"
+ },
  "splinx.anim.space.frame": {
   "media": "shot",
   "ok": true,

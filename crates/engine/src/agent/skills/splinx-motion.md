@@ -56,7 +56,7 @@ them: `linear(since('agent'), 0, 0.6, 0, 120)`. `sc.at_word("agent")` ties the n
 - `anim.echo {ids, copies, interval}`: fading trail. `anim.wobble {ids, kind: roughen|zigZag, speed}`: drifting outline. `anim.wiggle {ids, prop, frequency, amount}`, `anim.smooth
   {ids, prop, tolerance}`, `anim.sketch {ids, points}`.
 - `anim.followPath {ids, path, orient}`; `anim.clip.make`/`clock`: reused motion; `anim.clip.control {symbol, name, target, prop}`, `anim.clip.set {ids, values}`: per-instance texts, colours (key `control:<name>`).
-- 3D: `object.place3d {ids, z, face}` in a `threeD.scene`; `camera.frame {ids, t}` keys a camera move.
+- 3D: `object.place3d {ids, z, face}` in a `threeD.scene`; `camera.frame {ids, t}` keys a camera move; `camera.focus {ids, t}`: depth of field.
 - Page camera: `anim.camera.key {t, x, y, zoom}`, `anim.camera.fit {ids, t}`, `anim.camera.depth {ids, depth | attached}`.
 - `anim.bake {ids, prop}`: expression → few keys. `anim.easyEase`, `anim.rove`, `anim.autoBezier`,
   `anim.velocity {ids, prop, t, speedIn, speedOut}`.

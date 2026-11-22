@@ -22,7 +22,78 @@ pub fn specs() -> Vec<CommandSpec> {
         "{ids?: the scene's members (or groups of them) to show (the selection), scene?: the scene's id (default: the scene holding the first of ids), t?: s (key the camera there; without t the camera is set), margin?: share of the view left free on each side (0.08), ease?: the keys' ease (smooth), area?: [x, y, width, height] (the page area to fill instead of the artboard: a panel, an inset)} aim and zoom a 3D scene's camera (threeD.scene targetX/Y/Z, zoom, viewX/Y) so that ids fill the artboard the scene stands on (or area), centred, at the scene's turn at t; keyed at several times the camera moves from one framing to the next → {scene, target: [x, y, z], zoom: %, view: [x, y], t}",
         has_doc,
         frame
+    ), cmd!(
+        "camera.focus",
+        "Focus Camera",
+        ["Object"],
+        None,
+        "{ids?: members to keep sharp (the selection), scene?: the scene's id (default: the scene holding the first of ids), aperture?: pt (how far what lies one scene size off the focus spreads; 0 turns depth of field off; unset: the scene's, else 20), t?: s (key the focus there; without t it is set), ease?: (smooth)} depth of field on a 3D scene (vector or ray traced): its focus set to the depth of ids, so they stay sharp and what lies in front of or behind them blurs with distance; keyed at several times the focus pulls from one to the next → {scene, focus, aperture, t}",
+        has_doc,
+        focus
     )]
+}
+
+fn focus(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "camera.focus";
+    const ALLOWED: [&str; 5] = ["ids", "scene", "aperture", "t", "ease"];
+    if let Some(k) = p.as_object().and_then(|o| o.keys().find(|k| !ALLOWED.contains(&k.as_str()))) {
+        return Err(bad(C, format!("unknown parameter {k} ({})", ALLOWED.join(", "))));
+    }
+    let ids: Vec<NodeId> = match p.get("ids").and_then(Value::as_array) {
+        Some(a) => a.iter().filter_map(Value::as_u64).map(NodeId).collect(),
+        None => s.doc()?.selection.objects.to_vec(),
+    };
+    if ids.is_empty() {
+        return Err(bad(C, "ids: the members to keep sharp (or select them)"));
+    }
+    let t = match p.get("t") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_f64().filter(|t| t.is_finite() && *t >= 0.0).ok_or_else(|| bad(C, "t: a time in seconds"))?),
+    };
+    let ease = match p.get("ease").and_then(Value::as_str) {
+        None => Ease::Smooth,
+        Some(e) => Ease::parse(e).ok_or_else(|| bad(C, format!("ease {e:?}: linear, smooth, in, out, hold or cubic-bezier(…)")))?,
+    };
+    let aperture = match p.get("aperture") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_f64().filter(|a| (0.0..=1000.0).contains(a)).ok_or_else(|| bad(C, "aperture: 0–1000 pt"))?),
+    };
+    let rest = s.doc()?.doc.clone();
+    let scene = match p.get("scene").and_then(Value::as_u64) {
+        Some(id) => NodeId(id),
+        None => scene_of(&rest, ids[0]).ok_or_else(|| bad(C, "the first of ids isn't in a 3D scene (a group with threeD.scene): pass scene"))?,
+    };
+    let rest_node = rest.node(scene).ok_or_else(|| bad(C, "no such scene"))?;
+    let rest_params = scene_params(rest_node).ok_or_else(|| bad(C, format!("object {} has no threeD.scene effect", scene.0)))?;
+    // the depth as the scene stands at t (its turn and members may be animated)
+    let posed = match (t, rest.animation.as_deref()) {
+        (Some(t), Some(a)) => a.frame(&rest, a.time(t)),
+        _ => (*rest).clone(),
+    };
+    let node = posed.node(scene).ok_or_else(|| bad(C, "no such scene"))?;
+    let params = scene_params(node).unwrap_or_else(|| rest_params.clone());
+    let depth = splinx_render::effects::member_depth(node, &params, &ids).ok_or_else(|| bad(C, "none of ids is a member of the scene"))?;
+    let aperture = aperture.unwrap_or_else(|| rest_params.get("aperture").and_then(Value::as_f64).filter(|a| *a > 0.0).unwrap_or(20.0));
+    s.edit("Focus Camera", |d, _| {
+        let n = d.node_mut(scene).ok_or_else(|| bad(C, "no such scene"))?;
+        let fx = n.appearance.effects.iter_mut().rev().find(|e| e.visible && e.id == splinx_render::effects::THREE_D_SCENE).ok_or_else(|| bad(C, "no scene effect"))?;
+        if !fx.params.is_object() {
+            fx.params = json!({});
+        }
+        let o = fx.params.as_object_mut().ok_or_else(|| bad(C, "the scene's parameters aren't an object"))?;
+        o.insert("aperture".into(), json!(aperture));
+        if t.is_none() || !o.contains_key("focus") {
+            o.insert("focus".into(), json!(depth));
+        }
+        if let Some(t) = t {
+            let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+            let prop = Prop::Effect { effect: splinx_render::effects::THREE_D_SCENE.to_string(), param: "/focus".into() };
+            a.track_mut(scene, &prop).set(t, AnimValue::Number(depth), Some(ease));
+            a.duration = a.duration.max(t);
+        }
+        Ok(())
+    })?;
+    Ok(json!({"scene": scene.0, "focus": depth, "aperture": aperture, "t": t}))
 }
 
 /// The scene holding `id` (it, or the nearest group above it with a scene effect).
@@ -209,5 +280,28 @@ mod tests {
         assert!(s.execute("camera.frame", &json!({"ids": [square], "area": [0, 0, 0, 10]})).is_err());
         assert!(s.execute("camera.frame", &json!({"ids": [999]})).is_err());
         assert!(s.execute("camera.frame", &json!({"ids": [square], "margin": 0.6})).is_err());
+    }
+
+    /// camera.focus puts the focus at a member's depth: that member renders sharp, a member 100 pt nearer blurs; keyed at
+    /// two times the focus pulls from one to the other.
+    #[test]
+    fn focus_follows_a_member_and_pulls_between_keys() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 300, "height": 200})).unwrap();
+        let far = s.execute("shape.rectangle", &json!({"x": 40, "y": 60, "width": 60, "height": 60})).unwrap()["id"].as_u64().unwrap();
+        let near = s.execute("shape.rectangle", &json!({"x": 180, "y": 60, "width": 60, "height": 60})).unwrap()["id"].as_u64().unwrap();
+        s.execute("object.place3d", &json!({"ids": [far], "z": -50, "face": true})).unwrap();
+        s.execute("object.place3d", &json!({"ids": [near], "z": 50, "face": true})).unwrap();
+        s.execute("object.group", &json!({"ids": [far, near]})).unwrap();
+        s.execute("effect.apply", &json!({"effect": "threeD.scene", "params": {"rotateX": 0, "rotateY": 0, "rotateZ": 0}})).unwrap();
+        assert!(s.execute("camera.focus", &json!({"ids": [near], "blur": 3})).is_err(), "unknown parameter");
+        let r = s.execute("camera.focus", &json!({"ids": [near], "aperture": 40})).unwrap();
+        assert!((r["focus"].as_f64().unwrap() - 50.0).abs() < 1e-6, "{r}");
+        s.execute("camera.focus", &json!({"ids": [far], "t": 0})).unwrap();
+        s.execute("camera.focus", &json!({"ids": [near], "t": 1})).unwrap();
+        let scene = r["scene"].as_u64().unwrap();
+        let v = |s: &mut Session, t: f64| s.execute("anim.valueAt", &json!({"id": scene, "prop": "effect:threeD.scene:focus", "t": t})).unwrap();
+        let (a, b) = (v(&mut s, 0.0), v(&mut s, 1.0));
+        assert!(a.to_string().contains("-50") && b.to_string().contains("50"), "{a} {b}");
     }
 }

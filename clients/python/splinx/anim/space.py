@@ -21,7 +21,7 @@ so a camera moves from one framing to the next. The engine commands are ``object
 """
 from __future__ import annotations
 
-__all__ = ["place", "scene", "frame"]
+__all__ = ["place", "scene", "frame", "focus"]
 
 
 def _session():
@@ -70,3 +70,13 @@ def frame(obj, t: float | None = None, margin: float | None = None, scene: int |
     and ``viewX``, ``viewY`` (where the target is shown). Returns ``{scene, target, zoom, view, t}``."""
     p = {k: v for k, v in (("t", t), ("margin", margin), ("scene", scene), ("ease", ease)) if v is not None}
     return _session().ex("camera.frame", ids=_ids(obj), **p)
+
+
+def focus(obj, aperture: float | None = None, t: float | None = None, scene: int | None = None,
+          ease: str | None = None) -> dict:
+    """Depth of field on a 3D scene: keep ``obj`` (members of the scene) sharp and blur what lies in front of or
+    behind it with distance (``camera.focus``). ``aperture`` (pt) is how far something one scene size off the focus
+    spreads (the scene's own, else 20; 0 turns it off). With ``t`` the focus is keyed there: focus on one member,
+    then another, to pull focus. Returns ``{scene, focus, aperture, t}``."""
+    p = {k: v for k, v in (("aperture", aperture), ("t", t), ("scene", scene), ("ease", ease)) if v is not None}
+    return _session().ex("camera.focus", ids=_ids(obj), **p)

@@ -36,10 +36,25 @@ FIXTURES = {
         (None, "text.create", {"x": 490, "y": 305, "text": "after camera.frame: the orange block fills the panel", "size": 13}),
         (None, "select.none", {}),
     ],
+    "camera-depth": [
+        (None, "file.new", {"width": 480, "height": 240}),
+        ("back", "shape.rectangle", {"x": 40, "y": 50, "width": 120, "height": 76, "appearance": {"fill": "#7048E8", "stroke": None}}),
+        ("mid", "shape.rectangle", {"x": 180, "y": 85, "width": 120, "height": 76, "appearance": {"fill": "#0C8599", "stroke": None}}),
+        ("front", "shape.rectangle", {"x": 320, "y": 120, "width": 120, "height": 76, "appearance": {"fill": "#E8590C", "stroke": None}}),
+        (None, "object.place3d", {"ids": ["$back"], "z": -80, "face": True}),
+        (None, "object.place3d", {"ids": ["$front"], "z": 80, "face": True}),
+        (None, "select.set", {"ids": ["$back", "$mid", "$front"]}),
+        ("stage", "object.group", {}),
+        (None, "effect.apply", {"effect": "threeD.scene", "ids": ["$stage"], "params": {"rotateX": 0, "rotateY": 0, "rotateZ": 0}}),
+        (None, "select.none", {}),
+    ],
 }
-FIXTURE_NOTES = {"camera-stage": "the same 3D scene of three blocks twice, in two panels; the right one is clipped to its panel"}
+FIXTURE_NOTES = {"camera-stage": "the same 3D scene of three blocks twice, in two panels; the right one is clipped to its panel",
+                 "camera-depth": "three cards at depths −80, 0 and 80 pt in a 3D scene"}
 
 EXAMPLES = {
     "camera.frame": {"title": "Fill the right panel with the orange block", "fixture": "camera-stage", "calls": [
         ("camera.frame", {"ids": ["$b1"], "area": [490, 20, 460, 260], "margin": 0.1})]},
+    "camera.focus": {"title": "Keep the back card sharp, the nearer ones blurred", "fixture": "camera-depth", "calls": [
+        ("camera.focus", {"ids": ["$back"], "aperture": 60})]},
 }
