@@ -74,6 +74,81 @@ pub struct Animation {
     /// The document camera ([`CameraRig`]): frames and exports show the page through it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub camera: Option<CameraRig>,
+    /// Timeline switches per object ([`Switches`]): solo, shy and a label colour.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub switches: Vec<Switches>,
+    /// Shy objects' rows are left out of the Timeline.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hide_shy: bool,
+}
+
+/// An object's Timeline switches. **Solo**: while any object is soloed, the Timeline's canvas shows only the
+/// soloed objects (a preview: rendered frames and exports show everything). **Shy**: its row is left out of the
+/// Timeline while [`Animation::hide_shy`] is on. **Label**: a colour that marks its row and bar.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Switches {
+    pub node: NodeId,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub solo: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shy: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<Label>,
+}
+
+impl Switches {
+    fn is_plain(&self) -> bool {
+        !self.solo && !self.shy && self.label.is_none()
+    }
+}
+
+/// A row's label colour in the Timeline.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Label {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Teal,
+    Blue,
+    Purple,
+    Pink,
+}
+
+impl Label {
+    pub const ALL: [Label; 8] = [Label::Red, Label::Orange, Label::Yellow, Label::Green, Label::Teal, Label::Blue, Label::Purple, Label::Pink];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Label::Red => "red",
+            Label::Orange => "orange",
+            Label::Yellow => "yellow",
+            Label::Green => "green",
+            Label::Teal => "teal",
+            Label::Blue => "blue",
+            Label::Purple => "purple",
+            Label::Pink => "pink",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Label> {
+        Label::ALL.into_iter().find(|l| l.name().eq_ignore_ascii_case(s))
+    }
+
+    /// Its colour, sRGB.
+    pub fn rgb(self) -> [u8; 3] {
+        match self {
+            Label::Red => [0xE0, 0x31, 0x31],
+            Label::Orange => [0xE8, 0x59, 0x0C],
+            Label::Yellow => [0xF0, 0xB4, 0x00],
+            Label::Green => [0x2B, 0x8A, 0x3E],
+            Label::Teal => [0x0C, 0x85, 0x99],
+            Label::Blue => [0x3B, 0x5B, 0xDB],
+            Label::Purple => [0x70, 0x48, 0xE8],
+            Label::Pink => [0xD6, 0x33, 0x84],
+        }
+    }
 }
 
 /// The distance from the camera to the page at zoom 1, in points: an object this far behind the page moves half as
@@ -226,7 +301,7 @@ fn is_zero(v: &f64) -> bool {
 
 impl Default for Animation {
     fn default() -> Self {
-        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None, spans: vec![], levels: vec![], camera: None }
+        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None, spans: vec![], levels: vec![], camera: None, switches: vec![], hide_shy: false }
     }
 }
 
@@ -949,6 +1024,56 @@ impl Animation {
     }
 
     /// `node`'s span, if it has one (else it exists all the time).
+    /// `node`'s Timeline switches (all off without an entry).
+    pub fn switches(&self, node: NodeId) -> Switches {
+        self.switches.iter().find(|s| s.node == node).cloned().unwrap_or(Switches { node, ..Default::default() })
+    }
+
+    /// Set an object's switches (an entry with every switch off is dropped).
+    pub fn set_switches(&mut self, sw: Switches) {
+        self.switches.retain(|s| s.node != sw.node);
+        if !sw.is_plain() {
+            self.switches.push(sw);
+        }
+    }
+
+    /// The soloed objects.
+    pub fn soloed(&self) -> Vec<NodeId> {
+        self.switches.iter().filter(|s| s.solo).map(|s| s.node).collect()
+    }
+
+    /// `doc` as the Timeline previews it with objects soloed: every object that is neither soloed nor holds or lies
+    /// inside a soloed one hidden. `false` (nothing changed) when none is soloed.
+    pub fn solo_view(&self, doc: &mut Document) -> bool {
+        let solo = self.soloed();
+        if solo.is_empty() {
+            return false;
+        }
+        fn holds(n: &crate::Node, solo: &[NodeId]) -> bool {
+            solo.contains(&n.id) || n.children().into_iter().flatten().any(|c| holds(c, solo))
+        }
+        fn hide(children: &mut [std::sync::Arc<crate::Node>], solo: &[NodeId]) {
+            for c in children.iter_mut() {
+                if solo.contains(&c.id) || !c.visible {
+                    continue;
+                }
+                if holds(c, solo) {
+                    if let Some(kids) = std::sync::Arc::make_mut(c).children_mut() {
+                        hide(kids, solo);
+                    }
+                } else {
+                    std::sync::Arc::make_mut(c).visible = false;
+                }
+            }
+        }
+        for layer in doc.layers.iter_mut() {
+            if let Some(kids) = std::sync::Arc::make_mut(layer).children_mut() {
+                hide(kids, &solo);
+            }
+        }
+        true
+    }
+
     pub fn span(&self, node: NodeId) -> Option<&Span> {
         self.spans.iter().find(|s| s.node == node)
     }
@@ -2257,5 +2382,39 @@ mod tests {
         let art = &f.node(id).unwrap().mask.as_ref().unwrap().art;
         assert_eq!(art.geometric_bounds().unwrap(), kurbo::Rect::new(40.0, 40.0, 80.0, 80.0));
         assert!(rest_value(&d, gid, &Prop::MaskPath).is_none(), "no mask");
+    }
+
+    #[test]
+    fn switches_round_trip_and_solo_hides_the_others() {
+        use crate::animation::{Animation, Label, Switches};
+        use crate::{Document, Node, NodeId};
+        let mut doc = Document::new(200.0, 100.0);
+        let layer = doc.layers[0].id;
+        let ids: Vec<NodeId> = (0..3)
+            .map(|k| {
+                let id = doc.alloc_id();
+                let r = kurbo::Rect::new(k as f64 * 50.0, 0.0, k as f64 * 50.0 + 20.0, 20.0);
+                doc.insert(Some(layer), usize::MAX, Node::path(id, splinx_geom::shapes::rectangle(r), Default::default())).unwrap();
+                id
+            })
+            .collect();
+        let mut a = Animation::default();
+        a.set_switches(Switches { node: ids[1], solo: true, label: Some(Label::Teal), ..Default::default() });
+        a.set_switches(Switches { node: ids[2], shy: true, ..Default::default() });
+        a.hide_shy = true;
+        let back: Animation = serde_json::from_str(&serde_json::to_string(&a).unwrap()).unwrap();
+        assert_eq!(back, a);
+        assert_eq!(a.switches(ids[1]).label, Some(Label::Teal));
+        assert!(a.switches(ids[0]) == Switches { node: ids[0], ..Default::default() });
+        let mut shown = doc.clone();
+        assert!(a.solo_view(&mut shown));
+        let vis: Vec<bool> = ids.iter().map(|id| shown.node(*id).unwrap().visible).collect();
+        assert_eq!(vis, vec![false, true, false]);
+        // every switch off: the entry goes
+        a.set_switches(Switches { node: ids[1], ..Default::default() });
+        a.set_switches(Switches { node: ids[2], ..Default::default() });
+        assert!(a.switches.is_empty());
+        assert!(!a.solo_view(&mut doc.clone()));
+        assert_eq!(Label::parse("Teal"), Some(Label::Teal));
     }
 }

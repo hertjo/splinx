@@ -52,6 +52,7 @@ them: `linear(since('agent'), 0, 0.6, 0, 120)`. `sc.at_word("agent")` ties a sce
 - `object.anchor {ids, at: "bottom"}`: turn and scale about that point.
 - `anim.preset.apply {ids, name: popIn|fadeIn|slideIn|drawOn|wipeOn|typewriter|countUp, t}`; `anim.preset.save`.
 - `anim.span {ids, in, out}`: an object exists only then; `anim.slide {ids, by}`; `anim.sequence {ids, overlap}`.
+- `anim.switches {ids, solo, shy, label}`: Timeline preview and row tidying only.
 - `anim.echo {ids, copies, interval}`: fading trail. `anim.wiggle {ids, prop, frequency, amount}`, `anim.smooth
   {ids, prop, tolerance}`, `anim.sketch {ids, points}`.
 - `anim.followPath {ids, path, orient}`; `anim.clip.make`, `anim.clip.clock`: reused motion, own clock.

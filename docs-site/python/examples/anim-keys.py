@@ -574,6 +574,16 @@ with sx.doc("keys-span", 400, 170):
     sx.text("in 1 s", X(1), 32, 9, DIM, anchor="center")
     sx.text("out 2.5 s", X(2.5), 32, 9, DIM, anchor="center")
 
+# %% switches  [no picture]
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-switches", 300, 90):
+    chart = sx.rect(20, 20, 60, 40, fill="#E8590C", stroke=None)
+    keys.key(chart, "scale", 0, 0.4)
+    keys.key(chart, "scale", 1, 1)
+    print(keys.switches(chart, solo=True, label="orange"))   # {'objects': [{… 'solo': True, 'label': 'orange'}], …}
+
 # %% slide
 import numpy as np
 

@@ -20,7 +20,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 """
 from __future__ import annotations
 
-__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo", "wiggle", "smooth", "sketch",
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "switches", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo", "wiggle", "smooth", "sketch",
            "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset", "audio_envelope", "audio_to_keys"]
 
 
@@ -100,12 +100,14 @@ def value_at(obj, prop: str, t: float):
     return s.ex("anim.valueAt", id=_ids(obj)[0], prop=prop, t=t)
 
 
-def settings(duration: float | None = None, fps: float | None = None, loop: bool | None = None, work_area=None) -> dict:
+def settings(duration: float | None = None, fps: float | None = None, loop: bool | None = None, work_area=None,
+             hide_shy: bool | None = None) -> dict:
     """The document animation's length (s), frame rate and looping (``anim.settings``); with no arguments, read them.
 
     ``work_area=(from, to)`` sets the work area, the stretch that plays on the Timeline and that exports render when
-    given no times; ``work_area=False`` clears it."""
-    p = {k: v for k, v in (("duration", duration), ("fps", fps), ("loop", loop)) if v is not None}
+    given no times; ``work_area=False`` clears it. ``hide_shy=True`` leaves shy objects' rows out of the Timeline
+    (see :func:`switches`)."""
+    p = {k: v for k, v in (("duration", duration), ("fps", fps), ("loop", loop), ("hideShy", hide_shy)) if v is not None}
     if work_area is False:
         p["workArea"] = None
     elif work_area is not None:
@@ -370,6 +372,28 @@ def span(obj, start: float | None = None, end: float | None = None, remove: bool
     if remove:
         p["remove"] = True
     return s.ex("anim.span", **p)
+
+
+_UNSET = object()
+
+
+def switches(obj=None, visible: bool | None = None, locked: bool | None = None, solo: bool | None = None,
+             shy: bool | None = None, label=_UNSET) -> dict:
+    """An object's Timeline switches (``anim.switches``): ``visible`` (the eye), ``locked``, ``solo`` (the Timeline's
+    canvas shows only soloed objects; frames and exports show all), ``shy`` (its row is left out while
+    ``settings(hide_shy=True)``) and ``label``, a row colour: ``"red"``, ``"orange"``, ``"yellow"``, ``"green"``,
+    ``"teal"``, ``"blue"``, ``"purple"``, ``"pink"`` or ``None``. With no values, read them (no ``obj``: every
+    object with a switch on). Returns ``{objects: [{id, name, visible, locked, solo, shy, label}], hideShy}``."""
+    s = _session()
+    _flush(s)
+    p = {k: v for k, v in (("visible", visible), ("locked", locked), ("solo", solo), ("shy", shy)) if v is not None}
+    if label is not _UNSET:
+        p["label"] = label
+    if obj is not None:
+        p["ids"] = _ids(obj)
+    elif not p:
+        s.ex("select.set", ids=[])
+    return s.ex("anim.switches", **p)
 
 
 def slide(obj, by: float) -> dict:

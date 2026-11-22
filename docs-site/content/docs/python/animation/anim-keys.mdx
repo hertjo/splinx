@@ -1091,11 +1091,12 @@ Prints:
 The document animation's length (s), frame rate and looping (`anim.settings`); with no arguments, read them.
 
 ```python
-splinx.anim.keys.settings(duration: float | None = None, fps: float | None = None, loop: bool | None = None, work_area=None) -> dict
+splinx.anim.keys.settings(duration: float | None = None, fps: float | None = None, loop: bool | None = None, work_area=None, hide_shy: bool | None = None) -> dict
 ```
 
 `work_area=(from, to)` sets the work area, the stretch that plays on the Timeline and that exports render when
-given no times; `work_area=False` clears it.
+given no times; `work_area=False` clears it. `hide_shy=True` leaves shy objects' rows out of the Timeline
+(see `switches`).
 
 <Example title="settings">
 
@@ -1298,6 +1299,39 @@ Prints:
 
 ```text
 {'spans': [{'id': 2, 'in': 1.0, 'out': 2.5}]}
+```
+
+</Example>
+
+### switches [#switches]
+
+An object's Timeline switches (`anim.switches`): `visible` (the eye), `locked`, `solo` (the Timeline's
+canvas shows only soloed objects; frames and exports show all), `shy` (its row is left out while
+`settings(hide_shy=True)`) and `label`, a row colour: `"red"`, `"orange"`, `"yellow"`, `"green"`,
+`"teal"`, `"blue"`, `"purple"`, `"pink"` or `None`. With no values, read them (no `obj`: every
+object with a switch on). Returns `{objects: [{id, name, visible, locked, solo, shy, label}], hideShy}`.
+
+```python
+splinx.anim.keys.switches(obj=None, visible: bool | None = None, locked: bool | None = None, solo: bool | None = None, shy: bool | None = None, label=object object) -> dict
+```
+
+<Example title="switches">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-switches", 300, 90):
+    chart = sx.rect(20, 20, 60, 40, fill="#E8590C", stroke=None)
+    keys.key(chart, "scale", 0, 0.4)
+    keys.key(chart, "scale", 1, 1)
+    print(keys.switches(chart, solo=True, label="orange"))   # {'objects': [{… 'solo': True, 'label': 'orange'}], …}
+```
+
+Prints:
+
+```text
+{'objects': [{'id': 2, 'name': None, 'visible': True, 'locked': False, 'solo': True, 'shy': False, 'label': 'orange'}], 'hideShy': False}
 ```
 
 </Example>

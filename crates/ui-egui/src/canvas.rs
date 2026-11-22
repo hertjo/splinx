@@ -228,6 +228,8 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
     let animated = app.session.active().map(|s| (s.doc.clone(), s.uid, s.revision)).and_then(|(d, u, r)| crate::timeline::frame(app, &d, u, r));
     // paused with onion skin on: the frame with its ghosts (a view only)
     let animated = animated.or_else(|| crate::timeline::onion(app));
+    // objects soloed on the Timeline: only they show (a view only)
+    let animated = crate::timeline::solo(app, animated);
     let Some(st) = app.session.active() else { return };
     // Script panel › Previous: the art as the previous run left it (the document is untouched).
     let compare = crate::script_changes::compare_doc(&mut app.script.changes, &st.doc, st.uid, st.revision);

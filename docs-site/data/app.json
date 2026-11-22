@@ -12432,6 +12432,12 @@
       "params": "{on?: bool} arm Motion Sketch for the one selected object: a drag on the canvas plays the Timeline from the playhead and records the pointer; let go, the drag becomes position keys (anim.sketch, within 3 pt); Esc cancels; toggles when omitted → on"
     },
     {
+      "id": "timeline.search",
+      "label": "Search Timeline Rows",
+      "shortcut": "",
+      "params": "{text?: words | null} show only the Timeline rows whose object or property name holds the words (an object that matches keeps all its rows), as the search field above the rows does; null closes the search; no params → the search → {text}"
+    },
+    {
       "id": "timeline.snap",
       "label": "Snap in Timeline",
       "shortcut": "",

@@ -55,7 +55,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Animation Settings",
             [],
             None,
-            "{duration?: s (0.1–600), fps?: 1–120, loop?: bool, workArea?: [from, to] (s) | null (the whole timeline)} the timeline's length, frame rate and looping, and its work area: the stretch that plays and loops on the Timeline and that anim.export, anim.renderFrames, anim.exportLottie and anim.soundtrack take when given no from/to (one undo step); no params → the settings",
+            "{duration?: s (0.1–600), fps?: 1–120, loop?: bool, workArea?: [from, to] (s) | null (the whole timeline), hideShy?: bool (shy objects' rows left out of the Timeline, anim.switches)} the timeline's length, frame rate and looping, and its work area: the stretch that plays and loops on the Timeline and that anim.export, anim.renderFrames, anim.exportLottie and anim.soundtrack take when given no from/to (one undo step); no params → the settings",
             has_doc,
             settings
         ),
@@ -707,6 +707,9 @@ fn settings_json(a: &Animation) -> Value {
     if let Some(w) = a.work_area {
         v["workArea"] = json!(w);
     }
+    if a.hide_shy {
+        v["hideShy"] = json!(true);
+    }
     v
 }
 
@@ -734,6 +737,9 @@ fn settings(s: &mut Session, p: &Value) -> Result<Value> {
                 }
             }
         };
+    }
+    if let Some(v) = p.get("hideShy") {
+        new.hide_shy = v.as_bool().ok_or_else(|| bad(C, "hideShy must be true or false"))?;
     }
     if new != cur {
         let keep = new.clone();
