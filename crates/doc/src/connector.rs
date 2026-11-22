@@ -8,13 +8,46 @@
 //! `elbow` (horizontal and vertical runs, around the objects in the way: [`route_around`]) or `curved` (a cubic leaving
 //! and arriving square to its sides). It stops `gap` points short of each object.
 //!
+//! An object drawn other than its geometry (a 3D effect draws a solid round a flat shape) is joined where its drawn
+//! art is: the engine passes that art ([`Drawn`]), each end is measured on it, and the line stops `gap` points short
+//! of the art's own outline rather than its box ([`refresh_drawn`]).
+//!
 //! A connector may carry a label: a text object it keeps centred on a point along itself (`at`, 0 to 1 of its
 //! length), the line broken round it.
 
 use serde::{Deserialize, Serialize};
 use splinx_geom::{PathData, Point, Rect, SubPath, Vec2};
 
-use crate::{Document, NodeId};
+use crate::{Document, Node, NodeId};
+
+/// The art an object is drawn as when that differs from its geometry (a 3D effect's solid), or None.
+pub type Drawn<'a> = &'a dyn Fn(&Node) -> Option<Node>;
+
+/// A test for a point inside an end's drawn art.
+type Inside<'a> = Option<&'a dyn Fn(Point) -> bool>;
+
+/// `p`, an end placed on (or `g` outside) a box, moved in through the box's centre `c` until it is `g` short of the
+/// art `inside` describes: the first crossing into the art on the way to the far side (sampled, then bisected), or
+/// `p` when the way never enters it.
+fn settle(p: Point, c: Point, g: f64, inside: Inside) -> Point {
+    let Some(inside) = inside else { return p };
+    let d = (c - p) * 2.0;
+    let len = d.hypot();
+    if len < 1e-9 || inside(p) {
+        return p;
+    }
+    const STEPS: usize = 64;
+    let at = |t: f64| p + d * t;
+    let Some(k) = (1..=STEPS).find(|k| inside(at(*k as f64 / STEPS as f64))) else { return p };
+    let (mut lo, mut hi) = ((k - 1) as f64 / STEPS as f64, k as f64 / STEPS as f64);
+    for _ in 0..12 {
+        let mid = 0.5 * (lo + hi);
+        if inside(at(mid)) { hi = mid } else { lo = mid }
+    }
+    // `g` short of the crossing, never back past where it started
+    let t = (lo - g / len).max(0.0);
+    at(t)
+}
 
 /// Where on an object's bounds a connector ends.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,35 +180,44 @@ impl Connector {
 
     /// Its path in `doc` (None when an end is gone or has no bounds); an elbow goes round the objects in the way.
     pub fn path(&self, doc: &Document) -> Option<PathData> {
-        let a = doc.node(self.from.node)?.geometric_bounds()?;
-        let b = doc.node(self.to.node)?.geometric_bounds()?;
+        self.path_drawn(doc, None)
+    }
+
+    /// [`Connector::path`] with the ends that are drawn other than their geometry measured on their drawn art.
+    pub fn path_drawn(&self, doc: &Document, drawn: Option<Drawn>) -> Option<PathData> {
+        let end = |id: NodeId| -> Option<(Rect, Option<Node>)> {
+            let n = doc.node(id)?;
+            match drawn.and_then(|f| f(n)).and_then(|art| Some((art.geometric_bounds()?, art))) {
+                Some((r, art)) => Some((r, Some(art))),
+                None => Some((n.geometric_bounds()?, None)),
+            }
+        };
+        let (a, art_a) = end(self.from.node)?;
+        let (b, art_b) = end(self.to.node)?;
+        let (fa, fb) = (art_a.map(|n| n.contains_fn()), art_b.map(|n| n.contains_fn()));
+        let (ia, ib): (Inside, Inside) = (fa.as_ref().map(|f| f as &dyn Fn(Point) -> bool), fb.as_ref().map(|f| f as &dyn Fn(Point) -> bool));
         if self.route == Route::Elbow {
             let obstacles = obstacles(doc, self, a, b);
             if !obstacles.is_empty()
-                && let Some(p) = self.elbow_around(a, b, &obstacles)
+                && let Some(p) = self.elbow_around_in(a, b, &obstacles, ia, ib)
             {
                 return Some(p);
             }
         }
-        self.path_between(a, b)
+        self.path_between_in(a, b, ia, ib)
     }
 
     /// An elbow from `a` to `b` around `obstacles`: out of each side square to it, then the shortest run of
     /// horizontal and vertical segments with few bends that crosses none of them ([`route_around`]).
     pub fn elbow_around(&self, a: Rect, b: Rect, obstacles: &[Rect]) -> Option<PathData> {
+        self.elbow_around_in(a, b, obstacles, None, None)
+    }
+
+    /// [`Connector::elbow_around`] stopping short of the drawn art `ia` / `ib` (inside tests) of the ends.
+    fn elbow_around_in(&self, a: Rect, b: Rect, obstacles: &[Rect], ia: Inside, ib: Inside) -> Option<PathData> {
         let (sa, sb) = self.sides(a, b);
         let g = self.gap.max(0.0);
-        let point = |r: Rect, s: Side| -> Point {
-            let c = r.center();
-            match s {
-                Side::Top => Point::new(c.x, r.y0 - g),
-                Side::Bottom => Point::new(c.x, r.y1 + g),
-                Side::Left => Point::new(r.x0 - g, c.y),
-                Side::Right | Side::Auto => Point::new(r.x1 + g, c.y),
-                Side::Center => c,
-            }
-        };
-        let (pa, pb) = (point(a, sa), point(b, sb));
+        let (pa, pb) = (self.side_point(a, sa, ia), self.side_point(b, sb, ib));
         // a short stub out of each side, so the route leaves and arrives square to it
         let stub = MARGIN.max(g);
         let (qa, qb) = (pa + sa.normal() * stub, pb + sb.normal() * stub);
@@ -185,32 +227,46 @@ impl Connector {
         Some(PathData::single(SubPath::polyline(&simplify(pts), false)))
     }
 
+    /// Where it leaves side `s` of box `r`, `gap` outside it; with drawn art (`inside`), moved in square to the side
+    /// until `gap` short of the art.
+    fn side_point(&self, r: Rect, s: Side, inside: Inside) -> Point {
+        let g = self.gap.max(0.0);
+        let c = r.center();
+        let p = match s {
+            Side::Top => Point::new(c.x, r.y0 - g),
+            Side::Bottom => Point::new(c.x, r.y1 + g),
+            Side::Left => Point::new(r.x0 - g, c.y),
+            Side::Right | Side::Auto => Point::new(r.x1 + g, c.y),
+            Side::Center => return c,
+        };
+        settle(p, c, g, inside)
+    }
+
     /// Its path between bounds `a` (from) and `b` (to).
     pub fn path_between(&self, a: Rect, b: Rect) -> Option<PathData> {
+        self.path_between_in(a, b, None, None)
+    }
+
+    /// [`Connector::path_between`] stopping short of the drawn art `ia` / `ib` (inside tests) of the ends.
+    fn path_between_in(&self, a: Rect, b: Rect, ia: Inside, ib: Inside) -> Option<PathData> {
         let (sa, sb) = self.sides(a, b);
         let g = self.gap.max(0.0);
-        let side_point = |r: Rect, s: Side| -> Point {
-            let c = r.center();
-            match s {
-                Side::Top => Point::new(c.x, r.y0 - g),
-                Side::Bottom => Point::new(c.x, r.y1 + g),
-                Side::Left => Point::new(r.x0 - g, c.y),
-                Side::Right | Side::Auto => Point::new(r.x1 + g, c.y),
-                Side::Center => c,
-            }
-        };
+        let side_point = |r: Rect, s: Side, inside: Inside| self.side_point(r, s, inside);
         let sp = match self.route {
             Route::Straight => {
-                // both automatic: aimed centre to centre, ending where that line leaves each (padded) box
+                // both automatic: aimed centre to centre, ending where that line leaves each (padded) box, or
+                // the drawn art
                 let (pa, pb) = if self.from.side == Side::Auto && self.to.side == Side::Auto {
-                    (exit(a.inflate(g, g), a.center(), b.center()), exit(b.inflate(g, g), b.center(), a.center()))
+                    let pa = exit(a.inflate(g, g), a.center(), b.center());
+                    let pb = exit(b.inflate(g, g), b.center(), a.center());
+                    (settle(pa, a.center(), g, ia), settle(pb, b.center(), g, ib))
                 } else {
-                    (side_point(a, sa), side_point(b, sb))
+                    (side_point(a, sa, ia), side_point(b, sb, ib))
                 };
                 SubPath::polyline(&[pa, pb], false)
             }
             Route::Elbow => {
-                let (pa, pb) = (side_point(a, sa), side_point(b, sb));
+                let (pa, pb) = (side_point(a, sa, ia), side_point(b, sb, ib));
                 let pts = match (sa.horizontal(), sb.horizontal()) {
                     (true, true) => {
                         let mx = 0.5 * (pa.x + pb.x);
@@ -228,7 +284,7 @@ impl Connector {
                 SubPath::polyline(&pts, false)
             }
             Route::Curved => {
-                let (pa, pb) = (side_point(a, sa), side_point(b, sb));
+                let (pa, pb) = (side_point(a, sa, ia), side_point(b, sb, ib));
                 let k = 0.5 * (pb - pa).hypot();
                 let mut bp = kurbo::BezPath::new();
                 bp.move_to(pa);
@@ -385,6 +441,11 @@ fn exit(r: Rect, inside: Point, toward: Point) -> Point {
 
 /// Draw every connector in `doc` again (its ends may have moved): → whether any changed.
 pub fn refresh(doc: &mut Document) -> bool {
+    refresh_drawn(doc, None)
+}
+
+/// [`refresh`] with the ends drawn other than their geometry joined at their drawn art ([`Drawn`]).
+pub fn refresh_drawn(doc: &mut Document, drawn: Option<Drawn>) -> bool {
     let mut work: Vec<(NodeId, Connector)> = vec![];
     doc.walk(|n| {
         if let Some(c) = &n.connector {
@@ -393,7 +454,7 @@ pub fn refresh(doc: &mut Document) -> bool {
     });
     let mut changed = false;
     for (id, c) in work {
-        let Some(mut path) = c.path(doc) else { continue };
+        let Some(mut path) = c.path_drawn(doc, drawn) else { continue };
         if let Some(l) = c.label {
             changed |= place_label(doc, l, &path);
             if let Some(b) = doc.node(l.node).filter(|n| n.visible).and_then(|n| n.geometric_bounds()) {
@@ -606,4 +667,39 @@ mod tests {
         let back: Connector = serde_json::from_value(serde_json::to_value(&c).unwrap()).unwrap();
         assert_eq!(back, c);
     }
+
+    #[test]
+    fn an_end_drawn_as_other_art_is_joined_at_that_art() {
+        use crate::{Appearance, Node};
+        // two small squares whose drawn art is a large diamond round each: the line stops short of the diamonds
+        let mut doc = Document::new(400.0, 200.0);
+        let layer = doc.layers[0].id;
+        for (id, x) in [(10, 40.0), (11, 240.0)] {
+            let sq = Node::path(NodeId(id), splinx_geom::shapes::rectangle(Rect::new(x, 90.0, x + 20.0, 110.0)), Appearance::default_art());
+            doc.insert(Some(layer), usize::MAX, sq).unwrap();
+        }
+        let diamond = |n: &Node| -> Option<Node> {
+            let c = n.geometric_bounds()?.center();
+            let pts = [Point::new(c.x - 50.0, c.y), Point::new(c.x, c.y - 50.0), Point::new(c.x + 50.0, c.y), Point::new(c.x, c.y + 50.0)];
+            Some(Node::path(n.id, PathData::single(SubPath::polyline(&pts, true)), Appearance::default_art()))
+        };
+        let c = Connector::new(NodeId(10), NodeId(11));
+        let plain = points(&c.path(&doc).unwrap());
+        assert!((plain[0].x - 64.0).abs() < 1e-6 && (plain[1].x - 236.0).abs() < 1e-6, "{plain:?}");
+        let drawn = points(&c.path_drawn(&doc, Some(&diamond)).unwrap());
+        // the diamonds' tips are at x = 100 and x = 200; the line stops the gap (4) short of them
+        assert!((drawn[0].x - 104.0).abs() < 0.05 && (drawn[1].x - 196.0).abs() < 0.05, "{drawn:?}");
+        // an elbow from the top of a triangle whose box is empty above its centre: in square to the side, to the
+        // slanted edge (which crosses the centre line at the centre itself)
+        let wedge = |n: &Node| -> Option<Node> {
+            let c = n.geometric_bounds()?.center();
+            let pts = [Point::new(c.x - 50.0, c.y + 50.0), Point::new(c.x + 50.0, c.y + 50.0), Point::new(c.x - 50.0, c.y - 50.0)];
+            Some(Node::path(n.id, PathData::single(SubPath::polyline(&pts, true)), Appearance::default_art()))
+        };
+        let mut up = c.clone();
+        (up.route, up.from.side, up.to.side) = (Route::Elbow, Side::Top, Side::Top);
+        let e = points(&up.path_drawn(&doc, Some(&wedge)).unwrap());
+        assert!((e[0].x - 50.0).abs() < 1e-6 && (e[0].y - 96.0).abs() < 0.05, "{e:?}");
+    }
+
 }

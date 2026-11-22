@@ -366,7 +366,7 @@ pub fn draw_mapped_with(
     material: &Material,
     laid: &crate::map::MapPieces,
 ) -> Vec<DrawnFace> {
-    let see_through = material.transparent();
+    let see_through = material.see_through();
     let (center, size) = pivot.filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0).unwrap_or((mesh.center(), mesh.size()));
     let pr = camera.projector(center, size);
     let (c, m, eye) = (pr.center, pr.m, pr.eye);

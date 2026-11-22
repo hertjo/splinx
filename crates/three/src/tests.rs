@@ -855,3 +855,19 @@ fn vertex_colours_are_read_kept_through_simplifying_and_drawn() {
     let rgb = faces[0].rgb;
     assert!((rgb[0] - rgb[1]).abs() < 0.1 && (rgb[1] - rgb[2]).abs() < 0.1 && rgb[0] < 0.9, "the mean of red, green and blue: {rgb:?}");
 }
+
+#[test]
+fn an_opaque_material_faded_is_drawn_at_its_opacity_and_shows_its_far_side() {
+    let light = Lighting::default();
+    let (n, view) = ([0.0, 0.0, 1.0], [0.0, 0.0, 1.0]);
+    for kind in [MaterialKind::Plastic, MaterialKind::Matte, MaterialKind::Metal] {
+        let full = Material::of(kind);
+        assert!(!full.see_through());
+        assert_eq!(shade_material([0.2, 0.4, 0.8], n, view, &light, &full).1, 1.0);
+        let faded = Material { opacity: 0.4, ..full };
+        assert!(faded.see_through(), "{kind:?}");
+        assert!((shade_material([0.2, 0.4, 0.8], n, view, &light, &faded).1 - 0.4).abs() < 1e-9, "{kind:?}");
+    }
+    // glass keeps its own reading of opacity (a minimum, raised at grazing angles and highlights)
+    assert!(Material::of(MaterialKind::Glass).see_through());
+}

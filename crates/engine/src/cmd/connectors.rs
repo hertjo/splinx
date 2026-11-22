@@ -97,7 +97,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(g) = p.get("gap").and_then(Value::as_f64) {
         c.gap = g.clamp(0.0, 200.0);
     }
-    let path = c.path(&st.doc).ok_or_else(|| bad(C, "the objects have no bounds"))?;
+    let path = c.path_drawn(&st.doc, Some(&drawn)).ok_or_else(|| bad(C, "the objects have no bounds"))?;
     let color = match p.get("color").and_then(Value::as_str) {
         Some(h) => Color::from_hex(h).ok_or_else(|| bad(C, format!("color `{h}`: #rrggbb")))?,
         None => Color::from_hex("#3b3f4c").unwrap_or(Color::rgb(0.2, 0.2, 0.25)),
@@ -372,6 +372,16 @@ fn list(s: &mut Session, _p: &Value) -> Result<Value> {
     Ok(json!(out))
 }
 
+/// The art an object is drawn as when that isn't its geometry: a 3D effect's solid (connectors join it there).
+pub fn drawn(n: &splinx_doc::Node) -> Option<splinx_doc::Node> {
+    if splinx_render::effects::has_three_d(n) { splinx_render::effects::three_d_art(n) } else { None }
+}
+
+/// Draw every connector again, joined at its ends' drawn art ([`drawn`]): → whether any changed.
+pub fn refresh(doc: &mut splinx_doc::Document) -> bool {
+    splinx_doc::connector::refresh_drawn(doc, Some(&drawn))
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -410,6 +420,33 @@ mod tests {
         assert_eq!(ends(&s, c).1, splinx_geom::Point::new(300.0, 196.0));
         let l = s.execute("connector.list", &json!({})).unwrap();
         assert_eq!(l[0]["route"], "elbow");
+    }
+
+    /// A connector to a solid drawn by a 3D effect ends at the solid, not at the flat shape it was made from, and
+    /// follows when the solid turns.
+    #[test]
+    fn a_connector_joins_a_3d_solid_where_it_is_drawn() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 400, "height": 200})).unwrap();
+        let a = s.execute("shape.rectangle", &json!({"x": 40, "y": 70, "width": 60, "height": 60})).unwrap()["id"].as_u64().unwrap();
+        s.execute("effect.apply", &json!({"effect": "threeD.extrude", "ids": [a], "params": {"depth": 60, "rotateX": 25, "rotateY": 40}})).unwrap();
+        let b = s.execute("shape.ellipse", &json!({"x": 300, "y": 90, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        let c = s.execute("connector.create", &json!({"from": a, "to": b})).unwrap()["id"].as_u64().unwrap();
+        let drawn = |s: &Session| super::drawn(s.doc().unwrap().doc.node(splinx_doc::NodeId(a)).unwrap()).unwrap();
+        let check = |s: &Session| {
+            let (p0, p1) = ends(s, c);
+            let inside = drawn(s).contains_fn();
+            // outside the solid, and the gap (4 pt) on along the line it is inside: the line stops at the solid
+            let d = (p1 - p0) / (p1 - p0).hypot();
+            assert!(!inside(p0), "{p0:?}");
+            assert!(inside(p0 - d * 4.5), "{p0:?} isn't at the solid's edge");
+            p0
+        };
+        let first = check(&s);
+        assert!(first.x > 104.5, "the solid reaches past the flat square (right side 100): {first:?}");
+        s.execute("select.set", &json!({"ids": [a]})).unwrap();
+        s.execute("effect.setParams", &json!({"index": 0, "item": null, "params": {"rotateY": -40}})).unwrap();
+        assert!((check(&s) - first).hypot() > 1.0, "the end follows the turned solid");
     }
 
     /// In one transaction (a batch), a connector made and then an object it joins moved: it follows at once, and a

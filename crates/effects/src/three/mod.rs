@@ -840,7 +840,7 @@ fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: 
         let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
         return water_nodes(n, &[WaterSource { node: n, p: &b.p, faces }], camera, (c, size), lighting, b.time);
     }
-    face_nodes(n, faces, b.material.transparent())
+    face_nodes(n, faces, b.material.see_through())
 }
 
 /// Does this 3D effect draw the edges of its faces (Render › Wireframe, `render: "wireframe"`)?
@@ -2233,6 +2233,29 @@ mod tests {
         });
         assert!(see_through);
         assert!(faces.iter().all(|f| f.appearance.stroke().is_none()));
+    }
+
+    #[test]
+    fn a_faded_opaque_solid_is_drawn_at_its_opacity() {
+        let solid = three_d_art(&square_with(EXTRUDE, json!({}))).unwrap();
+        let faded = three_d_art(&square_with(EXTRUDE, json!({"opacity": 40}))).unwrap();
+        let alphas = |n: &Node| -> Vec<f32> {
+            n.children().unwrap().iter().map(|f| {
+                let fill = f.appearance.fill().unwrap();
+                match &fill.paint {
+                    Paint::Gradient(g) => g.gradient.stops.iter().map(|s| s.opacity).fold(0.0, f32::max),
+                    _ => fill.opacity,
+                }
+            }).collect()
+        };
+        assert!(alphas(&solid).iter().all(|a| *a > 0.99));
+        let a = alphas(&faded);
+        assert!(a.iter().all(|a| *a < 0.41) && a.iter().any(|a| *a > 0.2), "{a:?}");
+        assert!(a.len() > alphas(&solid).len(), "the far faces show through");
+        for m in ["matte", "metal"] {
+            let art = three_d_art(&square_with(EXTRUDE, json!({"material": m, "opacity": 50}))).unwrap();
+            assert!(alphas(&art).iter().all(|a| *a < 0.51), "{m}");
+        }
     }
 
     #[test]

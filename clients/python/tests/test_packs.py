@@ -10,6 +10,8 @@ MOVED = {"anim": "anim.export", "transitions": "anim.timeline", "morph": "anim.m
          "axes": "plot.axes", "charts": "plot.charts", "tables": "plot.tables", "shapes": "geo.shapes",
          "boolean": "geo.booleans", "splats": "three.gaussians", "codeblock": "cs.codeblock",
          "graphs": "cs.graphs", "flows": "physics.flows"}
+NAMESPACES = {"gp", "clips", "frames", "keys", "markers", "operators", "repeaters", "rig", "shapekeys", "space",
+              "textanim", "persist"}
 
 
 def test_old_module_names_are_the_moved_modules():
@@ -33,9 +35,10 @@ def test_pack_attributes_never_hide_their_modules():
 def test_every_pack_name_is_also_on_sx():
     for p in PACKS:
         pack = importlib.import_module(f"splinx.{p}")
-        # (sm.gp is a namespace, used as sm.gp.solve, sm.gp.mass…: such names would clash on sx)
+        # Namespaces are used qualified and stay off sx, where their short names would clash: sm.gp.solve,
+        # sm.gp.mass…, and the document-motion modules splinx.anim.keys.clear, splinx.anim.markers.set…
         mods = [importlib.import_module(f"splinx.{p}.{m.name}") for m in pkgutil.iter_modules(pack.__path__)
-                if m.name != "gp"]
+                if m.name not in NAMESPACES]
         public = {n for m in mods for n in getattr(m, "__all__", [])}
         skip = {"MAX_PREVIEW_FRAMES", "Animation", "ValueTo", "camera_matrix", "Item", "parse_path", "path_d",
                 "resample", "Morph", "partial", "Inset", "clip_polygon", "contour_lines", "boolean", "tokens", "THEME",

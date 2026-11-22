@@ -61,7 +61,8 @@ settings; the panel then says which permission to give.
 Scripts run with the first Python that has numpy and Pillow: an active virtual environment,
 `~/.cache/splinx-venv`, `uv`, then `python3`
 (<Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">Performance & Storage</Ui><Ui kind="field">Python Interpreter</Ui></Click>
-picks another).
+picks another). The search runs in the background when the app starts; a script run before it has answered takes
+the virtual environment or `~/.cache/splinx-venv` straight away when one exists.
 
 <PyExample file="automate-script-panel" title="A figure with four parameters" alt="A 3:2 Lissajous curve in blue with the caption a = 3, b = 2, phase = 0.10π" />
 

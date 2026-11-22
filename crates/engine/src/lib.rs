@@ -356,7 +356,7 @@ impl DocState {
             self.revision += 1;
         }
         if t.connectors != Some(true) && splinx_doc::connector::any(&self.doc) {
-            splinx_doc::connector::refresh(Arc::make_mut(&mut self.doc));
+            cmd::connectors::refresh(Arc::make_mut(&mut self.doc));
             self.revision += 1;
         }
         let label = if t.commands == 1 && !t.label.is_empty() { t.label } else { label.to_string() };
@@ -426,7 +426,7 @@ impl DocState {
             }
             if *t.connectors.get_or_insert_with(|| splinx_doc::connector::any(doc)) || selected(doc, |n| n.connector.is_some()) {
                 t.connectors = Some(true);
-                splinx_doc::connector::refresh(doc);
+                cmd::connectors::refresh(doc);
             }
             if !doc.assets.is_empty() {
                 doc.prune_assets();
@@ -1636,7 +1636,7 @@ impl Session {
                 }
                 // Connectors follow the objects they join.
                 if splinx_doc::connector::any(&st.doc) {
-                    splinx_doc::connector::refresh(Arc::make_mut(&mut st.doc));
+                    cmd::connectors::refresh(Arc::make_mut(&mut st.doc));
                 }
                 // Asset Export: assets let go of deleted art.
                 if !st.doc.assets.is_empty() {
