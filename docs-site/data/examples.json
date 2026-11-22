@@ -207,6 +207,21 @@
    "changed": 2
   }
  },
+ "anim.echo": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "echoes": [
+    {
+     "copies": 5,
+     "decay": 70.0,
+     "id": 2,
+     "interval": 0.08,
+     "opacity": 50.0
+    }
+   ]
+  }
+ },
  "anim.exponentialScale": {
   "ok": true,
   "picture": false,

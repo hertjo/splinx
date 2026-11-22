@@ -772,6 +772,10 @@ fn rest_edit(anim: &Animation, rest: &Document, before: &Document, after: &Docum
         * Affine::translate(-c);
     let mut r = r0.clone();
     r.transform(edit, true);
+    // effects added, removed or changed while posed (Effect menu, Appearance panel) reach the rest pose too
+    if a.appearance.effects != b.appearance.effects {
+        r.appearance.effects = a.appearance.effects.clone();
+    }
     // check: posed at t, it is where the edit left it
     let mut probe = rest.clone();
     *probe.node_mut(id)? = r.clone();
@@ -2955,6 +2959,30 @@ mod tests {
         assert_eq!(k["auto"], false, "{r}");
         let out = k["out"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
         assert!(out[1] > 30.0, "dragged down: {out:?}");
+    }
+
+    /// An echo shows in the frames the Timeline plays: the object and its copies behind it.
+    #[test]
+    fn playing_shows_the_echo_copies() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 100})).unwrap();
+        app.run("shape.rectangle", json!({"x": 0, "y": 40, "width": 10, "height": 10})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 1, "value": 200})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        app.run("timeline.seek", json!({"t": 0.5})).unwrap();
+        // applied while paused (posed at the playhead), as Effect › Motion › Echo… does
+        super::pose(&mut app);
+        app.run("effect.apply", json!({"effect": "motion.echo", "params": {"copies": 3, "interval": 0.1}})).unwrap();
+        super::unpose(&mut app);
+        let fx = app.session.active().unwrap().doc.layers[0].children().unwrap()[0].appearance.effects.clone();
+        assert_eq!(fx.len(), 1, "the effect reaches the rest pose");
+        let (doc, uid, rev) = {
+            let st = app.session.active().unwrap();
+            (st.doc.clone(), st.uid, st.revision)
+        };
+        let f = super::frame(&mut app, &doc, uid, rev).unwrap();
+        assert_eq!(f.layers[0].children().unwrap().len(), 4, "the object and three copies");
     }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.

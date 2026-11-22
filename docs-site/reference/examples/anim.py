@@ -128,6 +128,8 @@ EXAMPLES = {
         ("anim.setKey", {"ids": ["$ball"], "prop": "x", "t": 1, "value": 120}),
         ("anim.autoBezier", {"ids": ["$ball"], "prop": "x"}),
         ("anim.velocity", {"ids": ["$ball"], "prop": "x", "t": 1})]},
+    "anim.echo": {"title": "Give the moving ball a trail of five copies", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.echo", {"ids": ["$ball"], "copies": 5, "interval": 0.08})]},
     "anim.marker.set": {"title": "Mark the moment the ball should drop", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.marker.set", {"name": "drop", "t": 1.5})]},
     "anim.marker.remove": {"title": "Remove a marker", "fixture": "anim-ball", "picture": False, "calls": [

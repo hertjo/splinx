@@ -658,6 +658,37 @@ pub struct Key {
     pub path: Option<[f64; 4]>,
 }
 
+/// The echo effect's id: copies of a moving object as it was a moment before, trailing behind it
+/// ([`Animation::add_echoes`]). The effect draws nothing itself.
+pub const ECHO: &str = "motion.echo";
+
+/// An echo effect's numbers: (copies 0–32, interval in seconds, the nearest copy's opacity as a share of the
+/// object's, each further copy's as a share of the one in front).
+pub fn echo_params(p: &serde_json::Value) -> (u32, f64, f64, f64) {
+    let num = |k: &str, d: f64| p.get(k).and_then(serde_json::Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d);
+    (
+        num("copies", 4.0).round().clamp(0.0, 32.0) as u32,
+        num("interval", 0.06).clamp(0.001, 10.0),
+        num("opacity", 50.0).clamp(0.0, 100.0) / 100.0,
+        num("decay", 70.0).clamp(0.0, 100.0) / 100.0,
+    )
+}
+
+/// The node `id` inside `n` (itself or a descendant), to change.
+fn node_in_mut(n: &mut crate::Node, id: NodeId) -> Option<&mut crate::Node> {
+    if n.id == id {
+        return Some(n);
+    }
+    for c in n.children_mut()? {
+        let mut inside = false;
+        c.walk(&mut |d| inside |= d.id == id);
+        if inside {
+            return node_in_mut(std::sync::Arc::make_mut(c), id);
+        }
+    }
+    None
+}
+
 /// A key with no handles: straight lines meet there (what a key saved before motion paths is).
 pub const CORNER: Option<[f64; 4]> = Some([0.0; 4]);
 
@@ -1084,71 +1115,8 @@ impl Animation {
         out.animation = None;
         let ev = Evaluator::new(self, doc);
         for node in self.nodes() {
-            let num = |p: Prop| ev.number(node, &p, t);
-            let has = |p: Prop| self.track(node, &p).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
-            let a = self.world_with(&ev, doc, node, t);
-            let shape = |p: Prop| self.track(node, &p).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Path(p) = v { Some(p) } else { None });
-            let (outline, mask) = (shape(Prop::Path), shape(Prop::MaskPath));
-            let text = self.track(node, &Prop::Text).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Text(s) = v { Some(s) } else { None });
-            let Some(n) = out.node_mut(node) else { continue };
-            // the text a text key shows, in the style of the text's first character
-            if let (Some(text), crate::NodeKind::Text(tx)) = (text, &mut n.kind)
-                && tx.plain_text() != text
-            {
-                let style = tx.first_style();
-                tx.runs = vec![crate::text::TextRun::new(text, style)];
-            }
-            // a repeat's numbers are in its rest units: set before the frame's transform scales them
-            if let crate::NodeKind::Repeat(spec) = &mut n.kind {
-                for tr in self.tracks.iter().filter(|tr| tr.node == node && (!tr.keys.is_empty() || tr.expr.is_some())) {
-                    if let Prop::Repeat { param } = &tr.prop {
-                        spec.set_param(param, ev.number(node, &tr.prop, t));
-                    }
-                }
-            }
-            // the outline first: the transform then moves, turns and scales it
-            if let Some(p) = outline {
-                shapekeys::set_shape(n, p);
-            }
-            if let Some(p) = mask {
-                shapekeys::set_mask_shape(n, p);
-            }
-            if a != Affine::IDENTITY {
-                n.transform(a, true);
-            }
-            if has(Prop::Opacity) {
-                n.opacity = num(Prop::Opacity).clamp(0.0, 1.0) as f32;
-            }
-            for (prop, fill) in [(Prop::Fill, true), (Prop::Stroke, false)] {
-                if let Some(c) = self.track(node, &prop).and_then(|tr| tr.at(t)).and_then(|v| v.color()) {
-                    if fill {
-                        if let Some(f) = n.appearance.fill_mut() {
-                            f.paint = Paint::solid(c);
-                        }
-                    } else if let Some(st) = n.appearance.stroke_mut() {
-                        st.paint = Paint::solid(c);
-                    }
-                }
-            }
-            apply_paint_props(self, &ev, node, n, t);
-            if has(Prop::StrokeWidth)
-                && let Some(st) = n.appearance.stroke_mut()
-            {
-                st.width = num(Prop::StrokeWidth).max(0.0);
-            }
-            if has(Prop::Z) {
-                let face = n.place3d.is_some_and(|p| p.face);
-                n.place3d = Some(crate::Place3d { z: num(Prop::Z), face });
-            }
-            for tr in self.tracks.iter().filter(|tr| tr.node == node) {
-                let Prop::Effect { effect, param } = &tr.prop else { continue };
-                if tr.keys.is_empty() && tr.expr.is_none() {
-                    continue;
-                }
-                let v = ev.number(node, &tr.prop, t);
-                if let Some(e) = n.appearance.effects.iter_mut().rev().find(|e| e.visible && e.id == *effect) {
-                    set_pointer(&mut e.params, param, v);
-                }
+            if let Some(n) = out.node_mut(node) {
+                self.pose_node(&ev, doc, node, n, t);
             }
         }
         // outside its span an object is not there
@@ -1158,6 +1126,115 @@ impl Animation {
             }
         }
         out
+    }
+
+    /// Pose `n` (object `node` of the rest pose `doc`, or a copy of it) as it is at `t`: its transform, outline,
+    /// text, paint, opacity and effect numbers.
+    fn pose_node(&self, ev: &Evaluator, doc: &Document, node: NodeId, n: &mut crate::Node, t: f64) {
+        let num = |p: Prop| ev.number(node, &p, t);
+        let has = |p: Prop| self.track(node, &p).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
+        let a = self.world_with(ev, doc, node, t);
+        let shape = |p: Prop| self.track(node, &p).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Path(p) = v { Some(p) } else { None });
+        let (outline, mask) = (shape(Prop::Path), shape(Prop::MaskPath));
+        let text = self.track(node, &Prop::Text).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Text(s) = v { Some(s) } else { None });
+        // the text a text key shows, in the style of the text's first character
+        if let (Some(text), crate::NodeKind::Text(tx)) = (text, &mut n.kind)
+            && tx.plain_text() != text
+        {
+            let style = tx.first_style();
+            tx.runs = vec![crate::text::TextRun::new(text, style)];
+        }
+        // a repeat's numbers are in its rest units: set before the frame's transform scales them
+        if let crate::NodeKind::Repeat(spec) = &mut n.kind {
+            for tr in self.tracks.iter().filter(|tr| tr.node == node && (!tr.keys.is_empty() || tr.expr.is_some())) {
+                if let Prop::Repeat { param } = &tr.prop {
+                    spec.set_param(param, ev.number(node, &tr.prop, t));
+                }
+            }
+        }
+        // the outline first: the transform then moves, turns and scales it
+        if let Some(p) = outline {
+            shapekeys::set_shape(n, p);
+        }
+        if let Some(p) = mask {
+            shapekeys::set_mask_shape(n, p);
+        }
+        if a != Affine::IDENTITY {
+            n.transform(a, true);
+        }
+        if has(Prop::Opacity) {
+            n.opacity = num(Prop::Opacity).clamp(0.0, 1.0) as f32;
+        }
+        for (prop, fill) in [(Prop::Fill, true), (Prop::Stroke, false)] {
+            if let Some(c) = self.track(node, &prop).and_then(|tr| tr.at(t)).and_then(|v| v.color()) {
+                if fill {
+                    if let Some(f) = n.appearance.fill_mut() {
+                        f.paint = Paint::solid(c);
+                    }
+                } else if let Some(st) = n.appearance.stroke_mut() {
+                    st.paint = Paint::solid(c);
+                }
+            }
+        }
+        apply_paint_props(self, ev, node, n, t);
+        if has(Prop::StrokeWidth)
+            && let Some(st) = n.appearance.stroke_mut()
+        {
+            st.width = num(Prop::StrokeWidth).max(0.0);
+        }
+        if has(Prop::Z) {
+            let face = n.place3d.is_some_and(|p| p.face);
+            n.place3d = Some(crate::Place3d { z: num(Prop::Z), face });
+        }
+        for tr in self.tracks.iter().filter(|tr| tr.node == node) {
+            let Prop::Effect { effect, param } = &tr.prop else { continue };
+            if tr.keys.is_empty() && tr.expr.is_none() {
+                continue;
+            }
+            let v = ev.number(node, &tr.prop, t);
+            if let Some(e) = n.appearance.effects.iter_mut().rev().find(|e| e.visible && e.id == *effect) {
+                set_pointer(&mut e.params, param, v);
+            }
+        }
+    }
+
+    /// `out` (this animation's frame at `t` of `rest`) with the echoes of every animated object that has a visible
+    /// [`ECHO`] effect: copies of it as it was `interval`, 2·`interval`, … seconds before, behind it, the nearest at
+    /// `opacity` % of its own opacity and each further one `decay` % of the one in front ([`echo_params`]). A copy
+    /// is left out before 0 s and where the object was outside its span. Copies take fresh ids after the document's,
+    /// the same in every frame, so frames that repeat still share their nodes.
+    pub fn add_echoes(&self, rest: &Document, out: &mut Document, t: f64) {
+        let ev = Evaluator::new(self, rest);
+        for node in self.nodes() {
+            let Some(shown) = out.node(node).filter(|n| n.visible) else { continue };
+            let Some(e) = shown.appearance.effects.iter().rev().find(|e| e.visible && e.id == ECHO) else { continue };
+            let (copies, interval, first, decay) = echo_params(&e.params);
+            let (Some(base), Some((parent, at, _))) = (rest.node(node), out.position(node)) else { continue };
+            let mut placed = 0;
+            for k in (1..=copies).rev() {
+                let tk = t - interval * f64::from(k);
+                if tk < -1e-9 || self.span(node).is_some_and(|sp| !sp.shows(tk)) {
+                    continue;
+                }
+                let mut c = base.clone();
+                self.pose_node(&ev, rest, node, &mut c, tk);
+                // its animated parts too, as they were then
+                for part in self.nodes() {
+                    if part != node
+                        && let Some(p) = node_in_mut(&mut c, part)
+                    {
+                        self.pose_node(&ev, rest, part, p, tk);
+                    }
+                }
+                c.appearance.effects.retain(|e| e.id != ECHO);
+                c.opacity = (f64::from(c.opacity) * first * decay.powi(k as i32 - 1)).clamp(0.0, 1.0) as f32;
+                let c = out.reid(&c);
+                // behind it, the nearest copy just under it
+                if out.insert(parent, at + placed, c).is_ok() {
+                    placed += 1;
+                }
+            }
+        }
     }
 
     /// The camera at `t`: its frame's centre, zoom and turn (degrees), from the camera object's keys.

@@ -257,21 +257,35 @@ import numpy as np
 from splinx import draw as sx
 from splinx.anim import keys
 
-DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
-with sx.doc("keys-velocity", 400, 170):
-    box = sx.rect(-500, 0, 10, 10, fill=BLUE, stroke=None)   # off the page: only its values are drawn
-    for t, v in [(0, 0), (1, 90), (3, 150)]:
-        keys.key(box, "rotation", t, v, ease="smooth")
+INK, DIM, FAINT, BLUE = "#16143C", "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-velocity", 440, 230):
+    ball = sx.circle(-500, 0, 2, fill=None, stroke=None)    # off the page: drawn below from its values
+    for t, x in [(0, 0), (1, 150), (3, 300)]:
+        keys.key(ball, "x", t, x, ease="smooth")
     ts = np.linspace(0, 3, 301)
-    before = [keys.value_at(box, "rotation", t) for t in ts]
-    print(keys.velocity(box, "rotation", 1))               # [{… 'in': {'speed': 0.0, …}, 'out': {'speed': 0.0, …}}]
-    print(keys.velocity(box, "rotation", 1, speed_out=80, continuous=True))   # in and out: 80 °/s
+    speed = lambda: np.gradient([keys.value_at(ball, "x", t) for t in ts], ts)
+    before = speed()
+    print(keys.velocity(ball, "x", 1))                     # [{… 'in': {'speed': 0.0, …}, 'out': {'speed': 0.0, …}}]
+    print(keys.velocity(ball, "x", 1, speed_out=80, continuous=True))   # in and out: 80 pt/s
 
-    # what it does: the turn no longer stops at 1 s (blue) as Smooth did (grey)
-    P = sx.Plot(60, 25, 310, 115, (0, 3), (0, 160))
-    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 75, 150)], xl="$t$ (s)", yl="rotation ($^\\circ$)", size=9, grid=False)
-    P.line(ts, before, FAINT, 1.6)
-    P.line(ts, [keys.value_at(box, "rotation", t) for t in ts], BLUE, 1.8)
+    # what it does: frames of the ball (a dot every 0.1 s), then its speed before (grey) and after (blue)
+    X = lambda t: 110 + 100 * t
+    label = lambda y, s, c=DIM: sx.text(s.upper(), 92, y + 4, 8, c, anchor="right", weight="bold", tracking=1)
+    label(30, "frames")
+    for t in (0.5, 1.5, 2.5):
+        sx.rect(X(t) - 46, 12, 92, 36, radius=4, fill="#FFFFFF", stroke=FAINT, width=0.8)
+        sx.line(X(t) - 40, 30, X(t) + 40, 30, stroke=FAINT, width=0.8)
+        for k in range(int(t * 10) + 1):
+            sx.circle(X(t) - 40 + 0.26 * keys.value_at(ball, "x", k / 10), 30, 1.3, fill=BLUE, stroke=None)
+        sx.circle(X(t) - 40 + 0.26 * keys.value_at(ball, "x", t), 30, 3.5, fill=BLUE, stroke=None)
+        sx.text(f"{t:g}", X(t), 60, 8, DIM, anchor="center")
+    label(125, "speed")
+    Y = lambda v: 180 - v * 0.42
+    sx.poly([(X(t), Y(v)) for t, v in zip(ts, before)], stroke=DIM, width=1.2, dash=(4, 3), fill=None)
+    sx.poly([(X(t), Y(v)) for t, v in zip(ts, speed())], stroke=BLUE, width=2, fill=None)
+    sx.line(X(0), 180, X(3), 180, stroke=FAINT, width=0.8)
+    for t in range(4):
+        sx.text(f"{t} s", X(t), 196, 8, DIM, anchor="center")
 
 # %% auto_bezier
 import numpy as np
@@ -279,21 +293,56 @@ import numpy as np
 from splinx import draw as sx
 from splinx.anim import keys
 
-DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
-with sx.doc("keys-auto-bezier", 400, 170):
-    dot = sx.circle(-500, 0, 2, fill=None, stroke=None)     # off the page: only its speed is drawn
-    for t, x in [(0, 0), (1, 120), (2, 150), (3, 300)]:
-        keys.key(dot, "x", t, x, ease="smooth")
+INK, DIM, FAINT, BLUE = "#16143C", "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-auto-bezier", 440, 230):
+    ball = sx.circle(-500, 0, 2, fill=None, stroke=None)    # off the page: drawn below from its values
+    for t, x in [(0, 0), (1, 100), (2, 200), (3, 300)]:
+        keys.key(ball, "x", t, x, ease="smooth")
     ts = np.linspace(0, 3, 301)
-    speed = lambda: np.gradient([keys.value_at(dot, "x", t) for t in ts], ts)
+    speed = lambda: np.gradient([keys.value_at(ball, "x", t) for t in ts], ts)
     before = speed()
-    print(keys.auto_bezier(dot))                            # {'changed': 2}
+    print(keys.auto_bezier(ball))                           # {'changed': 2}
 
-    # what it does: the speed (pt/s) no longer falls to zero at the inner keys
-    P = sx.Plot(60, 25, 310, 115, (0, 3), (0, 260))
-    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 120, 240)], xl="$t$ (s)", yl="pt/s", size=9, grid=False)
-    P.line(ts, before, FAINT, 1.6)
-    P.line(ts, speed(), BLUE, 1.8)
+    # what it does: the ball no longer stops at 1 s and 2 s; frames (a dot every 0.1 s), then speed before and after
+    X = lambda t: 110 + 100 * t
+    label = lambda y, s, c=DIM: sx.text(s.upper(), 92, y + 4, 8, c, anchor="right", weight="bold", tracking=1)
+    label(30, "frames")
+    for t in (0.5, 1.5, 2.5):
+        sx.rect(X(t) - 46, 12, 92, 36, radius=4, fill="#FFFFFF", stroke=FAINT, width=0.8)
+        sx.line(X(t) - 40, 30, X(t) + 40, 30, stroke=FAINT, width=0.8)
+        for k in range(int(t * 10) + 1):
+            sx.circle(X(t) - 40 + 0.26 * keys.value_at(ball, "x", k / 10), 30, 1.3, fill=BLUE, stroke=None)
+        sx.circle(X(t) - 40 + 0.26 * keys.value_at(ball, "x", t), 30, 3.5, fill=BLUE, stroke=None)
+        sx.text(f"{t:g}", X(t), 60, 8, DIM, anchor="center")
+    label(125, "speed")
+    Y = lambda v: 180 - v * 0.6
+    sx.poly([(X(t), Y(v)) for t, v in zip(ts, before)], stroke=DIM, width=1.2, dash=(4, 3), fill=None)
+    sx.poly([(X(t), Y(v)) for t, v in zip(ts, speed())], stroke=BLUE, width=2, fill=None)
+    sx.line(X(0), 180, X(3), 180, stroke=FAINT, width=0.8)
+    for t in range(4):
+        sx.text(f"{t} s", X(t), 196, 8, DIM, anchor="center")
+
+# %% echo
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-echo", 440, 120):
+    ball = sx.circle(-500, 0, 2, fill=None, stroke=None)    # off the page: drawn below from its values
+    keys.key(ball, "x", 0, 0, ease="out")
+    keys.key(ball, "x", 1, 300)
+    print(keys.echo(ball, copies=5, interval=0.08))         # [{'id': …, 'copies': 5, 'interval': 0.08, 'opacity': 50.0, 'decay': 70.0}]
+
+    # what it does: at 0.1, 0.3 and 0.6 s the ball and its five copies, each where the ball was 0.08 s earlier
+    tint = lambda a: "#" + "".join(f"{round(255 - (255 - c) * a):02X}" for c in (0x3B, 0x5B, 0xDB))
+    for i, t in enumerate((0.1, 0.3, 0.6)):
+        y = 22 + 34 * i
+        sx.text(f"{t:g} s", 70, y + 3, 8, DIM, anchor="right")
+        sx.line(80, y, 410, y, stroke=FAINT, width=0.8)
+        for k in range(5, 0, -1):
+            if t - 0.08 * k >= 0:
+                sx.circle(95 + keys.value_at(ball, "x", t - 0.08 * k), y, 7, fill=tint(0.5 * 0.7 ** (k - 1)), stroke=None)
+        sx.circle(95 + keys.value_at(ball, "x", t), y, 7, fill=BLUE, stroke=None)
 
 # %% bake
 import numpy as np

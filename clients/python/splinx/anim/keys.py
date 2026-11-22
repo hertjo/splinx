@@ -20,7 +20,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 """
 from __future__ import annotations
 
-__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier",
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo",
            "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset", "audio_envelope", "audio_to_keys"]
 
 
@@ -215,6 +215,24 @@ def auto_bezier(obj, prop: str | None = None, t: float | None = None) -> dict:
     s = _session()
     _flush(s)
     return s.ex("anim.autoBezier", **p)
+
+
+def echo(obj, copies: int | None = None, interval: float | None = None, opacity: float | None = None,
+         decay: float | None = None, remove: bool = False) -> list:
+    """A trail of copies of ``obj`` as it was moments before (``anim.echo``): ``copies`` of it (4), each
+    ``interval`` seconds further back (0.06), behind it; the nearest at ``opacity`` percent of its own opacity (50)
+    and each further one at ``decay`` percent of the one in front (70). Shown wherever it moves: playback, rendered
+    frames and video. The numbers are keyable as ``effect:motion.echo:/copies`` and so on. ``remove=True`` takes it
+    off. Returns ``[{id, copies, interval, opacity, decay}]``."""
+    p = {"ids": _ids(obj)}
+    for k, v in (("copies", copies), ("interval", interval), ("opacity", opacity), ("decay", decay)):
+        if v is not None:
+            p[k] = v
+    if remove:
+        p["remove"] = True
+    s = _session()
+    _flush(s)
+    return s.ex("anim.echo", **p)["echoes"]
 
 
 def bake(obj=None, prop: str | None = None, start: float | None = None, end: float | None = None,

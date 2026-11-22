@@ -171,6 +171,7 @@ const PLUGINS: &[&str] = &["Effect", "Plug-ins"];
 const ADJUST: &[&str] = &["Effect", "Color Adjustments"];
 const SVG_FILTERS: &[&str] = &["Effect", "SVG Filters"];
 const TYPE: &[&str] = &["Effect", "Type"];
+const MOTION: &[&str] = &["Effect", "Motion"];
 
 /// The warp styles in Illustrator's Style menu order: (id suffix, label).
 pub const WARP_STYLES: [(&str, &str); 15] = [
@@ -281,6 +282,13 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
             PATH,
             "{width?: pt (defaults to the stroke's weight)} the outline of the stroke the effect is on (on a fill or the object: the top stroke), with its caps, joins, dashes, alignment, width profile and arrowheads",
             json!({}),
+        ),
+        g(
+            splinx_doc::animation::ECHO,
+            "Echo…",
+            MOTION,
+            "{copies: 0–32 (4), interval: s between copies (0.06), opacity: % of the object's, the nearest copy (50), decay: % of the copy in front, each further one (70)} copies of the object as it was moments before, trailing behind it while it moves on the Timeline (playback, rendered frames and video); the effect draws nothing on a still object. Every number is keyable",
+            json!({"copies": 4, "interval": 0.06, "opacity": 50.0, "decay": 70.0}),
         ),
         g("stylize.roundCorners", "Round Corners…", STYLIZE, "{radius: pt (10)}", json!({"radius": 10.0})),
         g(
@@ -542,6 +550,7 @@ pub fn is_geometry(id: &str) -> bool {
         && !is_pathfinder(id)
         && !is_adjustment(id)
         && id != CROP_MARKS
+        && id != splinx_doc::animation::ECHO
         && !is_three_d(id)
         && (catalog_index().contains_key(id) || splinx_plugins::effect::plugin_id(id).is_some())
 }
