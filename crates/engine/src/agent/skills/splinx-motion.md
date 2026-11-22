@@ -53,7 +53,7 @@ them: `linear(since('agent'), 0, 0.6, 0, 120)`. `sc.at_word("agent")` ties the n
 - `anim.preset.apply {ids, name: popIn|fadeIn|slideIn|drawOn|wipeOn|typewriter|countUp, t}`; `anim.preset.save`.
 - `anim.span {ids, in, out}` (exists only then); `anim.slide {ids, by}`; `anim.sequence {ids, overlap}`.
 - `anim.matte {ids, matte, mode: alpha|luma}`: seen through another object.
-- `anim.echo {ids, copies, interval}`: fading trail. `anim.wiggle {ids, prop, frequency, amount}`, `anim.smooth
+- `anim.echo {ids, copies, interval}`: fading trail. `anim.wobble {ids, kind: roughen|zigZag, speed}`: drifting outline. `anim.wiggle {ids, prop, frequency, amount}`, `anim.smooth
   {ids, prop, tolerance}`, `anim.sketch {ids, points}`.
 - `anim.followPath {ids, path, orient}`; `anim.clip.make`/`clock`: reused motion; `anim.clip.control {symbol, name, target, prop}`, `anim.clip.set {ids, values}`: per-instance texts, colours (key `control:<name>`).
 - 3D: `object.place3d {ids, z, face}` in a `threeD.scene`; `camera.frame {ids, t}` keys a camera move.

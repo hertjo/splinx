@@ -155,6 +155,8 @@ EXAMPLES = {
         ("anim.setKey", {"ids": ["$ball"], "prop": "x", "t": 1, "value": 120}),
         ("anim.autoBezier", {"ids": ["$ball"], "prop": "x"}),
         ("anim.velocity", {"ids": ["$ball"], "prop": "x", "t": 1})]},
+    "anim.wobble": {"title": "Let the ball's outline drift as it rolls", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.wobble", {"ids": ["$ball"], "speed": 2, "size": 6})]},
     "anim.echo": {"title": "Give the moving ball a trail of five copies", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.echo", {"ids": ["$ball"], "copies": 5, "interval": 0.08})]},
     "anim.onion": {"title": "One picture of the ball with three ghosts each side", "fixture": "anim-ball", "picture": False, "calls": [

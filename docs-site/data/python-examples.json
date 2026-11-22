@@ -289,6 +289,11 @@
   "ok": true,
   "prints": "[{'id': 2, 'added': 11}]"
  },
+ "splinx.anim.keys.wobble": {
+  "media": "shot",
+  "ok": true,
+  "prints": "[{'id': 2, 'effect': 'distort.roughen', 'speed': 2.0}]\n1.5"
+ },
  "splinx.anim.labels.LabelPlan": {
   "media": "shot",
   "ok": true,

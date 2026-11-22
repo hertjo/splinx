@@ -3992,6 +3992,11 @@ pub fn invoke(app: &mut SplinxApp, id: &str, p: Value) {
         crate::dialogs::clip_controls::open(app);
         return;
     }
+    // Wobble…: the kind and the speed
+    if id == "anim.wobble" && p.as_object().is_none_or(|o| o.is_empty()) {
+        let _ = app.run("ui.paramDialog", json!({"command": id, "label": "Wobble", "params": {"kind": "roughen", "speed": 2.0}}));
+        return;
+    }
     // Clip Clock…: a dialog with the selected instance's start, rate and loop.
     if id == "anim.clip.clock" && p.as_object().is_none_or(|o| o.is_empty()) {
         let c = crate::panels::first_selected(app).and_then(|n| n.clip).unwrap_or_default();

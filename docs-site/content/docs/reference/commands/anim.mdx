@@ -2493,3 +2493,37 @@ Returns:
 ```
 
 </Example>
+
+### Wobble… [#anim-wobble]
+
+`anim.wobble`
+
+```text
+{ids?: [id] (the selection), kind?: "roughen" (a random outline that drifts) | "zigZag" (ridges that travel along the path) (roughen), speed?: phases per second (2; negative: the other way), size?: the effect's size, detail?: roughen points per inch, ridges?: zig zag ridges per segment, seed?: int, remove?: true}
+```
+
+make each object's outline move smoothly over time: a Distort › Roughen or Zig Zag live effect with its phase driven by the expression speed * t (key effect:distort.roughen:/phase yourself for other timing) (one undo step) → \{wobbles: [\{id, effect, speed\}]\}
+
+<Example title="Let the ball's outline drift as it rolls">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.wobble", ids=[ball], speed=2, size=6)
+```
+
+Returns:
+
+```json
+{"wobbles": [{"id": 2, "effect": "distort.roughen", "speed": 2.0}]}
+```
+
+</Example>

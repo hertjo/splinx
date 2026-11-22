@@ -20,7 +20,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 """
 from __future__ import annotations
 
-__all__ = ["key", "expression", "check", "language", "value_at", "settings", "switches", "matte", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo", "wiggle", "smooth", "sketch",
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "switches", "matte", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo", "wobble", "wiggle", "smooth", "sketch",
            "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset", "audio_envelope", "audio_to_keys"]
 
 
@@ -235,6 +235,24 @@ def echo(obj, copies: int | None = None, interval: float | None = None, opacity:
     s = _session()
     _flush(s)
     return s.ex("anim.echo", **p)["echoes"]
+
+
+def wobble(obj, kind: str = "roughen", speed: float | None = None, size: float | None = None,
+           detail: float | None = None, ridges: float | None = None, seed: int | None = None,
+           remove: bool = False) -> list:
+    """Make ``obj``'s outline move smoothly over time (``anim.wobble``): ``kind="roughen"`` drifts a rough outline
+    from one random shape to the next, ``"zigZag"`` sends ridges travelling along the path, ``speed`` phases a second
+    (2). ``size``, ``detail``, ``ridges`` and ``seed`` set the effect's own numbers. The phase is keyable as
+    ``effect:distort.roughen:/phase``. ``remove=True`` takes it off. Returns ``[{id, effect, speed}]``."""
+    p = {"ids": _ids(obj), "kind": kind}
+    for k, v in (("speed", speed), ("size", size), ("detail", detail), ("ridges", ridges), ("seed", seed)):
+        if v is not None:
+            p[k] = v
+    if remove:
+        p["remove"] = True
+    s = _session()
+    _flush(s)
+    return s.ex("anim.wobble", **p)["wobbles"]
 
 
 def wiggle(obj, prop: str, start: float | None = None, end: float | None = None, frequency: float | None = None,

@@ -230,8 +230,8 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
             "distort.roughen",
             "Roughen…",
             DT,
-            "{size: 0..100 (5), relative: bool (true: % of size; false: pt), detail: per inch 0..100 (10), points: \"smooth\"|\"corner\", seed: int (0)}",
-            json!({"size": 5.0, "relative": true, "detail": 10.0, "points": "smooth", "seed": 0}),
+            "{size: 0..100 (5), relative: bool (true: % of size; false: pt), detail: per inch 0..100 (10), points: \"smooth\"|\"corner\", seed: int (0), phase: (0; each whole phase a fresh random outline, in between a smooth blend: key it or give it an expression like 2 * t to wobble)}",
+            json!({"size": 5.0, "relative": true, "detail": 10.0, "points": "smooth", "seed": 0, "phase": 0.0}),
         ),
         g(
             "distort.transform",
@@ -252,8 +252,8 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
             "distort.zigZag",
             "Zig Zag…",
             DT,
-            "{size: (10), relative: bool (false: pt; true: % of size), ridges: per segment 0..100 (4), points: \"smooth\"|\"corner\"}",
-            json!({"size": 10.0, "relative": false, "ridges": 4, "points": "smooth"}),
+            "{size: (10), relative: bool (false: pt; true: % of size), ridges: per segment 0..100 (4), points: \"smooth\"|\"corner\", phase: ridges (0; slides the zig zag along the path: key it or give it an expression like 2 * t to make it travel)}",
+            json!({"size": 10.0, "relative": false, "ridges": 4, "points": "smooth", "phase": 0.0}),
         ),
         g(
             "path.offsetPath",
