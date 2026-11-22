@@ -16,13 +16,13 @@ pub fn specs() -> Vec<CommandSpec> {
         "Particles…",
         ["Object"],
         None,
-        "{ids?: [id] (the selection, each an emitter), shape?: \"dot\" | \"copy\" | \"symbol\", symbol?: name, from?: \"point\" | \"box\", rate?: per s (20), speed?: pt/s (120), speedVar?: % (20), direction?: deg (90 up), spread?: deg (30), gravity?: pt/s² down (0), life?: s (2), lifeVar?: % (20), spin?: deg/s (0), size?, sizeEnd?: pt (8), opacity?, opacityEnd?: % (100, 0), seed?: int, emitter?: bool (show the object itself), t?: s (count the particles then), remove?: true} vector particles: an Effect › Motion › Particles live effect sends out dots, copies of the object or instances of a symbol (a clip plays from each particle's birth), worked out from the time alone, so any frame draws on its own. Every number is keyable (effect:motion.particles:/rate; the rate is integrated, the rest taken at each birth) (one undo step) → {emitters: [{id, params, alive (particles at t)}]}",
+        "{ids?: [id] (the selection, each an emitter), shape?: \"dot\" | \"copy\" | \"symbol\", symbol?: name, from?: \"point\" | \"box\", rate?: per s (20), speed?: pt/s (120), speedVar?: % (20), direction?: deg (90 up), spread?: deg (30), gravity?: pt/s² down (0), life?: s (2), lifeVar?: % (20), spin?: deg/s (0), size?, sizeEnd?: pt (8), opacity?, opacityEnd?: % (100, 0), seed?: int, prewarm?: s (0: start as if it had been emitting this long), emitter?: bool (show the object itself), t?: s (count the particles then), remove?: true} vector particles: an Effect › Motion › Particles live effect sends out dots, copies of the object or instances of a symbol (a clip plays from each particle's birth), worked out from the time alone, so any frame draws on its own. Every number is keyable (effect:motion.particles:/rate; the rate is integrated, the rest taken at each birth) (one undo step) → {emitters: [{id, params, alive (particles at t)}]}",
         has_doc,
         particles
     )]
 }
 
-const NUMBERS: [(&str, f64, f64); 14] = [
+const NUMBERS: [(&str, f64, f64); 15] = [
     ("rate", 0.0, 10_000.0),
     ("speed", -1e5, 1e5),
     ("speedVar", 0.0, 100.0),
@@ -37,6 +37,7 @@ const NUMBERS: [(&str, f64, f64); 14] = [
     ("opacity", 0.0, 100.0),
     ("opacityEnd", 0.0, 100.0),
     ("seed", 0.0, 1e9),
+    ("prewarm", 0.0, 3600.0),
 ];
 
 fn particles(s: &mut Session, p: &Value) -> Result<Value> {

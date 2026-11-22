@@ -11,4 +11,6 @@ def test_particles(tmp_path):
         assert out[0]["params"]["shape"] == "dot"
         keys.key(dot, "effect:motion.particles:/speed", 0, 50)
         assert keys.value_at(dot, "effect:motion.particles:/speed", 1) == 50
+        # prewarm: a second's worth of particles already at 0 s
+        assert keys.particles(dot, prewarm=2, t=0)[0]["alive"] == 10
         assert keys.particles(dot, remove=True) == []

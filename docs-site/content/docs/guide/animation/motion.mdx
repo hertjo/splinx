@@ -327,7 +327,8 @@ of the cone), **gravity** (points a second squared, downwards) and **life** (sec
 </Step>
 <Step>
 Open the Timeline and play. The particles show while it plays, in rendered frames and video, and on the canvas
-while paused; the emitter itself is hidden in frames unless **emitter** is on.
+while paused; the emitter itself is hidden in frames unless **emitter** is on. With the Timeline closed the canvas
+still shows the particles at the playhead's time, over the emitter, which stays drawn so it can be edited.
 </Step>
 <Step>
 Key any number from <Click><Ui kind="button">+ Key ▾</Ui></Click>: the rate from 30 down to 0 for a fountain that
@@ -339,7 +340,11 @@ reaches the particles born after it; move the emitter and new particles leave fr
 Size and opacity change over each particle's life, from **size** to **sizeEnd** and from **opacity** to
 **opacityEnd**; **speedVar** and **lifeVar** vary each particle by up to that percentage, **spin** turns copies and
 symbols, **from: box** lets particles leave from anywhere in the emitter's box, and **seed** picks another random
-pattern. From a script or the agent: `anim.particles {ids, shape: dot|copy|symbol, symbol, rate, speed, direction,
+pattern. **prewarm** (seconds) starts the animation as if the emitter had already been running that long, so the
+first frame shows a full stream instead of a single particle; the particles born before 0 s leave from where the
+emitter is at 0 s, with the numbers it has then.
+
+<Clip name="guide-animation-particles-prewarm" caption="With the Timeline closed, an emitter at 0 s shows a single particle; giving it a prewarm of 2 s fills the canvas with the stream it would have sent out by then." /> From a script or the agent: `anim.particles {ids, shape: dot|copy|symbol, symbol, rate, speed, direction,
 spread, gravity, life, size, sizeEnd, opacity, opacityEnd, …}` (`remove: true` takes it off; `t` counts the
 particles alive then); in Python `keys.particles(dot, rate=30, speed=180, spread=40, gravity=300)`.
 
