@@ -93,6 +93,10 @@ between keys, numbers ease, text and checkboxes hold until the next key.
 </Step>
 </Steps>
 
+Each instance shows its own values everywhere it is drawn: on the canvas, in frames and video, and in still exports
+(PNG, SVG, PDF and the other picture formats); the Fill and Stroke chips of the Inspector show its own colours, and
+its selection box is the size of the clip's art.
+
 From a script or the agent: `anim.clip.control {symbol, name, target, prop}` (`prop: shown` for a checkbox,
 `remove: true` to take it off), `anim.clip.set {ids, values: {Title: "Ada Lovelace", Colour: "#E8590C"}}` (`null`
 for the default), `anim.clip.controls {id}` to read them, and `anim.setKey {prop: "control:Colour"}` to key one. In

@@ -364,7 +364,19 @@ pub fn encode_with_warnings(doc: &Document, format: &str, p: &Value) -> Result<(
 /// [`encode`], with every file the export writes.
 pub fn encode_all(doc: &Document, format: &str, p: &Value) -> Result<Encoded> {
     let f = super::writable(C, Some(format), None)?;
-    let doc = &*doc.without_edit_modes();
+    let doc = doc.without_edit_modes();
+    // pictures (not native files): instances of clips with controls drawn with their own values, as on the canvas
+    let doc = match f.id {
+        "splinx" | "template" | "txt" => doc,
+        _ if splinx_doc::clips::has_controls(&doc) => {
+            let mut d = doc.into_owned();
+            let rest = d.clone();
+            splinx_doc::clips::show_controls(&mut d, &rest, 0.0);
+            std::borrow::Cow::Owned(d)
+        }
+        _ => doc,
+    };
+    let doc = &*doc;
     let n = doc.artboards.len();
     // SVG reads its own `useArtboards` (an SVG option).
     let use_artboards = if f.raster || matches!(f.id, "pdf" | "dxf" | "emf" | "wmf") { use_artboards(p)? } else { None };

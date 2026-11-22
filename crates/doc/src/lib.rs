@@ -1147,11 +1147,36 @@ impl Document {
             _ => LAYER_COLORS[0].1,
         }
     }
-    /// Union of the geometric bounds of `ids`.
+    /// Union of the geometric bounds of `ids` (symbol instances by their symbol's art, [`Document::node_bounds`]).
     pub fn bounds_of(&self, ids: &[NodeId], visual: bool) -> Option<Rect> {
-        ids.iter()
-            .filter_map(|id| self.node(*id))
-            .fold(None, |acc, n| splinx_geom::union_opt(acc, if visual { n.visual_bounds() } else { n.geometric_bounds() }))
+        ids.iter().filter_map(|id| self.node(*id)).fold(None, |acc, n| splinx_geom::union_opt(acc, self.node_bounds(n, visual)))
+    }
+    /// The bounds of instance `n` of a symbol: its symbol's art through the instance's transform (`None` for
+    /// anything else, or a symbol that is missing).
+    pub fn instance_bounds(&self, n: &Node, visual: bool) -> Option<Rect> {
+        let NodeKind::SymbolInstance { symbol, xf } = &n.kind else { return None };
+        let art = &self.symbols.iter().find(|s| s.name == *symbol)?.art;
+        let b = if visual { art.visual_bounds() } else { art.geometric_bounds() }?;
+        Some(xf.transform_rect_bbox(b))
+    }
+    /// `n`'s bounds (`visual`: with strokes and effects) with the symbol instances in it measured by their symbol's
+    /// art: an instance alone doesn't know its art's size (a clip's art keeps its own), so [`Node::geometric_bounds`]
+    /// gives it a placeholder box.
+    pub fn node_bounds(&self, n: &Node, visual: bool) -> Option<Rect> {
+        fn holds_instance(n: &Node) -> bool {
+            matches!(n.kind, NodeKind::SymbolInstance { .. }) || n.children().is_some_and(|c| c.iter().any(|k| holds_instance(k)))
+        }
+        if !holds_instance(n) || n.projection().is_some() {
+            return if visual { n.visual_bounds() } else { n.geometric_bounds() };
+        }
+        match &n.kind {
+            NodeKind::SymbolInstance { .. } => self.instance_bounds(n, visual).or_else(|| if visual { n.visual_bounds() } else { n.geometric_bounds() }),
+            NodeKind::Layer { children, .. } | NodeKind::Group { clip: false, children } => children
+                .iter()
+                .filter(|c| c.visible || !n.is_layer())
+                .fold(None, |acc, c| splinx_geom::union_opt(acc, self.node_bounds(c, visual))),
+            _ => if visual { n.visual_bounds() } else { n.geometric_bounds() },
+        }
     }
     /// Bounds of all art.
     pub fn art_bounds(&self) -> Option<Rect> {
