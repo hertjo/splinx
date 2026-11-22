@@ -80,6 +80,16 @@ fn current_sel(app: &SplinxApp, ctx: &egui::Context, node: Option<&Node>) -> Sel
     }
 }
 
+/// The object-level effect row selected in the panel: (the object, the effect's index in its effects).
+pub(crate) fn selected_effect(app: &SplinxApp, ctx: &egui::Context) -> Option<(NodeId, usize)> {
+    let st = app.session.active()?;
+    let id = *st.selection.subjects().first()?;
+    match current_sel(app, ctx, st.doc.node(id)) {
+        Sel::Effect(k) => Some((id, k)),
+        _ => None,
+    }
+}
+
 /// Select a row; its fill/stroke becomes the active item that paint and effect edits target.
 /// Other selected fills/strokes are deselected.
 pub(crate) fn select_row(app: &mut SplinxApp, ctx: &egui::Context, sel: Sel) {

@@ -9,7 +9,8 @@
 use serde_json::{Map, Value, json};
 use splinx_doc::animation::{AnimValue, Animation, Prop};
 use splinx_doc::{Document, NodeId};
-use splinx_geom::{Point, Rect};
+use splinx_doc::orient::OrientedBox;
+use splinx_geom::Point;
 use splinx_render::effects::puppet;
 
 use super::*;
@@ -71,10 +72,11 @@ fn posed(doc: &Document, id: NodeId, t: Option<f64>) -> Option<splinx_doc::Node>
     }
 }
 
-/// A pin at page point `q` in box `b`, unmoved.
-fn pin_at(q: Point, b: Rect) -> Value {
-    let f = |v: f64, lo: f64, w: f64| if w.abs() < 1e-9 { 0.5 } else { (v - lo) / w };
-    json!({"x": f(q.x, b.x0, b.width()), "y": f(q.y, b.y0, b.height()), "dx": 0.0, "dy": 0.0})
+/// A pin at page point `q` in the object's own box `f`, moved by `d` (page points).
+fn pin_at(q: Point, f: &OrientedBox, d: splinx_geom::Vec2) -> Value {
+    let (x, y) = puppet::fractions(f, q);
+    let o = puppet::offset(f, d);
+    json!({"x": x, "y": y, "dx": o.x, "dy": o.y})
 }
 
 fn puppet_cmd(s: &mut Session, p: &Value) -> Result<Value> {
@@ -138,27 +140,42 @@ fn puppet_cmd(s: &mut Session, p: &Value) -> Result<Value> {
                 m
             });
             let shown = posed(doc, *id, t).ok_or_else(|| bad(C, format!("no object {}", id.0)))?;
-            let b = puppet::box_of(&shown).ok_or_else(|| bad(C, format!("object {} has no outline", id.0)))?;
+            let b = puppet::frame_of(&shown).ok_or_else(|| bad(C, format!("object {} has no outline", id.0)))?;
             let mut pins: Vec<Value> = params.get("pins").and_then(Value::as_array).cloned().unwrap_or_default();
             let mut place = given.clone();
             if auto || (place.is_none() && !has && !remove) {
                 let rest = doc.node(*id).cloned().unwrap_or_else(|| shown.clone());
-                let rb = puppet::box_of(&rest).unwrap_or(b);
+                let rb = puppet::frame_of(&rest).unwrap_or(b);
                 let pts = puppet::auto_pins(&rest, &params);
-                place = Some(pts.into_iter().map(|q| Point::new(b.x0 + (q.x - rb.x0) / rb.width().max(1e-9) * b.width(), b.y0 + (q.y - rb.y0) / rb.height().max(1e-9) * b.height())).collect());
+                // the same places on the object as it is shown at t
+                place = Some(
+                    pts.into_iter()
+                        .map(|q| {
+                            let (x, y) = puppet::fractions(&rb, q);
+                            puppet::PuppetPin { x, y, dx: 0.0, dy: 0.0 }.rest_on(&b)
+                        })
+                        .collect(),
+                );
             }
             let replaced = place.is_some();
             if let Some(pts) = &place {
                 if let Some(q) = pts.iter().find(|q| !puppet::on_mesh(&shown, &params, **q)) {
                     return Err(bad(C, format!("pin at {:.1}, {:.1} is off object {} (pins go on the artwork)", q.x, q.y, id.0)));
                 }
-                pins = pts.iter().map(|q| pin_at(*q, b)).collect();
+                pins = pts.iter().map(|q| pin_at(*q, &b, splinx_geom::Vec2::ZERO)).collect();
             }
             if let Some(q) = add {
-                if !puppet::on_mesh(&shown, &params, q) {
-                    return Err(bad(C, format!("pin at {:.1}, {:.1} is off object {} (pins go on the artwork)", q.x, q.y, id.0)));
-                }
-                pins.push(pin_at(q, b));
+                // on art the pins already bend: the pin goes on the art's own spot that shows at q, moved to q
+                // (the pins as they are at t, unless this call places new ones)
+                let now = shown.appearance.effects.iter().rev().find(|e| e.visible && e.id == puppet::ID).and_then(|e| e.params.get("pins").cloned());
+                let mut current = params.clone();
+                current["pins"] = match now {
+                    Some(v) if place.is_none() => v,
+                    _ => Value::Array(pins.clone()),
+                };
+                let on = puppet::unbent(&shown, &current, q)
+                    .ok_or_else(|| bad(C, format!("pin at {:.1}, {:.1} is off object {} (pins go on the artwork)", q.x, q.y, id.0)))?;
+                pins.push(pin_at(on, &b, q - on));
             }
             let keyed = |i: usize| {
                 doc.animation.as_deref().is_some_and(|a| ["dx", "dy"].iter().any(|ax| a.track(*id, &pin_prop(i, ax)).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some())))
@@ -167,8 +184,8 @@ fn puppet_cmd(s: &mut Session, p: &Value) -> Result<Value> {
             if let (Some(i), Some(q)) = (pin, to) {
                 let cur = puppet::pins(&json!({"pins": pins}));
                 let pp = cur.get(i).ok_or_else(|| bad(C, format!("object {} has no pin {i} ({} pins)", id.0, cur.len())))?;
-                let rest = pp.rest_in(b);
-                let (dx, dy) = (q.x - rest.x, q.y - rest.y);
+                let o = puppet::offset(&b, q - pp.rest_on(&b));
+                let (dx, dy) = (o.x, o.y);
                 match t {
                     Some(t) => key = Some((i, t, dx, dy)),
                     None if keyed(i) && !replaced => return Err(bad(C, format!("pin {i} of object {} is keyed: give t to key where it is then", id.0))),
@@ -239,13 +256,13 @@ fn puppet_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     for id in &ids {
         let Some(shown) = posed(&st.doc, *id, t) else { continue };
         let Some(e) = shown.appearance.effects.iter().rev().find(|e| e.visible && e.id == puppet::ID) else { continue };
-        let Some(b) = st.doc.node(*id).and_then(|_| puppet::box_of(&shown)) else { continue };
+        let Some(b) = st.doc.node(*id).and_then(|_| puppet::frame_of(&shown)) else { continue };
         let anim = st.doc.animation.as_deref();
         let pins: Vec<Value> = puppet::pins(&e.params)
             .iter()
             .enumerate()
             .map(|(i, q)| {
-                let (r, at) = (q.rest_in(b), q.at_in(b));
+                let (r, at) = (q.rest_on(&b), q.at_on(&b));
                 let keyed = anim.is_some_and(|a| ["dx", "dy"].iter().any(|ax| a.track(*id, &pin_prop(i, ax)).is_some()));
                 json!({"x": round(r.x), "y": round(r.y), "at": [round(at.x), round(at.y)], "keyed": keyed})
             })
@@ -276,7 +293,7 @@ mod tests {
         let n = f.node(NodeId(id)).unwrap();
         let splinx_doc::NodeKind::Path { path, .. } = &n.kind else { panic!("a path") };
         let b = splinx_render::effects::puppet::box_of(n).unwrap();
-        let out = splinx_render::effects::apply_geometry(&n.appearance.effects, path, b);
+        let out = splinx_render::effects::apply_geometry_with(&n.appearance.effects, path, b, &splinx_render::effects::GeomContext::of(n));
         out.subpaths.into_iter().flat_map(|sp| sp.anchors.into_iter().map(|a| a.p)).collect()
     }
 
@@ -335,5 +352,38 @@ mod tests {
         let pins = r["puppets"][0]["pins"].as_array().unwrap_or_else(|| panic!("{r}"));
         assert!(pins.len() >= 3, "{pins:?}");
         assert!(pins.iter().all(|q| (40.0..=360.0).contains(&q["x"].as_f64().unwrap())));
+    }
+
+    /// Pins follow the object's own transform: a bar turned a quarter turn bends exactly as the upright bar does,
+    /// turned; its pins read where they are on the turned bar; a pin added on bent art lands where it is clicked.
+    #[test]
+    fn pins_turn_with_the_object() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 400, "height": 400})).unwrap();
+        let id = s.execute("shape.rectangle", &json!({"x": 50, "y": 190, "width": 300, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.puppet", &json!({"ids": [id], "pins": [[60, 200], [340, 200]]})).unwrap();
+        s.execute("anim.puppet", &json!({"ids": [id], "pin": 1, "to": [340, 200], "t": 0})).unwrap();
+        s.execute("anim.puppet", &json!({"ids": [id], "pin": 1, "to": [330, 140], "t": 1})).unwrap();
+        let upright = drawn(&s, id, 1.0);
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "rotation", "t": 0, "value": 90})).unwrap();
+        let turned = drawn(&s, id, 1.0);
+        // a positive angle turns counter-clockwise on the page (y down), about the bar's centre
+        let quarter = kurbo::Affine::translate((200.0, 200.0)) * kurbo::Affine::rotate(-std::f64::consts::FRAC_PI_2) * kurbo::Affine::translate((-200.0, -200.0));
+        assert_eq!(upright.len(), turned.len());
+        let far = upright.iter().zip(&turned).map(|(a, b)| (quarter * *a).distance(*b)).fold(0.0, f64::max);
+        assert!(far < 1e-3, "the turned bar bends as the upright one, turned ({far})");
+        let r = s.execute("anim.puppet", &json!({"ids": [id], "t": 1})).unwrap();
+        let at = &r["puppets"][0]["pins"][1]["at"];
+        let want = quarter * kurbo::Point::new(330.0, 140.0);
+        assert!((at[0].as_f64().unwrap() - want.x).abs() < 1e-3 && (at[1].as_f64().unwrap() - want.y).abs() < 1e-3, "{at} vs {want:?}");
+        // moving a pin on the turned bar lands it where it is asked to
+        let r = s.execute("anim.puppet", &json!({"ids": [id], "pin": 1, "to": [150, 60], "t": 1})).unwrap();
+        assert_eq!(r["puppets"][0]["pins"][1]["at"], json!([150.0, 60.0]), "{r}");
+        // a pin added on the bent bar sits where it was clicked, and the bend barely changes there
+        let q = kurbo::Point::new(152.0, 61.0);
+        let r = s.execute("anim.puppet", &json!({"ids": [id], "add": [q.x, q.y], "t": 1})).unwrap();
+        let added = &r["puppets"][0]["pins"][2]["at"];
+        assert!((added[0].as_f64().unwrap() - q.x).abs() < 1e-3 && (added[1].as_f64().unwrap() - q.y).abs() < 1e-3, "{added}");
+        assert!(s.execute("anim.puppet", &json!({"ids": [id], "add": [5, 5], "t": 1})).is_err(), "off the art");
     }
 }
