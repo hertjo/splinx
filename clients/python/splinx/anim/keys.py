@@ -289,7 +289,7 @@ def particles(obj, shape: str | None = None, symbol: str | None = None, t: float
     fill), ``"copy"`` (copies of itself) or ``"symbol"`` (instances of ``symbol``; a clip plays from each particle's
     birth). Numbers by keyword: ``rate`` (per s), ``speed`` (pt/s), ``speedVar`` (%), ``direction`` (deg, 90 up),
     ``spread`` (deg), ``gravity`` (pt/s gained each second, downwards), ``life`` (s), ``lifeVar`` (%), ``spin`` (deg/s), ``size``, ``sizeEnd``
-    (pt), ``opacity``, ``opacityEnd`` (%), ``seed``; also ``from_="box"`` and ``emitter=True`` (keep the object shown).
+    (pt), ``opacity``, ``opacityEnd`` (%), ``seed``, ``prewarm`` (s: start as if it had been emitting that long); also ``from_="box"`` and ``emitter=True`` (keep the object shown).
     Each is keyable as ``effect:motion.particles:/<name>``. Every frame is worked out from the time alone.
     ``t`` counts the particles alive then; ``remove=True`` takes it off. Returns ``[{id, params, alive}]``."""
     p = {"ids": _ids(obj)}

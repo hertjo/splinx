@@ -29,7 +29,7 @@ pub fn particle_defaults() -> serde_json::Value {
         "shape": "dot", "symbol": "", "from": "point",
         "rate": 20.0, "speed": 120.0, "speedVar": 20.0, "direction": 90.0, "spread": 30.0, "gravity": 0.0,
         "life": 2.0, "lifeVar": 20.0, "spin": 0.0, "size": 8.0, "sizeEnd": 8.0, "opacity": 100.0, "opacityEnd": 0.0,
-        "seed": 0, "emitter": false
+        "seed": 0, "emitter": false, "prewarm": 0.0
     })
 }
 
@@ -76,27 +76,31 @@ pub struct Particle {
 
 impl Animation {
     /// The birth times of the particles of emitter `node` up to `t`: the rate (particles per second) integrated from
-    /// 0 s, a birth wherever the count passes a whole number (the first at 0 s).
+    /// the start, a birth wherever the count passes a whole number (the first at the start). The start is 0 s, or
+    /// `prewarm` seconds before it: the emitter has then been sending particles out (at its 0 s rate and place) for
+    /// that long when the animation begins.
     fn births(&self, ev: &Evaluator, node: NodeId, params: &serde_json::Value, t: f64) -> Vec<f64> {
         let prop = Prop::Effect { effect: PARTICLES.into(), param: "/rate".into() };
         let animated = self.track(node, &prop).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
+        let start = -num(params, "prewarm").clamp(0.0, 3600.0);
         let mut out = vec![];
         if !animated {
             let rate = num(params, "rate").clamp(0.0, 10_000.0);
-            if rate <= 0.0 || t < 0.0 {
+            if rate <= 0.0 || t < start {
                 return out;
             }
-            let n = ((t * rate).floor() as usize + 1).min(MAX_BIRTHS);
-            out.extend((0..n).map(|k| k as f64 / rate));
+            let n = (((t - start) * rate).floor() as usize + 1).min(MAX_BIRTHS);
+            out.extend((0..n).map(|k| start + k as f64 / rate));
             return out;
         }
         // keyed: the count integrated by the trapezoid rule over steps of 1/240 s, each crossing found linearly
+        // (before 0 s the rate is the one at 0 s)
         const DT: f64 = 1.0 / 240.0;
-        let rate = |time: f64| ev.number(node, &prop, time).clamp(0.0, 10_000.0);
-        let (mut count, mut prev, mut time) = (0.0_f64, rate(0.0), 0.0);
+        let rate = |time: f64| ev.number(node, &prop, time.max(0.0)).clamp(0.0, 10_000.0);
+        let (mut count, mut prev, mut time) = (0.0_f64, rate(start), start);
         // the next whole count, the birth after the ones made
         let mut k = 1.0;
-        out.push(0.0);
+        out.push(start);
         while time < t && out.len() < MAX_BIRTHS {
             // whole steps from 0 s, so a birth's time doesn't depend on the frame asked for
             let next_t = time + DT;
@@ -140,10 +144,13 @@ impl Animation {
                 _ => num(&params, name),
             }
         };
+        // before 0 s (prewarm) the emitter is where it is at 0 s
+        let at_birth = |name: &str, tb: f64| at_birth(name, tb.max(0.0));
         let mut out = vec![];
         for (k, &tb) in self.births(ev, node, &params, t).iter().enumerate() {
             let age = t - tb;
-            if age < 0.0 || self.span(node).is_some_and(|sp| !sp.shows(tb)) {
+            // a particle prewarmed before 0 s counts as born at the start of the span
+            if age < 0.0 || self.span(node).is_some_and(|sp| !sp.shows(tb.max(0.0))) {
                 continue;
             }
             let r = |ch: u64| rand(seed, node.0, k as u64, ch);
@@ -158,7 +165,7 @@ impl Animation {
             let angle = (direction + spread.clamp(0.0, 360.0) * (r(3) - 0.5)).to_radians();
             // where the emitter was at the birth (a random point of its box, or its centre)
             let local = if from_box { Point::new(b.x0 + r(4) * b.width(), b.y0 + r(5) * b.height()) } else { b.center() };
-            let origin = self.world_with(ev, rest, node, tb) * local;
+            let origin = self.world_with(ev, rest, node, tb.max(0.0)) * local;
             // the page's y runs down: a direction of 90° is up
             let v = Vec2::new(angle.cos(), -angle.sin()) * speed;
             let at = origin + v * age + Vec2::new(0.0, 0.5 * gravity * age * age);
@@ -319,6 +326,33 @@ mod tests {
         assert_eq!(a.particles(&d, id, 0.55), ps, "no state between frames");
         // opacity fades from 100 % to 0 over the life (defaults)
         assert!((first.opacity - (1.0 - tau)).abs() < 1e-9);
+    }
+
+    /// Prewarm starts the stream earlier: at 0 s the emitter has been sending particles out for that long (born at
+    /// −prewarm + k / rate, flown from where it is at 0 s), and the frames after go on from there.
+    #[test]
+    fn prewarm_starts_the_stream_earlier() {
+        let p = serde_json::json!({"rate": 10, "speed": 100, "speedVar": 0, "spread": 0, "life": 1, "lifeVar": 0, "prewarm": 3});
+        let (d, id) = emitter(p);
+        let a = Animation { duration: 2.0, ..Default::default() };
+        let ps = a.particles(&d, id, 0.0);
+        assert_eq!(ps.len(), 10, "{:?}", ps.iter().map(|p| p.born).collect::<Vec<_>>());
+        assert!((ps[0].born + 0.9).abs() < 1e-9 && ps[9].born.abs() < 1e-9);
+        // the oldest has flown 0.9 s up from the emitter's place
+        assert!((ps[0].at.y - (100.0 - 90.0)).abs() < 1e-9, "{:?}", ps[0].at);
+        // the same stream later as without prewarm once the first second has passed
+        let (d0, id0) = emitter(serde_json::json!({"rate": 10, "speed": 100, "speedVar": 0, "spread": 0, "life": 1, "lifeVar": 0}));
+        let late = |d: &Document, id| a.particles(d, id, 1.55).iter().map(|p| (p.born, p.at)).collect::<Vec<_>>();
+        let (x, y) = (late(&d, id), late(&d0, id0));
+        assert_eq!(x.len(), y.len());
+        assert!(x.iter().zip(&y).all(|(p, q)| (p.0 - q.0).abs() < 1e-9 && p.1.distance(q.1) < 1e-6), "{x:?} {y:?}");
+        // a keyed rate is prewarmed at its 0 s value
+        let mut k = Animation { duration: 2.0, ..Default::default() };
+        let prop = Prop::Effect { effect: PARTICLES.into(), param: "/rate".into() };
+        k.track_mut(id, &prop).set(0.0, AnimValue::Number(10.0), Some(Ease::Linear));
+        k.track_mut(id, &prop).set(1.0, AnimValue::Number(0.0), None);
+        let n = k.particles(&d, id, 0.0).len();
+        assert!((10..=11).contains(&n), "{n} (one may sit on the end of its life)");
     }
 
     /// A keyed rate is integrated: 0 → 20 a second over one second gives ten particles after the first.

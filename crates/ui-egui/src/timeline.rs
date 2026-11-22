@@ -526,35 +526,53 @@ pub fn mattes(app: &mut SplinxApp, shown: Option<Arc<Document>>, posed_by_cache:
     Some(out)
 }
 
-/// The canvas picture with the particles of emitters, while paused with the Timeline open (the pose cache adds them
-/// to played frames): a view copy, never edited. `shown` itself without emitters.
+/// The canvas picture with the particles of emitters at the playhead's time, while paused with the Timeline open or
+/// with it closed (the pose cache adds them to played frames): a view copy, never edited. With the Timeline closed
+/// the emitters stay drawn too, as they are the art being edited. `shown` itself without emitters.
 pub fn particles(app: &mut SplinxApp, shown: Option<Arc<Document>>, posed_by_cache: bool) -> Option<Arc<Document>> {
-    if posed_by_cache || !app.timeline.open {
+    if posed_by_cache {
         return shown;
     }
     let Some(rest) = rest_doc(app) else { return shown };
-    let Some(anim) = rest.animation.as_deref() else { return shown };
-    let emits = rest.layers.iter().any(|l| {
-        let mut any = false;
-        l.walk(&mut |n| any |= n.appearance.effects.iter().any(|e| e.visible && e.id == splinx_doc::animation::PARTICLES));
-        any
-    });
-    if !emits {
+    let emitters = {
+        let mut ids = vec![];
+        for l in &rest.layers {
+            l.walk(&mut |n| {
+                if n.appearance.effects.iter().any(|e| e.visible && e.id == splinx_doc::animation::PARTICLES) {
+                    ids.push(n.id);
+                }
+            });
+        }
+        ids
+    };
+    if emitters.is_empty() {
         return shown;
     }
     let base = shown.clone().or_else(|| app.session.active().map(|s| s.doc.clone()))?;
+    let still = Animation::default();
+    let anim = rest.animation.as_deref().unwrap_or(&still);
     let t = anim.time(app.timeline.t);
+    let open = app.timeline.open;
+    // (closed: the key's bits flipped, so the two views don't share a cached picture)
+    let key = if open { t.to_bits() } else { !t.to_bits() };
     if let Some((l, r, k, d)) = &app.timeline.particles_cache
         && same_layers(l, &base.layers)
         && Arc::ptr_eq(r, &rest)
-        && *k == t.to_bits()
+        && *k == key
     {
         return Some(d.clone());
     }
     let mut out = (*base).clone();
     anim.add_particles(&rest, &mut out, t);
+    if !open {
+        for id in emitters {
+            if let (Some(n), Some(r)) = (out.node_mut(id), rest.node(id)) {
+                n.visible = r.visible;
+            }
+        }
+    }
     let out = Arc::new(out);
-    app.timeline.particles_cache = Some((base.layers.clone(), rest, t.to_bits(), out.clone()));
+    app.timeline.particles_cache = Some((base.layers.clone(), rest, key, out.clone()));
     Some(out)
 }
 
@@ -4255,6 +4273,24 @@ mod tests {
         let view = super::particles(&mut app, None, false).expect("a view");
         let groups: usize = view.layers[0].children().unwrap().iter().filter(|n| n.name.as_deref() == Some("Particles")).map(|n| n.children().map_or(0, |c| c.len())).sum();
         assert_eq!(groups, 6);
+        let doc = app.session.active().unwrap().doc.clone();
+        assert_eq!(doc.layers[0].children().unwrap().len(), 1, "the document keeps the emitter alone");
+    }
+
+    /// With the Timeline closed the canvas still shows the particles (at the playhead's time; a prewarmed emitter a
+    /// full stream at 0 s), over the emitter, which stays drawn; the document keeps the emitter alone.
+    #[test]
+    fn the_canvas_shows_particles_with_the_timeline_closed() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
+        let id = app.run("shape.ellipse", json!({"x": 145, "y": 245, "width": 10, "height": 10})).unwrap()["id"].as_u64().unwrap();
+        app.run("anim.particles", json!({"ids": [id], "rate": 10, "life": 1, "lifeVar": 0, "prewarm": 2})).unwrap();
+        assert!(!app.timeline.open);
+        let view = super::particles(&mut app, None, false).expect("a view");
+        let kids = view.layers[0].children().unwrap();
+        let dots: usize = kids.iter().filter(|n| n.name.as_deref() == Some("Particles")).map(|n| n.children().map_or(0, |c| c.len())).sum();
+        assert_eq!(dots, 10, "a second's worth of particles, prewarmed");
+        assert!(kids.iter().find(|n| n.id.0 == id).unwrap().visible, "the emitter stays drawn");
         let doc = app.session.active().unwrap().doc.clone();
         assert_eq!(doc.layers[0].children().unwrap().len(), 1, "the document keeps the emitter alone");
     }
