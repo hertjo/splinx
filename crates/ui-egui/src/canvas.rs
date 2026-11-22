@@ -78,6 +78,8 @@ enum Drag {
     },
     /// Cmd held: temporary selection tool; restore this tool on release.
     TempSelect,
+    /// A press a canvas overlay took (a puppet pin added on the art): nothing happens until release.
+    Taken,
     /// A Selection tool move dragged off the canvas: the panels get the art
     /// ([`widgets::PanelDrag::Art`]); `temp` restores the tool Cmd switched from on release.
     Art {
@@ -701,6 +703,9 @@ fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui:
         } else if tool == "rotateView" {
             let c = rect.center();
             Drag::RotateView { start_angle: (p.y - c.y).atan2(p.x - c.x) as f64, start_rot: v.rotation }
+        } else if !m.command && crate::puppet_pins::press(app, ui.ctx(), xf.to_doc(p)) {
+            // a pin added on the art (Puppet Pins selected in the Appearance panel): the tool doesn't get the press
+            Drag::Taken
         } else {
             let mut kind = Drag::Tool;
             // Cmd with another tool: drag with the selection tool used last.
@@ -744,7 +749,7 @@ fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui:
                         vm.rotation = splinx_geom::normalize_deg(deg);
                     }
                 }
-                Drag::ZoomBox { .. } | Drag::Art { .. } => {}
+                Drag::ZoomBox { .. } | Drag::Art { .. } | Drag::Taken => {}
                 Drag::Tool | Drag::TempSelect if drag_art_out(app, ui, resp, p, view) => {
                     ui.data_mut(|dd| dd.insert_temp(drag_id(me), Drag::Art { temp: d == Drag::TempSelect }));
                 }
@@ -792,7 +797,7 @@ fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui:
                         app.restore_tool(&prev);
                     }
                 }
-                Drag::Pan { .. } | Drag::RotateView { .. } => {}
+                Drag::Pan { .. } | Drag::RotateView { .. } | Drag::Taken => {}
             }
         }
     } else if let Some(p) = hover

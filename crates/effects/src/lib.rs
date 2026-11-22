@@ -289,7 +289,7 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
             puppet::ID,
             "Puppet Pins",
             MOTION,
-            "{pins: [{x, y: where the pin sits, fractions 0–1 of the object's box (0, 0 top left), dx, dy: pt it is moved (0)}], resolution: grid cells across the longer side (20, 6–60), expand: pt the mesh reaches beyond the outline (3)} the outline bent as rigidly as possible so each pin lands where it is moved; the drawn outline stays as it is. Every dx and dy is keyable (effect:distort.puppet:/pins/0/dx); anim.puppet places pins in page points and keys them",
+            "{pins: [{x, y: where the pin sits, fractions 0–1 of the object's box, square to the object's own axes so pins turn with it (0, 0 top left), dx, dy: pt it is moved along those axes (0)}], resolution: grid cells across the longer side (20, 6–60), expand: pt the mesh reaches beyond the outline (3)} the outline bent as rigidly as possible so each pin lands where it is moved; the drawn outline stays as it is. Every dx and dy is keyable (effect:distort.puppet:/pins/0/dx); anim.puppet places pins in page points and keys them",
             json!({"pins": [], "resolution": 20, "expand": 3.0}),
         ),
         g(
@@ -586,6 +586,9 @@ pub struct GeomContext<'a> {
     pub stroke: Option<&'a StrokeLayer>,
     /// The object's fill rule (inside and outside alignment).
     pub rule: FillRule,
+    /// The angle of the object's own axes ([`Node::bbox_angle`], counter-clockwise degrees): puppet pins sit on the
+    /// object's box square to them, so they turn with the object.
+    pub angle: f64,
 }
 
 impl<'a> GeomContext<'a> {
@@ -595,7 +598,7 @@ impl<'a> GeomContext<'a> {
             NodeKind::Path { rule, .. } | NodeKind::Compound { rule, .. } => *rule,
             _ => FillRule::NonZero,
         };
-        Self { stroke: n.appearance.stroke().filter(|s| !s.paint.is_none() && s.width > 0.0), rule }
+        Self { stroke: n.appearance.stroke().filter(|s| !s.paint.is_none() && s.width > 0.0), rule, angle: n.bbox_angle }
     }
 
     /// The context of the effects on `item`, one of the same object's appearance items: a
@@ -652,7 +655,7 @@ pub(crate) fn apply_one(id: &str, p: &Value, path: &PathData, b: Rect, ctx: &Geo
         "distort.tweak" => distort::tweak(path, b, p),
         "distort.twist" => distort::twist(path, b, num(p, "angle", 10.0)),
         "distort.zigZag" => distort::zig_zag(path, b, p),
-        puppet::ID => puppet::puppet(path, b, p),
+        puppet::ID => puppet::puppet(path, b, p, ctx.angle),
         "path.offsetPath" => {
             let off = num(p, "offset", 10.0).clamp(-1e5, 1e5);
             if off.abs() < 1e-9 {

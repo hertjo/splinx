@@ -6,7 +6,7 @@
 //! -- --ignored` (`SX_SCENE=name` films one).
 //!
 //! A scene: `{"size": [w, h], "fps": 30, "setup": [[command, params], …], "steps": [step, …]}` where a step is
-//! `{"move": target}` (glide there), `{"click": target}`, `{"doubleClick": target}`, `{"rightClick": target}` (a context menu), `{"drag": [target, target, …]}` (button held through every
+//! `{"move": target}` (glide there), `{"click": target}` (`"with": "Alt"`: modifiers held, shown as a key chip), `{"doubleClick": target}`, `{"rightClick": target}` (a context menu), `{"drag": [target, target, …]}` (button held through every
 //! point: a stroke as drawn by hand), where a target is a label, `[x, y]` on screen or `{"doc": [x, y]}` (a point
 //! of the document, where the canvas shows it),
 //! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"scroll": [dx, dy]}` (the wheel, in points; `[dx, dy, "Cmd"]` with modifiers held), `{"run": [command, params]}`,
@@ -144,6 +144,24 @@ fn locate(h: &H, target: &Value) -> Pos2 {
     *found.get(nth).unwrap_or_else(|| panic!("nothing labelled or reading {label:?} (match {})", nth + 1))
 }
 
+/// Modifiers held through a click (`"Alt"`, `"Shift+Alt"`), and their chip.
+fn modifiers(s: &str) -> (Modifiers, String) {
+    let mut m = Modifiers::NONE;
+    let mut shown = String::new();
+    for part in s.split('+') {
+        let (add, sign) = match part {
+            "Cmd" => (Modifiers::COMMAND | Modifiers::MAC_CMD, '⌘'),
+            "Shift" => (Modifiers::SHIFT, '⇧'),
+            "Alt" => (Modifiers::ALT, '⌥'),
+            "Ctrl" => (Modifiers::CTRL, '⌃'),
+            other => panic!("unknown modifier {other:?} in {s:?}"),
+        };
+        m |= add;
+        shown.push(sign);
+    }
+    (m, shown)
+}
+
 fn chord(s: &str) -> (Modifiers, Key, String) {
     let mut m = Modifiers::NONE;
     let mut shown = String::new();
@@ -232,10 +250,20 @@ fn film(scene: &Value, dir: &str, dark: bool) {
         } else if let Some(t) = step.get("click") {
             let to = locate(&h, t);
             f.glide(&mut h, to);
+            let held = step.get("with").and_then(Value::as_str).map(modifiers);
+            if let Some((m, shown)) = &held {
+                h.event(Event::ModifiersChanged(*m));
+                f.key = Some(shown.clone());
+                f.hold(&mut h, 0.2);
+            }
             f.press(&mut h, true);
             f.hold(&mut h, 0.06);
             f.press(&mut h, false);
             f.hold(&mut h, 0.25);
+            if held.is_some() {
+                h.event(Event::ModifiersChanged(Modifiers::NONE));
+                f.key = None;
+            }
         } else if let Some(t) = step.get("rightClick") {
             let to = locate(&h, t);
             f.glide(&mut h, to);
