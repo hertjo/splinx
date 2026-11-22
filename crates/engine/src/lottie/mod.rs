@@ -300,6 +300,19 @@ impl Comp<'_> {
         if self.camera.is_none() {
             return;
         }
+        // a layer seen at another depth than the object it is parented to (an object with its own depth inside a
+        // moving group): parented instead to a copy of that object's chain of nulls hung from its own depth's view
+        let index: HashMap<i64, usize> = self.layers.iter().enumerate().filter_map(|(i, l)| Some((l.get("ind")?.as_i64()?, i))).collect();
+        let depth_of = |c: &Self, i: usize| c.layer_nodes[i].map(|n| c.cam_depth(n).map(f64::to_bits));
+        let mut copies: HashMap<(i64, Option<u64>), i64> = HashMap::new();
+        for i in 0..self.layers.len() {
+            let Some(parent) = self.layers[i].get("parent").and_then(Value::as_i64) else { continue };
+            let (Some(own), Some(&pi)) = (depth_of(self, i), index.get(&parent)) else { continue };
+            if depth_of(self, pi).is_some_and(|d| d != own) {
+                let copy = self.chain_at(parent, own, &index, &mut copies);
+                self.layers[i]["parent"] = json!(copy);
+            }
+        }
         let tops: Vec<(usize, NodeId)> = (0..self.layers.len())
             .filter(|i| self.layers[*i].get("parent").is_none())
             .filter_map(|i| self.layer_nodes[i].map(|n| (i, n)))
@@ -311,6 +324,36 @@ impl Comp<'_> {
                 self.layers[i]["parent"] = json!(p);
             }
         }
+    }
+
+    /// A copy of the null layer `ind` and the nulls above it, the topmost hung from the camera's view at `depth`
+    /// (none: attached to the camera, so no view): → the copy's index (each made once).
+    fn chain_at(&mut self, ind: i64, depth: Option<u64>, index: &HashMap<i64, usize>, copies: &mut HashMap<(i64, Option<u64>), i64>) -> i64 {
+        if let Some(c) = copies.get(&(ind, depth)) {
+            return *c;
+        }
+        let mut layer = self.layers[index[&ind]].clone();
+        let above = layer.get("parent").and_then(Value::as_i64);
+        let me = self.ind();
+        layer["ind"] = json!(me);
+        if let Some(nm) = layer.get("nm").and_then(Value::as_str) {
+            layer["nm"] = json!(format!("{nm} (depth)"));
+        }
+        let parent = match above {
+            Some(a) => Some(self.chain_at(a, depth, index, copies)),
+            None => depth.and_then(|d| self.cam_null(f64::from_bits(d))),
+        };
+        match parent {
+            Some(pa) => layer["parent"] = json!(pa),
+            None => {
+                if let Some(o) = layer.as_object_mut() {
+                    o.remove("parent");
+                }
+            }
+        }
+        copies.insert((ind, depth), me);
+        self.push(layer, None);
+        me
     }
 
     fn last_frame(&self) -> f64 {
@@ -418,7 +461,7 @@ impl Comp<'_> {
     /// Does `id` change shape in a way Lottie can't key (written frame by frame)?
     fn reshapes(&self, n: &Node) -> bool {
         self.anim.tracks.iter().filter(|tr| tr.node == n.id && (!tr.keys.is_empty() || tr.expr.is_some())).any(|tr| match &tr.prop {
-            Prop::Effect { effect, .. } => effect != "path.trim",
+            Prop::Effect { effect, .. } => effect != "path.trim" && effect != ECHO,
             Prop::Repeat { param } => match &n.kind {
                 NodeKind::Repeat(spec) => !native_repeat(&spec.kind) || matches!(param.as_str(), "radius" | "startAngle"),
                 _ => true,
@@ -633,8 +676,39 @@ impl Comp<'_> {
     /// it, its time remapped to run its copy's delay behind (so it shows the object as it was then), at its copy's
     /// opacity. Copies are left out before 0 s, as in frames.
     fn echoes(&mut self, n: &Node, params: &Value, depth: usize) {
-        let (copies, interval, first, decay) = echo_params(params);
-        if copies == 0 || first <= 0.0 {
+        // keyed settings: the numbers at each frame (the copies the most of them; a copy past the count at 0 %)
+        let keyed: Vec<(String, NodeId)> = self
+            .anim
+            .tracks
+            .iter()
+            .filter(|tr| tr.node == n.id && (!tr.keys.is_empty() || tr.expr.is_some()))
+            .filter_map(|tr| match &tr.prop {
+                Prop::Effect { effect, param } if effect == ECHO => Some((param.clone(), tr.node)),
+                _ => None,
+            })
+            .collect();
+        let at: Vec<(u32, f64, f64, f64)> = self
+            .times
+            .iter()
+            .map(|t| {
+                let mut p = params.clone();
+                for (param, id) in &keyed {
+                    let v = self.number(*id, &Prop::Effect { effect: ECHO.into(), param: param.clone() }, *t);
+                    match p.pointer_mut(param) {
+                        Some(slot) => *slot = json!(v),
+                        None => {
+                            if let (Some(o), Some(k)) = (p.as_object_mut(), param.strip_prefix('/')) {
+                                o.insert(k.to_string(), json!(v));
+                            }
+                        }
+                    }
+                }
+                echo_params(&p)
+            })
+            .collect();
+        let rest = echo_params(params);
+        let copies = if keyed.is_empty() { rest.0 } else { at.iter().map(|a| a.0).max().unwrap_or(0) };
+        if copies == 0 || (keyed.is_empty() && rest.2 <= 0.0) {
             return;
         }
         let mut own = self.doc.clone();
@@ -653,18 +727,30 @@ impl Comp<'_> {
         // the farthest first: Lottie's list is reversed at the end, the nearest copy drawn just under the object
         for k in (1..=copies).rev() {
             // its time runs the delay behind (a time remap: players round a layer's start offset to whole frames)
-            let delay = f64::from(k) * interval;
-            let ip = (delay * fps - 1e-6).ceil().max(0.0);
+            let (o, tm, ip) = if keyed.is_empty() {
+                let (_, interval, first, decay) = rest;
+                let delay = f64::from(k) * interval;
+                let tm: Vec<Vec<f64>> = self.times.iter().map(|t| vec![(t - self.times[0] - delay).max(0.0)]).collect();
+                (json!({"a": 0, "k": first * decay.powi(k as i32 - 1) * 100.0}), tm, (delay * fps - 1e-6).ceil().max(0.0))
+            } else {
+                // each frame its own delay and opacity; 0 % before the copy's time begins and past the count
+                let mut tm = Vec::with_capacity(at.len());
+                let mut o = Vec::with_capacity(at.len());
+                for (t, (n_at, interval, first, decay)) in self.times.iter().zip(&at) {
+                    let since = t - self.times[0] - f64::from(k) * interval;
+                    tm.push(vec![since.max(0.0)]);
+                    o.push(vec![if k <= *n_at && since >= -1e-9 { first * decay.powi(k as i32 - 1) * 100.0 } else { 0.0 }]);
+                }
+                (property(&o, TOL_PCT, &[LINEAR], true), tm, 0.0)
+            };
             if ip > self.last_frame() {
                 continue;
             }
-            let tm: Vec<Vec<f64>> = self.times.iter().map(|t| vec![(t - self.times[0] - delay).max(0.0)]).collect();
-            let opacity = first * decay.powi(k as i32 - 1) * 100.0;
             let ind = self.ind();
             let layer = json!({
                 "ddd": 0, "ind": ind, "ty": 0, "nm": format!("{} echo {k}", name_of(n)), "refId": id, "sr": 1,
                 "ks": {
-                    "o": {"a": 0, "k": opacity},
+                    "o": o,
                     "a": {"a": 0, "k": [0, 0]},
                     "p": {"a": 0, "k": [-w, -h]},
                     "r": {"a": 0, "k": 0},

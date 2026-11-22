@@ -316,6 +316,32 @@ def _bed(clips: list[dict], music: dict, seconds: float, anim_end: float) -> lis
     return sorted((c for c in out if c["start"] < seconds), key=lambda c: c["start"])
 
 
+# ffmpeg's threads per run ($SPLINX_FFMPEG_THREADS): exports run beside the engine's own render workers, and an
+# encoder left to itself takes every core
+def _ffmpeg_threads() -> int:
+    try:
+        n = int(os.environ.get("SPLINX_FFMPEG_THREADS", ""))
+    except ValueError:
+        n = 0
+    return n if n > 0 else max(1, min(4, (os.cpu_count() or 2) // 2))
+
+
+FFMPEG_THREADS = _ffmpeg_threads()
+
+
+def _atempo(k: float) -> str:
+    """ffmpeg's filter for a tempo of ``k`` (each atempo stage takes 0.5 to 2)."""
+    parts = []
+    while k > 2.0:
+        parts.append("atempo=2")
+        k /= 2.0
+    while k < 0.5:
+        parts.append("atempo=0.5")
+        k /= 0.5
+    parts.append(f"atempo={k:.6f}")
+    return ",".join(parts)
+
+
 def _cue_lines(c: dict) -> list[list[tuple[str, float]]]:
     """A cue's lines as ``[(word, start)]``: the cue's word timing, else its time shared by the words' characters."""
     words = c.get("words") or []
@@ -755,7 +781,9 @@ class Anim:
     def _with_audio(self, video: str, seconds: float, codec: list[str]):
         """Mix :attr:`sounds` into ``video`` (its picture copied as is) as an audio track ``seconds`` long.
 
-        An export from the app brings its own mix (``mixdown``: ducking, envelopes, cleaned takes, effects and the
+        The engine mixes them (``anim.mixSounds``) as the app mixes narration: voiceovers brought to one speech loudness
+        (-18 LUFS), music ducked under them, the whole at -16 LUFS under a -1 dBTP ceiling. An export from the app
+        brings its own mix (``mixdown``: ducking, envelopes, cleaned takes, effects and the
         loudness target, exactly as heard): that file is the audio track."""
         if self._mixdown:
             for _ in range(600):  # the app renders it in the background: at most a minute
@@ -766,8 +794,9 @@ class Anim:
                 root, ext = os.path.splitext(video)
                 mixed = f"{root}.mixing{ext}"
                 try:
-                    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", self._mixdown, "-map", "0:v",
-                                    "-map", "1:a", "-c:v", "copy", *codec, "-t", f"{seconds:.6f}", mixed], check=True)
+                    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-threads", str(FFMPEG_THREADS), "-i", video,
+                                    "-i", self._mixdown, "-map", "0:v", "-map", "1:a", "-c:v", "copy", *codec, "-t",
+                                    f"{seconds:.6f}", mixed], check=True)
                     os.replace(mixed, video)
                 finally:
                     for f in (mixed, self._mixdown):
@@ -782,38 +811,37 @@ class Anim:
         if not clips:
             return
         root, ext = os.path.splitext(video)
-        mixed = f"{root}.mixing{ext}"
-        cmd, parts, labels = ["ffmpeg", "-y", "-loglevel", "error", "-i", video], [], ""
+        mixed, track = f"{root}.mixing{ext}", f"{root}.soundtrack.wav"
         clips = _bed(clips, self._music, seconds, seconds - self._held) if self._music else clips
-        for i, c in enumerate(clips, 1):
-            if c["offset"] > 0:
-                cmd += ["-ss", f"{c['offset']:.6f}"]
-            cmd += ["-i", c["path"]]
-            k = c.get("tempo", 1.0)
-            gain = c["volume"] * self._track_gain(c.get("kind", "sound"))
-            # the bed's fades (equal-power: qsin), cut where it ends
-            fades = ""
-            length = c.get("end", seconds) - c["start"]
-            if c.get("fade_in"):
-                fades += f",afade=t=in:st=0:d={c['fade_in']:.4f}:curve=qsin"
-            if c.get("fade_out"):
-                fades += f",afade=t=out:st={max(0.0, length - c['fade_out']):.4f}:d={c['fade_out']:.4f}:curve=qsin"
-            if c.get("fade_in") or c.get("fade_out") or c.get("cut"):
-                fades += f",atrim=0:{length:.6f}"
-            # the delay goes before the tempo, stretched by it (ffmpeg loses a delay that follows atempo)
-            delay = f"adelay={round(c['start'] * 1000 * k)}:all=1" + (f",atempo={k:g}" if abs(k - 1.0) > 1e-9 else "")
-            parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo{fades},{delay},volume={gain:g}[a{i}]")
-            labels += f"[a{i}]"
-        mix = f"amix=inputs={len(clips)}:normalize=0:dropout_transition=0" if len(clips) > 1 else "anull"
-        parts.append(f"{labels}{mix},apad,atrim=0:{seconds:.6f}[out]")
-        cmd += ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[out]", "-c:v", "copy", *codec,
-                "-t", f"{seconds:.6f}", mixed]
+        stretched: list[str] = []
         try:
-            subprocess.run(cmd, check=True)
+            # the engine mixes the clips as the app mixes narration: voices at one speech loudness, the music ducked
+            # under the voice, the whole at -16 LUFS under a -1 dBTP ceiling (one WAV, not a filter graph of one
+            # input per clip)
+            spec = []
+            for c in clips:
+                path, offset, k = c["path"], c["offset"], c.get("tempo", 1.0) or 1.0
+                if abs(k - 1.0) > 1e-9:  # a line fitted to its segment: stretched without changing its pitch
+                    path = f"{root}.tempo{len(stretched)}.wav"
+                    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-threads", str(FFMPEG_THREADS), "-ss",
+                                    f"{offset:.6f}", "-i", c["path"], "-af", _atempo(k), "-ar", "48000", "-ac", "2",
+                                    path], check=True)
+                    stretched.append(path)
+                    offset = 0.0
+                kind = c.get("kind", "sound")
+                spec.append({"path": path, "start": c["start"], "offset": offset, "end": c.get("end", seconds),
+                             "volume": c["volume"] * self._track_gain(kind),
+                             "track": {"voice": "narration", "music": "music"}.get(kind, "sound"),
+                             "fadeIn": c.get("fade_in") or 0.0, "fadeOut": c.get("fade_out") or 0.0})
+            draw.session().ex("anim.mixSounds", path=track, seconds=seconds, clips=spec)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-threads", str(FFMPEG_THREADS), "-i", video, "-i",
+                            track, "-map", "0:v", "-map", "1:a", "-c:v", "copy", *codec, "-t", f"{seconds:.6f}", mixed],
+                           check=True)
             os.replace(mixed, video)
         finally:
-            if os.path.exists(mixed):
-                os.remove(mixed)
+            for f in (mixed, track, *stretched):
+                if os.path.exists(f):
+                    os.remove(f)
 
     @property
     def captions(self) -> list[dict]:
@@ -1557,7 +1585,8 @@ class Anim:
             cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={bg}:s={w}x{h}:r={fps}",
                    "-framerate", str(fps), "-i", os.path.join(tmp, "f-%05d.png"),
                    "-filter_complex", f"[1:v]scale={w}:{h}[fg];[0:v][fg]overlay=shortest=1,format=yuv420p",
-                   "-c:v", "libx264", "-crf", str(crf), "-preset", "slow", "-movflags", "+faststart", path]
+                   "-c:v", "libx264", "-crf", str(crf), "-preset", "slow", "-movflags", "+faststart",
+                   "-threads", str(FFMPEG_THREADS), path]
             subprocess.run(cmd, check=True)
         self._with_audio(path, n / fps, ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"])
         self._with_captions(path, n / fps, "mov_text")
@@ -1691,7 +1720,7 @@ class Anim:
             else:
                 cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={bg}:s={w}x{h}:r={fps}", *src,
                        "-filter_complex", f"[1:v]scale={w}:{h}[fg];[0:v][fg]overlay=shortest=1,format=rgba"]
-            subprocess.run([*cmd, *codec_args, "-r", str(fps), path], check=True)
+            subprocess.run([*cmd, *codec_args, "-r", str(fps), "-threads", str(FFMPEG_THREADS), path], check=True)
         self._with_audio(path, n / fps, ["-c:a", "libopus", "-b:a", "160k"] if ext == "webm" else ["-c:a", "aac", "-b:a", "192k"])
         self._with_captions(path, n / fps, "webvtt" if ext == "webm" else "mov_text")
         self._with_chapters(path, n / fps)

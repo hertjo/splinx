@@ -5496,6 +5496,13 @@
   "params": "{path: file .wav, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end)} the document's sound effects mixed as anim.export puts them under the video (each at its place, level, fades and envelope; the Sound track's level; the loudness target and true-peak ceiling), written as 48 kHz 32-bit float stereo → {path, seconds, effects, loudness: integrated LUFS, peak: dBFS}"
  },
  {
+  "id": "anim.mixSounds",
+  "label": "Mix Sounds",
+  "menu": [],
+  "shortcut": null,
+  "params": "{path: file .wav, seconds: the mix's length, clips: [{path (a sound file) | sound: builtin:<whoosh|impact|chime|riser|click|tick>, start: s, offset?: s into the file, end?: s on the timeline (default: the file's end), volume?: gain (1 as recorded), track?: narration|sound|music (default sound), fadeIn?: s, fadeOut?: s}], normalize?: bool (voices to one speech loudness, default true), speech?: LUFS (-18), duck?: bool | {depth: dB (8), attack: s, release: s, lookahead: s} (the music under the voice, default on), target?: LUFS (-16; null: no loudness change), ceiling?: dBTP (-1)} the clips mixed and written as 48 kHz 32-bit float stereo → {path, seconds, clips, loudness: integrated LUFS, peak: dBFS, ducked: bool}"
+ },
+ {
   "id": "anim.marker.set",
   "label": "Set Marker",
   "menu": [],

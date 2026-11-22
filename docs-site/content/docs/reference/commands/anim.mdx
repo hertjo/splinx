@@ -2443,6 +2443,41 @@ Returns:
 
 </Example>
 
+### Mix Sounds [#anim-mixSounds]
+
+`anim.mixSounds`
+
+```text
+{path: file .wav, seconds: the mix's length, clips: [{path (a sound file) | sound: builtin:<whoosh|impact|chime|riser|click|tick>, start: s, offset?: s into the file, end?: s on the timeline (default: the file's end), volume?: gain (1 as recorded), track?: narration|sound|music (default sound), fadeIn?: s, fadeOut?: s}], normalize?: bool (voices to one speech loudness, default true), speech?: LUFS (-18), duck?: bool | {depth: dB (8), attack: s, release: s, lookahead: s} (the music under the voice, default on), target?: LUFS (-16; null: no loudness change), ceiling?: dBTP (-1)}
+```
+
+the clips mixed and written as 48 kHz 32-bit float stereo → \{path, seconds, clips, loudness: integrated LUFS, peak: dBFS, ducked: bool\}
+
+<Example title="Three built-in effects mixed into one WAV">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "anim.mixSounds",
+    path="/tmp/splinx-ref-mix.wav",
+    seconds=3,
+    clips=[dict(sound="whoosh", start=0.2), dict(sound="impact", start=1.0), dict(sound="chime", start=1.6, volume=0.5, fadeOut=0.5)],
+)
+```
+
+Returns:
+
+```json
+{"clips": 3, "ducked": false, "loudness": -16.0, "path": "/tmp/splinx-ref-mix.wav", "peak": -4.2, "seconds": 3.0}
+```
+
+</Example>
+
 ### Set In and Out Points [#anim-span]
 
 `anim.span`

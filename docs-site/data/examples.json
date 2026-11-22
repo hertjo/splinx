@@ -397,6 +397,18 @@
    ]
   }
  },
+ "anim.mixSounds": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "clips": 3,
+   "ducked": false,
+   "loudness": -16.0,
+   "path": "/tmp/splinx-ref-mix.wav",
+   "peak": -4.2,
+   "seconds": 3.0
+  }
+ },
  "anim.morph": {
   "ok": true,
   "picture": false,

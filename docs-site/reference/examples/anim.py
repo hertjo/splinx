@@ -140,6 +140,10 @@ EXAMPLES = {
     "anim.soundtrack": {"title": "Write the sound under the animation as a WAV", "fixture": "anim-ball", "picture": False, "calls": [
         ("narration.effect.add", {"sound": "builtin:chime", "start": 1.0}),
         ("anim.soundtrack", {"path": "/tmp/splinx-ref-ball.wav"})]},
+    "anim.mixSounds": {"title": "Three built-in effects mixed into one WAV", "picture": False, "calls": [
+        ("anim.mixSounds", {"path": "/tmp/splinx-ref-mix.wav", "seconds": 3, "clips": [
+            {"sound": "whoosh", "start": 0.2}, {"sound": "impact", "start": 1.0},
+            {"sound": "chime", "start": 1.6, "volume": 0.5, "fadeOut": 0.5}]})]},
     "anim.sound": {"title": "A soft impact as the ball lands, tied to the marker", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.marker.set", {"name": "land", "t": 2.0}),
         ("anim.sound", {"sound": "impact", "at": "land"}),

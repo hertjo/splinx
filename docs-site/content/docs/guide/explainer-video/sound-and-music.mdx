@@ -105,17 +105,19 @@ $$
 
 where $x_c$ starts at the clip's offset. The sum is then padded with silence or cut to the animation's length, and
 muxed with the picture, which is copied without encoding it again. Clips that would start after the end are left
-out, with a note. This is how a script exported on its own (`a.mp4()` outside the app) is mixed; an export from the
-app instead uses the app's rendering of the mix, which adds ducking, envelopes and a loudness target on top of the
-same sum (see [Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing#background)).
+out, with a note. A script exported on its own (`a.mp4()` outside the app) is mixed by the engine on top of this sum
+as the app mixes narration: voiceovers first brought to one speech loudness (−18 LUFS), the music ducked under them,
+the whole turned to −16 LUFS and kept under a −1 dBTP ceiling; an export from the app uses the app's own rendering of
+the mix, which adds envelopes and cleaned takes (see
+[Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing#background)).
 
 <Figure file="bg-soundtrack-mix" caption="Two narration lines, a sound effect and a music bed at volume 0.3, each placed at its start, and their sum. The mix is not scaled down: where the sound effect lands on speech, the peaks pass full scale (dashed). The music runs past the end of the animation and is cut there." />
 
 The sum is deliberately not scaled by the number of clips: a line keeps the same loudness whether or not music plays
-under it, and adding a sound does not make everything else quieter. The price is headroom. In a script's own
-export, clips that are each near full scale can add up to more than it and clip, so keep the music bed low
-($g \approx 0.2$ to $0.3$) and give loud effects a `volume` below 1. In the app the whole mix is turned to a
-loudness target afterwards and a true-peak limiter catches what would clip.
+under it, and adding a sound does not make everything else quieter. The price is headroom: clips that are each near
+full scale can add up to more than it, so the whole mix is turned to the loudness target afterwards and a true-peak
+limiter catches what would clip. Keep the music bed low all the same ($g \approx 0.2$ to $0.3$), so the limiter has
+little to do.
 
 ### Crossfading a loop
 
@@ -153,9 +155,9 @@ with the same curve over the last 3 s.
 - **Loops repeat the whole bed.** The loop point is the bed's end, not a bar line, so a bed with a strong beat may
   come back off the beat; the 2 s crossfade hides most seams in ambient music. For a rhythmic bed, cut the file to a
   whole number of bars or set a crossfade that matches.
-- **A plain sum in scripts.** A script exported on its own applies no ducking or levelling: music does not dip
-  under speech by itself there. Set the volumes so the narration stays clear, or export from the app, which ducks
-  the music under the voice.
+- **Ducking in scripts.** A script's own export ducks the music under its voiceovers with the app's default
+  settings (8 dB, 0.08 s down, 0.45 s back up); the Narration panel's own settings apply when exporting from the
+  app. ffmpeg uses at most four threads (`SPLINX_FFMPEG_THREADS` changes it), so an export leaves the computer usable.
 - **Sounds follow the clock, not the picture.** A sound is placed at the moment it is called in the script. If the
   animation before it gets longer, the sound moves with it; if you want a sound tied to a particular frame of a
   long `play`, split the `play` at that frame.

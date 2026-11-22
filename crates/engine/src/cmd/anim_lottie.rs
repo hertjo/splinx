@@ -191,6 +191,83 @@ mod tests {
         assert!(art < copies[0].0, "the object over its echoes");
     }
 
+    /// Keyed echo settings are followed frame by frame: an opacity keyed from 0 to 80 % fades the copies in, a
+    /// count keyed from 1 to 3 shows the far copies only once it reaches them; the object stays keyed, not frame by
+    /// frame.
+    #[test]
+    fn keyed_echo_settings_are_followed() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
+        let id = s.execute("shape.ellipse", &json!({"x": 10, "y": 40, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.settings", &json!({"duration": 1, "fps": 30})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 1, "value": 150})).unwrap();
+        s.execute("anim.echo", &json!({"ids": [id], "copies": 1, "interval": 0.1, "opacity": 0, "decay": 100})).unwrap();
+        for (prop, a, b) in [("effect:motion.echo:/opacity", 0.0, 80.0), ("effect:motion.echo:/copies", 1.0, 3.0)] {
+            s.execute("anim.setKey", &json!({"ids": [id], "prop": prop, "t": 0, "value": a, "ease": "linear"})).unwrap();
+            s.execute("anim.setKey", &json!({"ids": [id], "prop": prop, "t": 1, "value": b, "ease": "linear"})).unwrap();
+        }
+        let (v, r) = export(&mut s, "echo-keyed");
+        assert_eq!(r["frameByFrame"], 0, "keyed echo numbers don't make the object frame by frame: {r}");
+        let layers = v["layers"].as_array().unwrap();
+        let copies: Vec<&Value> = layers.iter().filter(|l| l["ty"] == 0 && l["nm"].as_str().is_some_and(|n| n.contains("echo"))).collect();
+        assert_eq!(copies.len(), 3, "as many layers as the most copies");
+        // opacity per frame: the nearest copy at the keyed opacity, from 0 to 80 %
+        let near = copies[0];
+        assert_eq!(near["ks"]["o"]["a"], 1, "{}", near["ks"]["o"]);
+        let o = last(&near["ks"]["o"])[0];
+        assert!((o - 80.0).abs() < 0.5, "{o}");
+        // the farthest copy shows only once the count reaches 3 (at the end), then at 80 %
+        let far = copies[2];
+        let keys = far["ks"]["o"]["k"].as_array().unwrap();
+        assert!(keys.first().unwrap()["s"][0].as_f64().unwrap() < 1e-9, "hidden at the start: {}", far["ks"]["o"]);
+        assert!((last(&far["ks"]["o"])[0] - 80.0).abs() < 0.5, "{}", far["ks"]["o"]);
+    }
+
+    /// An object with a camera depth of its own inside a moving group: its art hangs from a copy of the group's
+    /// motion null that hangs from its own depth's camera null, not from the group's depth.
+    #[test]
+    fn an_object_keeps_its_own_depth_inside_a_moving_group() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
+        let near = s.execute("shape.rectangle", &json!({"x": 90, "y": 40, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        let far = s.execute("shape.ellipse", &json!({"x": 20, "y": 40, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        s.execute("select.set", &json!({"ids": [near, far]})).unwrap();
+        let g = s.execute("object.group", &json!({})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.settings", &json!({"duration": 1, "fps": 30})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [g], "prop": "y", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [g], "prop": "y", "t": 1, "value": 30})).unwrap();
+        s.execute("anim.camera.key", &json!({"t": 0})).unwrap();
+        s.execute("anim.camera.key", &json!({"t": 1, "x": 150, "y": 50, "zoom": 2})).unwrap();
+        s.execute("anim.camera.depth", &json!({"ids": [far], "depth": 500})).unwrap();
+        let (v, _) = export(&mut s, "camera-group");
+        let layers = v["layers"].as_array().unwrap();
+        let by_ind = |i: &Value| layers.iter().find(|l| l["ind"] == *i).unwrap_or_else(|| panic!("no layer {i}"));
+        let null = |nm: &str| layers.iter().find(|l| l["ty"] == 3 && l["nm"] == nm).unwrap_or_else(|| panic!("{nm}: {v}"));
+        let (page, deep) = (null("Camera"), null("Camera at depth 500"));
+        // the camera null each art layer ends up under, through its motion nulls
+        let top = |l: &Value| -> Value {
+            let mut at = l.clone();
+            while let Some(p) = at.get("parent") {
+                at = by_ind(p).clone();
+                if at["nm"].as_str().is_some_and(|n| n.starts_with("Camera")) {
+                    return at["ind"].clone();
+                }
+            }
+            Value::Null
+        };
+        let art: Vec<&Value> = layers.iter().filter(|l| l["ty"] == 4).collect();
+        assert_eq!(art.len(), 2, "one layer per depth");
+        let tops: Vec<Value> = art.iter().map(|l| top(l)).collect();
+        assert!(tops.contains(&page["ind"]) && tops.contains(&deep["ind"]), "{tops:?}");
+        // both still move with the group: each is under a motion null keyed down 30 pt
+        for l in &art {
+            let motion = by_ind(&l["parent"]);
+            assert_eq!(motion["ty"], 3);
+            assert_eq!(motion["ks"]["p"]["a"], 1, "{motion}");
+        }
+    }
+
     /// Particles: sampled at every frame (layers shown only on their frames), the hidden emitter not drawn; too many
     /// particle drawings are left out with a warning.
     #[test]
