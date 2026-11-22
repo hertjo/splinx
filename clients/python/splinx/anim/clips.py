@@ -19,11 +19,21 @@ which time curve:
             clips.clock(clips.place("Pulse", 60, 60), offset=k / 3, loop=True)
         clips.clock(first, loop=True)
 
-The engine commands are ``anim.clip.make``, ``anim.clip.clock``, ``anim.clip.timeAt`` and ``symbol.place``.
+A clip can expose **controls**: :func:`control` names a property of an object inside it (a title's text, a bar's
+colour, whether an icon shows), :func:`set_values` gives each instance its own values, and ``keys.key(instance,
+"control:Title", t, value)`` keys them:
+
+    third = clips.make([bar, label], "Lower Third")
+    clips.control("Lower Third", "Title", "Label", "text")
+    clips.control("Lower Third", "Colour", "Bar", "fill")
+    clips.set_values(clips.place("Lower Third", 200, 140), {"Title": "Ada Lovelace", "Colour": "#E8590C"})
+
+The engine commands are ``anim.clip.make``, ``anim.clip.clock``, ``anim.clip.timeAt``, ``anim.clip.control``,
+``anim.clip.controls``, ``anim.clip.set`` and ``symbol.place``.
 """
 from __future__ import annotations
 
-__all__ = ["make", "place", "clock", "time_at"]
+__all__ = ["make", "place", "clock", "time_at", "control", "remove_control", "controls", "set_values"]
 
 
 def _session():
@@ -68,3 +78,36 @@ def clock(instance, offset: float | None = None, rate: float | None = None, loop
 def time_at(instance, t: float) -> float:
     """Where ``instance``'s clip is at document time ``t`` (``anim.clip.timeAt``)."""
     return _session().ex("anim.clip.timeAt", id=_ids(instance)[0], t=t)["time"]
+
+
+def _clip(clip) -> dict:
+    """``symbol`` for a clip's name, ``ids`` for an instance."""
+    return {"symbol": clip} if isinstance(clip, str) else {"ids": _ids(clip)}
+
+
+def control(clip, name: str, target, prop: str) -> list:
+    """Expose ``prop`` of the object ``target`` inside ``clip`` (its name, or an instance) as the control ``name``
+    (``anim.clip.control``). ``target`` is the object's name or id inside the clip; ``prop`` is ``text``, ``fill``,
+    ``stroke``, ``opacity``, ``x``, ``y``, ``rotation``, ``scale``, ``strokeWidth``, ``effect:<id>:<param>``, … or
+    ``shown`` (a checkbox). Its default is the object's own value. Returns the clip's controls."""
+    if not isinstance(target, str):
+        target = _ids(target)[0]
+    return _session().ex("anim.clip.control", name=name, target=target, prop=prop, **_clip(clip))["controls"]
+
+
+def remove_control(clip, name: str) -> list:
+    """Take control ``name`` off ``clip`` (``anim.clip.control`` with ``remove``). Returns the clip's controls."""
+    return _session().ex("anim.clip.control", name=name, remove=True, **_clip(clip))["controls"]
+
+
+def controls(clip) -> dict:
+    """``clip``'s controls (``anim.clip.controls``): ``{symbol, controls: [{name, kind, prop, target, default,
+    value}], parts: [{id, name, kind}]}``; ``value`` is the instance's own when ``clip`` is an instance."""
+    p = {"symbol": clip} if isinstance(clip, str) else {"id": _ids(clip)[0]}
+    return _session().ex("anim.clip.controls", **p)
+
+
+def set_values(instances, values: dict) -> dict:
+    """Give ``instances`` their own control values (``anim.clip.set``): ``{"Title": "Ada", "Colour": "#E8590C",
+    "Show bar": False}``; ``None`` goes back to the clip's default. Returns ``{set}``."""
+    return _session().ex("anim.clip.set", ids=_ids(instances), values=values)

@@ -717,6 +717,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{} Effect › 3D and Materials › Materials…: the 3D and Materials panel opened at the selection's material (preset, material, roughness…); a selection without a 3D effect first becomes a ray-traced plane (threeD.setKind plane), the flat art as a lit surface that takes a material",
     ),
+    ("ui.clipControls", "Clip Controls…", "", "{} the Clip Controls dialog for the selected clip instance: its controls with this instance's values, and adding a control from an object inside the clip (anim.clip.control, anim.clip.set)"),
     ("ui.renderQueue", "Render Queue…", "", "{} the Render Queue dialog: outputs of the document's animation from render presets (1080p, 4K, vertical, square, GIF, Lottie, PNG sequence with alpha, transparent WebM, saved ones), queued and rendered one after another (anim.queue.*)"),
     ("ui.renderVideoDialog", "Render 3D Video…", "", "{} the Render 3D Video dialog: length, frame rate, motion, resolution, quality, GPU"),
     ("script.setText", "Set Script Text", "", "{text} replace the Script panel's script (an edit: unsaved, and Live runs it)"),
@@ -2124,6 +2125,10 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             crate::dialogs::render_queue::open(app);
             Ok(Value::Null)
         }
+        "ui.clipControls" => {
+            crate::dialogs::clip_controls::open(app);
+            Ok(Value::Null)
+        }
         "ui.voiceSettings" => {
             crate::dialogs::voice_settings::open(app);
             Ok(Value::Null)
@@ -2798,6 +2803,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.checkSpelling" => app.session.active().is_some(),
         "ui.renderVideoDialog" => app.session.active().is_some() && !app.video.busy(),
         "ui.renderQueue" => app.session.active().and_then(|d| d.doc.animation.as_deref()).is_some_and(|a| a.moves()),
+        "ui.clipControls" => crate::dialogs::clip_controls::selected_instance(app).is_some(),
         "threeD.cancelVideo" => app.video.busy(),
         "threeD.materials" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
         "ui.saveSwatchLibrary" => app.session.active().is_some(),
@@ -3979,6 +3985,11 @@ pub fn invoke(app: &mut SplinxApp, id: &str, p: Value) {
         let place = crate::panels::first_selected(app).and_then(|n| n.place3d).unwrap_or_default();
         let fields = json!({"z": place.z, "face": place.face});
         let _ = app.run("ui.paramDialog", json!({"command": id, "label": "Place in 3D", "params": fields}));
+        return;
+    }
+    // Clip Controls…: the selected instance's controls, and adding one
+    if id == "anim.clip.set" && p.as_object().is_none_or(|o| o.is_empty()) {
+        crate::dialogs::clip_controls::open(app);
         return;
     }
     // Clip Clock…: a dialog with the selected instance's start, rate and loop.

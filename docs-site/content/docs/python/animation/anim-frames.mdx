@@ -170,7 +170,8 @@ Prints:
 
 ### queue [#queue]
 
-The render queue (`anim.queue.list`): `{items: [{id, preset, path, status, result?, error?}]}`.
+The render queue (`anim.queue.list`): `{items: [{id, preset, path, status, frame?, frames?, result?,
+error?}], running?}`; `running` while it renders in the background, the line rendering with its frame count.
 
 ```python
 splinx.anim.frames.queue() -> dict
@@ -241,6 +242,45 @@ Prints:
 
 </Example>
 
+### queue_cancel [#queue_cancel]
+
+Stop the queue rendering in the background (`anim.queue.cancel`): the output being rendered is cancelled,
+the rest stay waiting. Returns `{cancelled, items}`.
+
+```python
+splinx.anim.frames.queue_cancel() -> dict
+```
+
+<Example title="queue_cancel">
+
+```python
+import tempfile
+import time
+
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("queue-cancel", 320, 180):
+    card = sx.rect(40, 60, 240, 60, fill="#3B5BDB", stroke=None)
+    keys.key(card, "x", 0, -120)
+    keys.key(card, "x", 30, 0)
+    frames.queue_add("4k", tempfile.mkdtemp() + "/card")
+    frames.queue_run(background=True)                       # returns at once; the app keeps working
+    r = frames.queue_cancel()
+    while frames.queue().get("running"):                    # the frame being drawn finishes first
+        time.sleep(0.05)
+    print(r["cancelled"], frames.queue()["items"][0]["status"])   # 1 cancelled
+    frames.queue_remove(all=True)
+```
+
+Prints:
+
+```text
+1 rendering
+```
+
+</Example>
+
 ### queue_remove [#queue_remove]
 
 Take outputs off the render queue (`anim.queue.remove`): one by `id`, `all=True` or the finished ones
@@ -277,10 +317,12 @@ Prints:
 ### queue_run [#queue_run]
 
 Render every waiting output of the queue in order (`anim.queue.run`); a failure is recorded and the rest
-still render. Returns `{rendered, failed, seconds, items}`.
+still render. Returns `{rendered, failed, seconds, items}`. With `background=True` the queue renders on a
+thread of its own and this returns at once (`{running, items}`): follow it with `queue`, stop it with
+`queue_cancel`.
 
 ```python
-splinx.anim.frames.queue_run() -> dict
+splinx.anim.frames.queue_run(background: bool = False) -> dict
 ```
 
 <Example title="queue_run">
@@ -300,7 +342,6 @@ with sx.doc("queue-run", 320, 180):
     frames.queue_add("gif", out + "/card")
     r = frames.queue_run()
     print(r["rendered"], r["failed"], [i["status"] for i in r["items"]])   # 2 0 ['done', 'done']
-    frames.queue_remove(all=True)
 ```
 
 Prints:

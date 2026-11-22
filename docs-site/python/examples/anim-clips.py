@@ -53,3 +53,52 @@ keys.key(dot, "x", 1, 100)
 inst = clips.make(dot, "Slide")
 clips.clock(inst, offset=0.5, rate=2, loop=True)
 print(clips.time_at(inst, 1.0))                               # (1.0 - 0.5) × 2 = 1.0: once round, back to 0
+
+# %% control
+from splinx import draw as sx
+from splinx.anim import clips, keys
+
+sx.session().ex("file.new", width=240, height=120)
+bar = sx.rect(20, 40, 120, 30, fill="#3B5BDB", stroke=None)
+keys.key(bar, "scaleX", 0, 0.1)
+keys.key(bar, "scaleX", 0.6, 1)
+clips.make(bar, "Badge")
+print(clips.control("Badge", "Colour", bar, "fill"))          # every instance may now choose its colour
+
+# %% set_values
+from splinx import draw as sx
+from splinx.anim import clips, keys
+
+sx.session().ex("file.new", width=240, height=120)
+bar = sx.rect(20, 40, 120, 30, fill="#3B5BDB", stroke=None)
+keys.key(bar, "scaleX", 0, 0.1)
+keys.key(bar, "scaleX", 0.6, 1)
+first = clips.make(bar, "Badge")
+clips.control("Badge", "Colour", bar, "fill")
+second = clips.place("Badge", 120, 90)
+clips.set_values(second, {"Colour": "#E8590C"})
+print([c["value"] for c in clips.controls(first)["controls"]], [c["value"] for c in clips.controls(second)["controls"]])
+
+# %% controls
+from splinx import draw as sx
+from splinx.anim import clips, keys
+
+sx.session().ex("file.new", width=240, height=120)
+bar = sx.rect(20, 40, 120, 30, fill="#3B5BDB", stroke=None)
+keys.key(bar, "x", 0, 0)
+keys.key(bar, "x", 1, 40)
+inst = clips.make(bar, "Badge")
+clips.control(inst, "Shown", bar, "shown")
+print(clips.controls(inst))
+
+# %% remove_control
+from splinx import draw as sx
+from splinx.anim import clips, keys
+
+sx.session().ex("file.new", width=240, height=120)
+bar = sx.rect(20, 40, 120, 30, fill="#3B5BDB", stroke=None)
+keys.key(bar, "x", 0, 0)
+keys.key(bar, "x", 1, 40)
+clips.make(bar, "Badge")
+clips.control("Badge", "Colour", bar, "fill")
+print(clips.remove_control("Badge", "Colour"))                # no controls left

@@ -107,7 +107,14 @@ pub struct Timeline {
     pub frames: crate::frame_cache::FrameCache,
     /// The last picture with track mattes applied: (the layers of the picture it came from) and it.
     matte_cache: Option<(Vec<Arc<splinx_doc::Node>>, Arc<Document>)>,
+    /// The still view with clip instances' control values ([`controls`]): (the layers it came from, the rest pose
+    /// whose values it shows, the time) and it.
+    controls_cache: Option<ControlsView>,
 }
+
+/// A still view with clip controls: the layers it came from, the rest pose whose values it shows, the time's bits,
+/// and the view.
+type ControlsView = (Vec<Arc<splinx_doc::Node>>, Arc<Document>, u64, Arc<Document>);
 
 /// What a picture with onion-skin ghosts was made for: (document uid, revision, time bits, settings).
 type OnionKey = (u64, u64, u64, u64);
@@ -520,6 +527,30 @@ pub fn mattes(app: &mut SplinxApp, shown: Option<Arc<Document>>, posed_by_cache:
 /// Are `a` and `b` the same layers (the same nodes, not equal copies)?
 fn same_layers(a: &[Arc<splinx_doc::Node>], b: &[Arc<splinx_doc::Node>]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(x, y)| Arc::ptr_eq(x, y))
+}
+
+/// The canvas picture with clip instances' control values, for a document not posed by the pose cache (at rest, or
+/// paused): each instance of a clip with controls drawn with its own values, its clip not played (a view copy).
+/// `shown` itself when no clip has controls.
+pub fn controls(app: &mut SplinxApp, shown: Option<Arc<Document>>, posed_by_cache: bool) -> Option<Arc<Document>> {
+    if posed_by_cache {
+        return shown;
+    }
+    let Some(rest) = rest_doc(app).filter(|d| splinx_doc::clips::has_controls(d)) else { return shown };
+    let base = shown.clone().or_else(|| app.session.active().map(|s| s.doc.clone()))?;
+    let t = if app.timeline.open { app.timeline.t } else { 0.0 };
+    if let Some((l, r, k, d)) = &app.timeline.controls_cache
+        && same_layers(l, &base.layers)
+        && Arc::ptr_eq(r, &rest)
+        && *k == t.to_bits()
+    {
+        return Some(d.clone());
+    }
+    let mut out = (*base).clone();
+    splinx_doc::clips::show_controls(&mut out, &rest, t);
+    let out = Arc::new(out);
+    app.timeline.controls_cache = Some((base.layers.clone(), rest, t.to_bits(), out.clone()));
+    Some(out)
 }
 
 /// The label colours, a swatch each, and None.
@@ -1338,6 +1369,7 @@ fn label(p: &Prop) -> String {
             format!("{} {}", effect.rsplit('.').next().unwrap_or(effect), param.trim_start_matches('/').replace('/', "."))
         }
         Prop::Repeat { param } => format!("Repeat {param}"),
+        Prop::Control { name } => format!("{} {name}", tl!("Control:")),
         Prop::Along => "Along path (%)".into(),
         Prop::Path => tl!("Shape").to_string(),
         Prop::MaskPath => tl!("Mask shape").to_string(),
@@ -1722,6 +1754,21 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                     {
                         let others: Vec<u64> = selected.iter().filter(|i| **i != path).map(|i| i.0).collect();
                         crate::menus::invoke(app, "anim.followPath", json!({"ids": others, "path": path.0, "from": now, "orient": orient}));
+                        ui.close();
+                    }
+                }
+            }
+            // a clip instance's controls (Object › Clip Controls…)
+            let controls: Vec<String> = selected
+                .first()
+                .and_then(|id| doc.clip_of(doc.node(*id)?))
+                .map(|c| c.controls.iter().map(|x| x.name.clone()).collect())
+                .unwrap_or_default();
+            if !controls.is_empty() {
+                ui.separator();
+                for name in controls {
+                    if ui.button(format!("{} {name}", tl!("Control:"))).clicked() {
+                        crate::menus::invoke(app, "anim.setKey", json!({"prop": format!("control:{name}"), "t": now}));
                         ui.close();
                     }
                 }

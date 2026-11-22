@@ -497,6 +497,77 @@ Returns:
 
 </Example>
 
+### Add Clip Control [#anim-clip-control]
+
+`anim.clip.control`
+
+```text
+{ids?: [id] (a selected instance) | symbol?: clip name, name: the control's name, target?: id or name of an object inside the clip, prop?: text|fill|stroke|opacity|x|y|rotation|scale|strokeWidth|effect:<id>:<param>|… or shown (a checkbox: whether it shows), remove?: true}
+```
+
+expose a property of an object inside the clip as a named control every instance sets for itself (default: the object's own value); the same name again replaces it (one undo step) → \{symbol, controls\}
+
+<Example title="Let every instance choose the ball's colour">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.clip.make", ids=[ball], name="Roll")
+s.ex("anim.clip.control", symbol="Roll", name="Colour", target=ball, prop="fill")
+```
+
+Returns:
+
+```json
+{"symbol": "Roll", "controls": [{"name": "Colour", "kind": "color", "default": "#1eaaf3"}]}
+```
+
+</Example>
+
+### Clip Controls [#anim-clip-controls]
+
+`anim.clip.controls`
+
+```text
+{id?: an instance (the selected one) | symbol?: clip name}
+```
+
+the clip's controls and the objects inside it → \{symbol, controls: [\{name, kind: number|color|text|checkbox, prop, target, default, value (the instance's)\}], parts: [\{id, name, kind\}]\}
+
+<Example title="An instance's controls and values">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+inst = s.ex("anim.clip.make", ids=[ball], name="Roll")["id"]
+s.ex("anim.clip.control", symbol="Roll", name="Colour", target=ball, prop="fill")
+s.ex("anim.clip.controls", id=inst)
+```
+
+Returns:
+
+```json
+{"symbol": "Roll", "controls": [{"name": "Colour", "kind": "color", "prop": "fill", "target": 2, "default": "#1eaaf3", "value": "#1eaaf3"}], "parts": [{"id": 2, "name": null, "kind": "shape"}]}
+```
+
+</Example>
+
 ### Make Clip [#anim-clip-make]
 
 `anim.clip.make`
@@ -527,6 +598,43 @@ Returns:
 
 ```json
 {"symbol": "Roll", "id": 4}
+```
+
+</Example>
+
+### Clip Controls… [#anim-clip-set]
+
+`anim.clip.set`
+
+```text
+{ids?: [id] (the selected instances), values: {name: value | null (the clip's default)}}
+```
+
+set instances' control values: numbers (opacity in %), colours #rrggbb, text, checkboxes true/false; keys go on the Timeline as prop control:&lt;name&gt; (one undo step) → \{set\}
+
+<Example title="An orange ball in a second instance">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.clip.make", ids=[ball], name="Roll")
+s.ex("anim.clip.control", symbol="Roll", name="Colour", target=ball, prop="fill")
+late = s.ex("symbol.place", name="Roll", x=60, y=160)["id"]
+s.ex("anim.clip.set", ids=[late], values=dict(Colour="#E8590C"))
+```
+
+Returns:
+
+```json
+{"set": 1}
 ```
 
 </Example>

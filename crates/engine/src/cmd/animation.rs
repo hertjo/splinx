@@ -300,6 +300,30 @@ fn set_text_key(s: &mut Session, p: &Value, ids: &[NodeId], t: f64) -> Result<Va
     Ok(json!({"keys": n}))
 }
 
+/// A key on clip instances' control `name` ([`super::anim_clips`]): its value checked against the control's kind;
+/// text and checkbox keys hold.
+fn set_control_key(s: &mut Session, p: &Value, ids: &[NodeId], t: f64, name: &str) -> Result<Value> {
+    const C: &str = "anim.setKey";
+    let ease = ease_of(C, p)?;
+    let prop = Prop::Control { name: name.to_string() };
+    let mut values = vec![];
+    for id in ids {
+        let v = super::anim_clips::control_key_value(s, C, *id, name, p.get("value"), t)?;
+        let hold = matches!(v, AnimValue::Text(_)) || s.doc()?.doc.node(*id).and_then(|n| s.doc().ok()?.doc.clip_of(n)?.control(name)).is_some_and(|c| c.prop.is_none());
+        values.push((*id, v, if hold { Some(Ease::Hold) } else { ease }));
+    }
+    let n = values.len();
+    s.edit("Set Keyframe", |d, _| {
+        let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+        for (id, v, e) in values {
+            a.track_mut(id, &prop).set(t, v, e);
+        }
+        a.duration = a.duration.max(t);
+        Ok(())
+    })?;
+    Ok(json!({"keys": n}))
+}
+
 fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.setKey";
     let mut ids = targets(s, C, p)?;
@@ -310,6 +334,9 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
     let t = time(C, p, "t")?;
     if prop == Prop::Text {
         return set_text_key(s, p, &ids, t);
+    }
+    if let Prop::Control { name } = &prop {
+        return set_control_key(s, p, &ids, t, name);
     }
     let ease = ease_of(C, p)?;
     let mut fraction = false;
