@@ -99,7 +99,7 @@ pub const BUILTINS: &[(&str, &str)] = &[
 ];
 
 fn key(t: f64, value: AnimValue, ease: Ease) -> Key {
-    Key { t, value, ease, path: None }
+    Key { t, value, ease, path: splinx_doc::animation::CORNER }
 }
 
 fn num(t: f64, v: f64, ease: Ease) -> Key {

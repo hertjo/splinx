@@ -250,6 +250,33 @@ mod tests {
         assert!(keys(&a, id).is_none());
     }
 
+    /// A document saved before motion paths (its keys have no `path`) plays exactly as it did: straight lines.
+    #[test]
+    fn documents_saved_before_motion_paths_keep_their_straight_moves() {
+        let key = |t: f64, v: f64| format!(r#"{{"t": {t}, "value": {v}, "ease": "linear"}}"#);
+        let track = |prop: &str, vals: [f64; 3]| {
+            format!(r#"{{"node": 7, "prop": "{prop}", "keys": [{}, {}, {}]}}"#, key(0.0, vals[0]), key(1.0, vals[1]), key(2.0, vals[2]))
+        };
+        let json = format!(r#"{{"duration": 2.0, "fps": 30.0, "tracks": [{}, {}]}}"#, track("x", [0.0, 100.0, 100.0]), track("y", [0.0, 0.0, 100.0]));
+        let a: Animation = serde_json::from_str(&json).unwrap();
+        let id = NodeId(7);
+        assert!(a.path_position(id, 0.75).is_none(), "corners: no curve");
+        for k in 0..=40 {
+            let t = k as f64 / 20.0;
+            let (x, y) = (a.number_at(id, &Prop::X, t), a.number_at(id, &Prop::Y, t));
+            let want = if t <= 1.0 { (100.0 * t, 0.0) } else { (100.0, 100.0 * (t - 1.0)) };
+            assert!((x - want.0).abs() < 1e-9 && (y - want.1).abs() < 1e-9, "{t}: {x} {y}");
+        }
+        // saved again it stays a corner; a new key is auto and is saved as such
+        let mut b: Animation = serde_json::from_str(&serde_json::to_string(&a).unwrap()).unwrap();
+        assert_eq!(b, a);
+        b.track_mut(id, &Prop::X).set(3.0, AnimValue::Number(0.0), None);
+        let again: Animation = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
+        let ks = &again.track(id, &Prop::X).unwrap().keys;
+        assert_eq!(ks[0].path, crate::animation::CORNER);
+        assert_eq!(ks[3].path, None);
+    }
+
     #[test]
     fn an_overshooting_ease_carries_on_along_the_tangent() {
         let (mut a, id) = moving(&[(0.0, 0.0, 0.0), (1.0, 100.0, 0.0), (2.0, 100.0, 100.0)]);

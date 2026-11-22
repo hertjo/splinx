@@ -82,6 +82,10 @@ constant speed along it however much it bends, and <Click><Ui kind="button">Rove
 re-times the keys by the length of the curve. A path needs the x and y keys at the same times with the same eases;
 where they differ, x and y move independently, each along its own keys.
 
+Keys made before Splinx had motion paths are corners, so documents saved then play exactly as they did; keys
+added since are auto. To curve an older move, right-click its key dots and choose **Auto Curve**, or run
+`anim.motionPath {ids, mode: "auto"}`.
+
 From a script or the agent: `anim.motionPath {ids, t?, mode: auto | corner}` or `{ids, t, out: [dx, dy]}`; without
 `mode`, `in` or `out` it lists each key's point and handles. In Python: `keys.motion_path(obj, …)`.
 
