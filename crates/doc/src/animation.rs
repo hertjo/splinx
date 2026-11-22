@@ -652,9 +652,48 @@ pub struct Key {
     pub ease: Ease,
     /// A position key's handles on its motion path, offsets from the key's point: in x, in y, out x, out y; `None`:
     /// auto, a smooth curve through the neighbouring keys ([`crate::motionpath`]). Kept on the x key (on the y key
-    /// of an object with no x keys).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// of an object with no x keys). Saved as `"auto"` or the four numbers; a key saved without it is a corner, so
+    /// documents made before motion paths move along the straight lines they always did.
+    #[serde(default = "corner", skip_serializing_if = "is_corner", with = "path_handles")]
     pub path: Option<[f64; 4]>,
+}
+
+/// A key with no handles: straight lines meet there (what a key saved before motion paths is).
+pub const CORNER: Option<[f64; 4]> = Some([0.0; 4]);
+
+fn corner() -> Option<[f64; 4]> {
+    CORNER
+}
+
+fn is_corner(p: &Option<[f64; 4]>) -> bool {
+    *p == CORNER
+}
+
+/// A key's handles as saved: `"auto"`, or `[in x, in y, out x, out y]`.
+mod path_handles {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(untagged)]
+    enum Saved {
+        Word(String),
+        Handles([f64; 4]),
+    }
+
+    pub fn serialize<S: Serializer>(p: &Option<[f64; 4]>, s: S) -> Result<S::Ok, S::Error> {
+        match p {
+            None => Saved::Word("auto".into()).serialize(s),
+            Some(h) => Saved::Handles(*h).serialize(s),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[f64; 4]>, D::Error> {
+        Ok(match Saved::deserialize(d)? {
+            Saved::Word(w) if w == "auto" => None,
+            Saved::Word(w) => return Err(serde::de::Error::custom(format!("motion path handles `{w}`: \"auto\" or four numbers"))),
+            Saved::Handles(h) => Some(h),
+        })
+    }
 }
 
 /// One object's one property over time.
@@ -684,7 +723,9 @@ impl Track {
                 }
             }
             None => {
-                self.keys.push(Key { t, value, ease: ease.unwrap_or_default(), path: None });
+                // new position keys are auto (a smooth path through them); other keys have no path
+                let path = if matches!(self.prop, Prop::X | Prop::Y) { None } else { CORNER };
+                self.keys.push(Key { t, value, ease: ease.unwrap_or_default(), path });
                 self.keys.sort_by(|a, b| a.t.total_cmp(&b.t));
             }
         }
