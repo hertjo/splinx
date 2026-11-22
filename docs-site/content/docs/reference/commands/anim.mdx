@@ -79,6 +79,42 @@ Returns:
 
 </Example>
 
+### Auto Bézier Keys [#anim-autoBezier]
+
+`anim.autoBezier`
+
+```text
+{ids?: [id] (the selection), prop?: name | "position" (every number property; x and y of a motion path together), t?: s (every inner key)}
+```
+
+the motion passes through the keys without stopping: each inner key gets the speed of the line from the key before to the key after, on both sides, influence 33.3 % (end keys keep theirs) (one undo step) → \{changed, note? when only end keys were named\}
+
+<Example title="Let the ball pass its middle key without stopping">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.setKey", ids=[ball], prop="x", t=1, value=120)
+s.ex("anim.autoBezier", ids=[ball], prop="x")
+s.ex("anim.velocity", ids=[ball], prop="x", t=1)
+```
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>
+
 ### Bake to Keys [#anim-bake]
 
 `anim.bake`
@@ -1822,6 +1858,41 @@ Returns:
 
 ```json
 100.0
+```
+
+</Example>
+
+### Keyframe Velocity [#anim-velocity]
+
+`anim.velocity`
+
+```text
+{ids?: [id] (the selection), prop: name | "position" (along the motion path, x and y together), t: s (the key), speedIn?, speedOut?: units per second (pt/s for position, % per second for opacity), influenceIn?, influenceOut?: % of the stretch's time the handle reaches (33.3 when a side is first set), continuous?: true (the side not given takes the other's speed)}
+```
+
+the speed at which the value arrives at and leaves the key, as the stretches' Bézier eases; without speeds or influences it only reads (one undo step) → \{prop, keys: [\{t, in: \{speed, influence\} | null, out: …\}]\}
+
+<Example title="Keep the ball moving at 120 pt/s through a middle key">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.setKey", ids=[ball], prop="x", t=1, value=120)
+s.ex("anim.velocity", ids=[ball], prop="x", t=1, speedOut=120, continuous=True)
+```
+
+Returns:
+
+```json
+{"prop": "x", "keys": [{"id": 2, "t": 1.0, "in": {"speed": 120.0, "influence": 33.3333}, "out": {"speed": 120.0, "influence": 33.3333}}]}
 ```
 
 </Example>

@@ -29,8 +29,12 @@ pub struct GraphState {
     /// The property shown (object, property); none: the first number property of the rows.
     pub focus: Option<(NodeId, Prop)>,
     /// The key last clicked (its time).
-    selected: Option<f64>,
+    pub selected: Option<f64>,
     drag: Option<Drag>,
+    /// The speed graph: how fast the value changes (along the motion path for position) instead of the value.
+    pub speed: bool,
+    /// Velocity being typed for the selected key: its time and [speed in, influence in, speed out, influence out].
+    vel: Option<(f64, [f64; 4])>,
 }
 
 #[derive(Clone, Debug)]
@@ -148,8 +152,15 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
             (tt, anim.value(rest, node, &prop, tt).and_then(|v| v.number()).unwrap_or(0.0))
         })
         .collect();
+    // the speed graph: the rate of change between samples (along the motion path for x and y moving together)
+    let path_speed = matches!(prop, Prop::X | Prop::Y) && splinx_doc::motionpath::keys(anim, node).is_some() && anim.track(node, &Prop::X).is_some() && anim.track(node, &Prop::Y).is_some();
+    let speed = app.timeline.graph.speed;
+    let samples: Vec<(f64, f64)> = if speed { speeds(anim, rest, node, &prop, path_speed, duration) } else { samples };
     let mut handles: Vec<((f64, f64), (f64, f64))> = vec![];
     for (k, w) in keys.windows(2).enumerate() {
+        if speed {
+            break;
+        }
         let mut h = crate::graph_editor::ease_handles(track.keys[k].ease);
         if let Some(Drag::Handle { t: ht, h: dh }) = &app.timeline.graph.drag
             && (*ht - w[0].0).abs() < 1e-9
@@ -164,11 +175,14 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
         .iter()
         .chain(handles.iter().flat_map(|(a, b)| [a, b]))
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), (_, v)| (lo.min(*v), hi.max(*v)));
+    if speed {
+        lo = lo.min(0.0);
+    }
     if !(hi - lo).is_finite() || hi - lo < 1e-6 {
         (lo, hi) = (lo - 1.0, hi + 1.0);
     }
     let pad = (hi - lo) * 0.12;
-    let area = Rect::from_min_max(pos2(full.left() + labels, full.top() + 8.0), pos2(full.right() - 110.0, full.bottom() - 10.0));
+    let area = Rect::from_min_max(pos2(full.left() + labels, full.top() + 8.0), pos2(full.right() - SIDE, full.bottom() - 10.0));
     let ax = Axes { area, duration, lo: lo - pad, hi: hi + pad };
     painter.rect_filled(area, CornerRadius::same(2), t.panel_darker);
     for v in [lo, (lo + hi) / 2.0, hi] {
@@ -177,7 +191,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
         painter.text(
             pos2(area.left() - 4.0, yy),
             Align2::RIGHT_CENTER,
-            format!("{:.1}", to_command(&prop, v)),
+            if speed { format!("{:.1}/s", to_command(&prop, v)) } else { format!("{:.1}", to_command(&prop, v)) },
             FontId::proportional(9.0),
             t.text_dim,
         );
@@ -191,6 +205,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
     let mut action: Option<Action> = None;
     let pid = prop.name();
     for (k, w) in keys.windows(2).enumerate() {
+        if speed {
+            break;
+        }
         let Some(h0) = ease_handles(track.keys[k].ease) else { continue };
         let h = match &app.timeline.graph.drag {
             Some(Drag::Handle { t: ht, h }) if (*ht - w[0].0).abs() < 1e-9 => *h,
@@ -227,7 +244,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
             Some(Drag::Key { t: kt, to }) if (*kt - key.0).abs() < 1e-9 => *to,
             _ => *key,
         };
-        let c = pos2(ax.x(shown.0), ax.y(shown.1));
+        // on the speed graph a key sits on the zero line (the speed jumps there unless it is continuous)
+        let c = if speed { pos2(ax.x(shown.0), ax.y(0.0)) } else { pos2(ax.x(shown.0), ax.y(shown.1)) };
         let sel = app.timeline.graph.selected.is_some_and(|s| (s - key.0).abs() < 1e-9);
         painter.circle_filled(c, if sel { 5.5 } else { 4.5 }, if sel { t.text_strong } else { t.accent });
         let resp = ui.interact(Rect::from_center_size(c, vec2(12.0, 12.0)), ui.id().with(("graph-key", k)), Sense::click_and_drag());
@@ -236,6 +254,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
             app.timeline.graph.selected = Some(key.0);
         }
         if resp.dragged()
+            && !speed
             && let Some(p) = resp.interact_pointer_pos()
         {
             let to = (crate::timeline::snap_time(ax.t(p.x), anim.fps), ax.v(p.y));
@@ -258,33 +277,123 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
     let side = Rect::from_min_max(pos2(area.right() + 10.0, area.top()), pos2(full.right() - 8.0, area.bottom()));
     let mut col = ui.new_child(egui::UiBuilder::new().max_rect(side).layout(egui::Layout::top_down(egui::Align::Min)));
     let at = app.timeline.graph.selected;
-    if col
-        .button("Easy Ease")
-        .on_hover_text(if at.is_some() {
-            "The motion leaves and arrives at the selected key at zero speed"
-        } else {
-            "The motion leaves and arrives at every key at zero speed"
-        })
-        .clicked()
-    {
-        let mut p = json!({"ids": [node.0], "prop": pid});
-        if let Some(t) = at {
-            p["t"] = json!(t);
+    // two buttons a row, so the selected key's speed fields fit under them
+    col.horizontal(|row| {
+        if row
+            .button("Easy Ease")
+            .on_hover_text(if at.is_some() {
+                "The motion leaves and arrives at the selected key at zero speed"
+            } else {
+                "The motion leaves and arrives at every key at zero speed"
+            })
+            .clicked()
+        {
+            let mut p = json!({"ids": [node.0], "prop": pid});
+            if let Some(t) = at {
+                p["t"] = json!(t);
+            }
+            action = Some(Box::new(move |app: &mut SplinxApp| {
+                crate::menus::invoke(app, "anim.easyEase", p);
+            }));
         }
-        action = Some(Box::new(move |app: &mut SplinxApp| {
-            crate::menus::invoke(app, "anim.easyEase", p);
-        }));
-    }
-    if matches!(prop, Prop::X | Prop::Y)
-        && col.button("Rove").on_hover_text("Re-time the move's keys for one constant speed along its path").clicked()
+        if row
+            .button("Auto Bézier")
+            .on_hover_text(if at.is_some() {
+                "The motion passes through the selected key without stopping: the speed from the key before to the key after"
+            } else {
+                "The motion passes through every inner key without stopping"
+            })
+            .clicked()
+        {
+            let mut p = json!({"ids": [node.0], "prop": if path_speed { "position".to_string() } else { pid.clone() }});
+            if let Some(t) = at {
+                p["t"] = json!(t);
+            }
+            action = Some(Box::new(move |app: &mut SplinxApp| {
+                crate::menus::invoke(app, "anim.autoBezier", p);
+            }));
+        }
+    });
+    col.horizontal(|row| {
+        if row.selectable_label(speed, "Speed graph").on_hover_text("Show how fast the value changes instead of the value").clicked() {
+            app.timeline.graph.speed = !speed;
+        }
+        if matches!(prop, Prop::X | Prop::Y)
+            && row.button("Rove").on_hover_text("Re-time the move's keys for one constant speed along its path").clicked()
+        {
+            action = Some(Box::new(move |app: &mut SplinxApp| {
+                crate::menus::invoke(app, "anim.rove", json!({"ids": [node.0]}));
+            }));
+        }
+    });
+    if let Some(kt) = at
+        && let Some(a) = velocity_fields(app, &mut col, anim, node, &prop, path_speed, kt)
     {
-        action = Some(Box::new(move |app: &mut SplinxApp| {
-            crate::menus::invoke(app, "anim.rove", json!({"ids": [node.0]}));
-        }));
+        action = Some(a);
     }
     if let Some(f) = action {
         f(app);
     }
+}
+
+/// The side column's width (Easy Ease, Auto Bézier, the speed graph switch, the selected key's velocity).
+const SIDE: f32 = 180.0;
+
+/// The speed graph's samples: the rate of change of `prop` over the timeline, units per second (along the motion
+/// path, never negative, for x and y moving together).
+fn speeds(anim: &Animation, rest: &Arc<Document>, node: NodeId, prop: &Prop, along: bool, duration: f64) -> Vec<(f64, f64)> {
+    const N: usize = 480;
+    let dt = duration / N as f64;
+    let at = |p: &Prop, t: f64| anim.value(rest, node, p, t).and_then(|v| v.number()).unwrap_or(0.0);
+    let point = |t: f64| if along { (at(&Prop::X, t), at(&Prop::Y, t)) } else { (at(prop, t), 0.0) };
+    let mut prev = point(0.0);
+    (1..=N)
+        .map(|i| {
+            let t = dt * i as f64;
+            let p = point(t);
+            let v = if along { (p.0 - prev.0).hypot(p.1 - prev.1) / dt } else { (p.0 - prev.0) / dt };
+            prev = p;
+            (t - dt / 2.0, v)
+        })
+        .collect()
+}
+
+/// The selected key's velocity, typed: speed and influence on each side, written when a field is let go
+/// (`anim.velocity`, one undo step).
+fn velocity_fields(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, node: NodeId, prop: &Prop, along: bool, kt: f64) -> Option<Action> {
+    let p = (!along).then_some(prop);
+    let curve = splinx_engine::cmd::anim_velocity::curve(anim, node, p)?;
+    let i = curve.times.iter().position(|t| (t - kt).abs() < 1e-4)?;
+    let (a, l) = curve.sides(i);
+    let unit = if *prop == Prop::Opacity { 100.0 } else { 1.0 };
+    let now = [a.map_or(0.0, |s| s.speed * unit), a.map_or(0.0, |s| s.influence * 100.0), l.map_or(0.0, |s| s.speed * unit), l.map_or(0.0, |s| s.influence * 100.0)];
+    let mut v = app.timeline.graph.vel.filter(|(t, _)| (t - kt).abs() < 1e-9).map_or(now, |e| e.1);
+    ui.add_space(6.0);
+    ui.label(egui::RichText::new(if along { "Speed along path" } else { "Speed" }).small().strong());
+    let mut done = None;
+    for (side, has, label) in [(0, a.is_some(), "in"), (2, l.is_some(), "out")] {
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(label).small());
+            let s = ui.add_enabled(has, egui::DragValue::new(&mut v[side]).speed(0.5).max_decimals(1).suffix("/s"));
+            let f = ui.add_enabled(has, egui::DragValue::new(&mut v[side + 1]).speed(0.2).range(0.1..=100.0).max_decimals(1).suffix(" %"));
+            s.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::DragValue, true, format!("speed {label}")));
+            f.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::DragValue, true, format!("influence {label}")));
+            if s.changed() || f.changed() {
+                app.timeline.graph.vel = Some((kt, v));
+            }
+            if (s.drag_stopped() || s.lost_focus() || f.drag_stopped() || f.lost_focus()) && app.timeline.graph.vel.is_some() {
+                done = Some(side);
+            }
+        });
+    }
+    let side = done?;
+    app.timeline.graph.vel = None;
+    let name = if along { "position".to_string() } else { prop.name() };
+    let (sk, ik) = if side == 0 { ("speedIn", "influenceIn") } else { ("speedOut", "influenceOut") };
+    let params = json!({"ids": [node.0], "prop": name, "t": kt, sk: v[side], ik: v[side + 1]});
+    Some(Box::new(move |app: &mut SplinxApp| {
+        crate::menus::invoke(app, "anim.velocity", params);
+    }))
 }
 
 /// A key's ease as Bézier handles (a hold has none).
@@ -336,5 +445,46 @@ mod tests {
         app.run("anim.easyEase", json!({"ids": [id], "prop": "x"})).unwrap();
         let l = app.run("anim.list", json!({})).unwrap();
         assert_eq!(l["tracks"][0]["keys"][0]["ease"], "smooth");
+    }
+
+    /// The selected key's speed typed in the graph editor (dragged here) becomes its velocity; the speed graph shows.
+    #[test]
+    fn a_typed_speed_sets_the_keys_velocity() {
+        use egui_kittest::kittest::Queryable;
+        use splinx_engine::Session;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 40, "y": 40, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        for (t, v) in [(0.0, 0.0), (1.0, 90.0), (2.0, 120.0)] {
+            app.run("anim.setKey", json!({"prop": "rotation", "t": t, "value": v, "ease": "smooth"})).unwrap();
+        }
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        app.timeline.graph.on = true;
+        app.timeline.graph.focus = Some((NodeId(id), Prop::Rotation));
+        app.timeline.graph.selected = Some(1.0);
+        app.timeline.graph.speed = true;
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(3);
+        let from = h.get_by_label("speed out").rect().center();
+        let to = from + egui::vec2(80.0, 0.0);
+        h.event(egui::Event::PointerMoved(from));
+        h.event(egui::Event::PointerButton { pos: from, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+        h.run_steps(2);
+        for k in 1..=8 {
+            h.event(egui::Event::PointerMoved(from + (to - from) * (k as f32 / 8.0)));
+            h.run_steps(1);
+        }
+        h.event(egui::Event::PointerButton { pos: to, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+        h.run_steps(3);
+        let r = h.state_mut().run("anim.velocity", json!({"ids": [id], "prop": "rotation", "t": 1})).unwrap();
+        let out = r["keys"][0]["out"]["speed"].as_f64().unwrap();
+        assert!(out > 10.0, "dragged up from 0: {r}");
+        assert_eq!(r["keys"][0]["in"]["speed"], 0.0, "the other side stays: {r}");
     }
 }

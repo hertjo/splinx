@@ -251,6 +251,50 @@ with sx.doc("keys-motion-path", 400, 170):
             sx.rect(px + hx - 2.5, py + hy - 2.5, 5, 5, fill=ORANGE, stroke=None)
         sx.circle(px, py, 4, fill="#FFFFFF", stroke=INK, width=1.4)
 
+# %% velocity
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-velocity", 400, 170):
+    box = sx.rect(-500, 0, 10, 10, fill=BLUE, stroke=None)   # off the page: only its values are drawn
+    for t, v in [(0, 0), (1, 90), (3, 150)]:
+        keys.key(box, "rotation", t, v, ease="smooth")
+    ts = np.linspace(0, 3, 301)
+    before = [keys.value_at(box, "rotation", t) for t in ts]
+    print(keys.velocity(box, "rotation", 1))               # [{… 'in': {'speed': 0.0, …}, 'out': {'speed': 0.0, …}}]
+    print(keys.velocity(box, "rotation", 1, speed_out=80, continuous=True))   # in and out: 80 °/s
+
+    # what it does: the turn no longer stops at 1 s (blue) as Smooth did (grey)
+    P = sx.Plot(60, 25, 310, 115, (0, 3), (0, 160))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 75, 150)], xl="$t$ (s)", yl="rotation ($^\\circ$)", size=9, grid=False)
+    P.line(ts, before, FAINT, 1.6)
+    P.line(ts, [keys.value_at(box, "rotation", t) for t in ts], BLUE, 1.8)
+
+# %% auto_bezier
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-auto-bezier", 400, 170):
+    dot = sx.circle(-500, 0, 2, fill=None, stroke=None)     # off the page: only its speed is drawn
+    for t, x in [(0, 0), (1, 120), (2, 150), (3, 300)]:
+        keys.key(dot, "x", t, x, ease="smooth")
+    ts = np.linspace(0, 3, 301)
+    speed = lambda: np.gradient([keys.value_at(dot, "x", t) for t in ts], ts)
+    before = speed()
+    print(keys.auto_bezier(dot))                            # {'changed': 2}
+
+    # what it does: the speed (pt/s) no longer falls to zero at the inner keys
+    P = sx.Plot(60, 25, 310, 115, (0, 3), (0, 260))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 120, 240)], xl="$t$ (s)", yl="pt/s", size=9, grid=False)
+    P.line(ts, before, FAINT, 1.6)
+    P.line(ts, speed(), BLUE, 1.8)
+
 # %% bake
 import numpy as np
 

@@ -43,8 +43,7 @@ x, y, rotation, scale, scaleX, scaleY, opacity (%), fill, stroke, strokeWidth, `
 ## Timing to narration
 
 `anim.marker.set {name, t}` names a beat; `anim.marker.fromNarration` marks every spoken word. Expressions read
-them: `linear(since('agent'), 0, 0.6, 0, 120)`. In a scene `sc.at_word("agent")` ties the next beats to the word,
-so re-voicing moves them. Sounds too: `anim.sound {sound: "whoosh", at: "agent"}`, `sc.sound("chime")`.
+them: `linear(since('agent'), 0, 0.6, 0, 120)`. `sc.at_word("agent")` ties a scene's next beats to the word. Sounds too: `anim.sound {sound: "whoosh", at: "agent"}`, `sc.sound("chime")`.
 
 ## More moves
 
@@ -56,7 +55,8 @@ so re-voicing moves them. Sounds too: `anim.sound {sound: "whoosh", at: "agent"}
 - `anim.followPath {ids, path, orient}`; `anim.clip.make`, `anim.clip.clock`: reused motion, own clock.
 - 3D: `object.place3d {ids, z, face}` in a `threeD.scene`; `camera.frame {ids, t}` keys a camera move.
 - Page camera: `anim.camera.key {t, x, y, zoom}`, `anim.camera.fit {ids, t}`, `anim.camera.depth {ids, depth | attached}`.
-- `anim.bake {ids, prop}`: expression or dense keys → few linear keys. `anim.easyEase`, `anim.rove`.
+- `anim.bake {ids, prop}`: expression or dense keys → few linear keys. `anim.easyEase`, `anim.rove`, `anim.autoBezier`
+  (no stop at inner keys), `anim.velocity {ids, prop, t, speedIn, speedOut}`.
 - x/y keys at equal times curve through their points; `anim.motionPath {ids, t, mode: corner}` straightens.
 - Keys as `[{id, prop, t}]`: `anim.moveKeys`, `anim.copyKeys`/`pasteKeys`, `anim.timeReverse`;
   `anim.exponentialScale` for a steady zoom.
