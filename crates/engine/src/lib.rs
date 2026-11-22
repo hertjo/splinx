@@ -199,6 +199,10 @@ pub struct Transaction {
     /// Does the document have live fields (citations, footnotes, generated text, numbered lists)?
     /// Found once per transaction, as for text wrap; the commit looks again.
     fields: Option<bool>,
+    /// Does the document hold Objects on Path groups / connectors? Found once per transaction (a walk of the whole
+    /// document after every edit made large batches slow), set when an edit selects one; the commit looks again.
+    on_path: Option<bool>,
+    connectors: Option<bool>,
 }
 
 /// Per-document editing state.
@@ -324,6 +328,8 @@ impl DocState {
                 last_command: 0,
                 wrap: None,
                 fields: None,
+                on_path: None,
+                connectors: None,
             });
         }
     }
@@ -342,6 +348,15 @@ impl DocState {
         // Text wrap objects made by an edit that didn't select them: area type wraps now.
         if t.wrap != Some(true) && cmd::textwrap::needs_refresh(&self.doc) {
             cmd::textwrap::refresh(Arc::make_mut(&mut self.doc));
+            self.revision += 1;
+        }
+        // Objects on Path and connectors made by an edit that didn't select them: placed now.
+        if t.on_path != Some(true) && splinx_doc::onpath::any(&self.doc) {
+            splinx_doc::onpath::refresh(Arc::make_mut(&mut self.doc));
+            self.revision += 1;
+        }
+        if t.connectors != Some(true) && splinx_doc::connector::any(&self.doc) {
+            splinx_doc::connector::refresh(Arc::make_mut(&mut self.doc));
             self.revision += 1;
         }
         let label = if t.commands == 1 && !t.label.is_empty() { t.label } else { label.to_string() };
@@ -393,12 +408,24 @@ impl DocState {
             if !doc.text_threads.is_empty() {
                 cmd::threads::reflow(&t.doc, doc);
             }
-            // Objects on Path go back on their paths.
-            if splinx_doc::onpath::any(doc) {
+            // Objects on Path go back on their paths, and connectors follow the objects they join: after each edit
+            // when the document has some, or an edit just made some (they are selected); else once when the
+            // transaction ends.
+            let selected = |doc: &Document, has: fn(&splinx_doc::Node) -> bool| {
+                self.selection.objects.iter().any(|id| {
+                    doc.node_recent(*id).is_some_and(|n| {
+                        let mut found = false;
+                        n.walk(&mut |d| found |= has(d));
+                        found
+                    })
+                })
+            };
+            if *t.on_path.get_or_insert_with(|| splinx_doc::onpath::any(doc)) || selected(doc, |n| n.on_path.is_some()) {
+                t.on_path = Some(true);
                 splinx_doc::onpath::refresh(doc);
             }
-            // Connectors follow the objects they join.
-            if splinx_doc::connector::any(doc) {
+            if *t.connectors.get_or_insert_with(|| splinx_doc::connector::any(doc)) || selected(doc, |n| n.connector.is_some()) {
+                t.connectors = Some(true);
                 splinx_doc::connector::refresh(doc);
             }
             if !doc.assets.is_empty() {
