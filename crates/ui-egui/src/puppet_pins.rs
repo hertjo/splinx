@@ -6,7 +6,7 @@
 //! With the Puppet Pins row selected in the Appearance panel, a click on the art adds a pin there
 //! (`anim.puppet {add}`), and an Alt-click on a pin removes it (`anim.puppet {removePin}`).
 
-use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui, vec2};
+use egui::{Color32, Pos2, Rect, Sense, Stroke, Ui, vec2};
 use serde_json::json;
 use splinx_doc::animation::{Animation, Prop};
 use splinx_doc::{Document, Node, NodeId};
@@ -115,7 +115,7 @@ pub fn overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter, xf: &c
                     (false, true) => tl!("drag: key at the playhead"),
                     (false, false) => tl!("drag to bend"),
                 };
-                painter.text(p + vec2(10.0, -10.0), Align2::LEFT_BOTTOM, tip, FontId::proportional(10.5), t.text_strong);
+                crate::canvas::canvas_tip(painter, p + vec2(10.0, -10.0), tip, &t);
             }
             if resp.clicked() && ui.input(|inp| inp.modifiers.alt) {
                 remove = Some((id, i));
@@ -273,5 +273,35 @@ mod tests {
         let pin = h.get_by_label(&format!("puppet pin {id} 2")).rect().center();
         click(&mut h, pin, egui::Modifiers::ALT);
         assert_eq!(pin_count(h.state_mut(), id), 2, "Alt-click removes the pin");
+    }
+
+    /// A pin's hint is drawn on the dark measurement chip in white, so it reads over white art in the dark theme too.
+    #[test]
+    fn a_pins_hint_sits_on_its_own_chip() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 50, "y": 140, "width": 300, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        app.run("anim.puppet", json!({"ids": [id], "pins": [[60, 150], [340, 150]]})).unwrap();
+        let mut h = harness(app);
+        h.ctx.set_visuals(egui::Visuals::dark());
+        h.run_steps(3);
+        let pin = h.get_by_label(&format!("puppet pin {id} 1")).rect().center();
+        h.event(egui::Event::PointerMoved(pin));
+        h.run_steps(3);
+        let chip = crate::theme::Tokens::get(&h.ctx).measure_bg;
+        let (mut chips, mut white_text) = (0, false);
+        fn walk(s: &egui::Shape, chip: egui::Color32, chips: &mut usize, white: &mut bool) {
+            match s {
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, chip, chips, white)),
+                egui::Shape::Rect(r) if r.fill == chip => *chips += 1,
+                egui::Shape::Text(t) if t.galley.text().contains("drag to bend") => *white = t.fallback_color == egui::Color32::WHITE || t.galley.job.sections.iter().all(|s| s.format.color == egui::Color32::WHITE),
+                _ => {}
+            }
+        }
+        for c in &h.output().shapes {
+            walk(&c.shape, chip, &mut chips, &mut white_text);
+        }
+        assert!(chips >= 1 && white_text, "chips {chips}, white text {white_text}");
     }
 }

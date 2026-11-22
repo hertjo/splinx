@@ -1891,6 +1891,15 @@ fn draw_overlays(p: &egui::Painter, xf: &Xf, overlays: &[Overlay], t: &Tokens) {
     }
 }
 
+/// A hint on the canvas next to a handle (`at`: its corner nearest the handle, the hint above and to the right): white
+/// type on the dark chip measurements use, so it reads over any artwork in either theme.
+pub(crate) fn canvas_tip(p: &egui::Painter, at: Pos2, text: impl Into<String>, t: &Tokens) {
+    let galley = p.layout_no_wrap(text.into(), egui::FontId::proportional(10.5), Color32::WHITE);
+    let r = egui::Rect::from_min_size(at - vec2(0.0, galley.size().y + 6.0), galley.size() + vec2(10.0, 6.0));
+    p.rect_filled(r, CornerRadius::same(3), t.measure_bg);
+    p.galley(r.min + vec2(5.0, 3.0), galley, Color32::WHITE);
+}
+
 fn kurbo_flatten(p: &BezPath, tol: f64, f: &mut impl FnMut(PathEl)) {
     splinx_geom::kurbo::flatten(p.elements().iter().copied(), tol, f);
 }

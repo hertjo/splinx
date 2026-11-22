@@ -2984,7 +2984,7 @@ pub fn motion_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter,
                 let r = if resp.hovered() || resp.dragged() { 4.5 } else { 3.5 };
                 painter.rect(Rect::from_center_size(hp, vec2(2.0 * r, 2.0 * r)), 1.0, t.accent, Stroke::new(1.2, t.panel), egui::StrokeKind::Middle);
                 if resp.hovered() && !resp.dragged() {
-                    painter.text(hp + vec2(8.0, -8.0), Align2::LEFT_BOTTOM, tl!("drag to bend the path (Alt: this side only)"), FontId::proportional(10.5), t.text_strong);
+                    crate::canvas::canvas_tip(painter, hp + vec2(8.0, -8.0), tl!("drag to bend the path (Alt: this side only)"), &t);
                 }
                 if resp.dragged()
                     && let Some(pp) = resp.interact_pointer_pos()
@@ -3024,7 +3024,7 @@ pub fn motion_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter,
             }
             painter.circle(p, if resp.hovered() || resp.dragged() { 6.0 } else { 4.5 }, t.panel, Stroke::new(2.0, t.accent));
             if resp.hovered() {
-                painter.text(p + vec2(9.0, -9.0), Align2::LEFT_BOTTOM, format!("{kt:.2} s"), FontId::proportional(10.5), t.text_strong);
+                crate::canvas::canvas_tip(painter, p + vec2(9.0, -9.0), format!("{kt:.2} s"), &t);
             }
             if resp.dragged()
                 && let Some(pp) = resp.interact_pointer_pos()
@@ -3080,7 +3080,7 @@ fn anchor_handles(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter, xf:
             painter.line_segment([p + a, p + b], Stroke::new(1.2, t.warning));
         }
         if resp.hovered() {
-            painter.text(p + vec2(10.0, -10.0), Align2::LEFT_BOTTOM, tl!("anchor: drag to turn and scale about another point"), FontId::proportional(10.5), t.text_strong);
+            crate::canvas::canvas_tip(painter, p + vec2(10.0, -10.0), tl!("anchor: drag to turn and scale about another point"), &t);
         }
         if resp.dragged()
             && let Some(pp) = resp.interact_pointer_pos()
