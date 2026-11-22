@@ -20,7 +20,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 """
 from __future__ import annotations
 
-__all__ = ["key", "expression", "check", "language", "value_at", "settings", "switches", "matte", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo", "wobble", "wiggle", "smooth", "sketch",
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "switches", "matte", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo", "wobble", "puppet", "wiggle", "smooth", "sketch",
            "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset", "audio_envelope", "audio_to_keys"]
 
 
@@ -253,6 +253,34 @@ def wobble(obj, kind: str = "roughen", speed: float | None = None, size: float |
     s = _session()
     _flush(s)
     return s.ex("anim.wobble", **p)["wobbles"]
+
+
+def puppet(obj, pins=None, add=None, pin: int | None = None, to=None, t: float | None = None,
+           remove_pin: int | None = None, resolution: float | None = None, expand: float | None = None,
+           ease: str | None = None, remove: bool = False) -> list:
+    """Live puppet pins (``anim.puppet``): pins on ``obj``'s outline bend it as rigidly as possible while the drawn
+    outline stays as it is. ``pins=[(x, y), …]`` places pins at page points (``"auto"``, or the first call without
+    pins: the centre and the end of each limb); ``add=(x, y)`` adds one; ``pin=i, to=(x, y)`` moves pin ``i`` so it
+    lands there, keyed at ``t`` when given (``ease`` for that key), else as its rest offset; ``remove_pin=i`` takes one
+    off; ``remove=True`` takes the effect off. Each pin's offsets are keyable as ``effect:distort.puppet:/pins/0/dx``
+    and ``/dy``. Returns ``[{id, pins: [{x, y, at, keyed}]}]`` (``at``: where each pin is at ``t``)."""
+    p = {"ids": _ids(obj)}
+    if pins is not None:
+        p["pins"] = pins if isinstance(pins, str) else [[float(x), float(y)] for x, y in pins]
+    if add is not None:
+        p["add"] = [float(add[0]), float(add[1])]
+    if pin is not None:
+        p["pin"] = int(pin)
+    if to is not None:
+        p["to"] = [float(to[0]), float(to[1])]
+    for k, v in (("t", t), ("removePin", remove_pin), ("resolution", resolution), ("expand", expand), ("ease", ease)):
+        if v is not None:
+            p[k] = v
+    if remove:
+        p["remove"] = True
+    s = _session()
+    _flush(s)
+    return s.ex("anim.puppet", **p)["puppets"]
 
 
 def wiggle(obj, prop: str, start: float | None = None, end: float | None = None, frequency: float | None = None,

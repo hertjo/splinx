@@ -10,7 +10,7 @@
 //! - [`perspective`]: the perspective grid model (one/two/three-point) and plane homographies;
 //! - [`pathutil`]: arc-length helpers for width points.
 
-pub mod arap;
+pub use splinx_effects::arap;
 pub mod liquify;
 pub mod pathutil;
 pub mod perspective;

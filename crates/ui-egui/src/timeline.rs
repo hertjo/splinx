@@ -2871,7 +2871,7 @@ pub fn onion(app: &mut SplinxApp) -> Option<Arc<Document>> {
     Some(out)
 }
 
-fn rest_doc(app: &SplinxApp) -> Option<Arc<Document>> {
+pub(crate) fn rest_doc(app: &SplinxApp) -> Option<Arc<Document>> {
     match &app.timeline.posed {
         Some(p) => Some(p.base.clone()),
         None => app.session.active().map(|s| s.doc.clone()),

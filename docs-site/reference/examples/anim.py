@@ -157,6 +157,11 @@ EXAMPLES = {
         ("anim.velocity", {"ids": ["$ball"], "prop": "x", "t": 1})]},
     "anim.wobble": {"title": "Let the ball's outline drift as it rolls", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.wobble", {"ids": ["$ball"], "speed": 2, "size": 6})]},
+    "anim.puppet": {"title": "Bend a bar by moving the pin at its end", "calls": [
+        ("bar", "shape.rectangle", {"x": 40, "y": 110, "width": 240, "height": 22}),
+        ("paint.setFill", {"color": "#3B5BDB"}),
+        ("anim.puppet", {"ids": ["$bar"], "pins": [[50, 121], [160, 121], [270, 121]]}),
+        ("anim.puppet", {"ids": ["$bar"], "pin": 2, "to": [255, 50]})]},
     "anim.echo": {"title": "Give the moving ball a trail of five copies", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.echo", {"ids": ["$ball"], "copies": 5, "interval": 0.08})]},
     "anim.onion": {"title": "One picture of the ball with three ghosts each side", "fixture": "anim-ball", "picture": False, "calls": [

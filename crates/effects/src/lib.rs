@@ -31,12 +31,14 @@
 #![forbid(unsafe_code)]
 
 mod adjust;
+pub mod arap;
 mod bake;
 mod clip;
 mod distort;
 mod group;
 mod live;
 mod marks;
+pub mod puppet;
 mod raster;
 mod reshape;
 pub mod stroke;
@@ -282,6 +284,13 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
             PATH,
             "{width?: pt (defaults to the stroke's weight)} the outline of the stroke the effect is on (on a fill or the object: the top stroke), with its caps, joins, dashes, alignment, width profile and arrowheads",
             json!({}),
+        ),
+        g(
+            puppet::ID,
+            "Puppet Pins",
+            MOTION,
+            "{pins: [{x, y: where the pin sits, fractions 0–1 of the object's box (0, 0 top left), dx, dy: pt it is moved (0)}], resolution: grid cells across the longer side (20, 6–60), expand: pt the mesh reaches beyond the outline (3)} the outline bent as rigidly as possible so each pin lands where it is moved; the drawn outline stays as it is. Every dx and dy is keyable (effect:distort.puppet:/pins/0/dx); anim.puppet places pins in page points and keys them",
+            json!({"pins": [], "resolution": 20, "expand": 3.0}),
         ),
         g(
             splinx_doc::animation::ECHO,
@@ -635,6 +644,7 @@ pub(crate) fn apply_one(id: &str, p: &Value, path: &PathData, b: Rect, ctx: &Geo
         "distort.tweak" => distort::tweak(path, b, p),
         "distort.twist" => distort::twist(path, b, num(p, "angle", 10.0)),
         "distort.zigZag" => distort::zig_zag(path, b, p),
+        puppet::ID => puppet::puppet(path, b, p),
         "path.offsetPath" => {
             let off = num(p, "offset", 10.0).clamp(-1e5, 1e5);
             if off.abs() < 1e-9 {

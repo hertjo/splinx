@@ -2045,6 +2045,16 @@ fn set_pointer_value(v: &mut serde_json::Value, ptr: &str, x: serde_json::Value)
     let mut cur = v;
     let parts: Vec<&str> = ptr.trim_start_matches('/').split('/').filter(|p| !p.is_empty()).collect();
     for (i, p) in parts.iter().enumerate() {
+        // an item of a list (a puppet's pins): by its index
+        if let Some(k) = cur.as_array().and_then(|a| p.parse::<usize>().ok().filter(|k| *k < a.len())) {
+            let item = cur;
+            if i + 1 == parts.len() {
+                item[k] = x;
+                return;
+            }
+            cur = &mut item[k];
+            continue;
+        }
         if !cur.is_object() {
             *cur = serde_json::json!({});
         }
@@ -2061,6 +2071,16 @@ fn set_pointer(v: &mut serde_json::Value, ptr: &str, x: f64) {
     let mut cur = v;
     let parts: Vec<&str> = ptr.trim_start_matches('/').split('/').filter(|p| !p.is_empty()).collect();
     for (i, p) in parts.iter().enumerate() {
+        // an item of a list (a puppet's pins): by its index
+        if let Some(k) = cur.as_array().and_then(|a| p.parse::<usize>().ok().filter(|k| *k < a.len())) {
+            let item = cur;
+            if i + 1 == parts.len() {
+                item[k] = serde_json::json!(x);
+                return;
+            }
+            cur = &mut item[k];
+            continue;
+        }
         if !cur.is_object() {
             *cur = serde_json::json!({});
         }
@@ -2075,6 +2095,16 @@ fn set_pointer(v: &mut serde_json::Value, ptr: &str, x: f64) {
 
 #[cfg(test)]
 mod tests {
+    /// An effect number inside a list (a puppet pin's offset) is set in place: the list stays a list.
+    #[test]
+    fn effect_pointers_reach_into_lists() {
+        let mut v = serde_json::json!({"pins": [{"x": 0.1, "dx": 0.0}, {"x": 0.9, "dx": 0.0}]});
+        super::set_pointer(&mut v, "/pins/1/dx", 12.0);
+        assert_eq!(v, serde_json::json!({"pins": [{"x": 0.1, "dx": 0.0}, {"x": 0.9, "dx": 12.0}]}));
+        super::set_pointer(&mut v, "/fog/time", 2.0);
+        assert_eq!(v["fog"]["time"], 2.0);
+    }
+
     /// Levels measured from samples: louder stretches higher, the loudest 1; read between stretch centres.
     #[test]
     fn sound_levels_are_relative_to_the_loudest_stretch() {

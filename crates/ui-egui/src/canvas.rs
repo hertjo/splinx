@@ -486,6 +486,8 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
         selection_overlay(app, &painter, &xf);
         // the selected objects' motion paths (the Timeline's)
         crate::timeline::motion_overlay(app, ui, &painter, &xf);
+        // live puppet pins of the selected objects
+        crate::puppet_pins::overlay(app, ui, &painter, &xf);
         if app.ui.view.text_threads {
             thread_overlay(app, &painter, &xf);
         }
