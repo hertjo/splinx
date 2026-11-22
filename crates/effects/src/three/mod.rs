@@ -1544,6 +1544,61 @@ pub fn member_depth(n: &Node, p: &Value, ids: &[splinx_doc::NodeId]) -> Option<f
     (cnt > 0).then(|| sum / cnt as f64)
 }
 
+/// Where scene `n` (parameters `p`) draws `id` on the page: a member, a group holding members, or an object inside a
+/// flat member, projected through the scene's camera and placed by its lens (a solid by its corners, flat art lying
+/// in its plane by its turned outline, an upright label moved to its projected centre). `None` when the scene draws
+/// nothing of `id`.
+pub fn member_bounds(n: &Node, p: &Value, id: splinx_doc::NodeId) -> Option<kurbo::Rect> {
+    let members = scene_members(n, false);
+    let (center, size) = scene_frame(&members)?;
+    let lens = Lens::of(p, center);
+    let (camera, _) = view(p);
+    let pr = camera.projector(lens.target, size);
+    let pivot = Some((lens.target, size));
+    // `id` and everything inside it
+    let mut chosen = std::collections::HashSet::new();
+    n.walk(&mut |c: &Node| {
+        if c.id == id {
+            c.walk(&mut |d: &Node| {
+                chosen.insert(d.id);
+            });
+        }
+    });
+    let mut out: Option<kurbo::Rect> = None;
+    let mut add = |r: kurbo::Rect| out = Some(out.map_or(r, |o| o.union(r)));
+    for m in &members {
+        match m {
+            Member::Solid(c, b) if chosen.contains(&c.id) => {
+                for q in b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()) {
+                    let (a, _) = pr.project(*q);
+                    add(kurbo::Rect::new(a[0], a[1], a[0], a[1]));
+                }
+            }
+            Member::Solid(..) => {}
+            Member::Flat(c) => {
+                // the member itself, or the object inside it
+                let mut part = None;
+                c.walk(&mut |d: &Node| {
+                    if part.is_none() && chosen.contains(&d.id) && (d.id == id || d.id == c.id) {
+                        part = Some(d);
+                    }
+                });
+                let Some(part) = part else { continue };
+                let place = c.place3d.unwrap_or_default();
+                if place.face {
+                    let (Some(r), Some(pb)) = (c.geometric_bounds(), part.geometric_bounds()) else { continue };
+                    let anchor = [(r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0, place.z];
+                    let (at, _) = pr.project(anchor);
+                    add(pb + kurbo::Vec2::new(at[0] - anchor[0], at[1] - anchor[1]));
+                } else if let Some(r) = rotated_art_at(part, p, pivot, place.z).and_then(|a| a.geometric_bounds()) {
+                    add(r);
+                }
+            }
+        }
+    }
+    out.map(|r| lens.affine().transform_rect_bbox(r))
+}
+
 pub fn scene_fit(n: &Node, p: &Value, ids: &[splinx_doc::NodeId], margin: f64, area: Option<[f64; 4]>) -> Option<Lens> {
     let members = scene_members(n, false);
     let (center, size) = scene_frame(&members)?;
@@ -2670,6 +2725,51 @@ mod tests {
         assert_eq!((fx.params["stage"].as_bool(), fx.params["rotateX"].as_f64()), (Some(true), Some(55.0)));
         let fx = crate::new_effect(SCENE, &json!({"rotateX": 10, "stage": false})).unwrap();
         assert_eq!((fx.params["stage"].as_bool(), fx.params["rotateX"].as_f64()), (Some(false), Some(10.0)));
+    }
+
+    /// Where a scene draws a member, measured without drawing it: a solid, an upright label, flat art lying in the
+    /// floor and an object inside a flat group all match the drawn art, through a turned and zoomed camera.
+    #[test]
+    fn member_bounds_match_where_the_scene_draws_its_members() {
+        let flat = |id: u64, x: f64, y: f64, s: f64, z: f64, face: bool| {
+            let mut n = block(id, x, y, s, 1.0);
+            n.appearance.effects.clear();
+            n.place3d = Some(splinx_doc::Place3d { z, face });
+            n
+        };
+        let mut group =
+            Node::group(NodeId(7), vec![Arc::new(flat(8, 200.0, 0.0, 30.0, 0.0, false)), Arc::new(flat(9, 250.0, 40.0, 20.0, 0.0, false))]);
+        group.place3d = None;
+        let members = vec![block(2, 0.0, 0.0, 60.0, 50.0), flat(5, 20.0, 20.0, 20.0, 90.0, true), flat(6, -150.0, 80.0, 50.0, 0.0, false), group];
+        for (turn, zoom) in [(20.0, 100.0), (140.0, 180.0)] {
+            let p = crate::merged_params(
+                SCENE,
+                &json!({"stage": true, "rotateX": 55, "rotateY": 0, "rotateZ": turn, "zoom": zoom, "targetX": 30, "shadows": false}),
+            );
+            let scene = scene_of(members.clone(), p.clone());
+            let art = three_d_art(&scene).unwrap();
+            let drawn = |id: u64| {
+                let mut r: Option<Rect> = None;
+                art.walk(&mut |n: &Node| {
+                    if n.id == NodeId(id) && n.children().is_none() {
+                        let b = n.geometric_bounds().unwrap();
+                        r = Some(r.map_or(b, |a| a.union(b)));
+                    }
+                });
+                r.unwrap()
+            };
+            for (id, leaves) in [(2, vec![2]), (5, vec![5]), (6, vec![6]), (8, vec![8]), (7, vec![8, 9])] {
+                let want = leaves.into_iter().map(drawn).reduce(|a, b| a.union(b)).unwrap();
+                let got = member_bounds(&scene, &p, NodeId(id)).unwrap();
+                for (a, b) in [(got.x0, want.x0), (got.y0, want.y0), (got.x1, want.x1), (got.y1, want.y1)] {
+                    assert!((a - b).abs() < 0.01, "turn {turn}, member {id}: {got:?} vs drawn {want:?}");
+                }
+            }
+            // the label stands upright: its size on the page is its own, times the zoom
+            let label = member_bounds(&scene, &p, NodeId(5)).unwrap();
+            assert!((label.width() - 20.0 * zoom / 100.0).abs() < 1e-6, "{label:?}");
+            assert!(member_bounds(&scene, &p, NodeId(99)).is_none());
+        }
     }
 
     /// A solid inside another's box (a ball in a glass case): the case's faces behind it come first, its front

@@ -60,7 +60,7 @@ them: `linear(since('agent'), 0, 0.6, 0, 120)`; `sc.at_word("agent")` ties the n
 - `anim.particles {ids, rate, speed, spread, gravity, life, shape: dot|copy|symbol}`: emitter.
 - `anim.followPath {ids, path, orient}`; `anim.clip.make`: reused motion; `anim.clip.control {symbol, name, target, prop}`,
   `anim.clip.set {ids, values}`: per-instance values.
-- 3D: `object.place3d {ids, z}` in a `threeD.scene`; `camera.frame {ids, t}`, `camera.focus {ids, t}` (depth of field).
+- 3D: `object.place3d {ids, z}` in a `threeD.scene` (`anim.boundsAt` of a member: where the camera draws it); `camera.frame {ids, t}`, `camera.focus {ids, t}` (depth of field).
 - Page camera: `anim.camera.key {t, x, y, zoom}`, `anim.camera.fit {ids, t}`, `anim.camera.depth {ids, depth}`.
 - `anim.bake {ids, prop}`: expression → few keys. `anim.easyEase`, `anim.autoBezier`, `anim.velocity {ids, prop, t}`.
 - `anim.motionPath {ids, t, mode: corner}` straightens curved x/y keys.

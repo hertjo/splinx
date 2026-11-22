@@ -74,7 +74,8 @@ def unfollow(obj) -> dict:
 
 def bounds_at(obj, t: float) -> dict:
     """``obj``'s bounds as the frame at ``t`` draws it, with its keys, expressions and parents applied
-    (``anim.boundsAt``): ``{x, y, width, height, center: [x, y]}``."""
+    (``anim.boundsAt``): ``{x, y, width, height, center: [x, y]}``. A member of a 3D scene is measured where the
+    scene's camera draws it at ``t`` (and ``scene`` names the scene)."""
     return _session().ex("anim.boundsAt", id=_ids(obj)[0], t=t)
 
 
