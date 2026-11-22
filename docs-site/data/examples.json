@@ -567,8 +567,9 @@
     "command": "anim.export",
     "params": {
      "audio": true,
+     "height": 1080,
      "path": "/tmp/splinx-ref-queue/ball.mp4",
-     "scale": 5.4
+     "width": 1920
     }
    }
   }
@@ -593,7 +594,7 @@
   "result": {
    "presets": [
     {
-     "about": "H.264 video fitted into 1920 × 1080",
+     "about": "H.264 video, 1920 × 1080",
      "audio": true,
      "builtin": true,
      "format": "mp4",
@@ -604,7 +605,7 @@
      "width": 1920
     },
     {
-     "about": "H.264 video fitted into 3840 × 2160",
+     "about": "H.264 video, 3840 × 2160",
      "audio": true,
      "builtin": true,
      "format": "mp4",
@@ -615,7 +616,7 @@
      "width": 3840
     },
     {
-     "about": "H.264 video fitted into 1080 × 1920, for phones",
+     "about": "H.264 video, 1080 × 1920, for phones",
      "audio": true,
      "builtin": true,
      "format": "mp4",
@@ -626,7 +627,7 @@
      "width": 1080
     },
     {
-     "about": "H.264 video fitted into 1080 × 1080",
+     "about": "H.264 video, 1080 × 1080",
      "audio": true,
      "builtin": true,
      "format": "mp4",
@@ -659,7 +660,7 @@
      "width": null
     },
     {
-     "about": "a PNG sequence with transparency, one file per frame",
+     "about": "a PNG sequence with transparency, 1920 × 1080, one file per frame",
      "audio": false,
      "builtin": true,
      "format": "png",
@@ -670,7 +671,7 @@
      "width": 1920
     },
     {
-     "about": "VP9 video with transparency fitted into 1920 × 1080",
+     "about": "VP9 video with transparency, 1920 × 1080",
      "audio": true,
      "builtin": true,
      "format": "webm",
@@ -695,25 +696,42 @@
   "ok": true,
   "picture": false,
   "result": {
-   "failed": 2,
+   "failed": 0,
    "items": [
     {
-     "error": "invalid parameters for `anim.exportLottie`: /tmp/splinx-ref-queue/ball.json: No such file or directory (os error 2)",
      "id": 1,
      "path": "/tmp/splinx-ref-queue/ball.json",
      "preset": "lottie",
-     "status": "failed"
+     "result": {
+      "bytes": "…",
+      "frameByFrame": 0,
+      "frames": 151,
+      "keyed": 1,
+      "layers": 2,
+      "path": "/tmp/splinx-ref-queue/ball.json",
+      "precomps": 0
+     },
+     "status": "done"
     },
     {
-     "error": "invalid parameters for `anim.export`: ffmpeg failed: Error opening output files: No such file or directory",
      "id": 2,
      "path": "/tmp/splinx-ref-queue/ball.gif",
      "preset": "gif",
-     "status": "failed"
+     "result": {
+      "audio": null,
+      "drawn": 31,
+      "fps": 302.0,
+      "frames": 76,
+      "height": 400,
+      "path": "/tmp/splinx-ref-queue/ball.gif",
+      "seconds": 0.252,
+      "width": 640
+     },
+     "status": "done"
     }
    ],
-   "rendered": 0,
-   "seconds": 0.168
+   "rendered": 2,
+   "seconds": 0.252
   }
  },
  "anim.queue.savePreset": {

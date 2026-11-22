@@ -30,7 +30,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Render Animation Frames",
             [],
             None,
-            "{dir: folder, format?: \"png\"|\"ppm\" (png; ppm writes raw pixels, fastest), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16), motionBlur?: open shutter as a share of the time between frames (0; 0.5 is a 180° shutter), blurSamples?: the most moments a frame averages (16, 2–64; each frame takes one per pixel its fastest point travels)} render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → {frames, drawn, dir, width, height, seconds, fps: frames written per second; with motion blur renders and blurSamples: the moments of each frame}",
+            "{dir: folder, format?: \"png\"|\"ppm\" (png; ppm writes raw pixels, fastest), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (1), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16), motionBlur?: open shutter as a share of the time between frames (0; 0.5 is a 180° shutter), blurSamples?: the most moments a frame averages (16, 2–64; each frame takes one per pixel its fastest point travels)} render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → {frames, drawn, dir, width, height, seconds, fps: frames written per second; with motion blur renders and blurSamples: the moments of each frame}",
             has_doc,
             render_frames
         ),
@@ -39,7 +39,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Animation",
             [],
             None,
-            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → {path, frames, drawn, width, height, seconds, fps: frames written per second, audio: {source: document|file, seconds} or null}",
+            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → {path, frames, drawn, width, height, seconds, fps: frames written per second, audio: {source: document|file, seconds} or null}",
             has_doc,
             export
         ),
@@ -68,6 +68,9 @@ struct Job {
     max_samples: usize,
     /// The time between frames.
     dt: f64,
+    /// An exact output size in pixels: the artboard is fitted inside it and the rest filled with the background
+    /// (white, or transparent).
+    pad: Option<(u32, u32)>,
 }
 
 fn threads_of(p: &Value) -> usize {
@@ -88,9 +91,19 @@ fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync
     if !(from.is_finite() && to.is_finite() && from >= 0.0 && to >= from) {
         return Err(bad(c, "from and to are times in seconds, from ≤ to"));
     }
-    let scale = num("scale").unwrap_or(scale_default);
     let idx = p.get("artboard").and_then(Value::as_u64).unwrap_or(0) as usize;
     let rect = doc.artboards.get(idx).map(|ab| ab.rect).ok_or_else(|| bad(c, format!("no artboard {idx}")))?;
+    // an exact size: the artboard fitted inside it (its aspect kept), centred
+    let px = |k: &str| p.get(k).map(|v| v.as_u64().filter(|x| (2..=16384).contains(x)).map(|x| x as u32).ok_or_else(|| bad(c, format!("{k}: 2–16384 px"))));
+    let pad = match (px("width").transpose()?, px("height").transpose()?) {
+        (Some(w), Some(h)) => Some((w, h)),
+        (None, None) => None,
+        _ => return Err(bad(c, "width and height go together (the exact output size)")),
+    };
+    let scale = match pad {
+        Some((w, h)) => (f64::from(w) / rect.width().max(1e-9)).min(f64::from(h) / rect.height().max(1e-9)),
+        None => num("scale").unwrap_or(scale_default),
+    };
     splinx_render::raster_size(rect, scale).map_err(|e| bad(c, e))?;
     let times = frame_times(&a, from, to, fps);
     if times.len() > 36_000 {
@@ -102,7 +115,7 @@ fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync
         return Err(bad(c, "motionBlur: the open shutter as a share of the time between frames, 0–1 (0.5: a 180° shutter)"));
     }
     let max_samples = p.get("blurSamples").and_then(Value::as_u64).unwrap_or(16).clamp(2, 64) as usize;
-    Ok((doc, Job { times, rect, scale, white, threads: threads_of(p), shutter, max_samples, dt: 1.0 / fps }, fps))
+    Ok((doc, Job { times, rect, scale, white, threads: threads_of(p), shutter, max_samples, dt: 1.0 / fps, pad }, fps))
 }
 
 /// The guide paths of `doc` (null objects among them): drawn on the canvas, never in a rendered frame.
@@ -235,7 +248,10 @@ fn render_all<T: Send + Clone>(
                         return;
                     }
                     let times = shutter_times(job.times[k], job.shutter, job.dt, samples[k]);
-                    let img = render_moments(&mut renderer, &mut poses, anim, doc, &times, (job.rect, job.scale, opts));
+                    let mut img = render_moments(&mut renderer, &mut poses, anim, doc, &times, (job.rect, job.scale, opts));
+                    if let Some((w, h)) = job.pad {
+                        img = padded(&img, w, h, job.white);
+                    }
                     if tx.send((k, each(k, img))).is_err() {
                         return;
                     }
@@ -285,6 +301,31 @@ fn render_all<T: Send + Clone>(
         }
         result
     })
+}
+
+/// `img` centred in a `w` × `h` picture, the rest white (or transparent), cut where it is larger.
+fn padded(img: &Rendered, w: u32, h: u32, white: bool) -> Rendered {
+    if img.width == w && img.height == h {
+        return Rendered { width: w, height: h, pixels: img.pixels.clone() };
+    }
+    let fill: [u8; 4] = if white { [255; 4] } else { [0; 4] };
+    let mut pixels: Vec<u8> = fill.iter().copied().cycle().take(w as usize * h as usize * 4).collect();
+    let (ox, oy) = ((i64::from(w) - i64::from(img.width)) / 2, (i64::from(h) - i64::from(img.height)) / 2);
+    for y in 0..img.height as i64 {
+        let ty = y + oy;
+        if !(0..i64::from(h)).contains(&ty) {
+            continue;
+        }
+        let x0 = 0.max(-ox);
+        let x1 = (img.width as i64).min(i64::from(w) - ox);
+        if x1 <= x0 {
+            continue;
+        }
+        let src = ((y * img.width as i64 + x0) * 4) as usize..((y * img.width as i64 + x1) * 4) as usize;
+        let dst = ((ty * i64::from(w) + x0 + ox) * 4) as usize;
+        pixels[dst..dst + src.len()].copy_from_slice(&img.pixels[src]);
+    }
+    Rendered { width: w, height: h, pixels }
 }
 
 /// Raw RGB on white (premultiplied RGBA composited over white).
@@ -439,7 +480,10 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let (doc, job, fps) = job(s, C, p, 2.0)?;
     let args = codec(C, &ext, p.get("crf").and_then(Value::as_f64), !job.white)?;
-    let (w, h) = splinx_render::raster_size(job.rect, job.scale).map_err(|e| bad(C, e))?;
+    let (w, h) = match job.pad {
+        Some(wh) => wh,
+        None => splinx_render::raster_size(job.rect, job.scale).map_err(|e| bad(C, e))?,
+    };
     // the sound: the document's effects mixed, or the file given, from the first frame's time to the last's
     let (from, to) = (job.times.first().copied().unwrap_or(0.0), job.times.last().copied().unwrap_or(0.0) + job.dt);
     let sound = super::anim_sound::for_export(C, &doc, p, &ext, from, to)?;
@@ -651,5 +695,20 @@ mod tests {
         assert!(s.execute("anim.export", &json!({"path": path.to_str().unwrap(), "transparent": true})).is_err(), "mp4 has no alpha");
         assert!(s.execute("anim.export", &json!({"path": "/tmp/x.avi"})).is_err());
         let _ = std::fs::remove_file(&path);
+    }
+
+    /// An exact size pads the artboard's picture, centred: the page's own pixels in the middle, white around it.
+    #[test]
+    fn an_exact_size_letterboxes_the_artboard() {
+        let img = splinx_render::Rendered { width: 4, height: 2, pixels: vec![10; 4 * 2 * 4] };
+        let p = super::padded(&img, 4, 6, true);
+        assert_eq!((p.width, p.height), (4, 6));
+        let row = |y: usize| &p.pixels[y * 16..y * 16 + 16];
+        assert!(row(0).iter().all(|v| *v == 255) && row(1).iter().all(|v| *v == 255), "white above");
+        assert!(row(2).iter().all(|v| *v == 10) && row(3).iter().all(|v| *v == 10), "the page in the middle");
+        assert!(row(5).iter().all(|v| *v == 255), "white below");
+        let t = super::padded(&img, 6, 2, false);
+        assert_eq!(&t.pixels[0..4], &[0, 0, 0, 0], "transparent at the sides");
+        assert_eq!(&t.pixels[4..8], &[10, 10, 10, 10]);
     }
 }

@@ -1,8 +1,10 @@
 //! The render queue (`anim.queue.*`): several outputs of a document's animation, each from a preset, rendered one
 //! after another.
 //!
-//! A preset is a set of export settings: the format (by the file extension), the size as a width and height the
-//! artboard is fitted into (its aspect kept), the frame rate, transparency and sound. Built-ins cover the usual
+//! A preset is a set of export settings: the format (by the file extension), the size, the frame rate,
+//! transparency and sound. With a width and a height the output is exactly that size, the artboard fitted inside
+//! (its aspect kept) and the rest filled with white (or left transparent); with only a width, the artboard is scaled
+//! to it. Built-ins cover the usual
 //! deliveries (1080p and 4K video, a 1080 × 1920 vertical cut, a web GIF, Lottie, a PNG sequence with alpha, a
 //! transparent WebM); saved presets live as JSON files in the support folder (`render-presets/<name>.json`). The queue
 //! belongs to the session; `anim.queue.run` renders every waiting item through `anim.export`, `anim.renderFrames` or
@@ -134,14 +136,14 @@ pub fn builtins() -> Vec<Preset> {
         crf: None,
     };
     vec![
-        p("1080p", "H.264 video fitted into 1920 × 1080", "mp4", Some(1920), Some(1080), None, false),
-        p("4k", "H.264 video fitted into 3840 × 2160", "mp4", Some(3840), Some(2160), None, false),
-        p("vertical", "H.264 video fitted into 1080 × 1920, for phones", "mp4", Some(1080), Some(1920), None, false),
-        p("square", "H.264 video fitted into 1080 × 1080", "mp4", Some(1080), Some(1080), None, false),
+        p("1080p", "H.264 video, 1920 × 1080", "mp4", Some(1920), Some(1080), None, false),
+        p("4k", "H.264 video, 3840 × 2160", "mp4", Some(3840), Some(2160), None, false),
+        p("vertical", "H.264 video, 1080 × 1920, for phones", "mp4", Some(1080), Some(1920), None, false),
+        p("square", "H.264 video, 1080 × 1080", "mp4", Some(1080), Some(1080), None, false),
         p("gif", "an animated GIF 640 px wide at 15 fps, for the web", "gif", Some(640), None, Some(15.0), false),
         p("lottie", "Lottie JSON for web and app players", "lottie", None, None, None, false),
-        p("pngAlpha", "a PNG sequence with transparency, one file per frame", "png", Some(1920), Some(1080), None, true),
-        p("webmAlpha", "VP9 video with transparency fitted into 1920 × 1080", "webm", Some(1920), Some(1080), None, true),
+        p("pngAlpha", "a PNG sequence with transparency, 1920 × 1080, one file per frame", "png", Some(1920), Some(1080), None, true),
+        p("webmAlpha", "VP9 video with transparency, 1920 × 1080", "webm", Some(1920), Some(1080), None, true),
     ]
 }
 
@@ -209,6 +211,23 @@ pub fn fit_scale(p: &Preset, w: f64, h: f64) -> f64 {
     }
 }
 
+/// The output size for preset `p`: a box is the exact frame (`width`, `height`); a width or height alone scales the
+/// `w × h` pt artboard to it (each side even for video, which encoders need).
+fn size(v: &mut Value, p: &Preset, w: f64, h: f64, even: bool) {
+    if let (Some(bw), Some(bh)) = (p.width, p.height) {
+        v["width"] = json!(if even { bw & !1 } else { bw });
+        v["height"] = json!(if even { bh & !1 } else { bh });
+        return;
+    }
+    let s = fit_scale(p, w, h);
+    if even {
+        let fit = |px: f64| ((px * s / 2.0).floor() * 2.0).max(2.0) / px;
+        v["scale"] = json!(fit(w).min(fit(h)));
+    } else {
+        v["scale"] = json!(s);
+    }
+}
+
 /// The command and its parameters that render `it` from a `w × h` pt artboard.
 fn command_for(it: &QueueItem, w: f64, h: f64) -> (&'static str, Value) {
     let p = &it.preset;
@@ -229,7 +248,7 @@ fn command_for(it: &QueueItem, w: f64, h: f64) -> (&'static str, Value) {
         "png" => {
             v["dir"] = json!(it.path);
             v["format"] = json!("png");
-            v["scale"] = json!(fit_scale(p, w, h));
+            size(&mut v, p, w, h, false);
             if p.transparent {
                 v["transparent"] = json!(true);
             }
@@ -237,10 +256,7 @@ fn command_for(it: &QueueItem, w: f64, h: f64) -> (&'static str, Value) {
         }
         _ => {
             v["path"] = json!(it.path);
-            // even sizes: video encoders need them
-            let s = fit_scale(p, w, h);
-            let even = |px: f64| ((px * s / 2.0).floor() * 2.0).max(2.0) / px;
-            v["scale"] = json!(even(w).min(even(h)));
+            size(&mut v, p, w, h, true);
             if p.transparent {
                 v["transparent"] = json!(true);
             }
@@ -409,6 +425,16 @@ mod tests {
         assert!(s.execute("anim.queue.savePreset", &json!({"name": "gif", "format": "gif"})).is_err(), "built-in names are taken");
         let names: Vec<String> = s.execute("anim.queue.presets", &json!({})).unwrap()["presets"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect();
         assert!(names.contains(&"tiny".to_string()) && names.contains(&"lottie".to_string()));
+        // every preset with a box renders exactly that box
+        for b in builtins().iter().filter(|b| b.height.is_some()) {
+            let q = s.execute("anim.queue.add", &json!({"preset": b.name, "path": tmp.join(&b.name).to_string_lossy()})).unwrap();
+            let pr = &q["settings"]["params"];
+            assert_eq!((pr["width"].as_u64(), pr["height"].as_u64()), (b.width.map(u64::from), b.height.map(u64::from)), "{q}");
+        }
+        s.execute("anim.queue.remove", &json!({"all": true})).unwrap();
+        // a wide artboard in the vertical box: 1080 × 1920 frames, the page centred, white above and below
+        let r = s.execute("anim.renderFrames", &json!({"dir": tmp.join("v").to_string_lossy(), "width": 1080, "height": 1920, "from": 0, "to": 0})).unwrap();
+        assert_eq!((r["width"].as_u64(), r["height"].as_u64()), (Some(1080), Some(1920)), "{r}");
         let a = s.execute("anim.queue.add", &json!({"preset": "tiny", "path": tmp.join("seq").to_string_lossy()})).unwrap();
         assert_eq!(a["settings"]["command"], "anim.renderFrames");
         assert!((a["settings"]["params"]["scale"].as_f64().unwrap() - 0.2).abs() < 1e-9);

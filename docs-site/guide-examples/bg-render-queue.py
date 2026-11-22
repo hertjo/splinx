@@ -173,7 +173,8 @@ import time
 from splinx.anim import frames, keys
 
 # The render queue on two documents, a wide 16:9 page and a tall 9:16 one, each a card sliding in over 1.5 s.
-# Each preset fits the artboard into its box (dashed) keeping the aspect: the frame drawn inside is the output.
+# A preset with a box renders exactly that box: the artboard fitted inside, keeping its aspect, the rest padded
+# (shaded here; white in the file). The GIF preset gives only a width: the artboard is scaled to it.
 # Right: the queue of the wide page rendered item by item, timed when this page was built.
 W, H = 1180, 400
 PRESETS = ["1080p", "vertical", "square", "gif"]
@@ -238,10 +239,15 @@ with sx.doc("bg-render-queue", W, H):
             box = (bw, boxes[p][1] or None)
             fw, fh = fit((bw, boxes[p][1] or 0), w, h)
             if boxes[p][1]:
-                sx.rect(cx - bw * PX / 2, cy - bh * PX / 2, bw * PX, bh * PX, fill=None, stroke=FAINT, width=1, dash=[3, 3])
+                # the output is exactly the box: the artboard fitted inside, the rest padded (shaded here)
+                sx.rect(cx - bw * PX / 2, cy - bh * PX / 2, bw * PX, bh * PX, fill="#ECEEF4", stroke=DIM, width=0.8)
+                ow, oh = bw, bh
+            else:
+                ow, oh = fw, fh
             sx.image(pic[n], cx - fw * PX / 2, cy - fh * PX / 2, fw * PX, fh * PX, smooth=True)
-            sx.rect(cx - fw * PX / 2, cy - fh * PX / 2, fw * PX, fh * PX, fill=None, stroke=DIM, width=0.8)
-            sx.text(f"{round(fw)} × {round(fh)}", cx + max(bw, fw) * PX / 2 + 8, cy + 4, 9.5, DIM)
+            if not boxes[p][1]:
+                sx.rect(cx - fw * PX / 2, cy - fh * PX / 2, fw * PX, fh * PX, fill=None, stroke=DIM, width=0.8)
+            sx.text(f"{round(ow)} × {round(oh)}", cx + max(bw, fw) * PX / 2 + 8, cy + 4, 9.5, DIM)
         d = times[p]
         x0, x1 = float(T.x(t0)), float(T.x(t0 + d))
         sx.rect(x0, y + rowh / 2 - 12, max(x1 - x0, 2), 16, radius=3, fill=TINT[GREEN], stroke=GREEN, width=1)
