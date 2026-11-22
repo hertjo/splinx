@@ -5610,6 +5610,48 @@
   "params": "{ids?: [id] (the selection, in the order selected), overlap?: s (0; negative leaves a gap), start?: s (the first object's in point as it is)} place the objects one after another: each starts as the one before ends, less the overlap, moving its keys with it; an object's length is its span, else the stretch from its first key to its last, else 1 s, and it gets a span of that length (one undo step) → {spans: [{id, in, out}]}"
  },
  {
+  "id": "anim.queue.add",
+  "label": "Add to Render Queue",
+  "menu": [],
+  "shortcut": null,
+  "params": "{preset: name (anim.queue.presets), path: file, or folder for a PNG sequence (the extension is the preset's when left out), from?: s, to?: s (the work area, else the whole animation), artboard?: index (0)} queue one output of the document's animation → {id, preset, path, settings}"
+ },
+ {
+  "id": "anim.queue.list",
+  "label": "Render Queue",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} the queued outputs in order → {items: [{id, preset, path, status: waiting|done|failed, result?, error?}]}"
+ },
+ {
+  "id": "anim.queue.remove",
+  "label": "Remove from Render Queue",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?: item id | all?: true | done?: true (the finished ones)} take outputs off the queue → {removed, items}"
+ },
+ {
+  "id": "anim.queue.run",
+  "label": "Render the Queue",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} render every waiting output in order (a failure is recorded and the rest still render) → {rendered, failed, seconds, items}"
+ },
+ {
+  "id": "anim.queue.presets",
+  "label": "Render Presets",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} the built-in and saved render presets → {presets: [{name, about, format, width, height, fps?, transparent, audio, builtin}]}"
+ },
+ {
+  "id": "anim.queue.savePreset",
+  "label": "Save Render Preset",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name, format: mp4|webm|mov|gif|lottie|png, width?: px, height?: px (the box the artboard is fitted into; neither: 2 px per pt), fps?: (the animation's), transparent?: false, audio?: true, crf?: quality, about?: text} save export settings as a preset in the support folder (a built-in name is refused, a saved one replaced) → {name, path}"
+ },
+ {
   "id": "anim.switches",
   "label": "Timeline Switches",
   "menu": [],

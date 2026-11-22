@@ -66,6 +66,7 @@ mod psd_options;
 pub mod raster_effects;
 pub mod recolor;
 mod recovery;
+pub mod render_queue;
 pub mod render_video;
 pub mod saturate;
 mod save_changes;
@@ -210,6 +211,7 @@ registry! {
     PathOp: ["average", "offsetPath", "simplify", "splitIntoGrid"] => path_ops::SPEC,
     DocumentSetup: ["documentSetup"] => document_setup::SPEC,
     RenderVideo: [render_video::KIND] => render_video::SPEC,
+    RenderQueue: [render_queue::KIND] => render_queue::SPEC,
     VoiceSettings: [voice_settings::KIND] => voice_settings::SPEC,
     ArtboardOptions: ["artboardOptions"] => artboard_options::SPEC,
     AllTools: ["allTools"] => all_tools::SPEC,

@@ -12876,6 +12876,12 @@
       "params": "{} Effect › 3D and Materials › Materials…: the 3D and Materials panel opened at the selection's material (preset, material, roughness…); a selection without a 3D effect first becomes a ray-traced plane (threeD.setKind plane), the flat art as a lit surface that takes a material"
     },
     {
+      "id": "ui.renderQueue",
+      "label": "Render Queue…",
+      "shortcut": "",
+      "params": "{} the Render Queue dialog: outputs of the document's animation from render presets (1080p, 4K, vertical, square, GIF, Lottie, PNG sequence with alpha, transparent WebM, saved ones), queued and rendered one after another (anim.queue.*)"
+    },
+    {
       "id": "ui.renderVideoDialog",
       "label": "Render 3D Video…",
       "shortcut": "",

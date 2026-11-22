@@ -31,7 +31,7 @@ with p.Scene("intro", 640, 360) as sc:
 3. **Review** (required): `anim.renderFrames {dir, fps: 4}`, look at the frames; `anim.onion {path, t}` shows
    spacing; `anim.valueAt`/`anim.boundsAt {id, t}` say where things are.
 4. **Export**: `anim.export {path}` (.mp4/.webm/.gif/.mov, with sound),
-   `anim.exportLottie {path}`.
+   `anim.exportLottie {path}`; several: `anim.queue.add {preset: 1080p|gif|lottie, path}`, `anim.queue.run`.
 
 ## Properties
 

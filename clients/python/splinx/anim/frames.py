@@ -20,7 +20,8 @@ exports with :meth:`Anim.mp4` instead.
 """
 from __future__ import annotations
 
-__all__ = ["render_frames", "export", "lottie", "soundtrack", "onion"]
+__all__ = ["render_frames", "export", "lottie", "soundtrack", "onion", "queue_add", "queue", "queue_remove", "queue_run",
+           "render_presets", "save_render_preset"]
 
 
 def _session():
@@ -107,3 +108,45 @@ def onion(path: str, t: float = 0.0, before: int | None = None, after: int | Non
     ``{path, width, height, ghosts}``."""
     return _session().ex("anim.onion", **_opts(path=path, t=t, before=before, after=after, step=step, tint=tint,
                                                fade=fade, scale=scale, artboard=artboard))
+
+
+def queue_add(preset: str, path: str, start: float | None = None, end: float | None = None,
+              artboard: int | None = None) -> dict:
+    """Queue one output of the animation (``anim.queue.add``) from a render preset (:func:`render_presets`):
+    ``"1080p"``, ``"4k"``, ``"vertical"`` (1080 × 1920), ``"square"``, ``"gif"``, ``"lottie"``, ``"pngAlpha"`` (a
+    PNG sequence, ``path`` a folder), ``"webmAlpha"`` or a saved one. The artboard is fitted into the preset's size;
+    the file extension follows the preset when ``path`` has none. Returns ``{id, preset, path, settings}``."""
+    return _session().ex("anim.queue.add", **_opts(preset=preset, path=path, **{"from": start}, to=end, artboard=artboard))
+
+
+def queue() -> dict:
+    """The render queue (``anim.queue.list``): ``{items: [{id, preset, path, status, result?, error?}]}``."""
+    return _session().ex("anim.queue.list")
+
+
+def queue_remove(id: int | None = None, all: bool = False, done: bool = False) -> dict:
+    """Take outputs off the render queue (``anim.queue.remove``): one by ``id``, ``all=True`` or the finished ones
+    (``done=True``). Returns ``{removed, items}``."""
+    return _session().ex("anim.queue.remove", **_opts(id=id, all=all or None, done=done or None))
+
+
+def queue_run() -> dict:
+    """Render every waiting output of the queue in order (``anim.queue.run``); a failure is recorded and the rest
+    still render. Returns ``{rendered, failed, seconds, items}``."""
+    return _session().ex("anim.queue.run")
+
+
+def render_presets() -> list:
+    """The built-in and saved render presets (``anim.queue.presets``): ``[{name, about, format, width, height, fps,
+    transparent, audio, builtin}]``."""
+    return _session().ex("anim.queue.presets")["presets"]
+
+
+def save_render_preset(name: str, format: str, width: int | None = None, height: int | None = None,
+                       fps: float | None = None, transparent: bool | None = None, audio: bool | None = None,
+                       crf: float | None = None, about: str | None = None) -> dict:
+    """Save export settings as a render preset in the support folder (``anim.queue.savePreset``): ``format`` is
+    ``"mp4"``, ``"webm"``, ``"mov"``, ``"gif"``, ``"lottie"`` or ``"png"``; ``width``/``height`` the box the artboard
+    is fitted into (pixels). Returns ``{name, path}``."""
+    return _session().ex("anim.queue.savePreset", **_opts(name=name, format=format, width=width, height=height, fps=fps,
+                                                          transparent=transparent, audio=audio, crf=crf, about=about))

@@ -168,6 +168,147 @@ Prints:
 
 </Example>
 
+### queue [#queue]
+
+The render queue (`anim.queue.list`): `{items: [{id, preset, path, status, result?, error?}]}`.
+
+```python
+splinx.anim.frames.queue() -> dict
+```
+
+<Example title="queue">
+
+```python
+import tempfile
+
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("queue-list", 320, 180):
+    card = sx.rect(40, 60, 240, 60, fill="#3B5BDB", stroke=None)
+    keys.key(card, "x", 0, -120)
+    keys.key(card, "x", 1, 0)
+    out = tempfile.mkdtemp()
+    frames.queue_add("gif", out + "/card")
+    frames.queue_add("lottie", out + "/card")
+    print([(i["preset"], i["status"]) for i in frames.queue()["items"]])   # [('gif', 'waiting'), ('lottie', 'waiting')]
+    frames.queue_remove(all=True)
+```
+
+Prints:
+
+```text
+[('gif', 'waiting'), ('lottie', 'waiting')]
+```
+
+</Example>
+
+### queue_add [#queue_add]
+
+Queue one output of the animation (`anim.queue.add`) from a render preset (`render_presets`):
+`"1080p"`, `"4k"`, `"vertical"` (1080 × 1920), `"square"`, `"gif"`, `"lottie"`, `"pngAlpha"` (a
+PNG sequence, `path` a folder), `"webmAlpha"` or a saved one. The artboard is fitted into the preset's size;
+the file extension follows the preset when `path` has none. Returns `{id, preset, path, settings}`.
+
+```python
+splinx.anim.frames.queue_add(preset: str, path: str, start: float | None = None, end: float | None = None, artboard: int | None = None) -> dict
+```
+
+<Example title="queue_add">
+
+```python
+import tempfile
+
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("queue-add", 320, 180):
+    card = sx.rect(40, 60, 240, 60, fill="#3B5BDB", stroke=None)
+    keys.key(card, "x", 0, -120)
+    keys.key(card, "x", 1, 0)
+    q = frames.queue_add("1080p", tempfile.mkdtemp() + "/card")
+    print(q["preset"], q["settings"]["command"], q["settings"]["params"]["scale"])   # 1080p anim.export 6.0
+    frames.queue_remove(all=True)
+```
+
+Prints:
+
+```text
+1080p anim.export 6.0
+```
+
+</Example>
+
+### queue_remove [#queue_remove]
+
+Take outputs off the render queue (`anim.queue.remove`): one by `id`, `all=True` or the finished ones
+(`done=True`). Returns `{removed, items}`.
+
+```python
+splinx.anim.frames.queue_remove(id: int | None = None, all: bool = False, done: bool = False) -> dict
+```
+
+<Example title="queue_remove">
+
+```python
+import tempfile
+
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("queue-remove", 320, 180):
+    card = sx.rect(40, 60, 240, 60, fill="#3B5BDB", stroke=None)
+    keys.key(card, "x", 0, -120)
+    keys.key(card, "x", 1, 0)
+    frames.queue_add("gif", tempfile.mkdtemp() + "/card")
+    print(frames.queue_remove(all=True)["removed"])   # 1
+```
+
+Prints:
+
+```text
+1
+```
+
+</Example>
+
+### queue_run [#queue_run]
+
+Render every waiting output of the queue in order (`anim.queue.run`); a failure is recorded and the rest
+still render. Returns `{rendered, failed, seconds, items}`.
+
+```python
+splinx.anim.frames.queue_run() -> dict
+```
+
+<Example title="queue_run">
+
+```python
+import tempfile
+
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("queue-run", 320, 180):
+    card = sx.rect(40, 60, 240, 60, fill="#3B5BDB", stroke=None)
+    keys.key(card, "x", 0, -120)
+    keys.key(card, "x", 1, 0)
+    out = tempfile.mkdtemp()
+    frames.queue_add("lottie", out + "/card")
+    frames.queue_add("gif", out + "/card")
+    r = frames.queue_run()
+    print(r["rendered"], r["failed"], [i["status"] for i in r["items"]])   # 2 0 ['done', 'done']
+    frames.queue_remove(all=True)
+```
+
+Prints:
+
+```text
+2 0 ['done', 'done']
+```
+
+</Example>
+
 ### render_frames [#render_frames]
 
 Render the document's animation, one file per frame `f-00001.png` … in `dir` (`anim.renderFrames`).
@@ -227,6 +368,61 @@ Prints:
 
 ```text
 6 frames rendered at 3955.7 frames/s
+```
+
+</Example>
+
+### render_presets [#render_presets]
+
+The built-in and saved render presets (`anim.queue.presets`): `[{name, about, format, width, height, fps,
+transparent, audio, builtin}]`.
+
+```python
+splinx.anim.frames.render_presets() -> list
+```
+
+<Example title="render_presets">
+
+```python
+from splinx.anim import frames
+
+for p in frames.render_presets()[:4]:
+    print(p["name"], p["format"], p["width"], p["height"])   # 1080p mp4 1920 1080 …
+```
+
+Prints:
+
+```text
+1080p mp4 1920 1080
+4k mp4 3840 2160
+vertical mp4 1080 1920
+square mp4 1080 1080
+```
+
+</Example>
+
+### save_render_preset [#save_render_preset]
+
+Save export settings as a render preset in the support folder (`anim.queue.savePreset`): `format` is
+`"mp4"`, `"webm"`, `"mov"`, `"gif"`, `"lottie"` or `"png"`; `width`/`height` the box the artboard
+is fitted into (pixels). Returns `{name, path}`.
+
+```python
+splinx.anim.frames.save_render_preset(name: str, format: str, width: int | None = None, height: int | None = None, fps: float | None = None, transparent: bool | None = None, audio: bool | None = None, crf: float | None = None, about: str | None = None) -> dict
+```
+
+<Example title="save_render_preset">
+
+```python
+from splinx.anim import frames
+
+print(frames.save_render_preset("Review720", "mp4", width=1280, height=720)["name"])   # Review720
+```
+
+Prints:
+
+```text
+Review720
 ```
 
 </Example>

@@ -556,6 +556,174 @@
    "tracks": 1
   }
  },
+ "anim.queue.add": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "id": 1,
+   "path": "/tmp/splinx-ref-queue/ball.mp4",
+   "preset": "1080p",
+   "settings": {
+    "command": "anim.export",
+    "params": {
+     "audio": true,
+     "path": "/tmp/splinx-ref-queue/ball.mp4",
+     "scale": 5.4
+    }
+   }
+  }
+ },
+ "anim.queue.list": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "items": [
+    {
+     "id": 1,
+     "path": "/tmp/splinx-ref-queue/ball.gif",
+     "preset": "gif",
+     "status": "waiting"
+    }
+   ]
+  }
+ },
+ "anim.queue.presets": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "presets": [
+    {
+     "about": "H.264 video fitted into 1920 × 1080",
+     "audio": true,
+     "builtin": true,
+     "format": "mp4",
+     "fps": null,
+     "height": 1080,
+     "name": "1080p",
+     "transparent": false,
+     "width": 1920
+    },
+    {
+     "about": "H.264 video fitted into 3840 × 2160",
+     "audio": true,
+     "builtin": true,
+     "format": "mp4",
+     "fps": null,
+     "height": 2160,
+     "name": "4k",
+     "transparent": false,
+     "width": 3840
+    },
+    {
+     "about": "H.264 video fitted into 1080 × 1920, for phones",
+     "audio": true,
+     "builtin": true,
+     "format": "mp4",
+     "fps": null,
+     "height": 1920,
+     "name": "vertical",
+     "transparent": false,
+     "width": 1080
+    },
+    {
+     "about": "H.264 video fitted into 1080 × 1080",
+     "audio": true,
+     "builtin": true,
+     "format": "mp4",
+     "fps": null,
+     "height": 1080,
+     "name": "square",
+     "transparent": false,
+     "width": 1080
+    },
+    {
+     "about": "an animated GIF 640 px wide at 15 fps, for the web",
+     "audio": false,
+     "builtin": true,
+     "format": "gif",
+     "fps": 15.0,
+     "height": null,
+     "name": "gif",
+     "transparent": false,
+     "width": 640
+    },
+    {
+     "about": "Lottie JSON for web and app players",
+     "audio": false,
+     "builtin": true,
+     "format": "lottie",
+     "fps": null,
+     "height": null,
+     "name": "lottie",
+     "transparent": false,
+     "width": null
+    },
+    {
+     "about": "a PNG sequence with transparency, one file per frame",
+     "audio": false,
+     "builtin": true,
+     "format": "png",
+     "fps": null,
+     "height": 1080,
+     "name": "pngAlpha",
+     "transparent": true,
+     "width": 1920
+    },
+    {
+     "about": "VP9 video with transparency fitted into 1920 × 1080",
+     "audio": true,
+     "builtin": true,
+     "format": "webm",
+     "fps": null,
+     "height": 1080,
+     "name": "webmAlpha",
+     "transparent": true,
+     "width": 1920
+    }
+   ]
+  }
+ },
+ "anim.queue.remove": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "items": [],
+   "removed": 1
+  }
+ },
+ "anim.queue.run": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "failed": 2,
+   "items": [
+    {
+     "error": "invalid parameters for `anim.exportLottie`: /tmp/splinx-ref-queue/ball.json: No such file or directory (os error 2)",
+     "id": 1,
+     "path": "/tmp/splinx-ref-queue/ball.json",
+     "preset": "lottie",
+     "status": "failed"
+    },
+    {
+     "error": "invalid parameters for `anim.export`: ffmpeg failed: Error opening output files: No such file or directory",
+     "id": 2,
+     "path": "/tmp/splinx-ref-queue/ball.gif",
+     "preset": "gif",
+     "status": "failed"
+    }
+   ],
+   "rendered": 0,
+   "seconds": 0.168
+  }
+ },
+ "anim.queue.savePreset": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "name": "Draft720",
+   "path": "~/Library/Application Support/Splinx/render-presets/Draft720.json"
+  }
+ },
  "anim.removeKey": {
   "ok": true,
   "picture": false,

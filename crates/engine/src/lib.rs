@@ -972,6 +972,8 @@ pub struct Session {
     pub key_clip: Option<cmd::anim_keys::KeyClip>,
     /// Where saved animation presets live (`None`: the support folder's animation-presets).
     pub preset_dir: Option<std::path::PathBuf>,
+    /// The render queue (`anim.queue.*`): outputs waiting to render, and those rendered.
+    pub render_queue: Vec<cmd::anim_queue::QueueItem>,
     /// Executed commands (for actions and debugging): the latest ones, about [`JOURNAL_BUDGET`] bytes of
     /// them (a script's frames each journal all they draw; a long animation would otherwise keep them all).
     /// Add with [`Session::journal_push`]; [`Session::journal_len`] counts the dropped ones too.
@@ -1087,6 +1089,7 @@ impl Session {
             clipboard: Clipboard::default(),
             key_clip: None,
             preset_dir: None,
+            render_queue: Vec::new(),
             journal: vec![],
             journal_dropped: 0,
             journal_bytes: 0,
