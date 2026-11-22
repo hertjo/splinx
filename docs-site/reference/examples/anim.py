@@ -60,6 +60,9 @@ EXAMPLES = {
         ("anim.queue.presets", {})]},
     "anim.queue.savePreset": {"title": "A 720p preset of your own", "picture": False, "calls": [
         ("anim.queue.savePreset", {"name": "Draft720", "format": "mp4", "width": 1280, "height": 720, "about": "quick review copies"})]},
+    "anim.matte": {"title": "Show the ball only inside a wipe bar", "fixture": "anim-ball", "picture": False, "calls": [
+        ("bar", "shape.rectangle", {"x": 0, "y": 60, "width": 120, "height": 80}),
+        ("anim.matte", {"ids": ["$ball"], "matte": "$bar", "mode": "alpha"})]},
     "anim.slide": {"title": "Start the ball's move a second later, keys and all", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.slide", {"ids": ["$ball"], "by": 1})]},
     "anim.sequence": {"title": "A second ball moves as the first arrives", "fixture": "anim-ball", "picture": False, "calls": [

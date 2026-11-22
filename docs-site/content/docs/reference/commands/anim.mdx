@@ -989,6 +989,41 @@ Returns:
 
 </Example>
 
+### Track Matte [#anim-matte]
+
+`anim.matte`
+
+```text
+{ids?: [id] (the selection), matte?: id (the object they are shown through), mode?: "alpha"|"alphaInverted"|"luma"|"lumaInverted" (alpha), remove?: true}
+```
+
+show the objects through another live object: by alpha its coverage is their opacity, by luma its brightness, inverted the reverse; the matte keeps its own animation and is not drawn (one undo step); with neither matte nor remove, read → \{mattes: [\{id, matte, mode\}]\}
+
+<Example title="Show the ball only inside a wipe bar">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+bar = s.ex("shape.rectangle", x=0, y=60, width=120, height=80)["id"]
+s.ex("anim.matte", ids=[ball], matte=bar, mode="alpha")
+```
+
+Returns:
+
+```json
+{"mattes": [{"id": 2, "matte": 3, "mode": "alpha"}]}
+```
+
+</Example>
+
 ### Morph Shapes [#anim-morph]
 
 `anim.morph`

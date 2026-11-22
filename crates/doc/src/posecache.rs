@@ -53,6 +53,8 @@ impl PoseCache {
         crate::clips::expand(&mut out, doc, t);
         // echo trails: copies of moving objects as they were a moment before
         anim.add_echoes(doc, &mut out, t);
+        // track mattes: objects shown through other live objects
+        anim.apply_mattes(&mut out);
         if self.camera {
             anim.through_camera(doc, &mut out, t);
         }

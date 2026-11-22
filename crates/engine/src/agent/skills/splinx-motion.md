@@ -10,7 +10,7 @@ them, editable on Window › Timeline. Prefer this for explainers.
 
 ## Workflow
 
-1. **Storyboard** the beats; one question card when style or length is open.
+1. **Storyboard** the beats (ask when style or length is open).
 2. **Build** with a persistent scene: objects drawn once, each `play` written as keys.
 
 ```python
@@ -52,7 +52,7 @@ them: `linear(since('agent'), 0, 0.6, 0, 120)`. `sc.at_word("agent")` ties the n
 - `object.anchor {ids, at: "bottom"}`: turn and scale about that point.
 - `anim.preset.apply {ids, name: popIn|fadeIn|slideIn|drawOn|wipeOn|typewriter|countUp, t}`; `anim.preset.save`.
 - `anim.span {ids, in, out}` (exists only then); `anim.slide {ids, by}`; `anim.sequence {ids, overlap}`.
-- `anim.switches {ids, solo, shy, label}` (Timeline only).
+- `anim.switches {ids, solo, shy, label}` (Timeline only); `anim.matte {ids, matte, mode: alpha|luma}`: seen through another object.
 - `anim.echo {ids, copies, interval}`: fading trail. `anim.wiggle {ids, prop, frequency, amount}`, `anim.smooth
   {ids, prop, tolerance}`, `anim.sketch {ids, points}`.
 - `anim.followPath {ids, path, orient}`; `anim.clip.make`/`clock`: reused motion.

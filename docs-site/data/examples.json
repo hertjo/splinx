@@ -336,6 +336,19 @@
    ]
   }
  },
+ "anim.matte": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "mattes": [
+    {
+     "id": 2,
+     "matte": 3,
+     "mode": "alpha"
+    }
+   ]
+  }
+ },
  "anim.morph": {
   "ok": true,
   "picture": false,

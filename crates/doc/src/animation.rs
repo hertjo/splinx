@@ -80,6 +80,45 @@ pub struct Animation {
     /// Shy objects' rows are left out of the Timeline.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hide_shy: bool,
+    /// Track mattes ([`Matte`]): objects shown through another live object.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub mattes: Vec<Matte>,
+}
+
+/// A track matte: `node` is shown through `matte`, another object that stays live and is animated on its own (keys,
+/// expressions, effects); the matte itself is not drawn. By alpha, the matte's coverage is the object's opacity;
+/// by luma, its brightness; inverted, the reverse.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Matte {
+    pub node: NodeId,
+    pub matte: NodeId,
+    pub mode: MatteMode,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MatteMode {
+    Alpha,
+    AlphaInverted,
+    Luma,
+    LumaInverted,
+}
+
+impl MatteMode {
+    pub const ALL: [MatteMode; 4] = [MatteMode::Alpha, MatteMode::AlphaInverted, MatteMode::Luma, MatteMode::LumaInverted];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            MatteMode::Alpha => "alpha",
+            MatteMode::AlphaInverted => "alphaInverted",
+            MatteMode::Luma => "luma",
+            MatteMode::LumaInverted => "lumaInverted",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<MatteMode> {
+        MatteMode::ALL.into_iter().find(|m| m.name().eq_ignore_ascii_case(s))
+    }
 }
 
 /// An object's Timeline switches. **Solo**: while any object is soloed, the Timeline's canvas shows only the
@@ -301,7 +340,7 @@ fn is_zero(v: &f64) -> bool {
 
 impl Default for Animation {
     fn default() -> Self {
-        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None, spans: vec![], levels: vec![], camera: None, switches: vec![], hide_shy: false }
+        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None, spans: vec![], levels: vec![], camera: None, switches: vec![], hide_shy: false, mattes: vec![] }
     }
 }
 
@@ -1034,6 +1073,53 @@ impl Animation {
         self.switches.retain(|s| s.node != sw.node);
         if !sw.is_plain() {
             self.switches.push(sw);
+        }
+    }
+
+    /// `node`'s track matte, if it has one.
+    pub fn matte(&self, node: NodeId) -> Option<&Matte> {
+        self.mattes.iter().find(|m| m.node == node)
+    }
+
+    /// Show `node` through `matte` in `mode` (none: plainly again).
+    pub fn set_matte(&mut self, node: NodeId, matte: Option<(NodeId, MatteMode)>) {
+        self.mattes.retain(|m| m.node != node);
+        if let Some((matte, mode)) = matte {
+            self.mattes.push(Matte { node, matte, mode });
+        }
+    }
+
+    /// Apply the track mattes to the frame `out`: each matted object gets an opacity mask that is its matte as the
+    /// frame draws it (moved, keyed, with its effects), and every matte is hidden. Objects or mattes missing from
+    /// the frame are left as they are.
+    pub fn apply_mattes(&self, out: &mut Document) {
+        if self.mattes.is_empty() {
+            return;
+        }
+        let arts: Vec<(usize, std::sync::Arc<crate::Node>)> = self
+            .mattes
+            .iter()
+            .enumerate()
+            .filter_map(|(i, m)| {
+                let n = out.node(m.matte)?;
+                let mut art = n.clone();
+                art.visible = true;
+                art.mask = None;
+                Some((i, std::sync::Arc::new(art)))
+            })
+            .collect();
+        for (i, art) in arts {
+            let m = &self.mattes[i];
+            let alpha = matches!(m.mode, MatteMode::Alpha | MatteMode::AlphaInverted);
+            let invert = matches!(m.mode, MatteMode::AlphaInverted | MatteMode::LumaInverted);
+            if let Some(n) = out.node_mut(m.node) {
+                n.mask = Some(Box::new(crate::OpacityMask { art, clip: true, invert, disabled: false, linked: false, alpha }));
+            }
+        }
+        for m in &self.mattes {
+            if let Some(n) = out.node_mut(m.matte) {
+                n.visible = false;
+            }
         }
     }
 

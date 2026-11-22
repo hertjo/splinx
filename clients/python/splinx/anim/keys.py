@@ -20,7 +20,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 """
 from __future__ import annotations
 
-__all__ = ["key", "expression", "check", "language", "value_at", "settings", "switches", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo", "wiggle", "smooth", "sketch",
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "switches", "matte", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo", "wiggle", "smooth", "sketch",
            "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset", "audio_envelope", "audio_to_keys"]
 
 
@@ -394,6 +394,22 @@ def switches(obj=None, visible: bool | None = None, locked: bool | None = None, 
     elif not p:
         s.ex("select.set", ids=[])
     return s.ex("anim.switches", **p)
+
+
+def matte(obj, matte=None, mode: str = "alpha", remove: bool = False) -> dict:
+    """Show ``obj`` (an object or a list) through another live object (``anim.matte``): by ``"alpha"`` the matte's
+    coverage is their opacity, by ``"luma"`` its brightness; ``"alphaInverted"`` and ``"lumaInverted"`` reverse it.
+    The matte keeps its own animation and is not drawn. ``remove=True`` shows them plainly again; with neither
+    ``matte`` nor ``remove``, read. Returns ``{mattes: [{id, matte, mode}]}``."""
+    s = _session()
+    _flush(s)
+    p = {"ids": _ids(obj)}
+    if remove:
+        p["remove"] = True
+    elif matte is not None:
+        p["matte"] = _ids(matte)[0]
+        p["mode"] = mode
+    return s.ex("anim.matte", **p)
 
 
 def slide(obj, by: float) -> dict:
