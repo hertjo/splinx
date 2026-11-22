@@ -855,7 +855,7 @@ Returns:
 {path: file .json, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), artboard?: index (0)}
 ```
 
-write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines; whatever else changes shape is written frame by frame → \{path, bytes, layers, keyed, frameByFrame, precomps, frames\}
+write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines, the document camera as null layers per depth, echo trails as delayed copies of a precomposition, particles sampled frame by frame (left out past 60000 particle drawings, with a warning); whatever else changes shape is written frame by frame → \{path, bytes, layers, keyed, frameByFrame, precomps, echoes, particles, warnings, frames\}
 
 <Example title="Write the animation as Lottie for a web page">
 
@@ -876,7 +876,7 @@ s.ex("anim.exportLottie", path="/tmp/splinx-ref-ball.json")
 Returns:
 
 ```json
-{"path": "/tmp/splinx-ref-ball.json", "bytes": "…", "layers": 2, "keyed": 1, "frameByFrame": 0, "precomps": 0, "frames": 151}
+{"path": "/tmp/splinx-ref-ball.json", "bytes": "…", "layers": 2, "keyed": 1, "frameByFrame": 0, "precomps": 0, "echoes": 0, "particles": 0, "warnings": [], "frames": 151}
 ```
 
 </Example>
@@ -1946,7 +1946,7 @@ s.ex("anim.queue.run")
 Returns:
 
 ```json
-{"rendered": 2, "failed": 0, "seconds": 0.392, "items": [{"id": 1, "preset": "lottie", "path": "/tmp/splinx-ref-queue/ball.json", "status": "done", "result": {"path": "/tmp/splinx-ref-queue/ball.json", "bytes": "…", "layers": 2, "keyed": 1, "frameByFrame": 0, "precomps": 0, "frames": 151}}, {"id": 2, "preset": "gif", "path": "/tmp/splinx-ref-queue/ball.gif", "status": "done", "result": {"frames": 76, "width": 640, "height": 400, "seconds": 0.391, "fps": 194.3, "drawn": 31, "path": "/tmp/splinx-ref-queue/ball.gif", "audio": null}}]}
+{"rendered": 2, "failed": 0, "seconds": 0.392, "items": [{"id": 1, "preset": "lottie", "path": "/tmp/splinx-ref-queue/ball.json", "status": "done", "result": {"path": "/tmp/splinx-ref-queue/ball.json", "bytes": "…", "layers": 2, "keyed": 1, "frameByFrame": 0, "precomps": 0, "echoes": 0, "particles": 0, "warnings": [], "frames": 151}}, {"id": 2, "preset": "gif", "path": "/tmp/splinx-ref-queue/ball.gif", "status": "done", "result": {"frames": 76, "width": 640, "height": 400, "seconds": 0.391, "fps": 194.3, "drawn": 31, "path": "/tmp/splinx-ref-queue/ball.gif", "audio": null}}]}
 ```
 
 </Example>

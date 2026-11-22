@@ -176,7 +176,8 @@ the page and the frame, so everything stays editable where it is.
 `anim.camera.fit {ids, t, margin}` frames objects, `anim.camera.depth {ids, depth | attached}` places objects
 (a group with everything in it, unless a part has its own), `anim.camera.at {t}` reports the camera and its frame, and
 `timeline.camera {on}` sets the view while playing. In Python: `rig.camera_key`, `rig.camera_fit`,
-`rig.camera_depth` and `rig.camera_at`. Lottie export does not include the document camera.
+`rig.camera_depth` and `rig.camera_at`. Lottie export carries the camera as a null layer per depth, keyed with its
+view, that the layers hang from.
 
 ## Background
 

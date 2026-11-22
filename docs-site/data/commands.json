@@ -5915,7 +5915,7 @@
   "label": "Export Lottie",
   "menu": [],
   "shortcut": null,
-  "params": "{path: file .json, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), artboard?: index (0)} write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines; whatever else changes shape is written frame by frame → {path, bytes, layers, keyed, frameByFrame, precomps, frames}"
+  "params": "{path: file .json, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), artboard?: index (0)} write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines, the document camera as null layers per depth, echo trails as delayed copies of a precomposition, particles sampled frame by frame (left out past 60000 particle drawings, with a warning); whatever else changes shape is written frame by frame → {path, bytes, layers, keyed, frameByFrame, precomps, echoes, particles, warnings, frames}"
  },
  {
   "id": "connector.create",
