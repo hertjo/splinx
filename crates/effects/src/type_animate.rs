@@ -8,8 +8,9 @@
 //! `1 + s·(opacity − 1)`; its fill and stroke colours mixed a share `s` of the way to the animator's `fill` and
 //! `stroke` (in OKLab); spaced out by `tracking` (each glyph moved along the baseline by `tracking` times the
 //! selections of the glyphs before it on its line, so the letters spread apart from the start of the line); and
-//! given a depth `s·z`, which places each glyph at its own depth inside a 3D scene. Several animators stack: their
-//! moves compose in order and their fades multiply. Every
+//! given a depth `s·z` (pt towards the viewer), which draws the glyph larger about its own centre as if nearer
+//! ([`DEPTH_EYE`]), moves the glyphs after it on by its growth so neighbours never cover each other, and paints
+//! nearer glyphs over farther ones. Several animators stack: their moves compose in order and their fades multiply. Every
 //! number is an effect parameter, so keys and expressions animate it (`effect:type.animate:/offset` from −100 to
 //! 100 sends a wave through the text).
 //!
@@ -174,13 +175,18 @@ fn animated_glyphs(n: &Node, t: &TextObject, anims: &[Animator]) -> Node {
     let mut children: Vec<Arc<Node>> = Vec::with_capacity(layout.glyphs.len());
     // tracking: how far each animator has pushed the glyphs so far on the current line (spaces count too)
     let mut pushed = vec![0.0f64; anims.len()];
+    // depth: how far the letters brought forward (or sent back) have pushed the glyphs so far on the line
+    let mut deep_pushed = 0.0f64;
     let mut line = usize::MAX;
-    let base_z = n.place3d.map_or(0.0, |p| p.z);
     let tracks = anims.iter().any(|a| a.tracking != 0.0);
+    let deep = anims.iter().any(|a| a.z != 0.0);
+    // (depth, glyph) when some letter has depth: painted back to front at the end
+    let mut layered: Vec<(f64, Arc<Node>)> = vec![];
     for (gi, g) in layout.glyphs.iter().enumerate() {
         if g.line != line {
             line = g.line;
             pushed.iter_mut().for_each(|p| *p = 0.0);
+            deep_pushed = 0.0;
         }
         let shift: Vec<f64> = pushed.clone();
         if tracks {
@@ -188,6 +194,16 @@ fn animated_glyphs(n: &Node, t: &TextObject, anims: &[Animator]) -> Node {
                 pushed[k] += a.selection(u[gi], *count, order.as_deref(), 6) * a.tracking;
             }
         }
+        // depth z_i = sum of s_i * Z: the glyph drawn k = E / (E - z_i) times its size about its own centre, and the
+        // glyphs after it moved on by (k - 1) times its advance, so a letter coming forward makes room for itself
+        let depth: f64 = if deep {
+            anims.iter().zip(&per).map(|(a, (u, count, order))| a.selection(u[gi], *count, order.as_deref(), 7) * a.z).sum()
+        } else {
+            0.0
+        };
+        let grow = depth_scale(depth);
+        let deep_shift = deep_pushed + (grow - 1.0) * g.advance / 2.0;
+        deep_pushed += (grow - 1.0) * g.advance;
         if g.outline.elements().is_empty() {
             continue;
         }
@@ -195,7 +211,6 @@ fn animated_glyphs(n: &Node, t: &TextObject, anims: &[Animator]) -> Node {
         let pivot = g.origin + dir * (g.advance / 2.0);
         let mut m = Affine::IDENTITY;
         let mut fade = 1.0f64;
-        let mut depth = 0.0f64;
         let mut look = t.runs.get(g.run).map(|r| r.style.appearance()).unwrap_or_default();
         for (k, (a, (u, count, order))) in anims.iter().zip(&per).enumerate() {
             let i = u[gi];
@@ -216,10 +231,19 @@ fn animated_glyphs(n: &Node, t: &TextObject, anims: &[Animator]) -> Node {
             if a.fill.is_some() || a.stroke.is_some() {
                 recolour(&mut look, a.fill.as_ref(), a.stroke.as_ref(), sel(5).clamp(0.0, 1.0));
             }
-            depth += sel(7) * a.z;
         }
         if fade <= 1e-4 {
             continue;
+        }
+        if grow != 1.0 {
+            // the middle of its advance along the line, the middle of its ink across it
+            let b = kurbo::Shape::bounding_box(&g.outline);
+            let across = Vec2::new(-dir.y, dir.x);
+            let c = m * (pivot + across * (b.center() - pivot).dot(across));
+            m = Affine::translate(c.to_vec2()) * Affine::scale(grow) * Affine::translate(-c.to_vec2()) * m;
+        }
+        if deep_shift != 0.0 {
+            m = Affine::translate(dir * deep_shift) * m;
         }
         let path = PathData::from_bezpath(&g.outline).transformed(t.xf * m);
         let run = look;
@@ -233,26 +257,37 @@ fn animated_glyphs(n: &Node, t: &TextObject, anims: &[Animator]) -> Node {
         if !above.is_empty() {
             parts.push(leaf(own(above)));
         }
-        let mut glyph = if parts.len() == 1 && fade >= 1.0 - 1e-6 {
+        let glyph = if parts.len() == 1 && fade >= 1.0 - 1e-6 {
             parts.pop().unwrap_or_else(|| leaf(Appearance::default()))
         } else {
             let mut gnode = Node::group(n.id, parts);
             gnode.opacity = fade as f32;
             Arc::new(gnode)
         };
-        // a depth of its own: a 3D scene places each glyph by it
-        if depth != 0.0 {
-            let place = Some(splinx_doc::Place3d { z: base_z + depth, face: n.place3d.is_some_and(|p| p.face) });
-            let g = Arc::make_mut(&mut glyph);
-            g.place3d = place;
-            // a faded glyph is a group, which a scene opens: its parts carry the depth too
-            for part in g.children_mut().into_iter().flatten() {
-                Arc::make_mut(part).place3d = place;
-            }
+        if deep {
+            layered.push((depth, glyph));
+        } else {
+            children.push(glyph);
         }
-        children.push(glyph);
+    }
+    if deep {
+        // nearer letters cover farther ones; equal depths keep the reading order
+        layered.sort_by(|a, b| a.0.total_cmp(&b.0));
+        children.extend(layered.into_iter().map(|(_, g)| g));
     }
     Node::group(n.id, children)
+}
+
+/// The lens a letter's depth is seen through: the eye 1,000 pt in front of the type (the document camera's focal
+/// length), so depth `z` (pt towards the viewer) draws a letter `E / (E − z)` times its size: 250 pt is 4/3, −1,000
+/// pt half. Depth is kept below 800 pt (5 times the size).
+pub const DEPTH_EYE: f64 = 1000.0;
+
+fn depth_scale(z: f64) -> f64 {
+    if z == 0.0 {
+        return 1.0;
+    }
+    DEPTH_EYE / (DEPTH_EYE - z.clamp(-10.0 * DEPTH_EYE, 0.8 * DEPTH_EYE))
 }
 
 /// Mix the solid fills and strokes of `look` a share `f` of the way to `fill` and `stroke` (in OKLab).
@@ -337,8 +372,8 @@ mod tests {
 
     #[test]
     fn colour_tracking_and_depth_follow_the_selection() {
-        // the first half of "ABCD" turned orange, spread 10 pt per letter and lifted 30 pt in depth
-        let n = text("ABCD", json!({"end": 50.0, "smoothness": 0.0, "fill": "#E8590C", "tracking": 10.0, "z": 30.0}));
+        // the first half of "ABCD" turned orange and spread 10 pt per letter
+        let n = text("ABCD", json!({"end": 50.0, "smoothness": 0.0, "fill": "#E8590C", "tracking": 10.0}));
         let plain = glyph_centres(&text("ABCD", json!({"end": 0.0})));
         let moved = glyph_centres(&n);
         let dx: Vec<f64> = moved.iter().zip(&plain).map(|(a, b)| ((a.0 - b.0) * 1e6).round() / 1e6).collect();
@@ -348,8 +383,34 @@ mod tests {
         let fill = |g: &Node| g.appearance.fill_paint().color().map(|c| c.to_hex().to_uppercase());
         assert_eq!(fill(&glyphs[0]).as_deref(), Some("#E8590C"));
         assert_ne!(fill(&glyphs[3]).as_deref(), Some("#E8590C"));
-        assert_eq!(glyphs[0].place3d.map(|p| p.z), Some(30.0));
-        assert_eq!(glyphs[3].place3d, None);
+        assert_eq!(glyphs.len(), 4);
+        assert!(glyphs.iter().all(|g| g.place3d.is_none()));
+    }
+
+    #[test]
+    fn depth_grows_a_letter_about_its_centre_and_makes_room() {
+        // "B" alone brought 250 pt forward: drawn 4/3 its size, the letters after it moved on, painted last
+        let n = text("ABCD", json!({"start": 25.0, "end": 50.0, "smoothness": 0.0, "z": 250.0}));
+        let all = animate(&n).unwrap();
+        let glyphs = all.children().unwrap();
+        let plain = animate(&text("ABCD", json!({"end": 0.0}))).unwrap();
+        let flat = plain.children().unwrap();
+        let w = |g: &Node| g.geometric_bounds().unwrap();
+        // painted last, so it sits over its neighbours
+        let near = &glyphs[3];
+        let (b0, b1) = (w(&flat[1]), w(near));
+        assert!((b1.height() / b0.height() - 4.0 / 3.0).abs() < 1e-6, "{} vs {}", b1.height(), b0.height());
+        assert!(((b1.y0 + b1.y1) - (b0.y0 + b0.y1)).abs() < 1e-6, "grown about its own middle, not the baseline");
+        // no two glyphs overlap: each starts after the previous one ends (in reading order)
+        let mut order: Vec<kurbo::Rect> = glyphs.iter().map(|g| w(g)).collect();
+        order.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+        for p in order.windows(2) {
+            assert!(p[0].x1 <= p[1].x0 + 0.5, "{:?} overlaps {:?}", p[0], p[1]);
+        }
+        // the letters before it stay where they were
+        assert!((w(&glyphs[0]).x0 - w(&flat[0]).x0).abs() < 1e-9);
+        assert!((depth_scale(-1000.0) - 0.5).abs() < 1e-12);
+        assert!(depth_scale(5000.0) <= 5.0 + 1e-9);
     }
 
 }

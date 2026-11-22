@@ -171,35 +171,38 @@ import tempfile
 
 from splinx.anim import frames, keys
 
-# One animator each, its range a soft bump 30 % wide sent along the word by keying its offset from -30 to 100 %:
-# tracking (space after each chosen letter) on flat type, and depth (z) on type inside a turned 3D scene.
-# Frames rendered by the engine at four times.
-W, H = 1180, 300
+# One animator each, its range a round bump 40 % of the word wide sent along it by keying its offset from -40 to
+# 100 %: tracking (space after each chosen letter), depth (z) on flat type, and the same depth inside a turned 3D
+# scene. Frames rendered by the engine; below them, the size each letter is drawn at, E / (E - z) with E = 1000 pt.
+W, H = 1180, 470
 T = TimeRows(250, 1080, 0, 2.0, gutter=150)
-FT = [0.2, 0.8, 1.4, 2.0]
+FT = [0.4, 1.0, 1.6]
+WORD, Z, WIDE, EYE = "LETTERS", 300.0, 40.0, 1000.0
 tmp = tempfile.mkdtemp()
 
 
 def word(name, params, scene):
     with sx.doc(name, 300, 130, out=tmp):
         s = sx.session()
-        tid = s.ex("text.create", x=40, y=75, text="LETTERS", size=40)["id"]
+        tid = s.ex("text.create", x=40, y=78, text=WORD, size=40)["id"]
         s.ex("select.set", ids=[tid])
         s.ex("effect.apply", effect="type.animate",
-             params={"start": 0, "end": 30, "shape": "round", "offset": -30, **params})
-        keys.key(tid, "effect:type.animate:/offset", 0, -30, ease="linear")
+             params={"start": 0, "end": WIDE, "shape": "round", "offset": -WIDE, **params})
+        keys.key(tid, "effect:type.animate:/offset", 0, -WIDE, ease="linear")
         keys.key(tid, "effect:type.animate:/offset", 2, 100)
         if scene:
             g = s.ex("object.group", ids=[tid])["id"]
             s.ex("select.set", ids=[g])
-            s.ex("effect.apply", effect="threeD.scene", params={"rotateX": -20, "rotateY": -30, "rotateZ": 0, "perspective": 70})
+            s.ex("effect.apply", effect="threeD.scene",
+                 params={"rotateX": -18, "rotateY": -28, "rotateZ": 0, "perspective": 40})
         keys.settings(duration=2, fps=30)
         for i, t in enumerate(FT):
             frames.render_frames(os.path.join(tmp, f"{name}{i}"), format="ppm", fps=1, start=t, end=t, scale=2)
 
 
 word("track", {"tracking": 14}, False)
-word("depth", {"z": 35}, True)
+word("depth", {"z": Z}, False)
+word("scene", {"z": Z}, True)
 
 
 def ppm(path):
@@ -208,14 +211,37 @@ def ppm(path):
     return np.frombuffer(head[3], np.uint8).reshape(h, w, 3)
 
 
+def selection(i, t):
+    """The round range's choice of letter i at time t (the offset keyed linearly from -WIDE to 100 %)."""
+    off = -WIDE + (100 + WIDE) * t / 2.0
+    f = ((i + 0.5) / len(WORD) * 100 - off) / WIDE
+    return math.sqrt(max(0.0, 1 - (2 * f - 1) ** 2)) if 0 <= f <= 1 else 0.0
+
+
 with sx.doc("bg-letter-depth", W, H):
-    fw, fh = 180, 78
-    for row, (name, y) in enumerate((("track", 16), ("depth", 124))):
-        T.label(y + fh / 2, "tracking" if name == "track" else "depth")
+    fw, fh = 210, 80
+    rows = (("track", "tracking", 12), ("depth", "depth", 112), ("scene", "3D scene", 212))
+    for name, label, y in rows:
+        T.label(y + fh / 2, label)
 
         def draw(t, x, yy, w, h, name=name):
             i = FT.index(t)
             sx.image(ppm(os.path.join(tmp, f"{name}{i}", "f-00001.ppm")), x + 2, yy + 2, w - 4, h - 4, smooth=True)
 
-        T.film(y, FT, fw, fh, draw, label_times=(row == 1))
-    T.axis(H - 34, [0, 0.5, 1, 1.5, 2])
+        T.film(y, FT, fw, fh, draw, label_times=(name == "scene"))
+    # the size each letter is drawn at
+    y0, h0 = 322, 92
+    T.label(y0 + h0 / 2, "size")
+    tt = np.linspace(0, 2, 400)
+    top = EYE / (EYE - Z)
+    for i, col in ((0, BLUE), (3, ORANGE), (6, GREEN)):
+        k = [EYE / (EYE - Z * selection(i, v)) for v in tt]
+        T.curve(y0, h0, tt, k, 1.0, top + 0.05, col, 2.2)
+        peak = float(tt[int(np.argmax(k))])
+        sx.text(WORD[i], float(T.x(peak)), y0 + h0 - (top - 1.0) / (top + 0.05 - 1.0) * h0 - 8, 11, col,
+                anchor="center", weight="bold")
+    for v, txt in ((1.0, "1×"), (top, f"{top:.2f}×")):
+        yy = y0 + h0 - (v - 1.0) / (top + 0.05 - 1.0) * h0
+        sx.line(T.x0 - 6, yy, T.x0 - 2, yy, stroke=FAINT, width=1)
+        sx.text(txt, T.x0 - 9, yy + 3.5, 9.5, DIM, anchor="right")
+    T.axis(H - 32, [0, 0.5, 1, 1.5, 2])
