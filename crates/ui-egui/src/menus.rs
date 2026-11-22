@@ -3973,7 +3973,7 @@ pub fn invoke(app: &mut SplinxApp, id: &str, p: Value) {
         return;
     }
     // Frame with Camera: with the Timeline open, a camera key at the playhead
-    if id == "camera.frame" && p.as_object().is_none_or(|o| o.is_empty()) && app.timeline.open {
+    if matches!(id, "camera.frame" | "camera.focus") && p.as_object().is_none_or(|o| o.is_empty()) && app.timeline.open {
         let t = app.timeline.t;
         if let Err(e) = app.run(id, json!({"t": t})) {
             app.status(e);

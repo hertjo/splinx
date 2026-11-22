@@ -1591,17 +1591,27 @@ from splinx import draw as sx
 from splinx.anim import keys
 from splinx.draw import session
 
-DIM = "#62667E"
-with sx.doc("keys-wobble", 440, 130):
-    blob = sx.circle(-500, 0, 20, fill="#3B5BDB", stroke=None)   # off the page: the wobbling one
+DIM, FAINT, BLUE, ORANGE = "#62667E", "#C9CCDA", "#3B5BDB", "#E8590C"
+with sx.doc("keys-wobble", 940, 170):
+    blob = sx.circle(-500, 0, 20, fill=BLUE, stroke=None)       # off the page: the wobbling one
     print(keys.wobble(blob, speed=2, size=8))                     # [{'id': …, 'effect': 'distort.roughen', 'speed': 2.0}]
-    print(keys.value_at(blob, "effect:distort.roughen:/phase", 0.75))
-    # what it does: the outline at phase 0, 0.5, 1 and 1.5 (0, 0.25, 0.5 and 0.75 s), each the one before drifted on
-    for k, ph in enumerate((0, 0.5, 1, 1.5)):
-        c = sx.circle(70 + 100 * k, 58, 34, fill="#3B5BDB", stroke=None)
+    print(keys.value_at(blob, "effect:distort.roughen:/phase", 0.75))   # 1.5: speed × t
+
+    # what it does every quarter second: the roughen outline drifting on, and a zig zag's ridges travelling
+    def fx(obj, effect, params):
         session().flush()
-        session().ex("effect.apply", ids=[c.id], effect="distort.roughen", params={"size": 8, "detail": 4, "phase": ph})
-        sx.text(f"{ph / 2:g} s", 70 + 100 * k, 120, 9, DIM, anchor="center")
+        session().ex("effect.apply", ids=[obj.id], effect=effect, params=params)
+
+    for k in range(6):
+        t, cx = k / 4, 170 + 130 * k
+        sx.rect(cx - 40, 10, 80, 80, radius=5, fill=None, stroke=FAINT, width=0.9)
+        fx(sx.circle(cx, 50, 24, fill=BLUE, stroke=None), "distort.roughen", {"size": 8, "detail": 4, "phase": 2 * t})
+        sx.rect(cx - 40, 100, 80, 36, radius=5, fill=None, stroke=FAINT, width=0.9)
+        fx(sx.line(cx - 30, 118, cx + 30, 118, stroke=ORANGE, width=1.6), "distort.zigZag",
+           {"size": 5, "ridges": 6, "phase": 2 * t})
+        sx.text(f"{t:g} s", cx, 154, 10, DIM, anchor="center")
+    sx.text("ROUGHEN", 115, 54, 9.5, DIM, anchor="right", weight="bold")
+    sx.text("ZIG ZAG", 115, 122, 9.5, DIM, anchor="right", weight="bold")
 ```
 
 <Shot name="py/anim-keys-wobble" small alt="The figure the example draws with wobble" />

@@ -59,3 +59,31 @@ with sx.doc("frame", 640, 140):                      # the move at 0, 1 and 2 s,
         sx.image(img, 10 + 210 * k, 10, 200, 112, smooth=True)
         sx.rect(10 + 210 * k, 10, 200, 112, fill=None, stroke="#D9D7E2", width=0.7)
         sx.text(f"{k} s", 110 + 210 * k, 136, 9, "#6C6A8E", anchor="center")
+
+# %% focus
+import os
+import tempfile
+
+import numpy as np
+from PIL import Image
+from splinx import draw as sx
+from splinx.anim import frames, keys, space
+
+tmp = tempfile.mkdtemp()
+with sx.doc("pull", 480, 270, out=tmp):
+    cards = [sx.rect(40 + 140 * k, 60 + 35 * k, 120, 76, fill=c, stroke=None) for k, c in enumerate(["#7048E8", "#0C8599", "#E8590C"])]
+    for card, z in zip(cards, (-80, 0, 80)):
+        space.place(card, z=z, face=True)
+    space.scene(cards, tilt=0, turn=0)
+    print(space.focus(cards[0], aperture=40, t=0))   # the back card sharp at 0 s
+    print(space.focus(cards[2], t=1.5))               # the front card sharp at 1.5 s: a focus pull
+    keys.settings(duration=1.5)
+    shots = []
+    for t in (0, 0.75, 1.5):
+        frames.render_frames(os.path.join(tmp, str(t)), start=t, end=t, scale=1)
+        shots.append(np.asarray(Image.open(os.path.join(tmp, str(t), "f-00001.png")).convert("RGB")))
+with sx.doc("focus", 640, 140):                      # the pull at 0, 0.75 and 1.5 s, as rendered
+    for k, (img, t) in enumerate(zip(shots, (0, 0.75, 1.5))):
+        sx.image(img, 10 + 210 * k, 10, 200, 112, smooth=True)
+        sx.rect(10 + 210 * k, 10, 200, 112, fill=None, stroke="#D9D7E2", width=0.7)
+        sx.text(f"{t:g} s", 110 + 210 * k, 136, 9, "#6C6A8E", anchor="center")
