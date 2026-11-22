@@ -2363,10 +2363,10 @@ Returns:
 `object.group` · <Click><Ui kind="menu">Object</Ui><Ui>Group</Ui></Click> · <Kbd>{"⌘G"}</Kbd>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
 
-→ \{id\}
+put the objects in a new group where the front-most one was; the group is selected → \{id\}
 
 <Example title="Group a rectangle and a circle">
 
@@ -6272,8 +6272,10 @@ Returns:
 `object.ungroup` · <Click><Ui kind="menu">Object</Ui><Ui>Ungroup</Ui></Click> · <Kbd>{"⌘⇧G"}</Kbd>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
+
+take the groups' contents out of them, in their place; the contents are selected
 
 <Example title="Ungroup, then move the circle on its own">
 
