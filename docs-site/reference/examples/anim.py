@@ -200,6 +200,18 @@ EXAMPLES = {
         ("anim.clip.make", {"ids": ["$ball"], "name": "Roll"}),
         ("late", "symbol.place", {"name": "Roll", "x": 60, "y": 160}),
         ("anim.clip.clock", {"ids": ["$late"], "offset": 0.5})]},
+    "anim.clip.control": {"title": "Let every instance choose the ball's colour", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.clip.make", {"ids": ["$ball"], "name": "Roll"}),
+        ("anim.clip.control", {"symbol": "Roll", "name": "Colour", "target": "$ball", "prop": "fill"})]},
+    "anim.clip.set": {"title": "An orange ball in a second instance", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.clip.make", {"ids": ["$ball"], "name": "Roll"}),
+        ("anim.clip.control", {"symbol": "Roll", "name": "Colour", "target": "$ball", "prop": "fill"}),
+        ("late", "symbol.place", {"name": "Roll", "x": 60, "y": 160}),
+        ("anim.clip.set", {"ids": ["$late"], "values": {"Colour": "#E8590C"}})]},
+    "anim.clip.controls": {"title": "An instance's controls and values", "fixture": "anim-ball", "picture": False, "calls": [
+        ("inst", "anim.clip.make", {"ids": ["$ball"], "name": "Roll"}),
+        ("anim.clip.control", {"symbol": "Roll", "name": "Colour", "target": "$ball", "prop": "fill"}),
+        ("anim.clip.controls", {"id": "$inst"})]},
     "anim.clip.timeAt": {"title": "Where a clip is after one second", "fixture": "anim-ball", "picture": False, "calls": [
         ("inst", "anim.clip.make", {"ids": ["$ball"], "name": "Roll"}),
         ("anim.clip.timeAt", {"id": "$inst", "t": 1})]},

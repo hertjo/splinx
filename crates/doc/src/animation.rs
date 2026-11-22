@@ -406,6 +406,11 @@ pub enum Prop {
     Repeat {
         param: String,
     },
+    /// A clip instance's named control ([`crate::clips::Control`]): a number, colour, text or checkbox the clip
+    /// exposes, keyed per instance.
+    Control {
+        name: String,
+    },
 }
 
 impl Prop {
@@ -465,6 +470,7 @@ impl Prop {
                 Prop::EffectColor { effect: effect.to_string(), param }
             }
             _ if s.starts_with("repeat:") => Prop::Repeat { param: s["repeat:".len()..].to_string() },
+            _ if s.starts_with("control:") => Prop::Control { name: s["control:".len()..].to_string() }.non_empty()?,
             _ => {
                 let rest = s.strip_prefix("effect:")?;
                 let (effect, param) = rest.split_once(':')?;
@@ -503,6 +509,14 @@ impl Prop {
             Prop::PathStart => "pathStart".into(),
             Prop::Effect { effect, param } => format!("effect:{effect}:{param}"),
             Prop::Repeat { param } => format!("repeat:{param}"),
+            Prop::Control { name } => format!("control:{name}"),
+        }
+    }
+
+    fn non_empty(self) -> Option<Prop> {
+        match &self {
+            Prop::Control { name } if name.trim().is_empty() => None,
+            _ => Some(self),
         }
     }
 }
@@ -1750,6 +1764,8 @@ pub fn rest_value(doc: &Document, node: NodeId, prop: &Prop) -> Option<AnimValue
             crate::NodeKind::Repeat(spec) => AnimValue::Number(spec.param(param)?),
             _ => return None,
         },
+        // a clip instance's control: its own value, else the clip's default
+        Prop::Control { name } => crate::clips::instance_value(doc, n, name)?,
         Prop::DashOffset => AnimValue::Number(n.appearance.stroke()?.dash.as_ref()?.offset),
         Prop::Dash { index } => AnimValue::Number(*n.appearance.stroke()?.dash.as_ref()?.pattern.get(*index)?),
         Prop::GradientAngle => {

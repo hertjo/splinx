@@ -5831,6 +5831,29 @@
   "params": "{ids?: [id] (the selected instances), offset?: s (when the clip starts, 0), rate?: clip seconds per second (1; 2 twice as fast, negative backwards), loop?: bool (none: as the clip loops), remap?: [[t, clip t], …] (piecewise linear, held outside; replaces offset and rate) | null} set when an instance's clip plays (one undo step) → {set}"
  },
  {
+  "id": "anim.clip.control",
+  "label": "Add Clip Control",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (a selected instance) | symbol?: clip name, name: the control's name, target?: id or name of an object inside the clip, prop?: text|fill|stroke|opacity|x|y|rotation|scale|strokeWidth|effect:<id>:<param>|… or shown (a checkbox: whether it shows), remove?: true} expose a property of an object inside the clip as a named control every instance sets for itself (default: the object's own value); the same name again replaces it (one undo step) → {symbol, controls}"
+ },
+ {
+  "id": "anim.clip.controls",
+  "label": "Clip Controls",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?: an instance (the selected one) | symbol?: clip name} the clip's controls and the objects inside it → {symbol, controls: [{name, kind: number|color|text|checkbox, prop, target, default, value (the instance's)}], parts: [{id, name, kind}]}"
+ },
+ {
+  "id": "anim.clip.set",
+  "label": "Clip Controls…",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selected instances), values: {name: value | null (the clip's default)}} set instances' control values: numbers (opacity in %), colours #rrggbb, text, checkboxes true/false; keys go on the Timeline as prop control:<name> (one undo step) → {set}"
+ },
+ {
   "id": "anim.clip.timeAt",
   "label": "Clip Time",
   "menu": [],

@@ -1,6 +1,6 @@
 ---
 title: "Clips"
-description: "Pack an animation into a clip, place it many times, and give each instance its own start, speed, loop or time curve: ripples, repeated pulses and packets from one edit."
+description: "Pack an animation into a clip, place it many times, and give each instance its own start, speed, loop or time curve, and its own texts, colours and numbers through controls."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -59,6 +59,44 @@ with sx.doc("ripple", 300, 120):
 | `symbol.place {name, x, y}` | another instance |
 | `anim.clip.clock {ids, offset?, rate?, loop?, remap?}` | when, how fast and on which time curve an instance plays |
 | `anim.clip.timeAt {id, t}` | where an instance's clip is at time t |
+| `anim.clip.control {symbol, name, target, prop}` | expose a property of an object inside the clip as a control |
+| `anim.clip.set {ids, values}` | instances' own control values |
+| `anim.clip.controls {id}` | a clip's controls, an instance's values and the objects inside it |
+
+## Controls for each instance
+
+A clip can expose **controls**: named properties of the objects inside it that every instance sets for itself. A
+lower third with a *Title* (its text) and a *Colour* (its bar's fill) is made once and placed for every speaker,
+each instance with its own name and colour; changing the clip's motion still changes all of them. A control can be
+a text, a colour, a number (opacity, position, rotation, scale, stroke width, an effect's number) or a checkbox
+(whether an object shows), and an instance's control can be keyed like any property.
+
+<Clip name="guide-animation-clip-controls" caption="A lower third made a clip with the controls Title and Colour; the lower instance gets its own title (Ada) and colour in Clip Controls while the upper keeps the clip's defaults, then both play." />
+
+<Steps>
+<Step>
+Select an instance of the clip and choose <Click><Ui kind="menu">Object</Ui><Ui>Clip Controls…</Ui></Click>.
+</Step>
+<Step>
+Under **Add a control**, choose the **Object** inside the clip, the **Property** it exposes, type a **Name** and
+click <Click><Ui kind="button">Add Control</Ui></Click>. Its default is the object's value as drawn.
+</Step>
+<Step>
+Set this instance's value in the control's row: a text field, a colour, a number or a checkbox.
+<Click><Ui kind="button">Default</Ui></Click> goes back to the clip's value; **Remove** takes the control off the
+clip for every instance.
+</Step>
+<Step>
+To animate a control, select the instance, open the Timeline and choose
+<Click><Ui kind="button">+ Key</Ui><Ui kind="option">Control: Colour</Ui></Click> at each moment. Colours blend
+between keys, numbers ease, text and checkboxes hold until the next key.
+</Step>
+</Steps>
+
+From a script or the agent: `anim.clip.control {symbol, name, target, prop}` (`prop: shown` for a checkbox,
+`remove: true` to take it off), `anim.clip.set {ids, values: {Title: "Ada Lovelace", Colour: "#E8590C"}}` (`null`
+for the default), `anim.clip.controls {id}` to read them, and `anim.setKey {prop: "control:Colour"}` to key one. In
+Python `clips.control(…)`, `clips.set_values(…)`, `clips.controls(…)`.
 
 ## Background
 
@@ -86,12 +124,25 @@ clip's art posed at the instance's clip time and placed by the instance's transf
 played on its own clock in turn, up to eight levels deep. The saved drawing keeps its instances, so the clip
 stays one thing to edit.
 
+### An instance's control values
+
+At each frame, an instance's value of control $c$ at document time $t$ is the first of: its keys on
+`control:`$c$ evaluated at $t$, its own value, the clip's default. The clip's animation is then played with that
+value held on the target property for the whole clip (a held key replaces the clip's own keys on that property), so
+the value wins over the clip's motion of that one property and everything else in the clip moves as keyed. A
+checkbox hides its object when off. At rest and while paused, the canvas draws each instance with its values but the
+clip unplayed, so the drawing stays editable.
+
+<Figure file="bg-clip-controls" caption="One lower-third clip, two instances on a page; frames rendered by the engine. The upper keeps the defaults (Name, blue); the lower has its own Title and its Colour keyed from orange at 0.6 s to green at 1.4 s, while both play the clip's growing bar. Colour: the lower instance's control over time, blended between the keys. Title: each instance's text." />
+
 ### Trade-offs
 
 - **Clip time, not frames.** A clip is evaluated at any time, so a rate of 0.37 or a remap needs no frame blending:
   every frame is drawn from the keys at its exact clip time.
 - **One clip, many clocks.** Every instance shares the clip's keys and art; to change one instance's motion and
-  not the others', make a second clip.
+  not the others', expose the property as a control, or make a second clip.
+- **A control replaces, it does not add.** A control on a property the clip animates holds that property at the
+  instance's value; expose a property the clip leaves still, or key the control instead.
 
 </Background>
 

@@ -4,15 +4,35 @@
   "ok": true,
   "prints": "[0.25, 0.5, 0.75, 1.0]"
  },
+ "splinx.anim.clips.control": {
+  "media": null,
+  "ok": true,
+  "prints": "[{'name': 'Colour', 'kind': 'color', 'default': '#3b5bdb'}]"
+ },
+ "splinx.anim.clips.controls": {
+  "media": null,
+  "ok": true,
+  "prints": "{'symbol': 'Badge', 'controls': [{'name': 'Shown', 'kind': 'checkbox', 'prop': 'shown', 'target': 2, 'default': True, 'value': True}], 'parts': [{'id': 2, 'name': None, 'kind': 'shape'}]}"
+ },
  "splinx.anim.clips.make": {
   "media": "clip",
   "ok": true,
-  "prints": "{'frames': 60, 'width': 480, 'height': 240, 'seconds': 0.06, 'fps': 997.8, 'drawn': 60, 'path': 'ripple.mp4'}"
+  "prints": "{'frames': 60, 'width': 480, 'height': 240, 'seconds': 0.103, 'fps': 579.8, 'drawn': 60, 'path': 'ripple.mp4', 'audio': None}"
  },
  "splinx.anim.clips.place": {
   "media": null,
   "ok": true,
   "prints": "[5, 6]"
+ },
+ "splinx.anim.clips.remove_control": {
+  "media": null,
+  "ok": true,
+  "prints": "[]"
+ },
+ "splinx.anim.clips.set_values": {
+  "media": null,
+  "ok": true,
+  "prints": "['#3b5bdb'] ['#e8590c']"
  },
  "splinx.anim.clips.time_at": {
   "media": null,
@@ -55,6 +75,11 @@
   "media": null,
   "ok": true,
   "prints": "1080p anim.export 1920 1080"
+ },
+ "splinx.anim.frames.queue_cancel": {
+  "media": null,
+  "ok": true,
+  "prints": "1 rendering"
  },
  "splinx.anim.frames.queue_remove": {
   "media": null,

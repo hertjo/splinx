@@ -30,7 +30,19 @@ with sx.doc("ripple", 300, 120):
     clips.clock(first, loop=True)
 ```
 
-The engine commands are `anim.clip.make`, `anim.clip.clock`, `anim.clip.timeAt` and `symbol.place`.
+A clip can expose **controls**: `control` names a property of an object inside it (a title's text, a bar's
+colour, whether an icon shows), `set_values` gives each instance its own values, and `keys.key(instance,
+"control:Title", t, value)` keys them:
+
+```python
+third = clips.make([bar, label], "Lower Third")
+clips.control("Lower Third", "Title", "Label", "text")
+clips.control("Lower Third", "Colour", "Bar", "fill")
+clips.set_values(clips.place("Lower Third", 200, 140), {"Title": "Ada Lovelace", "Colour": "#E8590C"})
+```
+
+The engine commands are `anim.clip.make`, `anim.clip.clock`, `anim.clip.timeAt`, `anim.clip.control`,
+`anim.clip.controls`, `anim.clip.set` and `symbol.place`.
 
 ### clock [#clock]
 
@@ -61,6 +73,71 @@ Prints:
 
 ```text
 [0.25, 0.5, 0.75, 1.0]
+```
+
+</Example>
+
+### control [#control]
+
+Expose `prop` of the object `target` inside `clip` (its name, or an instance) as the control `name`
+(`anim.clip.control`). `target` is the object's name or id inside the clip; `prop` is `text`, `fill`,
+`stroke`, `opacity`, `x`, `y`, `rotation`, `scale`, `strokeWidth`, `effect:<id>:<param>`, … or
+`shown` (a checkbox). Its default is the object's own value. Returns the clip's controls.
+
+```python
+splinx.anim.clips.control(clip, name: str, target, prop: str) -> list
+```
+
+<Example title="control">
+
+```python
+from splinx import draw as sx
+from splinx.anim import clips, keys
+
+sx.session().ex("file.new", width=240, height=120)
+bar = sx.rect(20, 40, 120, 30, fill="#3B5BDB", stroke=None)
+keys.key(bar, "scaleX", 0, 0.1)
+keys.key(bar, "scaleX", 0.6, 1)
+clips.make(bar, "Badge")
+print(clips.control("Badge", "Colour", bar, "fill"))          # every instance may now choose its colour
+```
+
+Prints:
+
+```text
+[{'name': 'Colour', 'kind': 'color', 'default': '#3b5bdb'}]
+```
+
+</Example>
+
+### controls [#controls]
+
+`clip`'s controls (`anim.clip.controls`): `{symbol, controls: [{name, kind, prop, target, default,
+value}], parts: [{id, name, kind}]}`; `value` is the instance's own when `clip` is an instance.
+
+```python
+splinx.anim.clips.controls(clip) -> dict
+```
+
+<Example title="controls">
+
+```python
+from splinx import draw as sx
+from splinx.anim import clips, keys
+
+sx.session().ex("file.new", width=240, height=120)
+bar = sx.rect(20, 40, 120, 30, fill="#3B5BDB", stroke=None)
+keys.key(bar, "x", 0, 0)
+keys.key(bar, "x", 1, 40)
+inst = clips.make(bar, "Badge")
+clips.control(inst, "Shown", bar, "shown")
+print(clips.controls(inst))
+```
+
+Prints:
+
+```text
+{'symbol': 'Badge', 'controls': [{'name': 'Shown', 'kind': 'checkbox', 'prop': 'shown', 'target': 2, 'default': True, 'value': True}], 'parts': [{'id': 2, 'name': None, 'kind': 'shape'}]}
 ```
 
 </Example>
@@ -100,7 +177,7 @@ with sx.doc("clips-make", 240, 120):
 Prints:
 
 ```text
-{'frames': 60, 'width': 480, 'height': 240, 'seconds': 0.06, 'fps': 997.8, 'drawn': 60, 'path': 'ripple.mp4'}
+{'frames': 60, 'width': 480, 'height': 240, 'seconds': 0.103, 'fps': 579.8, 'drawn': 60, 'path': 'ripple.mp4', 'audio': None}
 ```
 
 </Example>
@@ -131,6 +208,71 @@ Prints:
 
 ```text
 [5, 6]
+```
+
+</Example>
+
+### remove_control [#remove_control]
+
+Take control `name` off `clip` (`anim.clip.control` with `remove`). Returns the clip's controls.
+
+```python
+splinx.anim.clips.remove_control(clip, name: str) -> list
+```
+
+<Example title="remove_control">
+
+```python
+from splinx import draw as sx
+from splinx.anim import clips, keys
+
+sx.session().ex("file.new", width=240, height=120)
+bar = sx.rect(20, 40, 120, 30, fill="#3B5BDB", stroke=None)
+keys.key(bar, "x", 0, 0)
+keys.key(bar, "x", 1, 40)
+clips.make(bar, "Badge")
+clips.control("Badge", "Colour", bar, "fill")
+print(clips.remove_control("Badge", "Colour"))                # no controls left
+```
+
+Prints:
+
+```text
+[]
+```
+
+</Example>
+
+### set_values [#set_values]
+
+Give `instances` their own control values (`anim.clip.set`): `{"Title": "Ada", "Colour": "#E8590C",
+"Show bar": False}`; `None` goes back to the clip's default. Returns `{set}`.
+
+```python
+splinx.anim.clips.set_values(instances, values: dict) -> dict
+```
+
+<Example title="set_values">
+
+```python
+from splinx import draw as sx
+from splinx.anim import clips, keys
+
+sx.session().ex("file.new", width=240, height=120)
+bar = sx.rect(20, 40, 120, 30, fill="#3B5BDB", stroke=None)
+keys.key(bar, "scaleX", 0, 0.1)
+keys.key(bar, "scaleX", 0.6, 1)
+first = clips.make(bar, "Badge")
+clips.control("Badge", "Colour", bar, "fill")
+second = clips.place("Badge", 120, 90)
+clips.set_values(second, {"Colour": "#E8590C"})
+print([c["value"] for c in clips.controls(first)["controls"]], [c["value"] for c in clips.controls(second)["controls"]])
+```
+
+Prints:
+
+```text
+['#3b5bdb'] ['#e8590c']
 ```
 
 </Example>

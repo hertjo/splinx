@@ -183,6 +183,24 @@ with sx.doc("queue-run", 320, 180):
     frames.queue_add("gif", out + "/card")
     r = frames.queue_run()
     print(r["rendered"], r["failed"], [i["status"] for i in r["items"]])   # 2 0 ['done', 'done']
+
+# %% queue_cancel  [no picture]
+import tempfile
+import time
+
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("queue-cancel", 320, 180):
+    card = sx.rect(40, 60, 240, 60, fill="#3B5BDB", stroke=None)
+    keys.key(card, "x", 0, -120)
+    keys.key(card, "x", 30, 0)
+    frames.queue_add("4k", tempfile.mkdtemp() + "/card")
+    frames.queue_run(background=True)                       # returns at once; the app keeps working
+    r = frames.queue_cancel()
+    while frames.queue().get("running"):                    # the frame being drawn finishes first
+        time.sleep(0.05)
+    print(r["cancelled"], frames.queue()["items"][0]["status"])   # 1 cancelled
     frames.queue_remove(all=True)
 
 # %% render_presets  [no picture]

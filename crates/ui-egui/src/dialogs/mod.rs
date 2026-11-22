@@ -66,6 +66,7 @@ mod psd_options;
 pub mod raster_effects;
 pub mod recolor;
 mod recovery;
+pub mod clip_controls;
 pub mod render_queue;
 pub mod render_video;
 pub mod saturate;
@@ -212,6 +213,7 @@ registry! {
     DocumentSetup: ["documentSetup"] => document_setup::SPEC,
     RenderVideo: [render_video::KIND] => render_video::SPEC,
     RenderQueue: [render_queue::KIND] => render_queue::SPEC,
+    ClipControls: [clip_controls::KIND] => clip_controls::SPEC,
     VoiceSettings: [voice_settings::KIND] => voice_settings::SPEC,
     ArtboardOptions: ["artboardOptions"] => artboard_options::SPEC,
     AllTools: ["allTools"] => all_tools::SPEC,

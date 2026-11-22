@@ -407,6 +407,16 @@
       "path": [
         "File"
       ],
+      "label": "Render Queue…",
+      "command": "ui.renderQueue",
+      "params": null,
+      "enabled": false,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "File"
+      ],
       "label": "Package…",
       "command": "ui.packageDialog",
       "params": null,
@@ -12874,6 +12884,12 @@
       "label": "Materials…",
       "shortcut": "",
       "params": "{} Effect › 3D and Materials › Materials…: the 3D and Materials panel opened at the selection's material (preset, material, roughness…); a selection without a 3D effect first becomes a ray-traced plane (threeD.setKind plane), the flat art as a lit surface that takes a material"
+    },
+    {
+      "id": "ui.clipControls",
+      "label": "Clip Controls…",
+      "shortcut": "",
+      "params": "{} the Clip Controls dialog for the selected clip instance: its controls with this instance's values, and adding a control from an object inside the clip (anim.clip.control, anim.clip.set)"
     },
     {
       "id": "ui.renderQueue",

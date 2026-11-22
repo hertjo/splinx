@@ -234,6 +234,8 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
     let animated = crate::timeline::solo(app, animated);
     // track mattes on a picture the pose cache didn't make (at rest, or paused): a view copy
     let animated = crate::timeline::mattes(app, animated, plain_frame);
+    // clip instances with controls, at rest or paused: each with its own values (a view copy)
+    let animated = crate::timeline::controls(app, animated, plain_frame);
     let Some(st) = app.session.active() else { return };
     // Script panel › Previous: the art as the previous run left it (the document is untouched).
     let compare = crate::script_changes::compare_doc(&mut app.script.changes, &st.doc, st.uid, st.revision);

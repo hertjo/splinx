@@ -175,12 +175,57 @@
    "set": 1
   }
  },
+ "anim.clip.control": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "controls": [
+    {
+     "default": "#1eaaf3",
+     "kind": "color",
+     "name": "Colour"
+    }
+   ],
+   "symbol": "Roll"
+  }
+ },
+ "anim.clip.controls": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "controls": [
+    {
+     "default": "#1eaaf3",
+     "kind": "color",
+     "name": "Colour",
+     "prop": "fill",
+     "target": 2,
+     "value": "#1eaaf3"
+    }
+   ],
+   "parts": [
+    {
+     "id": 2,
+     "kind": "shape",
+     "name": null
+    }
+   ],
+   "symbol": "Roll"
+  }
+ },
  "anim.clip.make": {
   "ok": true,
   "picture": false,
   "result": {
    "id": 4,
    "symbol": "Roll"
+  }
+ },
+ "anim.clip.set": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "set": 1
   }
  },
  "anim.clip.timeAt": {
