@@ -5621,7 +5621,7 @@
   "label": "Render Queue",
   "menu": [],
   "shortcut": null,
-  "params": "{} the queued outputs in order → {items: [{id, preset, path, status: waiting|done|failed, result?, error?}]}"
+  "params": "{} the queued outputs in order → {items: [{id, preset, path, status: waiting|rendering|done|failed|cancelled, frame?, frames? (while rendering), result?, error?}], running: true while the queue renders in the background}"
  },
  {
   "id": "anim.queue.remove",
@@ -5635,7 +5635,14 @@
   "label": "Render the Queue",
   "menu": [],
   "shortcut": null,
-  "params": "{} render every waiting output in order (a failure is recorded and the rest still render) → {rendered, failed, seconds, items}"
+  "params": "{background?: true (on its own thread: returns at once; follow it with anim.queue.list, stop it with anim.queue.cancel)} render every waiting output in order (a failure is recorded and the rest still render) → {rendered, failed, seconds, items} | {running: true, items}"
+ },
+ {
+  "id": "anim.queue.cancel",
+  "label": "Cancel Rendering",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} stop the queue rendering in the background: the output being rendered is cancelled (a cut-short video is deleted), the rest stay waiting → {cancelled: id | null, items}"
  },
  {
   "id": "anim.queue.presets",

@@ -587,6 +587,24 @@
    }
   }
  },
+ "anim.queue.cancel": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "cancelled": 1,
+   "items": [
+    {
+     "frame": 0,
+     "frames": 0,
+     "id": 1,
+     "path": "/tmp/splinx-ref-queue/ball-4k.mp4",
+     "preset": "4k",
+     "status": "rendering"
+    }
+   ],
+   "running": true
+  }
+ },
  "anim.queue.list": {
   "ok": true,
   "picture": false,

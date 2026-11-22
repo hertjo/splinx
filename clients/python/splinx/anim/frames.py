@@ -20,7 +20,7 @@ exports with :meth:`Anim.mp4` instead.
 """
 from __future__ import annotations
 
-__all__ = ["render_frames", "export", "lottie", "soundtrack", "onion", "queue_add", "queue", "queue_remove", "queue_run",
+__all__ = ["render_frames", "export", "lottie", "soundtrack", "onion", "queue_add", "queue", "queue_remove", "queue_run", "queue_cancel",
            "render_presets", "save_render_preset"]
 
 
@@ -121,7 +121,8 @@ def queue_add(preset: str, path: str, start: float | None = None, end: float | N
 
 
 def queue() -> dict:
-    """The render queue (``anim.queue.list``): ``{items: [{id, preset, path, status, result?, error?}]}``."""
+    """The render queue (``anim.queue.list``): ``{items: [{id, preset, path, status, frame?, frames?, result?,
+    error?}], running?}``; ``running`` while it renders in the background, the line rendering with its frame count."""
     return _session().ex("anim.queue.list")
 
 
@@ -131,10 +132,18 @@ def queue_remove(id: int | None = None, all: bool = False, done: bool = False) -
     return _session().ex("anim.queue.remove", **_opts(id=id, all=all or None, done=done or None))
 
 
-def queue_run() -> dict:
+def queue_run(background: bool = False) -> dict:
     """Render every waiting output of the queue in order (``anim.queue.run``); a failure is recorded and the rest
-    still render. Returns ``{rendered, failed, seconds, items}``."""
-    return _session().ex("anim.queue.run")
+    still render. Returns ``{rendered, failed, seconds, items}``. With ``background=True`` the queue renders on a
+    thread of its own and this returns at once (``{running, items}``): follow it with :func:`queue`, stop it with
+    :func:`queue_cancel`."""
+    return _session().ex("anim.queue.run", **({"background": True} if background else {}))
+
+
+def queue_cancel() -> dict:
+    """Stop the queue rendering in the background (``anim.queue.cancel``): the output being rendered is cancelled,
+    the rest stay waiting. Returns ``{cancelled, items}``."""
+    return _session().ex("anim.queue.cancel")
 
 
 def render_presets() -> list:

@@ -974,6 +974,10 @@ pub struct Session {
     pub preset_dir: Option<std::path::PathBuf>,
     /// The render queue (`anim.queue.*`): outputs waiting to render, and those rendered.
     pub render_queue: Vec<cmd::anim_queue::QueueItem>,
+    /// The render queue running on its own thread (`anim.queue.run {background: true}`).
+    pub(crate) queue_run: Option<cmd::anim_queue::QueueRun>,
+    /// Progress and cancel for the renders this session runs (set on a render queue's worker session).
+    pub render_watch: Option<std::sync::Arc<cmd::anim_render::RenderWatch>>,
     /// Executed commands (for actions and debugging): the latest ones, about [`JOURNAL_BUDGET`] bytes of
     /// them (a script's frames each journal all they draw; a long animation would otherwise keep them all).
     /// Add with [`Session::journal_push`]; [`Session::journal_len`] counts the dropped ones too.
@@ -1090,6 +1094,8 @@ impl Session {
             key_clip: None,
             preset_dir: None,
             render_queue: Vec::new(),
+            queue_run: None,
+            render_watch: None,
             journal: vec![],
             journal_dropped: 0,
             journal_bytes: 0,

@@ -1514,6 +1514,43 @@ Returns:
 
 </Example>
 
+### Cancel Rendering [#anim-queue-cancel]
+
+`anim.queue.cancel`
+
+```text
+{}
+```
+
+stop the queue rendering in the background: the output being rendered is cancelled (a cut-short video is deleted), the rest stay waiting → \{cancelled: id | null, items\}
+
+<Example title="Render in the background, then stop">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.queue.remove", all=True)
+s.ex("anim.queue.add", preset="4k", path="/tmp/splinx-ref-queue/ball-4k")
+s.ex("anim.queue.run", background=True)
+s.ex("anim.queue.cancel")
+```
+
+Returns:
+
+```json
+{"items": [{"id": 1, "preset": "4k", "path": "/tmp/splinx-ref-queue/ball-4k.mp4", "status": "rendering", "frame": 0, "frames": 0}], "running": true, "cancelled": 1}
+```
+
+</Example>
+
 ### Render Queue [#anim-queue-list]
 
 `anim.queue.list`
@@ -1522,7 +1559,7 @@ Returns:
 {}
 ```
 
-the queued outputs in order → \{items: [\{id, preset, path, status: waiting|done|failed, result?, error?\}]\}
+the queued outputs in order → \{items: [\{id, preset, path, status: waiting|rendering|done|failed|cancelled, frame?, frames? (while rendering), result?, error?\}], running: true while the queue renders in the background\}
 
 <Example title="What is queued">
 
@@ -1619,10 +1656,10 @@ Returns:
 `anim.queue.run`
 
 ```text
-{}
+{background?: true (on its own thread: returns at once; follow it with anim.queue.list, stop it with anim.queue.cancel)}
 ```
 
-render every waiting output in order (a failure is recorded and the rest still render) → \{rendered, failed, seconds, items\}
+render every waiting output in order (a failure is recorded and the rest still render) → \{rendered, failed, seconds, items\} | \{running: true, items\}
 
 <Example title="Render a Lottie file and a GIF in one go">
 

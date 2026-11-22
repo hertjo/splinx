@@ -71,7 +71,27 @@ struct Job {
     /// An exact output size in pixels: the artboard is fitted inside it and the rest filled with the background
     /// (white, or transparent).
     pad: Option<(u32, u32)>,
+    /// Progress and a cancel switch for whoever runs this render on another thread ([`Session::render_watch`]).
+    watch: Option<std::sync::Arc<RenderWatch>>,
 }
+
+/// A render watched from another thread: the frames handed on so far of how many, and a switch that stops it
+/// (the render then fails with "cancelled").
+#[derive(Debug, Default)]
+pub struct RenderWatch {
+    pub done: AtomicUsize,
+    pub total: AtomicUsize,
+    pub cancel: AtomicBool,
+}
+
+impl RenderWatch {
+    pub fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+}
+
+/// The error a cancelled render fails with.
+pub const CANCELLED: &str = "cancelled";
 
 fn threads_of(p: &Value) -> usize {
     let auto = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).max(1));
@@ -115,7 +135,12 @@ fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync
         return Err(bad(c, "motionBlur: the open shutter as a share of the time between frames, 0–1 (0.5: a 180° shutter)"));
     }
     let max_samples = p.get("blurSamples").and_then(Value::as_u64).unwrap_or(16).clamp(2, 64) as usize;
-    Ok((doc, Job { times, rect, scale, white, threads: threads_of(p), shutter, max_samples, dt: 1.0 / fps, pad }, fps))
+    let watch = s.render_watch.clone();
+    if let Some(w) = &watch {
+        w.done.store(0, Ordering::Relaxed);
+        w.total.store(times.len(), Ordering::Relaxed);
+    }
+    Ok((doc, Job { times, rect, scale, white, threads: threads_of(p), shutter, max_samples, dt: 1.0 / fps, pad, watch }, fps))
 }
 
 /// The guide paths of `doc` (null objects among them): drawn on the canvas, never in a rendered frame.
@@ -244,7 +269,7 @@ fn render_all<T: Send + Clone>(
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some(&k) = todo.get(i) else { return };
-                    if stop.load(Ordering::Relaxed) {
+                    if stop.load(Ordering::Relaxed) || job.watch.as_ref().is_some_and(|w| w.cancelled()) {
                         return;
                     }
                     let times = shutter_times(job.times[k], job.shutter, job.dt, samples[k]);
@@ -279,6 +304,12 @@ fn render_all<T: Send + Clone>(
             }
             // hand on every frame now due: drawn ones as they arrive, repeats from the frame before
             loop {
+                // (a long still stretch is handed on here alone: a cancel stops it too)
+                if job.watch.as_ref().is_some_and(|w| w.cancelled()) {
+                    stop.store(true, Ordering::Relaxed);
+                    result = Err(CANCELLED.to_string());
+                    break;
+                }
                 let (v, again) = if due < repeat.len() && repeat[due] {
                     match last.clone() {
                         Some(v) => (v, true),
@@ -297,7 +328,14 @@ fn render_all<T: Send + Clone>(
                     break;
                 }
                 due += 1;
+                if let Some(w) = &job.watch {
+                    w.done.store(due, Ordering::Relaxed);
+                }
             }
+        }
+        // cancelled from another thread: the frames stopped short
+        if result.is_ok() && due < repeat.len() && job.watch.as_ref().is_some_and(|w| w.cancelled()) {
+            return Err(CANCELLED.to_string());
         }
         result
     })
@@ -513,9 +551,18 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         |_, px: Vec<u8>, _| stdin.write_all(&px).map_err(|e| format!("ffmpeg stopped reading frames: {e}")),
     );
     drop(stdin);
+    if matches!(&rendered, Err(e) if e == CANCELLED) {
+        // cancelled: no waiting for ffmpeg to encode the frames it still holds
+        let _ = child.kill();
+    }
     let done = child.wait_with_output().map_err(|e| bad(C, format!("ffmpeg: {e}")));
     if let Some(st) = sound.as_ref().filter(|st| st.temporary) {
         let _ = std::fs::remove_file(&st.path);
+    }
+    if matches!(&rendered, Err(e) if e == CANCELLED) {
+        // a cancelled video is cut short: no file rather than half of one
+        let _ = std::fs::remove_file(&path);
+        return Err(bad(C, CANCELLED));
     }
     let done = done?;
     if !done.status.success() {

@@ -11,9 +11,12 @@
 //! `anim.exportLottie` and records each one's result.
 
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
+use super::anim_render::RenderWatch;
 use super::*;
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -32,7 +35,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Render Queue",
             [],
             None,
-            "{} the queued outputs in order → {items: [{id, preset, path, status: waiting|done|failed, result?, error?}]}",
+            "{} the queued outputs in order → {items: [{id, preset, path, status: waiting|rendering|done|failed|cancelled, frame?, frames? (while rendering), result?, error?}], running: true while the queue renders in the background}",
             always,
             list
         ),
@@ -50,9 +53,18 @@ pub fn specs() -> Vec<CommandSpec> {
             "Render the Queue",
             [],
             None,
-            "{} render every waiting output in order (a failure is recorded and the rest still render) → {rendered, failed, seconds, items}",
+            "{background?: true (on its own thread: returns at once; follow it with anim.queue.list, stop it with anim.queue.cancel)} render every waiting output in order (a failure is recorded and the rest still render) → {rendered, failed, seconds, items} | {running: true, items}",
             has_doc,
             run
+        ),
+        cmd!(
+            query "anim.queue.cancel",
+            "Cancel Rendering",
+            [],
+            None,
+            "{} stop the queue rendering in the background: the output being rendered is cancelled (a cut-short video is deleted), the rest stay waiting → {cancelled: id | null, items}",
+            always,
+            cancel
         ),
         cmd!(
             query "anim.queue.presets",
@@ -117,8 +129,27 @@ pub struct QueueItem {
 #[derive(Clone, Debug)]
 pub enum Status {
     Waiting,
+    /// Being rendered on the queue's own thread.
+    Rendering,
     Done(Value),
     Failed(String),
+    Cancelled,
+}
+
+/// The render queue running on its own thread: a session of its own renders a copy of the document; results come
+/// back through `shared` and are taken into [`Session::render_queue`] whenever the queue is read ([`sync`]).
+pub struct QueueRun {
+    shared: Arc<Mutex<RunState>>,
+    watch: Arc<RenderWatch>,
+}
+
+#[derive(Default)]
+struct RunState {
+    /// The item being rendered.
+    current: Option<u64>,
+    /// Finished items, not yet taken into the session's queue.
+    results: Vec<(u64, Status)>,
+    finished: bool,
 }
 
 const FORMATS: [&str; 6] = ["mp4", "webm", "mov", "gif", "lottie", "png"];
@@ -188,6 +219,8 @@ fn item_json(it: &QueueItem) -> Value {
     let mut v = json!({"id": it.id, "preset": it.preset.name, "path": it.path});
     match &it.status {
         Status::Waiting => v["status"] = json!("waiting"),
+        Status::Rendering => v["status"] = json!("rendering"),
+        Status::Cancelled => v["status"] = json!("cancelled"),
         Status::Done(r) => {
             v["status"] = json!("done");
             v["result"] = r.clone();
@@ -310,17 +343,142 @@ fn artboard_size(s: &Session, artboard: Option<u64>) -> (f64, f64) {
     s.doc().ok().and_then(|st| st.doc.artboards.get(artboard.unwrap_or(0) as usize).map(|a| (a.rect.width(), a.rect.height()))).unwrap_or((800.0, 600.0))
 }
 
-fn list(s: &mut Session, _p: &Value) -> Result<Value> {
-    Ok(json!({"items": s.render_queue.iter().map(item_json).collect::<Vec<_>>()}))
+/// Refuse parameters other than `keys`.
+fn known(c: &str, p: &Value, keys: &[&str]) -> Result<()> {
+    match p.as_object().and_then(|o| o.keys().find(|k| !keys.contains(&k.as_str()))) {
+        Some(k) => Err(bad(c, format!("unknown parameter {k}{}", if keys.is_empty() { String::new() } else { format!(" ({})", keys.join(", ")) }))),
+        None => Ok(()),
+    }
+}
+
+/// Take the background run's results into the queue: finished items get their status, the one being rendered
+/// shows as rendering; a finished run is let go.
+fn sync(s: &mut Session) {
+    let Some(run) = &s.queue_run else { return };
+    let (current, results, finished) = {
+        let mut st = run.shared.lock().unwrap_or_else(|e| e.into_inner());
+        (st.current, std::mem::take(&mut st.results), st.finished)
+    };
+    for (id, status) in results {
+        if let Some(it) = s.render_queue.iter_mut().find(|i| i.id == id) {
+            it.status = status;
+        }
+    }
+    for it in &mut s.render_queue {
+        if matches!(it.status, Status::Rendering) && Some(it.id) != current {
+            it.status = Status::Waiting;
+        } else if Some(it.id) == current && matches!(it.status, Status::Waiting) {
+            it.status = Status::Rendering;
+        }
+    }
+    if finished {
+        s.queue_run = None;
+    }
+}
+
+/// The queue as JSON, the item being rendered with its frame count.
+fn items_json(s: &Session) -> Vec<Value> {
+    s.render_queue
+        .iter()
+        .map(|it| {
+            let mut v = item_json(it);
+            if let (Status::Rendering, Some(run)) = (&it.status, &s.queue_run) {
+                v["frame"] = json!(run.watch.done.load(Ordering::Relaxed));
+                v["frames"] = json!(run.watch.total.load(Ordering::Relaxed));
+            }
+            v
+        })
+        .collect()
+}
+
+fn listing(s: &mut Session) -> Value {
+    sync(s);
+    let mut out = json!({"items": items_json(s)});
+    if s.queue_run.is_some() {
+        out["running"] = json!(true);
+    }
+    out
+}
+
+fn list(s: &mut Session, p: &Value) -> Result<Value> {
+    known("anim.queue.list", p, &[])?;
+    Ok(listing(s))
+}
+
+fn cancel(s: &mut Session, p: &Value) -> Result<Value> {
+    known("anim.queue.cancel", p, &[])?;
+    sync(s);
+    let current = s.queue_run.as_ref().and_then(|run| {
+        run.watch.cancel.store(true, Ordering::Relaxed);
+        run.shared.lock().unwrap_or_else(|e| e.into_inner()).current
+    });
+    let mut out = listing(s);
+    out["cancelled"] = json!(current);
+    Ok(out)
+}
+
+/// Render the queue item `it` with session `s` (the item's folder created first) → its status.
+fn render_item(s: &mut Session, it: &QueueItem) -> Status {
+    let (w, h) = artboard_size(s, it.artboard);
+    let (cmd, params) = command_for(it, w, h);
+    // the folder it goes in (a PNG sequence: the folder itself)
+    let folder = if cmd == "anim.renderFrames" { Some(PathBuf::from(&it.path)) } else { PathBuf::from(&it.path).parent().map(PathBuf::from) };
+    if let Some(f) = folder.filter(|f| !f.as_os_str().is_empty()) {
+        let _ = std::fs::create_dir_all(f);
+    }
+    match s.execute(cmd, &params) {
+        Ok(r) => Status::Done(r),
+        Err(_) if s.render_watch.as_ref().is_some_and(|w| w.cancelled()) => Status::Cancelled,
+        Err(e) => Status::Failed(e.to_string()),
+    }
+}
+
+/// Start rendering the waiting items on a thread of their own, from a copy of the document.
+fn run_in_background(s: &mut Session) -> Result<Value> {
+    const C: &str = "anim.queue.run";
+    let doc = s.doc()?.doc.clone();
+    let todo: Vec<QueueItem> = s.render_queue.iter().filter(|i| matches!(i.status, Status::Waiting)).cloned().collect();
+    let shared = Arc::new(Mutex::new(RunState { current: todo.first().map(|i| i.id), ..Default::default() }));
+    let watch = Arc::new(RenderWatch::default());
+    let (preset_dir, prefs) = (s.preset_dir.clone(), s.prefs.clone());
+    let (st, wt) = (shared.clone(), watch.clone());
+    std::thread::Builder::new()
+        .name("splinx-render-queue".into())
+        .spawn(move || {
+            let mut worker = Session::new();
+            worker.prefs = prefs;
+            worker.preset_dir = preset_dir;
+            worker.render_watch = Some(wt.clone());
+            worker.add_document((*doc).clone(), None);
+            for it in &todo {
+                if wt.cancelled() {
+                    break;
+                }
+                st.lock().unwrap_or_else(|e| e.into_inner()).current = Some(it.id);
+                let status = crate::guard::catch_panic(|| render_item(&mut worker, it)).unwrap_or_else(|m| Status::Failed(format!("internal error: {m}")));
+                let mut g = st.lock().unwrap_or_else(|e| e.into_inner());
+                g.results.push((it.id, status));
+                g.current = None;
+            }
+            st.lock().unwrap_or_else(|e| e.into_inner()).finished = true;
+        })
+        .map_err(|e| bad(C, format!("no thread to render on: {e}")))?;
+    s.queue_run = Some(QueueRun { shared, watch });
+    Ok(listing(s))
 }
 
 fn remove(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.queue.remove";
+    known(C, p, &["id", "all", "done"])?;
+    sync(s);
+    if s.queue_run.is_some() && p.get("done").and_then(Value::as_bool) != Some(true) {
+        return Err(bad(C, "the queue is rendering: cancel it first (anim.queue.cancel)"));
+    }
     let before = s.render_queue.len();
     if p.get("all").and_then(Value::as_bool) == Some(true) {
         s.render_queue.clear();
     } else if p.get("done").and_then(Value::as_bool) == Some(true) {
-        s.render_queue.retain(|i| matches!(i.status, Status::Waiting));
+        s.render_queue.retain(|i| matches!(i.status, Status::Waiting | Status::Rendering));
     } else {
         let id = p.get("id").and_then(Value::as_u64).ok_or_else(|| bad(C, "id, all: true or done: true"))?;
         if !s.render_queue.iter().any(|i| i.id == id) {
@@ -331,7 +489,16 @@ fn remove(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"removed": before - s.render_queue.len(), "items": s.render_queue.iter().map(item_json).collect::<Vec<_>>()}))
 }
 
-fn run(s: &mut Session, _p: &Value) -> Result<Value> {
+fn run(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "anim.queue.run";
+    known(C, p, &["background"])?;
+    sync(s);
+    if s.queue_run.is_some() {
+        return Err(bad(C, "the queue is rendering already (anim.queue.cancel stops it)"));
+    }
+    if p.get("background").and_then(Value::as_bool) == Some(true) && !cfg!(target_arch = "wasm32") {
+        return run_in_background(s);
+    }
     let t0 = std::time::Instant::now();
     let (mut rendered, mut failed) = (0, 0);
     for i in 0..s.render_queue.len() {
@@ -339,23 +506,11 @@ fn run(s: &mut Session, _p: &Value) -> Result<Value> {
             continue;
         }
         let it = s.render_queue[i].clone();
-        let (w, h) = artboard_size(s, it.artboard);
-        let (cmd, params) = command_for(&it, w, h);
-        // the folder it goes in (a PNG sequence: the folder itself)
-        let folder = if cmd == "anim.renderFrames" { Some(PathBuf::from(&it.path)) } else { PathBuf::from(&it.path).parent().map(PathBuf::from) };
-        if let Some(f) = folder.filter(|f| !f.as_os_str().is_empty()) {
-            let _ = std::fs::create_dir_all(f);
+        let status = render_item(s, &it);
+        match status {
+            Status::Done(_) => rendered += 1,
+            _ => failed += 1,
         }
-        let status = match s.execute(cmd, &params) {
-            Ok(r) => {
-                rendered += 1;
-                Status::Done(r)
-            }
-            Err(e) => {
-                failed += 1;
-                Status::Failed(e.to_string())
-            }
-        };
         s.render_queue[i].status = status;
     }
     Ok(json!({"rendered": rendered, "failed": failed, "seconds": (t0.elapsed().as_secs_f64() * 1000.0).round() / 1000.0,
@@ -447,6 +602,71 @@ mod tests {
         assert!(tmp.join("web.json").exists() && tmp.join("seq").join("f-00001.png").exists());
         assert_eq!(s.execute("anim.queue.remove", &json!({"done": true})).unwrap()["items"].as_array().unwrap().len(), 0);
         assert!(s.execute("anim.queue.add", &json!({"preset": "nope", "path": "x"})).is_err());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// Waits (at most a minute) until the background run is over → the last listing.
+    fn settle(s: &mut Session) -> Value {
+        let t0 = std::time::Instant::now();
+        loop {
+            let l = s.execute("anim.queue.list", &json!({})).unwrap();
+            if l.get("running").is_none() || t0.elapsed().as_secs() > 60 {
+                return l;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
+    /// In the background the queue renders on its own thread: run returns at once with the first item rendering,
+    /// the list follows it frame by frame, and cancel stops the item being rendered and leaves the rest waiting.
+    #[test]
+    fn the_queue_renders_in_the_background_with_progress_and_cancel() {
+        let mut s = Session::new();
+        let tmp = std::env::temp_dir().join(format!("sx-queue-bg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        s.preset_dir = Some(tmp.join("presets"));
+        s.execute("file.new", &json!({"width": 160, "height": 90})).unwrap();
+        s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 40, "height": 40})).unwrap();
+        s.execute("anim.setKey", &json!({"prop": "x", "t": 0, "value": 0})).unwrap();
+        s.execute("anim.setKey", &json!({"prop": "x", "t": 0.5, "value": 100})).unwrap();
+        s.execute("anim.settings", &json!({"duration": 0.5, "fps": 30})).unwrap();
+        s.execute("anim.queue.savePreset", &json!({"name": "tiny", "format": "png", "width": 64})).unwrap();
+        for n in ["a", "b"] {
+            s.execute("anim.queue.add", &json!({"preset": "tiny", "path": tmp.join(n).to_string_lossy()})).unwrap();
+        }
+        assert!(s.execute("anim.queue.run", &json!({"later": true})).is_err(), "unknown parameters are refused");
+        let r = s.execute("anim.queue.run", &json!({"background": true})).unwrap();
+        assert_eq!(r["running"], true, "{r}");
+        assert!(s.execute("anim.queue.run", &json!({"background": true})).is_err(), "one run at a time");
+        assert!(s.execute("anim.queue.remove", &json!({"all": true})).is_err(), "not while rendering");
+        let l = settle(&mut s);
+        let st: Vec<&str> = l["items"].as_array().unwrap().iter().map(|i| i["status"].as_str().unwrap()).collect();
+        assert_eq!(st, ["done", "done"], "{l}");
+        assert!(tmp.join("a").join("f-00016.png").exists() && tmp.join("b").join("f-00016.png").exists());
+        // a long render, cancelled once it has begun
+        s.execute("anim.queue.remove", &json!({"all": true})).unwrap();
+        s.execute("anim.settings", &json!({"duration": 300, "fps": 60})).unwrap();
+        // the box holds still after 0.5 s: frames after that are repeats, handed on without drawing
+        for n in ["long", "next"] {
+            s.execute("anim.queue.add", &json!({"preset": "tiny", "path": tmp.join(n).to_string_lossy()})).unwrap();
+        }
+        s.execute("anim.queue.run", &json!({"background": true})).unwrap();
+        let t0 = std::time::Instant::now();
+        let first = loop {
+            let l = s.execute("anim.queue.list", &json!({})).unwrap();
+            let it = l["items"][0].clone();
+            if it["frame"].as_u64().unwrap_or(0) > 0 || t0.elapsed().as_secs() > 30 {
+                break it;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        assert_eq!((first["status"].as_str(), first["frames"].as_u64()), (Some("rendering"), Some(18001)), "{first}");
+        let c = s.execute("anim.queue.cancel", &json!({})).unwrap();
+        assert_eq!(c["cancelled"], first["id"], "{c}");
+        let l = settle(&mut s);
+        let st: Vec<&str> = l["items"].as_array().unwrap().iter().map(|i| i["status"].as_str().unwrap()).collect();
+        assert_eq!(st, ["cancelled", "waiting"], "{l}");
+        assert!(!tmp.join("long").join("f-18001.png").exists(), "stopped short");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
