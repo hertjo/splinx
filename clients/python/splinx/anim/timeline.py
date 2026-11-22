@@ -40,7 +40,7 @@ __all__ = [
     "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "Blink", "ChangeSpeed", "Type", "Value", "ValueTracker", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
-    "add", "remove", "background", "inset", "slide", "next_slide", "sound", "voiceover", "audio_duration", "narrator", "speak",
+    "add", "remove", "background", "inset", "slide", "next_slide", "sound", "voiceover", "audio_duration", "narrator", "speak", "pronounce", "effect_sound",
     "at_word", "Spoken",
 ]
 
@@ -2620,14 +2620,14 @@ def at_word(word: str, n: int = 1, end: bool = False) -> Sequence:
 def narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None,
              wpm: float | None = None):
     """Set the voice, rate (or measured pace ``wpm``) and engine of ``sx.voiceover(text=…)`` narration from now on
-    (see :func:`splinx.anim.speech.narrator`)."""
+    (see :mod:`splinx.anim.speech`)."""
     from . import speech
     speech.narrator(voice, rate, engine, wpm)
 
 
 def speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None,
           wpm: float | None = None) -> str:
-    """Return an audio file of ``text`` spoken by the computer, offline and cached (see :func:`splinx.anim.speech.speak`)."""
+    """Return an audio file of ``text`` spoken by the computer, offline and cached (see :mod:`splinx.anim.speech`)."""
     from . import speech
     return speech.speak(text, voice, rate, engine, wpm=wpm)
 
@@ -2635,7 +2635,7 @@ def speak(text: str, voice: str | None = None, rate: float | None = None, engine
 def pronounce(written: str, spoken: str | None = None, ipa: str | None = None, kind: str = "word",
               case: bool = False) -> list:
     """Say ``written`` as ``spoken`` (or ``ipa``) in this script's narration; captions keep the written text (see
-    :func:`splinx.anim.speech.pronounce`)."""
+    :mod:`splinx.anim.speech`)."""
     from . import speech
     return speech.pronounce(written, spoken, ipa, kind, case)
 
