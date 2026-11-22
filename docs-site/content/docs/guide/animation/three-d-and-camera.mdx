@@ -26,14 +26,15 @@ Select a flat member (a label, a card) and choose <Click><Ui kind="menu">Object<
 Set **z**, its depth in points off the page (towards the viewer of an untilted camera), and turn on **face** for a
 label that should stay upright. Extruded solids run into the page from their front face, so the page is the plane
 of their tops: a label at a small positive z sits just above a block, and one beside or behind a block's walls needs
-a negative z between 0 and minus the block's depth (−80 is halfway down a block 160 deep). Click
-<Click><Ui kind="button">OK</Ui></Click>.
+a negative z between 0 and minus the block's depth (−80 is halfway down a block 160 deep). A solid takes a depth
+too: Place in 3D moves it along z with everything it draws. Click <Click><Ui kind="button">OK</Ui></Click>.
 </Step>
 <Step>
 Animate the camera: key the scene's turn on the Timeline with
 <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">scene › rotateZ</Ui></Click> at two times, or give it an
 expression such as `30 * t`. Depth animates too: <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Depth (z)</Ui></Click>
-lifts a card off the page or drops a label onto a block.
+lifts a card off the page, drops a label onto a block or drops a solid in from above. A solid's opacity fades it as
+one piece: its hidden faces never show through while it fades.
 </Step>
 </Steps>
 
@@ -215,6 +216,14 @@ from a grid point lying over that solid on the page enters it; it is drawn just 
 or else just after the last it lies in front of. A label passing behind a block therefore goes under it as soon as
 any part of it is covered, not only once its centre is. For an orthographic camera this is exact for boxes; for
 solids standing on one floor, "hidden" and "in front" can't disagree.
+
+Flat members lying in the scene are planes parallel to the page, each at its depth $z$, so they need no estimate
+either. With $\sigma = \operatorname{sign}(\partial\delta/\partial z)$, the side of the planes the viewer looks
+from, two planes are drawn in the order of $\sigma z$ (farther first; at the same $z$ in their order on the page),
+and a plane at $z_0$ is drawn before every solid whose points all have $\sigma(z - z_0) \ge 0$ (standing on it, or
+above it) and after every solid with $\sigma(z - z_0) \le 0$ throughout. Those constraints come first and the
+order by depth fills in the rest (a topological sort). A large floor is then drawn under every solid on it, also
+those standing behind its middle, whose mean depth is farther than the floor's anchor.
 
 <Figure file="bg-place-layering" caption="(a) A scene drawn by the engine: three extruded blocks under a camera tilted 55° and turned 20°, each with a label just above its top (Face camera, upright). Two labels sit halfway down the middle block: A behind it, hidden and drawn under it; B in front of it, drawn after it. (b) The rule in side view: the ray from A towards the viewer enters the block's box (orange: where it is inside), so the block is drawn after A; the ray from B never enters it, so B is drawn last." />
 

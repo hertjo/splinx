@@ -1010,7 +1010,12 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
                 // a plane is the art itself in a vector scene, a surface with its material in a traced one
                 // a splat scene has no solid to share a scene with: left out of it
                 Some(fx) if fx.id == SPLATS => {}
-                Some(fx) if fx.id != SCENE && (fx.id != ROTATE || traced) => out.push(Member::Solid(c, Box::new(build(c, fx, traced)))),
+                Some(fx) if fx.id != SCENE && (fx.id != ROTATE || traced) => {
+                    let mut b = Box::new(build(c, fx, traced));
+                    // its depth in the scene (Place in 3D, keyable as z): the solid moves along the scene's z
+                    lift(&mut b, c.place3d.map_or(0.0, |p| p.z));
+                    out.push(Member::Solid(c, b))
+                }
                 Some(_) => out.push(Member::Flat(c)),
                 None if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) => collect(c, traced, out),
                 None => out.push(Member::Flat(c)),
@@ -1023,6 +1028,18 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
         combine_members(&mut members, op);
     }
     members
+}
+
+/// Move a built solid `dz` along the scene's z (its surface detail with it). Its bounds at rest stay where they were
+/// built, so a solid raised or dropped in over time doesn't move the scene's camera.
+fn lift(b: &mut Built, dz: f64) {
+    if dz == 0.0 || !dz.is_finite() {
+        return;
+    }
+    b.mesh.translate([0.0, 0.0, dz]);
+    if let Some(d) = &mut b.material.detail {
+        d.origin[2] += dz;
+    }
 }
 
 /// The boolean a scene's `boolean` option asks for: its solids combined into one.
@@ -1220,11 +1237,17 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
         match m {
             // melting solids are poured into one body of water below
             Member::Solid(_, b) if b.water => {}
+            // faded out: nothing to draw
+            Member::Solid(c, _) if c.opacity <= 0.0 => {}
             Member::Solid(c, b) => {
                 let pts = b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten());
                 let (sum, cnt) = pts.fold((0.0, 0usize), |(s, k), q| (s + pr.project(*q).1, k + 1));
                 let depth = if cnt > 0 { sum / cnt as f64 } else { 0.0 };
-                layers.push((depth, draw_built(c, b, &camera, &lighting, pivot), Some(mi)));
+                let faces = draw_built(c, b, &camera, &lighting, pivot);
+                // a fading solid fades as one: its faces composited together at its opacity, so its hidden faces
+                // never show through
+                let faces = if c.opacity < 1.0 { vec![Arc::new(group_like(c, faces))] } else { faces };
+                layers.push((depth, faces, Some(mi)));
             }
             Member::Flat(c) => {
                 let place = c.place3d.unwrap_or_default();
@@ -1265,6 +1288,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
         layers.push((f64::INFINITY, art, Some(mi)));
     }
     layers.sort_by(|a, b| a.0.total_cmp(&b.0));
+    order_planes(&mut layers, &members, &pr);
     order_billboards(&mut layers, &billboards, &members, &pr);
     // cast shadows: solids standing in front of the scene's main front face (the largest, e.g. a logo's
     // plate) shadow it, clipped to the faces at that depth. The order is then: what lies behind, the
@@ -1454,9 +1478,15 @@ pub fn scene_fit(n: &Node, p: &Value, ids: &[splinx_doc::NodeId], margin: f64, a
     });
     let corners = |m: &Member| -> Vec<[f64; 3]> {
         match m {
-            Member::Solid(_, b) => {
+            Member::Solid(c, b) => {
+                // where it is placed now (its rest bounds at its depth)
                 let (lo, hi) = b.rest;
-                (0..8).map(|k| [if k & 1 == 0 { lo[0] } else { hi[0] }, if k & 2 == 0 { lo[1] } else { hi[1] }, if k & 4 == 0 { lo[2] } else { hi[2] }]).collect()
+                let dz = c.place3d.map_or(0.0, |p| p.z);
+                (0..8)
+                    .map(|k| {
+                        [if k & 1 == 0 { lo[0] } else { hi[0] }, if k & 2 == 0 { lo[1] } else { hi[1] }, dz + if k & 4 == 0 { lo[2] } else { hi[2] }]
+                    })
+                    .collect()
             }
             Member::Flat(c) => {
                 let z = c.place3d.unwrap_or_default().z;
@@ -1876,18 +1906,102 @@ type SceneLayer = (f64, Vec<Arc<Node>>, Option<usize>);
 /// A solid's box: its member, its corners in space, and its extent on the page (x0, y0, x1, y1).
 type SolidBox = (usize, [f64; 3], [f64; 3], [f64; 4]);
 
+/// Flat members lying in the scene (not facing the camera) are planes parallel to the page at their depth z, so
+/// their order needs no depth estimate: between two of them the one farther along the side the viewer looks from is
+/// drawn first (at the same z, in the order they have on the page), and a plane is drawn before every solid standing
+/// wholly on the viewer's side of it and after every solid wholly beyond it. The rest keep their order by mean depth,
+/// which for a large plane (a floor) would put it over the solids standing behind its middle.
+fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_three::Projector) {
+    // the planes' z, by member
+    let plane_z = |mi: usize| match members.get(mi) {
+        Some(Member::Flat(c)) if !c.place3d.unwrap_or_default().face => Some(c.place3d.unwrap_or_default().z),
+        _ => None,
+    };
+    if !layers.iter().any(|l| l.2.is_some_and(|mi| plane_z(mi).is_some())) {
+        return;
+    }
+    // which way along z is towards the viewer: +1 when a point higher in z is nearer
+    let toward = {
+        let c = pr.project([0.0, 0.0, 0.0]).1;
+        if pr.project([0.0, 0.0, 1.0]).1 >= c { 1.0 } else { -1.0 }
+    };
+    // each solid's extent in z
+    let span = |mi: usize| match members.get(mi) {
+        Some(Member::Solid(_, b)) if !b.water => {
+            let zs = b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| q[2]);
+            let (lo, hi) = zs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(z), b.max(z)));
+            (lo <= hi).then_some((lo, hi))
+        }
+        _ => None,
+    };
+    const EPS: f64 = 0.5;
+    let n = layers.len();
+    let planes: Vec<Option<f64>> = layers.iter().map(|l| l.2.and_then(plane_z)).collect();
+    let spans: Vec<Option<(f64, f64)>> = layers.iter().map(|l| l.2.and_then(span)).collect();
+    // after[i]: the layers drawn after layer i; need[j]: how many must be drawn before layer j
+    let mut after: Vec<Vec<usize>> = vec![vec![]; n];
+    let mut need = vec![0usize; n];
+    for i in 0..n {
+        let Some(zi) = planes[i] else { continue };
+        for j in 0..n {
+            if i == j {
+                continue;
+            }
+            let first = if let Some(zj) = planes[j] {
+                // two planes: the farther first; level ones in page order (each pair once)
+                let (si, sj) = (toward * zi, toward * zj);
+                Some(if (si - sj).abs() > 1e-9 { si < sj } else { layers[i].2 < layers[j].2 }).filter(|f| *f)
+            } else if let Some((lo, hi)) = spans[j] {
+                let (near, far) = if toward > 0.0 { (lo >= zi - EPS, hi <= zi + EPS) } else { (hi <= zi + EPS, lo >= zi - EPS) };
+                match (near, far) {
+                    (true, false) => Some(true),
+                    (false, true) => Some(false),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            match first {
+                Some(true) => {
+                    after[i].push(j);
+                    need[j] += 1;
+                }
+                // a solid wholly beyond the plane (its pair with another plane is added from that plane's side)
+                Some(false) => {
+                    after[j].push(i);
+                    need[i] += 1;
+                }
+                None => {}
+            }
+        }
+    }
+    // the order by depth wherever the geometry leaves it open (Kahn's algorithm, smallest depth rank first)
+    let mut ready: std::collections::BTreeSet<usize> = (0..n).filter(|i| need[*i] == 0).collect();
+    let mut order = Vec::with_capacity(n);
+    while let Some(i) = ready.pop_first() {
+        order.push(i);
+        for &j in &after[i] {
+            need[j] -= 1;
+            if need[j] == 0 {
+                ready.insert(j);
+            }
+        }
+    }
+    if order.len() < n {
+        // contradicting constraints (solids cutting through planes): keep the order by depth
+        return;
+    }
+    let mut old: Vec<Option<SceneLayer>> = std::mem::take(layers).into_iter().map(Some).collect();
+    *layers = order.into_iter().filter_map(|i| old[i].take()).collect();
+}
+
 /// Put each upright member (a label pinned to a point in space) exactly among the solids, instead of by mean depth:
 /// after every solid it is in front of and overlaps on the page, before every solid that hides it. The label is a
 /// flat card facing the viewer at its point's depth; it is sampled over its whole extent (a grid of points on that
 /// card), and a solid whose page box overlaps the label's hides it when the ray towards the viewer from a sample that
 /// lies over the solid on the page enters the solid's box. So a label passing behind a block goes under it as soon
 /// as any part of it is covered, not only once its centre is, at any camera.
-fn order_billboards(
-    layers: &mut Vec<SceneLayer>,
-    billboards: &[(usize, [f64; 3], [f64; 2])],
-    members: &[Member],
-    pr: &splinx_three::Projector,
-) {
+fn order_billboards(layers: &mut Vec<SceneLayer>, billboards: &[(usize, [f64; 3], [f64; 2])], members: &[Member], pr: &splinx_three::Projector) {
     if billboards.is_empty() {
         return;
     }
@@ -2240,13 +2354,17 @@ mod tests {
         let solid = three_d_art(&square_with(EXTRUDE, json!({}))).unwrap();
         let faded = three_d_art(&square_with(EXTRUDE, json!({"opacity": 40}))).unwrap();
         let alphas = |n: &Node| -> Vec<f32> {
-            n.children().unwrap().iter().map(|f| {
-                let fill = f.appearance.fill().unwrap();
-                match &fill.paint {
-                    Paint::Gradient(g) => g.gradient.stops.iter().map(|s| s.opacity).fold(0.0, f32::max),
-                    _ => fill.opacity,
-                }
-            }).collect()
+            n.children()
+                .unwrap()
+                .iter()
+                .map(|f| {
+                    let fill = f.appearance.fill().unwrap();
+                    match &fill.paint {
+                        Paint::Gradient(g) => g.gradient.stops.iter().map(|s| s.opacity).fold(0.0, f32::max),
+                        _ => fill.opacity,
+                    }
+                })
+                .collect()
         };
         assert!(alphas(&solid).iter().all(|a| *a > 0.99));
         let a = alphas(&faded);
@@ -2288,10 +2406,15 @@ mod tests {
         let mut checked = (0, 0, 0);
         for k in 0..72 {
             let a = std::f64::consts::TAU * f64::from(k) / 72.0;
-            let mut tower = Node::path(NodeId(2), rect(cx - 40.0, cy - 40.0, cx + 40.0, cy + 40.0), Appearance::basic(Paint::solid(blue), Paint::None, 0.0));
+            let mut tower =
+                Node::path(NodeId(2), rect(cx - 40.0, cy - 40.0, cx + 40.0, cy + 40.0), Appearance::basic(Paint::solid(blue), Paint::None, 0.0));
             tower.appearance.effects.push(Effect { id: EXTRUDE.into(), params: json!({"depth": 160}), visible: true });
             let (lx, ly) = (cx + r * a.cos(), cy + r * a.sin());
-            let mut label = Node::path(NodeId(3), rect(lx - w / 2.0, ly - h / 2.0, lx + w / 2.0, ly + h / 2.0), Appearance::basic(Paint::solid(orange), Paint::None, 0.0));
+            let mut label = Node::path(
+                NodeId(3),
+                rect(lx - w / 2.0, ly - h / 2.0, lx + w / 2.0, ly + h / 2.0),
+                Appearance::basic(Paint::solid(orange), Paint::None, 0.0),
+            );
             label.place3d = Some(splinx_doc::Place3d { z: -80.0, face: true });
             let mut g = Node::group(NodeId(1), vec![Arc::new(tower), Arc::new(label)]);
             g.appearance.effects.push(Effect { id: SCENE.into(), params: params.clone(), visible: true });
@@ -2311,7 +2434,9 @@ mod tests {
             // how much of the label the block's drawn faces cover on the page
             let faces: Vec<kurbo::BezPath> = block.iter().filter_map(|i| parts[*i].path_data().map(|d| d.to_bezpath())).collect();
             let covered = |q: Point| faces.iter().any(|f| kurbo::Shape::winding(f, q) != 0);
-            let grid: Vec<Point> = (0..15).flat_map(|i| (0..9).map(move |j| Point::new(at[0] - w / 2.0 + w * f64::from(i) / 14.0, at[1] - h / 2.0 + h * f64::from(j) / 8.0))).collect();
+            let grid: Vec<Point> = (0..15)
+                .flat_map(|i| (0..9).map(move |j| Point::new(at[0] - w / 2.0 + w * f64::from(i) / 14.0, at[1] - h / 2.0 + h * f64::from(j) / 8.0)))
+                .collect();
             let share = grid.iter().filter(|q| covered(**q)).count() as f64 / grid.len() as f64;
             if share < 0.1 {
                 continue;
@@ -2351,12 +2476,90 @@ mod tests {
         assert!(first_chip > last_plate, "{first_chip} vs {last_plate}");
     }
 
+    /// The pieces of a scene's art drawn for member `id`: their positions among the scene's children, and their bounds.
+    fn drawn_of(art: &Node, id: u64) -> (Vec<usize>, Option<Rect>) {
+        let kids = art.children().unwrap();
+        let pos: Vec<usize> = kids.iter().enumerate().filter(|(_, c)| c.id == NodeId(id)).map(|(i, _)| i).collect();
+        let bounds = pos.iter().filter_map(|i| kids[*i].geometric_bounds()).reduce(|a, b| a.union(b));
+        (pos, bounds)
+    }
+
+    fn scene_of(members: Vec<Node>, params: Value) -> Node {
+        let mut g = Node::group(NodeId(1), members.into_iter().map(Arc::new).collect());
+        g.appearance.effects.push(Effect { id: SCENE.into(), params, visible: true });
+        g
+    }
+
+    fn block(id: u64, x: f64, y: f64, s: f64, depth: f64) -> Node {
+        let mut n = square_with(EXTRUDE, json!({"depth": depth}));
+        n.id = NodeId(id);
+        n.transform(kurbo::Affine::translate((x, y)) * kurbo::Affine::scale(s / 100.0), false);
+        n
+    }
+
+    /// A solid in a scene moves along z with its Place in 3D depth (keyable as `z`), and fades with its opacity: as
+    /// one (a group at its opacity), not drawn at all at 0.
+    #[test]
+    fn a_scene_solid_moves_in_z_and_fades_with_its_opacity() {
+        let params = json!({"rotateX": 50, "rotateY": 0, "rotateZ": 0, "shadows": false});
+        let anchor = || block(3, 300.0, 0.0, 20.0, 20.0);
+        let at = |z: Option<f64>, opacity: f32| {
+            let mut b = block(2, 0.0, 0.0, 60.0, 40.0);
+            b.place3d = z.map(|z| splinx_doc::Place3d { z, face: false });
+            b.opacity = opacity;
+            three_d_art(&scene_of(vec![b, anchor()], params.clone())).unwrap()
+        };
+        let rest = drawn_of(&at(None, 1.0), 2).1.unwrap();
+        let raised = drawn_of(&at(Some(30.0), 1.0), 2).1.unwrap();
+        // tilted back 50°: 30 pt up along z shows 30·sin 50° higher on the page
+        let up = rest.y0 - raised.y0;
+        assert!((up - 30.0 * 50f64.to_radians().sin()).abs() < 0.5, "raised by {up}");
+        assert!((rest.x0 - raised.x0).abs() < 1e-6);
+        // faded: one group at its opacity
+        let faded = at(None, 0.4);
+        let (pos, _) = drawn_of(&faded, 2);
+        assert_eq!(pos.len(), 1);
+        let g = &faded.children().unwrap()[pos[0]];
+        assert!(matches!(g.kind, NodeKind::Group { .. }) && (g.opacity - 0.4).abs() < 1e-6);
+        assert!(drawn_of(&at(None, 0.0), 2).0.is_empty(), "invisible at opacity 0");
+    }
+
+    /// A large flat floor under solids: drawn before every solid standing on it, also those behind its middle (by
+    /// mean depth the floor's middle is nearer than they are); a plane below the floor comes before it.
+    #[test]
+    fn a_floor_is_drawn_under_the_solids_standing_on_it() {
+        let rect = |id: u64, x0: f64, y0: f64, x1: f64, y1: f64, z: f64| {
+            let path = PathData::single(SubPath::polyline(&[Point::new(x0, y0), Point::new(x1, y0), Point::new(x1, y1), Point::new(x0, y1)], true));
+            let mut n = Node::path(NodeId(id), path, Appearance::basic(Paint::solid(Color::rgb(0.9, 0.9, 0.85)), Paint::None, 0.0));
+            n.place3d = Some(splinx_doc::Place3d { z, face: false });
+            n
+        };
+        // blocks 60 deep (z −60 … 0) standing on a floor at z −60: one far back, one at the front
+        let members = vec![
+            block(2, 180.0, 20.0, 40.0, 60.0),
+            block(3, 180.0, 340.0, 40.0, 60.0),
+            rect(4, 0.0, 0.0, 400.0, 400.0, -60.0),
+            rect(5, 100.0, 100.0, 300.0, 300.0, -90.0),
+        ];
+        for turn in [0.0, 40.0, 160.0] {
+            let art = three_d_art(&scene_of(members.clone(), json!({"rotateX": 55, "rotateY": 0, "rotateZ": turn}))).unwrap();
+            let (floor, back, front, under) = (drawn_of(&art, 4).0, drawn_of(&art, 2).0, drawn_of(&art, 3).0, drawn_of(&art, 5).0);
+            assert!(floor[0] < back[0] && floor[0] < front[0], "turn {turn}: floor {floor:?}, blocks {back:?} {front:?}");
+            assert!(under[0] < floor[0], "turn {turn}: the plane below first");
+        }
+    }
+
     /// Depth of field in a vector scene: flat members placed at three depths, the focus on the middle one; it stays
     /// sharp, the others are blurred by their distance from it (the nearer and farther equally), and without an
     /// aperture nothing is.
     #[test]
     fn depth_of_field_blurs_members_by_their_distance_from_the_focus() {
-        let sq = |x: f64| PathData::single(SubPath::polyline(&[Point::new(x, 0.0), Point::new(x + 40.0, 0.0), Point::new(x + 40.0, 40.0), Point::new(x, 40.0)], true));
+        let sq = |x: f64| {
+            PathData::single(SubPath::polyline(
+                &[Point::new(x, 0.0), Point::new(x + 40.0, 0.0), Point::new(x + 40.0, 40.0), Point::new(x, 40.0)],
+                true,
+            ))
+        };
         let card = |id: u64, x: f64, z: f64| {
             let mut c = Node::path(NodeId(id), sq(x), Appearance::basic(Paint::solid(Color::rgb(0.2, 0.3, 0.9)), Paint::None, 0.0));
             c.place3d = Some(splinx_doc::Place3d { z, face: true });
