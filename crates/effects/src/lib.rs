@@ -41,12 +41,12 @@ mod marks;
 pub mod puppet;
 mod raster;
 mod reshape;
+pub mod selectors;
 pub mod stroke;
 mod stylize;
 pub mod svg_filter;
 mod three;
 mod trim;
-pub mod selectors;
 pub mod type_animate;
 mod util;
 mod warp;
@@ -82,15 +82,15 @@ pub use splinx_three::{
 pub use svg_filter::{SVG_FILTER, SvgFilterFx};
 pub use three::export_solids as three_d_export_solids;
 pub use three::lights_replaced as three_d_lights_replaced;
-pub use three::renders_wireframe as three_d_renders_wireframe;
 pub use three::map_art_shapes;
-pub use three::{Lens as SceneLens, member_depth, scene_fit, scene_lens};
+pub use three::renders_wireframe as three_d_renders_wireframe;
 pub use three::{
     EXTRUDE as THREE_D_EXTRUDE, INFLATE as THREE_D_INFLATE, MODEL as THREE_D_MODEL, REVOLVE as THREE_D_REVOLVE, ROTATE as THREE_D_ROTATE, RayJob,
     SCENE as THREE_D_SCENE, SPLATS as THREE_D_SPLATS, SPLATS_MIME_PLY, SPLATS_MIME_SPLAT, SplatJob, UvMap, bake_three_d, faces_on_page, has_model,
     has_splats, has_three_d, is_raytraced, is_splats, is_three_d, model_size, ray_image, ray_job, register_model, register_splats, splat_camera,
     splat_filter, splat_image, splat_job, splat_render_region, splat_reset_view, splats_of, three_d_art, uv_map,
 };
+pub use three::{Lens as SceneLens, member_depth, scene_fit, scene_lens};
 pub use three::{MaterialPreset, material_preset, material_presets, preset_params};
 pub use warp::{WarpStyle, warp_point};
 
@@ -458,7 +458,7 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         three::SCENE,
         "Scene…",
         THREE_D,
-        "{rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), shadowPosition: \"behind\"|\"below\" (behind: on the wall behind; below: on the floor under the solid, square to its own vertical axis), shadowBounds: % (100, 10..400: the plane ends at a square about the foot of the solid\'s centre, four times its largest size across at 100), lightSoftness: % (unset: the blur follows the solid\'s height above the plane; 0: hard-edged; up to 100: blurred more, in proportion to the solid\'s size and shadowDistance), lightIntensity, highlight, highlightSize, lights, lightColor, shadows: bool (true: solids in front of the largest front face shadow it), shadowDarkness: % (45), render: \"vector\"|\"wireframe\"|\"raytraced\" (wireframe: every solid\'s edges as lines, nearer solids hiding farther ones\', wireEdges: \"all\"|\"outline\" (all; outline: the outline where the surface turns away, creases sharper than wireCrease: ° (30) and open borders), wireHidden: \"show\"|\"hide\"|\"dash\" (show: hidden edges drawn like the others; hide: left out; dash: dashed), wireColor: #rrggbb (the object\'s stroke colour, else black), wireWidth: pt (0.5); raytraced: the whole scene ray traced together, solids shadowing and reflecting one another, flat art as matte sheets; shadow: the page behind catches their shadows), quality: \"draft\"|\"good\"|\"best\", samples, denoise, caustics, environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points; vector scenes blur each member with the live Gaussian blur), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop), pour: {at: [x, y, z], dir: [x, y, z] (down), radius: pt (8), speed: pt/s (120), start, stop: s (0, 1.5), spacing: pt (3.5), color: #rrggbb}, or a list of them (ray traced: water poured in 3D into the scene, simulated with position-based fluids against its solids; the pours and the scene's melting solids are one water that meets and mixes), time: s (where the water is: the pours' and melting solids' time), spacing: pt (3.5: the water's particles when nothing is poured), gravity: pt/s² (700), boolean: \"none\"|\"union\"|\"subtract\"|\"intersect\" (none; the scene's closed solids combined into one solid: union merges them, subtract cuts the others out of the backmost, intersect keeps what they all fill; the result takes the backmost solid's material and colour, faces keep their UVs), targetX, targetY, targetZ: pt (the point the camera looks at and turns about; unset: the centre of the members), zoom: % (100: as the scene is drawn; 200 shows half as much, twice as large), viewX, viewY: pt (where on the page the target is shown; unset: the centre of the members) (all keyable: a camera that pans, zooms and orbits; camera.frame fits members into view)} on a group: its members' 3D solids (and its flat art, turned) share this camera and light, turn about the centre of them all, and nearer solids cover farther ones",
+        "{stage: bool (true for new scenes: the page is a floor the solids stand on, from offsetZ up with their front face on top, and rotateZ, the turn, orbits the camera round the floor's vertical before rotateX tilts it back; false, scenes made before: solids run into the page and rotateZ spins the picture after the tilt), rotateX: ° the tilt, rotateY, rotateZ: ° the turn, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), shadowPosition: \"behind\"|\"below\" (behind: on the wall behind; below: on the floor under the solid, square to its own vertical axis), shadowBounds: % (100, 10..400: the plane ends at a square about the foot of the solid\'s centre, four times its largest size across at 100), lightSoftness: % (unset: the blur follows the solid\'s height above the plane; 0: hard-edged; up to 100: blurred more, in proportion to the solid\'s size and shadowDistance), lightIntensity, highlight, highlightSize, lights, lightColor, shadows: bool (true: solids in front of the largest front face shadow it), shadowDarkness: % (45), render: \"vector\"|\"wireframe\"|\"raytraced\" (wireframe: every solid\'s edges as lines, nearer solids hiding farther ones\', wireEdges: \"all\"|\"outline\" (all; outline: the outline where the surface turns away, creases sharper than wireCrease: ° (30) and open borders), wireHidden: \"show\"|\"hide\"|\"dash\" (show: hidden edges drawn like the others; hide: left out; dash: dashed), wireColor: #rrggbb (the object\'s stroke colour, else black), wireWidth: pt (0.5); raytraced: the whole scene ray traced together, solids shadowing and reflecting one another, flat art as matte sheets; shadow: the page behind catches their shadows), quality: \"draft\"|\"good\"|\"best\", samples, denoise, caustics, environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points; vector scenes blur each member with the live Gaussian blur), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop), pour: {at: [x, y, z], dir: [x, y, z] (down), radius: pt (8), speed: pt/s (120), start, stop: s (0, 1.5), spacing: pt (3.5), color: #rrggbb}, or a list of them (ray traced: water poured in 3D into the scene, simulated with position-based fluids against its solids; the pours and the scene's melting solids are one water that meets and mixes), time: s (where the water is: the pours' and melting solids' time), spacing: pt (3.5: the water's particles when nothing is poured), gravity: pt/s² (700), boolean: \"none\"|\"union\"|\"subtract\"|\"intersect\" (none; the scene's closed solids combined into one solid: union merges them, subtract cuts the others out of the backmost, intersect keeps what they all fill; the result takes the backmost solid's material and colour, faces keep their UVs), targetX, targetY, targetZ: pt (the point the camera looks at and turns about; unset: the centre of the members), zoom: % (100: as the scene is drawn; 200 shows half as much, twice as large), viewX, viewY: pt (where on the page the target is shown; unset: the centre of the members) (all keyable: a camera that pans, zooms and orbits; camera.frame fits members into view)} on a group: its members' 3D solids (and its flat art, turned) share this camera and light, turn about the centre of them all, and nearer solids cover farther ones",
         json!({"rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0, "ambient": 50.0, "lightAngle": 130.0, "lightHeight": 45.0, "lightIntensity": 100.0, "highlight": 60.0, "highlightSize": 90.0, "zoom": 100.0}),
     ));
     v.push(g(
@@ -532,7 +532,21 @@ pub fn new_effect(id: &str, params: &Value) -> Option<Effect> {
     if !catalog_index().contains_key(id) {
         splinx_plugins::effect::installed(id)?;
     }
-    Some(Effect { id: id.to_string(), params: merged_params(id, params), visible: true })
+    let mut merged = merged_params(id, params);
+    // a new 3D scene is a stage (solids stand on the page, the turn orbits), seen from above and turned a little;
+    // documents made before keep their view
+    if id == three::SCENE
+        && params.get("stage").is_none()
+        && let Value::Object(m) = &mut merged
+    {
+        m.insert("stage".into(), Value::Bool(true));
+        for (k, v) in [("rotateX", 55.0), ("rotateY", 0.0), ("rotateZ", 20.0)] {
+            if params.get(k).is_none() {
+                m.insert(k.into(), serde_json::json!(v));
+            }
+        }
+    }
+    Some(Effect { id: id.to_string(), params: merged, visible: true })
 }
 
 /// Scale the distance parameters of `e` by `s` (Scale Strokes & Effects; see

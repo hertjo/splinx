@@ -98,11 +98,25 @@ fn base_color(n: &Node) -> [f64; 3] {
 }
 
 /// The camera and lights an effect's parameters describe (percentages as 0–100).
+/// A scene set out as a stage (`stage: true`, every scene made since): the page is its floor, solids stand on it and
+/// the turn (`rotateZ`) orbits the camera round the floor's vertical. Older scenes keep their view: the turn spins
+/// the picture after the tilt, and solids run into the page.
+pub fn is_stage(p: &Value) -> bool {
+    p.get("stage").and_then(Value::as_bool) == Some(true)
+}
+
 fn view(p: &Value) -> (Camera, Lighting) {
     // spin: the solid turned about its own vertical axis first (a turntable: the camera's tilt stays put)
-    let camera =
-        Camera { x: num(p, "rotateX", -18.0), y: num(p, "rotateY", -26.0), z: num(p, "rotateZ", 8.0), perspective: num(p, "perspective", 0.0) }
-            .spun_about(num(p, "spin", 0.0), p.get("spinAxis").and_then(Value::as_str) == Some("page"));
+    let spin = |c: Camera| c.spun_about(num(p, "spin", 0.0), p.get("spinAxis").and_then(Value::as_str) == Some("page"));
+    let camera = if is_stage(p) {
+        // a stage: the floor turned about its vertical first, then tilted back (R = Ry·Rx·Rz)
+        spin(
+            Camera { x: num(p, "rotateX", -18.0), y: num(p, "rotateY", -26.0), z: 0.0, perspective: num(p, "perspective", 0.0) }
+                .spun_about(num(p, "rotateZ", 8.0), true),
+        )
+    } else {
+        spin(Camera { x: num(p, "rotateX", -18.0), y: num(p, "rotateY", -26.0), z: num(p, "rotateZ", 8.0), perspective: num(p, "perspective", 0.0) })
+    };
     let pct = |key, d| num(p, key, d) / 100.0;
     // the key light: its angle round the object as seen on screen (0° from the right, counter-clockwise)
     // and its height above the art plane (90° straight from the viewer); the preset adds the others
@@ -1006,7 +1020,8 @@ enum Member<'a> {
 /// and light settings give way to the scene's. Members without a 3D effect turn as flat art.
 /// A scene's members (its solids built, its flat art as is), in nested groups too.
 fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
-    fn collect<'a>(n: &'a Node, traced: bool, out: &mut Vec<Member<'a>>) {
+    let stage = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == SCENE).is_some_and(|fx| is_stage(&fx.params));
+    fn collect<'a>(n: &'a Node, traced: bool, stage: bool, out: &mut Vec<Member<'a>>) {
         for c in n.children().into_iter().flatten() {
             if !c.visible {
                 continue;
@@ -1017,18 +1032,25 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
                 Some(fx) if fx.id == SPLATS => {}
                 Some(fx) if fx.id != SCENE && (fx.id != ROTATE || traced) => {
                     let mut b = Box::new(build(c, fx, traced));
+                    if stage {
+                        // on a stage it stands on the floor: from its offset up, its front face (the art) on top
+                        let up = num(&b.p, "offsetZ", 0.0) - b.rest.0[2];
+                        lift(&mut b, up);
+                        b.rest.0[2] += up;
+                        b.rest.1[2] += up;
+                    }
                     // its depth in the scene (Place in 3D, keyable as z): the solid moves along the scene's z
                     lift(&mut b, c.place3d.map_or(0.0, |p| p.z));
                     out.push(Member::Solid(c, b))
                 }
                 Some(_) => out.push(Member::Flat(c)),
-                None if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) => collect(c, traced, out),
+                None if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) => collect(c, traced, stage, out),
                 None => out.push(Member::Flat(c)),
             }
         }
     }
     let mut members = vec![];
-    collect(n, traced, &mut members);
+    collect(n, traced, stage, &mut members);
     if let Some(op) = scene_boolean(n) {
         combine_members(&mut members, op);
     }
@@ -2606,6 +2628,48 @@ mod tests {
         let g = &faded.children().unwrap()[pos[0]];
         assert!(matches!(g.kind, NodeKind::Group { .. }) && (g.opacity - 0.4).abs() < 1e-6);
         assert!(drawn_of(&at(None, 0.0), 2).0.is_empty(), "invisible at opacity 0");
+    }
+
+    /// A stage: the turn orbits the camera round the floor's vertical, so verticals stay vertical at every turn and
+    /// a turn of 90° brings a point on the floor where a quarter turn round the target takes it; solids stand on the
+    /// floor (up on the page at a tilt of 55°). Scenes made before keep their turn as a spin of the picture.
+    #[test]
+    fn a_stage_turn_orbits_and_its_solids_stand_on_the_floor() {
+        let proj = |stage: bool, turn: f64, q: [f64; 3]| {
+            let p = json!({"stage": stage, "rotateX": 55, "rotateY": 0, "rotateZ": turn});
+            view(&p).0.projector([0.0, 0.0, 0.0], 100.0).project(q).0
+        };
+        for turn in [0.0, 30.0, 90.0, 160.0, 275.0] {
+            let up = proj(true, turn, [0.0, 0.0, 10.0]);
+            assert!(up[0].abs() < 1e-9 && up[1] < -8.0, "turn {turn}: up is straight up the page: {up:?}");
+        }
+        let tilted = proj(false, 30.0, [0.0, 0.0, 10.0]);
+        assert!(tilted[0].abs() > 1.0, "an older scene's turn spins the picture: {tilted:?}");
+        // a quarter turn: (100, 0, 0) lands where (0, ±100, 0) is without turning
+        let a = proj(true, 90.0, [100.0, 0.0, 0.0]);
+        let b = [proj(true, 0.0, [0.0, 100.0, 0.0]), proj(true, 0.0, [0.0, -100.0, 0.0])];
+        assert!(b.iter().any(|q| (q[0] - a[0]).abs() < 1e-6 && (q[1] - a[1]).abs() < 1e-6), "{a:?} vs {b:?}");
+        // a block on a stage rises from its footprint (a flat copy of its outline on the floor), one in an older
+        // scene hangs below it
+        let drawn = |stage: bool| {
+            let mut foot = block(4, 0.0, 100.0, 60.0, 50.0);
+            foot.appearance.effects.clear();
+            let art = three_d_art(&scene_of(
+                vec![block(2, 0.0, 100.0, 60.0, 50.0), foot],
+                json!({"stage": stage, "rotateX": 55, "rotateY": 0, "rotateZ": 20, "shadows": false}),
+            ))
+            .unwrap();
+            (drawn_of(&art, 2).1.unwrap(), drawn_of(&art, 4).1.unwrap())
+        };
+        let (solid, foot) = drawn(true);
+        assert!(foot.y0 - solid.y0 > 30.0 && (solid.y1 - foot.y1).abs() < 1.0, "standing: {solid:?} on {foot:?}");
+        let (solid, foot) = drawn(false);
+        assert!(solid.y1 - foot.y1 > 30.0, "hanging: {solid:?} from {foot:?}");
+        // new scenes are stages, seen from above
+        let fx = crate::new_effect(SCENE, &json!({})).unwrap();
+        assert_eq!((fx.params["stage"].as_bool(), fx.params["rotateX"].as_f64()), (Some(true), Some(55.0)));
+        let fx = crate::new_effect(SCENE, &json!({"rotateX": 10, "stage": false})).unwrap();
+        assert_eq!((fx.params["stage"].as_bool(), fx.params["rotateX"].as_f64()), (Some(false), Some(10.0)));
     }
 
     /// A solid inside another's box (a ball in a glass case): the case's faces behind it come first, its front

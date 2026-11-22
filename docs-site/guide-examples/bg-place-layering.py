@@ -26,7 +26,8 @@ with sx.doc("bg-place-layering", 700, 300):
         s.ex("paint.setFill", ids=[t], color=ORANGE)
     space.place(tops, z=6, face=True)
     space.place([a, b], z=-26, face=True)
-    space.scene(blocks + tops + [a, b], tilt=TILT, turn=20)
+    # (a scene in the convention from before stages: the blocks' tops are the page plane, as the side view shows)
+    space.scene(blocks + tops + [a, b], tilt=TILT, turn=20, stage=False)
 
     sx.text("(b)", 380, 24, 13, INK)
     # side view: y to the right, z up; the block spans y 120..170, z -60..0
