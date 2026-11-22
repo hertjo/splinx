@@ -412,6 +412,23 @@ mod tests {
         assert_eq!(l[0]["route"], "elbow");
     }
 
+    /// In one transaction (a batch), a connector made and then an object it joins moved: it follows at once, and a
+    /// connector made without selecting it is placed when the transaction ends.
+    #[test]
+    fn a_connector_follows_within_a_transaction() {
+        let mut s = Session::new();
+        let (a, b) = boxes(&mut s);
+        assert!(s.begin_transaction("Batch"));
+        let c = s.execute("connector.create", &json!({"from": a, "to": b, "route": "elbow"})).unwrap()["id"].as_u64().unwrap();
+        s.execute("select.set", &json!({"ids": [b]})).unwrap();
+        s.execute("object.move", &json!({"dx": 0, "dy": -100})).unwrap();
+        let (q0, q1) = ends(&s, c);
+        assert_eq!((q0.x, q1.x, q1.y), (104.0, 256.0, 120.0), "{q0:?} {q1:?}");
+        s.end_transaction();
+        let (r0, r1) = ends(&s, c);
+        assert_eq!((r0, r1), (q0, q1));
+    }
+
     #[test]
     fn an_elbow_connector_goes_round_an_object_in_its_way_and_straightens_when_it_moves() {
         let mut s = Session::new();
