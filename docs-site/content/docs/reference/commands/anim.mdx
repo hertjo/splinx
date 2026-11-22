@@ -1445,6 +1445,214 @@ Returns:
 
 </Example>
 
+### Add to Render Queue [#anim-queue-add]
+
+`anim.queue.add`
+
+```text
+{preset: name (anim.queue.presets), path: file, or folder for a PNG sequence (the extension is the preset's when left out), from?: s, to?: s (the work area, else the whole animation), artboard?: index (0)}
+```
+
+queue one output of the document's animation → \{id, preset, path, settings\}
+
+<Example title="Queue the ball's move as a 1080p video">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.queue.add", preset="1080p", path="/tmp/splinx-ref-queue/ball")
+```
+
+Returns:
+
+```json
+{"id": 1, "preset": "1080p", "path": "/tmp/splinx-ref-queue/ball.mp4", "settings": {"command": "anim.export", "params": {"path": "/tmp/splinx-ref-queue/ball.mp4", "scale": 5.4, "audio": true}}}
+```
+
+</Example>
+
+### Render Queue [#anim-queue-list]
+
+`anim.queue.list`
+
+```text
+{}
+```
+
+the queued outputs in order → \{items: [\{id, preset, path, status: waiting|done|failed, result?, error?\}]\}
+
+<Example title="What is queued">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.queue.add", preset="gif", path="/tmp/splinx-ref-queue/ball")
+s.ex("anim.queue.list")
+```
+
+Returns:
+
+```json
+{"items": [{"id": 1, "preset": "gif", "path": "/tmp/splinx-ref-queue/ball.gif", "status": "waiting"}]}
+```
+
+</Example>
+
+### Render Presets [#anim-queue-presets]
+
+`anim.queue.presets`
+
+```text
+{}
+```
+
+the built-in and saved render presets → \{presets: [\{name, about, format, width, height, fps?, transparent, audio, builtin\}]\}
+
+<Example title="The render presets">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("anim.queue.presets")
+```
+
+Returns:
+
+```json
+{"presets": [{"name": "1080p", "about": "H.264 video fitted into 1920 × 1080", "format": "mp4", "width": 1920, "height": 1080, "fps": null, "transparent": false, "audio": true, "builtin": true}, {"name": "4k", "about": "H.264 video fitted into 3840 × 2160", "format": "mp4", "width": 3840, "height": 2160, "fps": null, "transparent": false, "audio": true, "builtin": true}, {"name": "vertical", "about": "H.264 video fitted into 1080 × 1920, for phones", "format": "mp4", "width": 1080, "height": 1920, "fps": null, "transparent": false, "audio": true, "builtin": true}, {"name": "square", "about": " …
+```
+
+</Example>
+
+### Remove from Render Queue [#anim-queue-remove]
+
+`anim.queue.remove`
+
+```text
+{id?: item id | all?: true | done?: true (the finished ones)}
+```
+
+take outputs off the queue → \{removed, items\}
+
+<Example title="Empty the queue">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.queue.add", preset="gif", path="/tmp/splinx-ref-queue/ball")
+s.ex("anim.queue.remove", all=True)
+```
+
+Returns:
+
+```json
+{"removed": 1, "items": []}
+```
+
+</Example>
+
+### Render the Queue [#anim-queue-run]
+
+`anim.queue.run`
+
+```text
+{}
+```
+
+render every waiting output in order (a failure is recorded and the rest still render) → \{rendered, failed, seconds, items\}
+
+<Example title="Render a Lottie file and a GIF in one go">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.queue.remove", all=True)
+s.ex("anim.queue.add", preset="lottie", path="/tmp/splinx-ref-queue/ball")
+s.ex("anim.queue.add", preset="gif", path="/tmp/splinx-ref-queue/ball")
+s.ex("anim.queue.run")
+```
+
+Returns:
+
+```json
+{"rendered": 0, "failed": 2, "seconds": 0.168, "items": [{"id": 1, "preset": "lottie", "path": "/tmp/splinx-ref-queue/ball.json", "status": "failed", "error": "invalid parameters for `anim.exportLottie`: /tmp/splinx-ref-queue/ball.json: No such file or directory (os error 2)"}, {"id": 2, "preset": "gif", "path": "/tmp/splinx-ref-queue/ball.gif", "status": "failed", "error": "invalid parameters for `anim.export`: ffmpeg failed: Error opening output files: No such file or directory"}]}
+```
+
+</Example>
+
+### Save Render Preset [#anim-queue-savePreset]
+
+`anim.queue.savePreset`
+
+```text
+{name, format: mp4|webm|mov|gif|lottie|png, width?: px, height?: px (the box the artboard is fitted into; neither: 2 px per pt), fps?: (the animation's), transparent?: false, audio?: true, crf?: quality, about?: text}
+```
+
+save export settings as a preset in the support folder (a built-in name is refused, a saved one replaced) → \{name, path\}
+
+<Example title="A 720p preset of your own">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "anim.queue.savePreset",
+    name="Draft720",
+    format="mp4",
+    width=1280,
+    height=720,
+    about="quick review copies",
+)
+```
+
+Returns:
+
+```json
+{"name": "Draft720", "path": "~/Library/Application Support/Splinx/render-presets/Draft720.json"}
+```
+
+</Example>
+
 ### Remove Keyframe [#anim-removeKey]
 
 `anim.removeKey`

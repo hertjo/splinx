@@ -43,6 +43,23 @@ EXAMPLES = {
         ("anim.span", {"ids": ["$ball"], "in": 0.5, "out": 1.5})]},
     "anim.switches": {"title": "Solo the ball and give its row a teal label", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.switches", {"ids": ["$ball"], "solo": True, "label": "teal"})]},
+    "anim.queue.add": {"title": "Queue the ball's move as a 1080p video", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.queue.add", {"preset": "1080p", "path": "/tmp/splinx-ref-queue/ball"})]},
+    "anim.queue.list": {"title": "What is queued", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.queue.add", {"preset": "gif", "path": "/tmp/splinx-ref-queue/ball"}),
+        ("anim.queue.list", {})]},
+    "anim.queue.remove": {"title": "Empty the queue", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.queue.add", {"preset": "gif", "path": "/tmp/splinx-ref-queue/ball"}),
+        ("anim.queue.remove", {"all": True})]},
+    "anim.queue.run": {"title": "Render a Lottie file and a GIF in one go", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.queue.remove", {"all": True}),
+        ("anim.queue.add", {"preset": "lottie", "path": "/tmp/splinx-ref-queue/ball"}),
+        ("anim.queue.add", {"preset": "gif", "path": "/tmp/splinx-ref-queue/ball"}),
+        ("anim.queue.run", {})]},
+    "anim.queue.presets": {"title": "The render presets", "picture": False, "calls": [
+        ("anim.queue.presets", {})]},
+    "anim.queue.savePreset": {"title": "A 720p preset of your own", "picture": False, "calls": [
+        ("anim.queue.savePreset", {"name": "Draft720", "format": "mp4", "width": 1280, "height": 720, "about": "quick review copies"})]},
     "anim.slide": {"title": "Start the ball's move a second later, keys and all", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.slide", {"ids": ["$ball"], "by": 1})]},
     "anim.sequence": {"title": "A second ball moves as the first arrives", "fixture": "anim-ball", "picture": False, "calls": [

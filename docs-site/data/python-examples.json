@@ -46,10 +46,40 @@
   "ok": true,
   "prints": "600 260 6\n600 260 6"
  },
+ "splinx.anim.frames.queue": {
+  "media": null,
+  "ok": true,
+  "prints": "[('gif', 'waiting'), ('lottie', 'waiting')]"
+ },
+ "splinx.anim.frames.queue_add": {
+  "media": null,
+  "ok": true,
+  "prints": "1080p anim.export 6.0"
+ },
+ "splinx.anim.frames.queue_remove": {
+  "media": null,
+  "ok": true,
+  "prints": "1"
+ },
+ "splinx.anim.frames.queue_run": {
+  "media": null,
+  "ok": true,
+  "prints": "2 0 ['done', 'done']"
+ },
  "splinx.anim.frames.render_frames": {
   "media": "shot",
   "ok": true,
   "prints": "6 frames rendered at 3955.7 frames/s"
+ },
+ "splinx.anim.frames.render_presets": {
+  "media": null,
+  "ok": true,
+  "prints": "1080p mp4 1920 1080\n4k mp4 3840 2160\nvertical mp4 1080 1920\nsquare mp4 1080 1080"
+ },
+ "splinx.anim.frames.save_render_preset": {
+  "media": null,
+  "ok": true,
+  "prints": "Review720"
  },
  "splinx.anim.frames.soundtrack": {
   "media": "shot",

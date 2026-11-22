@@ -163,7 +163,7 @@ impl ExportSpec {
 }
 
 /// `~/Desktop` (else the home folder, else the working folder).
-fn desktop() -> String {
+pub(crate) fn desktop() -> String {
     match std::env::var("HOME").ok().filter(|h| !h.is_empty()) {
         Some(home) => {
             let d = std::path::Path::new(&home).join("Desktop");

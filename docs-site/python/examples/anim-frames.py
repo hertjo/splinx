@@ -123,3 +123,74 @@ with sx.doc("onion", 640, 160):                             # the two pictures, 
         sx.rect(10 + 320 * i, 10, 300, 130, radius=5, fill="#FFFFFF", stroke="#C9CCDA", width=0.8)
         sx.image(img, 10 + 320 * i, 10, 300, 130, smooth=True)
         sx.text(f"{t:g} s", 160 + 320 * i, 154, 9, "#62667E", anchor="center")
+
+# %% queue_add  [no picture]
+import tempfile
+
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("queue-add", 320, 180):
+    card = sx.rect(40, 60, 240, 60, fill="#3B5BDB", stroke=None)
+    keys.key(card, "x", 0, -120)
+    keys.key(card, "x", 1, 0)
+    q = frames.queue_add("1080p", tempfile.mkdtemp() + "/card")
+    print(q["preset"], q["settings"]["command"], q["settings"]["params"]["scale"])   # 1080p anim.export 6.0
+    frames.queue_remove(all=True)
+
+# %% queue  [no picture]
+import tempfile
+
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("queue-list", 320, 180):
+    card = sx.rect(40, 60, 240, 60, fill="#3B5BDB", stroke=None)
+    keys.key(card, "x", 0, -120)
+    keys.key(card, "x", 1, 0)
+    out = tempfile.mkdtemp()
+    frames.queue_add("gif", out + "/card")
+    frames.queue_add("lottie", out + "/card")
+    print([(i["preset"], i["status"]) for i in frames.queue()["items"]])   # [('gif', 'waiting'), ('lottie', 'waiting')]
+    frames.queue_remove(all=True)
+
+# %% queue_remove  [no picture]
+import tempfile
+
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("queue-remove", 320, 180):
+    card = sx.rect(40, 60, 240, 60, fill="#3B5BDB", stroke=None)
+    keys.key(card, "x", 0, -120)
+    keys.key(card, "x", 1, 0)
+    frames.queue_add("gif", tempfile.mkdtemp() + "/card")
+    print(frames.queue_remove(all=True)["removed"])   # 1
+
+# %% queue_run  [no picture]
+import tempfile
+
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("queue-run", 320, 180):
+    card = sx.rect(40, 60, 240, 60, fill="#3B5BDB", stroke=None)
+    keys.key(card, "x", 0, -120)
+    keys.key(card, "x", 1, 0)
+    out = tempfile.mkdtemp()
+    frames.queue_add("lottie", out + "/card")
+    frames.queue_add("gif", out + "/card")
+    r = frames.queue_run()
+    print(r["rendered"], r["failed"], [i["status"] for i in r["items"]])   # 2 0 ['done', 'done']
+    frames.queue_remove(all=True)
+
+# %% render_presets  [no picture]
+from splinx.anim import frames
+
+for p in frames.render_presets()[:4]:
+    print(p["name"], p["format"], p["width"], p["height"])   # 1080p mp4 1920 1080 …
+
+# %% save_render_preset  [no picture]
+from splinx.anim import frames
+
+print(frames.save_render_preset("Review720", "mp4", width=1280, height=720)["name"])   # Review720

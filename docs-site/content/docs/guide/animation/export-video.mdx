@@ -180,6 +180,43 @@ with sx.doc("orbit", 320, 180):
 | Clip groups | masked layers |
 | Other live effects, text animators, grid repeats, shape keys, text keys | drawn frame by frame: one layer per run of identical frames |
 
+## Render queue
+
+One animation usually goes out in several forms: a 1080p video, a GIF for a web page, a Lottie file for an app, a
+PNG sequence with transparency for an editor. The render queue holds them all and renders them one after another,
+each from a **render preset**: a format, a size the artboard is fitted into (its aspect kept), and its frame rate,
+transparency and sound.
+
+<Clip name="guide-animation-render-queue" caption="A card that slides in, queued four ways (1080p video, GIF, Lottie and a PNG sequence with alpha) in File › Render Queue; Render renders them one after another and each line shows its result." />
+
+<Steps>
+<Step>
+Animate the document, then choose <Click><Ui kind="menu">File</Ui><Ui>Render Queue…</Ui></Click>.
+</Step>
+<Step>
+Choose a **Preset**, check where it will be saved (the extension follows the preset), and click
+<Click><Ui kind="button">Add to Queue</Ui></Click>. Repeat for every output; ✕ takes one off.
+</Step>
+<Step>
+Click <Click><Ui kind="button">Render</Ui></Click>. The outputs render in order; each line then shows *done* and its
+frame count, or *failed* with the reason on hover, and the others still render.
+</Step>
+</Steps>
+
+| Preset | Output |
+| --- | --- |
+| 1080p, 4k, square | H.264 MP4 fitted into 1920 × 1080, 3840 × 2160 or 1080 × 1080, with sound |
+| vertical | H.264 MP4 fitted into 1080 × 1920, for phones (on a tall artboard) |
+| gif | animated GIF 640 px wide at 15 fps |
+| lottie | Lottie JSON |
+| pngAlpha | PNG sequence with transparency in a folder, fitted into 1920 × 1080 |
+| webmAlpha | VP9 WebM with transparency, fitted into 1920 × 1080 |
+
+Saved presets sit beside the built-ins. From a script or the agent: `anim.queue.add {preset, path, from, to}`,
+`anim.queue.list`, `anim.queue.remove {id | all | done}`, `anim.queue.run`, `anim.queue.presets` and
+`anim.queue.savePreset {name, format, width, height, fps, transparent, audio}`; in Python `frames.queue_add(…)`,
+`frames.queue_run()`, `frames.render_presets()` and `frames.save_render_preset(…)`.
+
 ## Export a script's animation
 
 Animations from the Script panel are exported by running the script once more in the background, at full frame
@@ -460,6 +497,23 @@ layers as the stacking order allows. The output is tested against an independent
 moves, eases, wiggles, parents, a followed path, trim paths, repeaters, clips, type and a gradient, the pixels its
 frames cover agree with Splinx's own frames to between 98.6 and 100 % (intersection over union), the rest being
 anti-aliased edges.
+
+### Fitting a preset
+
+A preset's box is $B_w \times B_h$ pixels and the artboard $w \times h$ points. The output is drawn at
+
+$$
+s = \min\left(\frac{B_w}{w}, \frac{B_h}{h}\right)
+$$
+
+pixels per point (one of the two when the preset gives only a width or a height, 2 when it gives neither), so the
+whole artboard fits and keeps its shape; for video each side is then rounded down to an even number of pixels,
+which H.264 and VP9 need. The box is an upper bound, not a canvas: a wide artboard in the vertical preset gives a
+wide 1080 × 608 video, so a phone cut wants a tall artboard of its own. Each queued output becomes one engine
+command (`anim.export`, `anim.renderFrames` or `anim.exportLottie`) with these settings, run in order; a failure
+is caught and recorded, so one bad path never stops the rest.
+
+<Figure file="bg-render-queue" caption="A card sliding in, on a wide 16:9 page and a tall 9:16 one. Each row is a preset: its box (dashed) and the output fitted into it, with its size in pixels. Queue: the wide page's four outputs rendered one after another, timed when this page was built." />
 
 ### Trade-offs
 
