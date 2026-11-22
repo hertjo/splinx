@@ -23,11 +23,17 @@ that should be solid their own Extrude & Bevel.
 </Step>
 <Step>
 Select a flat member (a label, a card) and choose <Click><Ui kind="menu">Object</Ui><Ui>Place in 3D…</Ui></Click>.
-Set **z**, its depth in points off the page (towards the viewer of an untilted camera), and turn on **face** for a
-label that should stay upright. Extruded solids run into the page from their front face, so the page is the plane
-of their tops: a label at a small positive z sits just above a block, and one beside or behind a block's walls needs
-a negative z between 0 and minus the block's depth (−80 is halfway down a block 160 deep). A solid takes a depth
-too: Place in 3D moves it along z with everything it draws. Click <Click><Ui kind="button">OK</Ui></Click>.
+Set **z**, its height in points above the page, and turn on **face** for a label that should stay upright. A
+scene is a **stage**: the page is its floor and every solid stands on it, rising from the page to its depth with its
+front face (the art) on top. A label just above a block 60 deep takes z = 70; one beside a block's wall takes a z
+between 0 and the block's depth (30 is halfway up it). A solid takes a height too: Place in 3D raises it with
+everything it draws. Click <Click><Ui kind="button">OK</Ui></Click>.
+</Step>
+<Step>
+Turn and tilt the camera in the Scene effect: **rotateX** tilts it back (55° looks down at the floor at an angle)
+and **rotateZ** turns it round the stage, an orbit about the floor's vertical, so upright edges stay upright at
+every turn. Scenes saved before stages keep their old view (their solids run into the page and their turn spins
+the picture); the effect's **stage** switch changes one to the other.
 </Step>
 <Step>
 Animate the camera: key the scene's turn on the Timeline with
@@ -51,7 +57,7 @@ with sx.doc("stage", 400, 300):
         s.ex("effect.apply", effect="threeD.extrude", ids=[b.id], params={"depth": 60})
     labels = [s.ex("text.create", x=96 + 90 * k, y=174, text=name, size=12)["id"]
               for k, name in enumerate(["cache", "model", "tools"])]
-    space.place(labels, z=18, face=True)                   # pinned just above the blocks' tops, upright
+    space.place(labels, z=70, face=True)                   # just above the blocks' tops (60 deep), upright
     stage = space.scene(blocks + labels, tilt=55, turn=20)  # the group with its camera
     keys.expression(stage, "effect:threeD.scene:rotateZ", "20 + 15 * t")
 ```
@@ -62,7 +68,7 @@ with sx.doc("stage", 400, 300):
 |---|---|
 | `object.place3d {ids, z?, face?, remove?}` | a flat object's depth in its scene, and whether it faces the camera |
 | `anim.setKey {prop: "z", …}` | animates the depth like any number |
-| `effect:threeD.scene:rotateX` / `rotateZ` | the scene's camera tilt and turn, keyable and open to expressions |
+| `effect:threeD.scene:rotateX` / `rotateZ` | the scene's camera tilt and turn (an orbit round the stage), keyable and open to expressions |
 | `camera.frame {ids?, t?, margin?, ease?, scene?}` | aims and zooms the camera so members (the selection) fill the artboard, keyed at `t` or set |
 | `effect:threeD.scene:targetX` … `targetZ`, `zoom`, `viewX`, `viewY` | the camera's target, zoom (%) and view point, keyable |
 
@@ -186,8 +192,11 @@ view, that the layers hang from.
 
 ### Where a flat object lands
 
-The scene's camera is a rotation $R$ (tilt, turn, roll from the Scene effect) and, with perspective, a division by
-depth. A member's anchor, the centre $\mathbf{c} = (c_x, c_y)$ of its bounds lifted to $(c_x, c_y, z)$, is projected
+The scene's camera is a rotation $R$ and, with perspective, a division by depth. On a stage the floor is turned
+about its vertical first and then tilted back, $R = R_y(\text{roll})\,R_x(\text{tilt})\,R_z(\text{turn})$, so the
+image of the vertical $R\,\hat{\mathbf{z}}$ does not depend on the turn: upright edges stay upright and the camera
+orbits. (Scenes made before stages compose it the other way round, $R_z\,R_y\,R_x$: their turn spins the picture
+after the tilt.) A solid on a stage is moved up by $-z_\text{min}$ so it stands on the floor. A member's anchor, the centre $\mathbf{c} = (c_x, c_y)$ of its bounds lifted to $(c_x, c_y, z)$, is projected
 to a point on the page $\pi(\mathbf{c})$ and a depth $\delta(\mathbf{c})$ (larger is nearer). A member lying in its
 plane is drawn with every point of its outline projected the same way, so it tilts and foreshortens with the camera.
 A member that **faces the camera** is only moved: its art is translated by $\pi(\mathbf{c}) - \mathbf{c}$ and keeps

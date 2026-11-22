@@ -50,8 +50,11 @@ def place(obj, z: float | None = None, face: bool | None = None) -> dict:
 def scene(objs, tilt: float = 55.0, turn: float = 20.0, roll: float = 0.0, perspective: float = 0.0, **params) -> int:
     """Group ``objs`` into a 3D scene (``object.group`` and the 3D Scene effect) with its camera tilted ``tilt``
     degrees back, turned ``turn`` degrees and rolled ``roll`` degrees, and ``perspective`` (0: orthographic);
-    further keywords are the effect's parameters (``lights``, ``shadows``…). Returns the group's id; animate the
-    camera as ``effect:threeD.scene:rotateX`` (tilt), ``…:rotateZ`` (turn) and ``…:rotateY`` (roll)."""
+    further keywords are the effect's parameters (``lights``, ``shadows``…). The scene is a stage: the page is its
+    floor, solids stand on it (their front face on top) and the turn orbits the camera round the floor's vertical;
+    ``stage=False`` keeps the convention of scenes made before (solids run into the page, the turn spins the
+    picture). Returns the group's id; animate the camera as ``effect:threeD.scene:rotateX`` (tilt), ``…:rotateZ``
+    (turn) and ``…:rotateY`` (roll)."""
     s = _session()
     s.ex("select.set", ids=_ids(objs))
     g = s.ex("object.group")["id"]

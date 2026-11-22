@@ -12,7 +12,7 @@ with sx.doc("space-place", 460, 200):
         card = sx.rect(60 + 230 * k, 70, 120, 70, fill="#3B5BDB", stroke=None)
         s.ex("effect.apply", effect="threeD.extrude", ids=[card.id], params={"depth": 20})
         label = s.ex("text.create", x=88 + 230 * k, y=110, text="engine", size=16)["id"]
-        space.place(label, z=10, face=face)
+        space.place(label, z=30, face=face)   # just above the card's top (20 deep)
         space.scene([card, label], tilt=58, turn=25)
         sx.text("lying in its plane" if not face else "facing the camera", 120 + 230 * k, 190, 10, "#6C6A8E", anchor="center")
 
