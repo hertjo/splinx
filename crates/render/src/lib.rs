@@ -260,9 +260,32 @@ impl std::hash::Hasher for PtrHasher {
 
 type PtrMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<PtrHasher>>;
 
+/// The node a cache entry was made for, held weakly: a cache never keeps a node (or what was built from it) alive
+/// after the document lets it go, yet the node's allocation stays reserved while the entry exists, so a match by
+/// address is exact. Entries whose node is gone are swept after every frame ([`Renderer::sweep`]): an animation
+/// posing new nodes each frame keeps only the current frame's results, however long it runs.
+#[derive(Clone)]
+pub(crate) struct Held(std::sync::Weak<Node>);
+
+impl Held {
+    pub(crate) fn of(a: &Arc<Node>) -> Self {
+        Self(Arc::downgrade(a))
+    }
+
+    /// Is this the hold on `a`?
+    pub(crate) fn is(&self, a: &Arc<Node>) -> bool {
+        std::ptr::eq(self.0.as_ptr(), Arc::as_ptr(a))
+    }
+
+    /// Does the node still exist outside the caches?
+    pub(crate) fn alive(&self) -> bool {
+        self.0.strong_count() > 0
+    }
+}
+
 /// A stroke expanded to a fill outline: (owning node, outline, last frame used).
 struct StrokeEntry {
-    node: Arc<Node>,
+    node: Held,
     outline: Arc<BezPath>,
     stamp: u64,
 }
@@ -272,29 +295,29 @@ type Slices = Arc<Vec<(BezPath, splinx_color::Paint, Rect)>>;
 
 /// [`Slices`] cached for a stroke: (owning node, slices, last frame used).
 struct SliceEntry {
-    node: Arc<Node>,
+    node: Held,
     slices: Slices,
     stamp: u64,
 }
 
 /// Cached per-node geometry, keyed by `Arc` identity. Structural sharing means an unchanged node
-/// keeps its allocation across edits, so a pointer match (with the Arc kept alive here so the
+/// keeps its allocation across edits, so a pointer match (with the allocation [`Held`] here so the
 /// address can't be reused) is an exact cache hit — no invalidation logic needed.
 struct GeomEntry {
-    node: Arc<Node>,
+    node: Held,
     bounds: Option<Rect>,
     path: Option<Arc<BezPath>>,
     stamp: u64,
 }
 
-/// A clipping path (kept alive so its address can't be reused) and the region it clips to.
-type ClipEntry = (Arc<Node>, Option<Arc<(BezPath, FillRule)>>);
-/// A clipping path (kept alive) and what it paints: its fills and its strokes ([`Node::clip_paint`]).
-type ClipPaintEntry = (Arc<Node>, Option<Arc<Node>>, Option<Arc<Node>>);
+/// A clipping path ([`Held`]) and the region it clips to.
+type ClipEntry = (Held, Option<Arc<(BezPath, FillRule)>>);
+/// A clipping path ([`Held`]) and what it paints: its fills and its strokes ([`Node::clip_paint`]).
+type ClipPaintEntry = (Held, Option<Arc<Node>>, Option<Arc<Node>>);
 
 /// Reusable renderer (keeps the render context, decoded images and glyph caches between frames).
 pub struct Renderer {
-    texts: PtrMap<usize, (Arc<Node>, Arc<TextGeom>)>,
+    texts: PtrMap<usize, (Held, Arc<TextGeom>)>,
     /// The [`splinx_text::FontDb::generation`] `texts` was laid out with: type lays out
     /// again when fonts are added or rescanned.
     text_fonts: u64,
@@ -332,7 +355,7 @@ pub struct Renderer {
     /// opacity and without its opacity mask (see [`Self::draw_knockout`]); 0 = none.
     shape_of: usize,
     /// The art drawn for objects with effects that apply through it (see `fx::has_object_fx`).
-    fx_arts: PtrMap<usize, (Arc<Node>, Arc<Node>)>,
+    fx_arts: PtrMap<usize, (Held, Arc<Node>)>,
     /// Ray-traced solids being refined, per object (see `trace`).
     traced: trace::TraceCache,
     splats: splats::SplatCache,
@@ -343,7 +366,7 @@ pub struct Renderer {
     /// pixels: the elements of a non-isolated knockout group composite against it.
     backdrop: Option<Arc<Pixmap>>,
     /// [`Node::blends_through`] per container, keyed like `geom`.
-    blends: PtrMap<usize, (Arc<Node>, bool, u64)>,
+    blends: PtrMap<usize, (Held, bool, u64)>,
     /// Clip paths pushed on the current context (path, rule, transform): starting the context
     /// again from a picture of it pushes them again (see [`Self::group`]).
     clip_paths: Vec<(BezPath, FillRule, Affine)>,
@@ -482,21 +505,7 @@ impl Renderer {
         } else {
             self.draw_frame(&frame, w, h)
         };
-        // Drop cache entries not seen for a few frames.
-        let g = self.stamp;
-        if self.geom.len() > 1024 {
-            self.geom.retain(|_, e| g - e.stamp <= 3);
-        }
-        if self.strokes.len() > 1024 {
-            self.strokes.retain(|_, e| g - e.stamp <= 3);
-        }
-        if self.stroke_slices.len() > 256 {
-            self.stroke_slices.retain(|_, e| g - e.stamp <= 3);
-        }
-        if self.shadows.len() > 256 {
-            self.shadows.retain(|_, e| g - e.stamp <= 3);
-        }
-        svgfilter::evict(&mut self.svg_filters, g);
+        self.sweep();
         if !inks && !opts.outline {
             // The artboards' finish passes (grading, bloom, vignette, grain) on what they show.
             for a in &doc.artboards {
@@ -508,6 +517,27 @@ impl Renderer {
         }
         self.stats.micros = now().saturating_sub(start);
         Rendered { width: w as u32, height: h as u32, pixels }
+    }
+
+    /// After a frame: drop the cache entries of nodes gone from every document ([`Held`]), and when a cache has
+    /// grown large, those not drawn for a few frames.
+    fn sweep(&mut self) {
+        // first the caches holding art built from nodes: what they drop may empty the entries below
+        self.fx_arts.retain(|_, e| e.0.alive());
+        self.clip_paints.retain(|_, e| e.0.alive());
+        self.live.sweep();
+        self.texts.retain(|_, e| e.0.alive());
+        self.clips.retain(|_, e| e.0.alive());
+        self.blends.retain(|_, e| e.0.alive());
+        let g = self.stamp;
+        let (geom, strokes, slices) = (self.geom.len() > 1024, self.strokes.len() > 1024, self.stroke_slices.len() > 256);
+        self.geom.retain(|_, e| e.node.alive() && (!geom || g - e.stamp <= 3));
+        self.strokes.retain(|_, e| e.node.alive() && (!strokes || g - e.stamp <= 3));
+        self.stroke_slices.retain(|_, e| e.node.alive() && (!slices || g - e.stamp <= 3));
+        if self.shadows.len() > 256 || self.shadows.values().map(fx::ShadowEntry::bytes).sum::<usize>() > fx::SHADOW_BYTES {
+            self.shadows.retain(|_, e| g - e.stamp <= 3);
+        }
+        svgfilter::evict(&mut self.svg_filters, g);
     }
 
     /// Draw frame `f` (`w`×`h` pixels): the background, the artboards and the page's art.
@@ -641,7 +671,7 @@ impl Renderer {
     fn bounds_of(&mut self, a: &Arc<Node>) -> Option<Rect> {
         let key = Arc::as_ptr(a) as usize;
         if let Some(e) = self.geom.get_mut(&key)
-            && Arc::ptr_eq(&e.node, a)
+            && e.node.is(a)
         {
             e.stamp = self.stamp;
             return e.bounds;
@@ -658,7 +688,7 @@ impl Renderer {
             }
             _ => brush_fx::cull_bounds(a),
         };
-        self.geom.insert(key, GeomEntry { node: a.clone(), bounds: b, path: None, stamp: self.stamp });
+        self.geom.insert(key, GeomEntry { node: Held::of(a), bounds: b, path: None, stamp: self.stamp });
         b
     }
 
@@ -667,7 +697,7 @@ impl Renderer {
     fn clip_of(&mut self, a: &Arc<Node>) -> Option<Arc<(BezPath, FillRule)>> {
         let key = Arc::as_ptr(a) as usize;
         if let Some((node, region)) = self.clips.get(&key)
-            && Arc::ptr_eq(node, a)
+            && node.is(a)
         {
             return region.clone();
         }
@@ -675,7 +705,7 @@ impl Renderer {
         if self.clips.len() > 1024 {
             self.clips.clear();
         }
-        self.clips.insert(key, (a.clone(), region.clone()));
+        self.clips.insert(key, (Held::of(a), region.clone()));
         region
     }
 
@@ -684,7 +714,7 @@ impl Renderer {
     fn clip_paint_of(&mut self, a: &Arc<Node>) -> (Option<Arc<Node>>, Option<Arc<Node>>) {
         let key = Arc::as_ptr(a) as usize;
         if let Some((node, fill, stroke)) = self.clip_paints.get(&key)
-            && Arc::ptr_eq(node, a)
+            && node.is(a)
         {
             return (fill.clone(), stroke.clone());
         }
@@ -693,7 +723,7 @@ impl Renderer {
         if self.clip_paints.len() > 1024 {
             self.clip_paints.clear();
         }
-        self.clip_paints.insert(key, (a.clone(), fill.clone(), stroke.clone()));
+        self.clip_paints.insert(key, (Held::of(a), fill.clone(), stroke.clone()));
         (fill, stroke)
     }
 
@@ -701,14 +731,14 @@ impl Renderer {
     fn path_of(&mut self, a: &Arc<Node>) -> Option<Arc<BezPath>> {
         let key = Arc::as_ptr(a) as usize;
         if let Some(e) = self.geom.get(&key)
-            && Arc::ptr_eq(&e.node, a)
+            && e.node.is(a)
             && let Some(p) = &e.path
         {
             return Some(p.clone());
         }
         let p = Arc::new(a.path_data()?.to_bezpath());
         let bounds = self.bounds_of(a);
-        self.geom.insert(key, GeomEntry { node: a.clone(), bounds, path: Some(p.clone()), stamp: self.stamp });
+        self.geom.insert(key, GeomEntry { node: Held::of(a), bounds, path: Some(p.clone()), stamp: self.stamp });
         Some(p)
     }
 
@@ -974,7 +1004,7 @@ impl Renderer {
     fn node_bounds(&mut self, n: &Node) -> Option<Rect> {
         match self.geom.get(&(n as *const Node as usize)) {
             // The entry keeps its node alive, so the address is that node's.
-            Some(e) if std::ptr::eq(Arc::as_ptr(&e.node), n) => e.bounds,
+            Some(e) if std::ptr::eq(e.node.0.as_ptr(), n) => e.bounds,
             _ => fx::cull_bounds(n),
         }
     }
@@ -1175,13 +1205,13 @@ impl Renderer {
             Some(node) => {
                 let key = (st as *const StrokeLayer as usize, level);
                 match self.stroke_slices.get_mut(&key) {
-                    Some(e) if Arc::ptr_eq(&e.node, &node) => {
+                    Some(e) if e.node.is(&node) => {
                         e.stamp = self.stamp;
                         e.slices.clone()
                     }
                     _ => {
                         let slices = make();
-                        self.stroke_slices.insert(key, SliceEntry { node, slices: slices.clone(), stamp: self.stamp });
+                        self.stroke_slices.insert(key, SliceEntry { node: Held::of(&node), slices: slices.clone(), stamp: self.stamp });
                         slices
                     }
                 }
@@ -1219,13 +1249,13 @@ impl Renderer {
         let level = (f.px * 0.25).log2().floor() as i32;
         let key = (st as *const StrokeLayer as usize, width.to_bits(), level);
         if let Some(e) = self.strokes.get_mut(&key)
-            && Arc::ptr_eq(&e.node, &node)
+            && e.node.is(&node)
         {
             e.stamp = self.stamp;
             return Some(e.outline.clone());
         }
         let outline = Arc::new(effects::stroke::line_outline(line, st, width, 2f64.powi(level)));
-        self.strokes.insert(key, StrokeEntry { node, outline: outline.clone(), stamp: self.stamp });
+        self.strokes.insert(key, StrokeEntry { node: Held::of(&node), outline: outline.clone(), stamp: self.stamp });
         Some(outline)
     }
 
@@ -1243,7 +1273,7 @@ impl Renderer {
         }
         let key = Arc::as_ptr(a) as usize;
         if let Some((node, g)) = self.texts.get(&key)
-            && Arc::ptr_eq(node, a)
+            && node.is(a)
         {
             return g.clone();
         }
@@ -1251,7 +1281,7 @@ impl Renderer {
         if self.texts.len() > 4096 {
             self.texts.clear();
         }
-        self.texts.insert(key, (a.clone(), g.clone()));
+        self.texts.insert(key, (Held::of(a), g.clone()));
         g
     }
 
@@ -1698,6 +1728,8 @@ mod tests_isolation;
 mod tests_knockout;
 #[cfg(test)]
 mod tests_layeropts;
+#[cfg(test)]
+mod tests_memory;
 #[cfg(test)]
 mod tests_mesh;
 #[cfg(test)]

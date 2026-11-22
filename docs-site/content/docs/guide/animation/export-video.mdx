@@ -74,8 +74,12 @@ with sx.doc("orbit", 320, 180):
 
 | Command | Writes | Options |
 |---|---|---|
-| `anim.export {path}` | `.mp4` (H.264), `.webm` (VP9), `.gif`, `.mov` (ProRes) | `from`, `to`, `fps`, `scale` (2), `crf`, `transparent` (WebM, MOV), `artboard`, `audio` |
-| `anim.renderFrames {dir}` | `f-00001.png` … or `.ppm` | the same, plus `format` and `threads` |
+| `anim.export {path}` | `.mp4` (H.264), `.webm` (VP9), `.gif`, `.mov` (ProRes) | `from`, `to`, `fps`, `scale` (2), `crf`, `transparent` (WebM, MOV), `artboard`, `threads`, `audio` |
+| `anim.renderFrames {dir}` | `f-00001.png` … or `.ppm` | the same, plus `format` |
+
+`threads` caps the threads a render uses (each then rasterises on one core, and a video's encoder keeps to as many);
+without it the `RAYON_NUM_THREADS` environment variable caps them, else about half the cores render. Use it to leave
+room for other work while a long export runs.
 
 Without `from` and `to` they render the Timeline's [work area](/docs/guide/animation/timeline#work-area) when it
 has one, else the whole animation.
@@ -379,6 +383,11 @@ a shared counter, each thread with a renderer and caches of its own, while one t
 in order. At most two frames per thread wait for their turn, so memory stays bounded however long the animation
 is. The renderer can also split a single frame across the cores; with one frame per thread it rasterises on that
 thread alone, so the two kinds of parallelism don't compete for the same cores.
+
+Each renderer caches what it built for a node (its outline, its type laid out, its 3D faces) under that node's
+address, and holds the node only weakly: once no document holds a node any more, its cached results go after the
+next frame. Every frame poses new copies of the objects that move, so an export's memory stays the same from its
+first frame to its last, however many it renders.
 
 For a video the frames never become image files: the premultiplied pixels go through a pipe into ffmpeg's raw-video
 input, which saves compressing and decompressing each frame as PNG. For a light scene the encoder, not the

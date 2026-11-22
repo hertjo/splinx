@@ -4,8 +4,9 @@
 //! Each frame is [`Animation::frame`] (the rest pose with every track applied: keys, then expressions) rendered by
 //! [`splinx_render::Renderer`]. Frames are independent, so they render on several threads, each with a renderer and
 //! caches of its own and rasterising on its own thread; finished frames are handed on in order. With one thread the
-//! renderer instead splits each frame across the cores. A video gets the raw pixels through a pipe, so no
-//! frame is ever encoded as an image on the way.
+//! renderer instead splits each frame across the cores, unless the threads were capped (`threads`, RAYON_NUM_THREADS).
+//! A renderer keeps cached results only for nodes still alive, so memory stays flat however long the animation. A
+//! video gets the raw pixels through a pipe, so no frame is ever encoded as an image on the way.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -30,7 +31,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Render Animation Frames",
             [],
             None,
-            "{dir: folder, format?: \"png\"|\"ppm\" (png; ppm writes raw pixels, fastest), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (1), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16), motionBlur?: open shutter as a share of the time between frames (0; 0.5 is a 180° shutter), blurSamples?: the most moments a frame averages (16, 2–64; each frame takes one per pixel its fastest point travels)} render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → {frames, drawn, dir, width, height, seconds, fps: frames written per second; with motion blur renders and blurSamples: the moments of each frame}",
+            "{dir: folder, format?: \"png\"|\"ppm\" (png; ppm writes raw pixels, fastest), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (1), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), transparent?: false (png only), threads?: the most threads it renders on (RAYON_NUM_THREADS when not given, else about half the cores; 1–16; given, each renders on one core), motionBlur?: open shutter as a share of the time between frames (0; 0.5 is a 180° shutter), blurSamples?: the most moments a frame averages (16, 2–64; each frame takes one per pixel its fastest point travels)} render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → {frames, drawn, dir, width, height, seconds, fps: frames written per second; with motion blur renders and blurSamples: the moments of each frame}",
             has_doc,
             render_frames
         ),
@@ -39,7 +40,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Animation",
             [],
             None,
-            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → {path, frames, drawn, width, height, seconds, fps: frames written per second, audio: {source: document|file, seconds} or null}",
+            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), threads?: the most threads it renders on, the encoder kept to as many (RAYON_NUM_THREADS when not given, else about half the cores; 1–16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → {path, frames, drawn, width, height, seconds, fps: frames written per second, audio: {source: document|file, seconds} or null}",
             has_doc,
             export
         ),
@@ -62,6 +63,9 @@ struct Job {
     scale: f64,
     white: bool,
     threads: usize,
+    /// The threads were capped (`threads` or RAYON_NUM_THREADS): one thread renders on one core, and the encoder
+    /// keeps to the cap too.
+    capped: bool,
     /// Motion blur: the open shutter as a share of the time between frames (0: none), and the most moments one
     /// frame may average.
     shutter: f64,
@@ -93,9 +97,14 @@ impl RenderWatch {
 /// The error a cancelled render fails with.
 pub const CANCELLED: &str = "cancelled";
 
-fn threads_of(p: &Value) -> usize {
+/// The threads a render may use: `threads`, else RAYON_NUM_THREADS (the usual cap on a process's worker threads),
+/// else about half the cores; 1–16. → (threads, whether they were capped).
+fn threads_of(p: &Value) -> (usize, bool) {
+    let asked = p.get("threads").and_then(Value::as_u64).map(|n| n as usize).or_else(|| {
+        std::env::var("RAYON_NUM_THREADS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|n| *n > 0)
+    });
     let auto = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).max(1));
-    p.get("threads").and_then(Value::as_u64).map_or(auto, |n| n as usize).clamp(1, 16)
+    (asked.unwrap_or(auto).clamp(1, 16), asked.is_some())
 }
 
 fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync::Arc<Document>, Job, f64)> {
@@ -140,7 +149,8 @@ fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync
         w.done.store(0, Ordering::Relaxed);
         w.total.store(times.len(), Ordering::Relaxed);
     }
-    Ok((doc, Job { times, rect, scale, white, threads: threads_of(p), shutter, max_samples, dt: 1.0 / fps, pad, watch }, fps))
+    let (threads, capped) = threads_of(p);
+    Ok((doc, Job { times, rect, scale, white, threads, capped, shutter, max_samples, dt: 1.0 / fps, pad, watch }, fps))
 }
 
 /// The guide paths of `doc` (null objects among them): drawn on the canvas, never in a rendered frame.
@@ -262,8 +272,9 @@ fn render_all<T: Send + Clone>(
                 // renderer's caches (it keys them by node)
                 let mut poses = PoseCache::through_camera();
                 // one frame per thread: each rasterises on its own thread (the renderer otherwise splits one
-                // frame across the cores, and the two kinds of parallelism would compete)
-                if threads > 1 {
+                // frame across the cores, and the two kinds of parallelism would compete); capped to one thread,
+                // one core
+                if threads > 1 || job.capped {
                     renderer.threads = 0;
                 }
                 loop {
@@ -534,6 +545,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         .args(["-i", "-"])
         .args(&sound_in)
         .args(&args)
+        .args(if job.capped { vec!["-threads".to_string(), job.threads.to_string()] } else { vec![] })
         .args(&sound_out)
         .arg(&path)
         .stdin(std::process::Stdio::piped())
