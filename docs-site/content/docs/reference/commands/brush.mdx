@@ -29,7 +29,7 @@ s = Session()
 s.ex("file.new", width=320, height=200)
 wave = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
+    anchors=[dict(x=40, y=120), {"x": 120, "y": 60, "in": [90, 60], "out": [150, 60]}, {"x": 200, "y": 140, "in": [170, 140], "out": [230, 140]}, dict(x=280, y=80)],
     appearance=dict(fill=None, stroke="#3B5BDB", width=2),
 )["id"]
 s.ex("select.set", ids=[])
@@ -68,7 +68,7 @@ s = Session()
 s.ex("file.new", width=320, height=200)
 wave = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
+    anchors=[dict(x=40, y=120), {"x": 120, "y": 60, "in": [90, 60], "out": [150, 60]}, {"x": 200, "y": 140, "in": [170, 140], "out": [230, 140]}, dict(x=280, y=80)],
     appearance=dict(fill=None, stroke="#3B5BDB", width=2),
 )["id"]
 s.ex("select.set", ids=[])
@@ -106,12 +106,12 @@ s = Session()
 s.ex("file.new", width=320, height=200)
 upper = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=80), dict(x=120, y=20, in=[90, 20], out=[150, 20]), dict(x=200, y=100, in=[170, 100], out=[230, 100]), dict(x=280, y=40)],
+    anchors=[dict(x=40, y=80), {"x": 120, "y": 20, "in": [90, 20], "out": [150, 20]}, {"x": 200, "y": 100, "in": [170, 100], "out": [230, 100]}, dict(x=280, y=40)],
     appearance=dict(fill=None, stroke="#3B5BDB", width=2),
 )["id"]
 lower = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=160), dict(x=120, y=100, in=[90, 100], out=[150, 100]), dict(x=200, y=180, in=[170, 180], out=[230, 180]), dict(x=280, y=120)],
+    anchors=[dict(x=40, y=160), {"x": 120, "y": 100, "in": [90, 100], "out": [150, 100]}, {"x": 200, "y": 180, "in": [170, 180], "out": [230, 180]}, dict(x=280, y=120)],
     appearance=dict(fill=None, stroke="#3B5BDB", width=2),
 )["id"]
 s.ex("brush.apply", name="Charcoal", ids=[upper, lower])
@@ -361,7 +361,7 @@ s = Session()
 s.ex("file.new", width=320, height=200)
 wave = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
+    anchors=[dict(x=40, y=120), {"x": 120, "y": 60, "in": [90, 60], "out": [150, 60]}, {"x": 200, "y": 140, "in": [170, 140], "out": [230, 140]}, dict(x=280, y=80)],
     appearance=dict(fill=None, stroke="#3B5BDB", width=2),
 )["id"]
 s.ex("select.set", ids=[])
@@ -405,7 +405,7 @@ s = Session()
 s.ex("file.new", width=320, height=200)
 wave = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
+    anchors=[dict(x=40, y=120), {"x": 120, "y": 60, "in": [90, 60], "out": [150, 60]}, {"x": 200, "y": 140, "in": [170, 140], "out": [230, 140]}, dict(x=280, y=80)],
     appearance=dict(fill=None, stroke="#3B5BDB", width=2),
 )["id"]
 s.ex("select.set", ids=[])
@@ -445,12 +445,12 @@ s = Session()
 s.ex("file.new", width=320, height=200)
 upper = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=80), dict(x=120, y=20, in=[90, 20], out=[150, 20]), dict(x=200, y=100, in=[170, 100], out=[230, 100]), dict(x=280, y=40)],
+    anchors=[dict(x=40, y=80), {"x": 120, "y": 20, "in": [90, 20], "out": [150, 20]}, {"x": 200, "y": 100, "in": [170, 100], "out": [230, 100]}, dict(x=280, y=40)],
     appearance=dict(fill=None, stroke="#3B5BDB", width=2),
 )["id"]
 lower = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=160), dict(x=120, y=100, in=[90, 100], out=[150, 100]), dict(x=200, y=180, in=[170, 180], out=[230, 180]), dict(x=280, y=120)],
+    anchors=[dict(x=40, y=160), {"x": 120, "y": 100, "in": [90, 100], "out": [150, 100]}, {"x": 200, "y": 180, "in": [170, 180], "out": [230, 180]}, dict(x=280, y=120)],
     appearance=dict(fill=None, stroke="#3B5BDB", width=2),
 )["id"]
 s.ex("brush.apply", name="Charcoal", ids=[upper, lower])

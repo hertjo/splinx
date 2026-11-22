@@ -708,7 +708,7 @@ blend = s.ex("object.blend.make", steps=6)["id"]
 
 curve = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=160, out=[120, 0]), dict(x=270, y=100, in=[180, 200])],
+    anchors=[dict(x=40, y=160, out=[120, 0]), {"x": 270, "y": 100, "in": [180, 200]}],
     appearance=dict(stroke="#000000", width=1, fill=None),
 )["id"]
 s.ex("select.set", ids=[blend, curve])

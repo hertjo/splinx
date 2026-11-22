@@ -62,9 +62,9 @@ d = s.ex(
     radius=6,
     appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
 )["id"]
-s.ex("connector.create", from=a, to=b)
-s.ex("connector.create", from=a, to=c)
-s.ex("connector.create", from=b, to=d)
+s.ex("connector.create", **{"from": a}, to=b)
+s.ex("connector.create", **{"from": a}, to=c)
+s.ex("connector.create", **{"from": b}, to=d)
 s.ex("diagram.layout", kind="tree", direction="down", gap=30, layerGap=40)
 ```
 

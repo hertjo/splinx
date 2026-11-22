@@ -201,7 +201,7 @@ card = s.ex(
 s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=8, y=8, blur=6, opacity=60))
 
 s.ex("effect.apply", effect="warp.arc", params=dict(bend=40))
-s.ex("effect.move", from=0, to=1)
+s.ex("effect.move", **{"from": 0}, to=1)
 ```
 
 <Shot name="ref/effect-move" small alt="The result of effect.move" />

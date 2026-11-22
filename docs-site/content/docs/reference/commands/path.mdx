@@ -264,7 +264,7 @@ s.ex("file.new", width=320, height=200)
 
 s.ex(
     "path.create",
-    anchors=[dict(x=60, y=150), dict(x=160, y=40, in=[100, 40], out=[220, 40]), dict(x=260, y=150)],
+    anchors=[dict(x=60, y=150), {"x": 160, "y": 40, "in": [100, 40], "out": [220, 40]}, dict(x=260, y=150)],
     closed=True,
     appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
 )
@@ -697,7 +697,7 @@ s.ex("paint.setFill", color="#1EAAF3")
 s.ex("select.set", ids=[])
 
 s.ex("select.set", ids=[rect, circle])
-s.ex("path.lineCut", from=[20, 40], to=[300, 140])
+s.ex("path.lineCut", **{"from": [20, 40]}, to=[300, 140])
 ```
 
 <Shot name="ref/path-lineCut" small alt="The result of path.lineCut" />
@@ -736,7 +736,7 @@ p = s.ex(
     appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
 )["id"]
 s.ex("select.set", ids=[p])
-s.ex("path.mirrorCut", axis="vertical", from=[160, 100], keep="left")
+s.ex("path.mirrorCut", axis="vertical", **{"from": [160, 100]}, keep="left")
 ```
 
 <Shot name="ref/path-mirrorCut" small alt="The result of path.mirrorCut" />
