@@ -842,7 +842,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.082, "fps": 625.0, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.145, "fps": 351.6, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
 ```
 
 </Example>
@@ -1588,6 +1588,41 @@ Returns:
 
 </Example>
 
+### Puppet Pins [#anim-puppet]
+
+`anim.puppet`
+
+```text
+{ids?: [id] (the selection), pins?: [[x, y]] page points | "auto" (place these pins, replacing any; the first call without pins places automatic ones at the centre and the end of each limb), add?: [x, y] (one more pin), pin?: index with to: [x, y] (move that pin so it lands there: keyed at t when t is given, else its rest offset), t?: s (also the time the points are read at), ease?: of that key, removePin?: index, resolution?: mesh cells across (20, 6–60), expand?: pt (3), remove?: true}
+```
+
+live puppet pins: an Effect › Motion › Puppet Pins live effect bends the outline as rigidly as possible so each pin lands where it is moved; the drawn outline stays as it is. Each pin's dx and dy are keyable (effect:distort.puppet:/pins/0/dx) (one undo step) → \{puppets: [\{id, pins: [\{x, y (where it sits), at: [x, y] (where it is now), keyed\}]\}]\}
+
+<Example title="Bend a bar by moving the pin at its end">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+bar = s.ex("shape.rectangle", x=40, y=110, width=240, height=22)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+s.ex("anim.puppet", ids=[bar], pins=[[50, 121], [160, 121], [270, 121]])
+s.ex("anim.puppet", ids=[bar], pin=2, to=[255, 50])
+```
+
+<Shot name="ref/anim-puppet" small alt="The result of anim.puppet" />
+
+Returns:
+
+```json
+{"puppets": [{"id": 2, "pins": [{"x": 50.0, "y": 121.0, "at": [50.0, 121.0], "keyed": false}, {"x": 160.0, "y": 121.0, "at": [160.0, 121.0], "keyed": false}, {"x": 270.0, "y": 121.0, "at": [255.0, 50.0], "keyed": false}]}]}
+```
+
+</Example>
+
 ### Add to Render Queue [#anim-queue-add]
 
 `anim.queue.add`
@@ -1719,7 +1754,7 @@ s.ex("anim.queue.presets")
 Returns:
 
 ```json
-{"presets": [{"name": "1080p", "about": "H.264 video fitted into 1920 × 1080", "format": "mp4", "width": 1920, "height": 1080, "fps": null, "transparent": false, "audio": true, "builtin": true}, {"name": "4k", "about": "H.264 video fitted into 3840 × 2160", "format": "mp4", "width": 3840, "height": 2160, "fps": null, "transparent": false, "audio": true, "builtin": true}, {"name": "vertical", "about": "H.264 video fitted into 1080 × 1920, for phones", "format": "mp4", "width": 1080, "height": 1920, "fps": null, "transparent": false, "audio": true, "builtin": true}, {"name": "square", "about": " …
+{"presets": [{"name": "1080p", "about": "H.264 video, 1920 × 1080", "format": "mp4", "width": 1920, "height": 1080, "fps": null, "transparent": false, "audio": true, "builtin": true}, {"name": "4k", "about": "H.264 video, 3840 × 2160", "format": "mp4", "width": 3840, "height": 2160, "fps": null, "transparent": false, "audio": true, "builtin": true}, {"name": "vertical", "about": "H.264 video, 1080 × 1920, for phones", "format": "mp4", "width": 1080, "height": 1920, "fps": null, "transparent": false, "audio": true, "builtin": true}, {"name": "square", "about": "H.264 video, 1080 × 1080", "forma …
 ```
 
 </Example>
@@ -1791,7 +1826,7 @@ s.ex("anim.queue.run")
 Returns:
 
 ```json
-{"rendered": 0, "failed": 2, "seconds": 0.168, "items": [{"id": 1, "preset": "lottie", "path": "/tmp/splinx-ref-queue/ball.json", "status": "failed", "error": "invalid parameters for `anim.exportLottie`: /tmp/splinx-ref-queue/ball.json: No such file or directory (os error 2)"}, {"id": 2, "preset": "gif", "path": "/tmp/splinx-ref-queue/ball.gif", "status": "failed", "error": "invalid parameters for `anim.export`: ffmpeg failed: Error opening output files: No such file or directory"}]}
+{"rendered": 2, "failed": 0, "seconds": 0.392, "items": [{"id": 1, "preset": "lottie", "path": "/tmp/splinx-ref-queue/ball.json", "status": "done", "result": {"path": "/tmp/splinx-ref-queue/ball.json", "bytes": "…", "layers": 2, "keyed": 1, "frameByFrame": 0, "precomps": 0, "frames": 151}}, {"id": 2, "preset": "gif", "path": "/tmp/splinx-ref-queue/ball.gif", "status": "done", "result": {"frames": 76, "width": 640, "height": 400, "seconds": 0.391, "fps": 194.3, "drawn": 31, "path": "/tmp/splinx-ref-queue/ball.gif", "audio": null}}]}
 ```
 
 </Example>
@@ -1896,7 +1931,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.01, "fps": 2068.8, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.008, "fps": 2475.3, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>

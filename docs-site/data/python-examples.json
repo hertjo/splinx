@@ -219,6 +219,11 @@
   "ok": true,
   "prints": "['popIn', 'fadeIn', 'slideIn', 'drawOn', 'wipeOn', 'typewriter', 'countUp']"
  },
+ "splinx.anim.keys.puppet": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'x': -448.0, 'y': 9.0, 'at': [-458.0, -51.0], 'keyed': True}"
+ },
  "splinx.anim.keys.remove_preset": {
   "media": null,
   "ok": true,

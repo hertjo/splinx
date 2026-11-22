@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 use splinx_doc::{Document, Node, NodeId, PuppetPin, PuppetPins};
 use splinx_geom::{BezPath, Point, Rect};
 
-use super::arap::{self, Mesh, MeshOptions, default_pins};
+use splinx_effects::arap::{self, Mesh, MeshOptions, default_pins};
 use super::{BLUE, collect_points, warp_node_with};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 

@@ -1,6 +1,6 @@
 ---
 title: "Motion and morphing"
-description: "Send objects along a path on the Timeline, make objects follow others with parenting and null objects, draw strokes on, move along paths and morph one shape into another from Python, apply and save animation presets, and reuse animated templates."
+description: "Send objects along a path on the Timeline, make objects follow others with parenting and null objects, bend shapes with keyed puppet pins, draw strokes on, move along paths and morph one shape into another from Python, apply and save animation presets, and reuse animated templates."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -265,6 +265,37 @@ panel.
 
 From a script or the agent: `anim.matte {ids, matte, mode}` (`mode`: alpha,
 alphaInverted, luma, lumaInverted; `remove: true` to undo it); Python `keys.matte(title, disc, mode="alpha")`.
+
+## Puppet pins
+
+**Puppet pins** bend a shape as if it were a sheet of rubber held by pins: move one pin and the shape follows,
+bending smoothly while each part keeps its own shape as far as it can. The pins are a live effect, so the drawn
+outline stays as it is and every pin can be keyed: an arm that waves, a stem that sways, a ribbon that curls.
+
+<Clip name="guide-animation-puppet" caption="A long bar with three puppet pins: with the Timeline open, the right pin is dragged up at 1 s and down at 2 s, then played; the bar bends up and down while its left end stays where it is pinned." />
+
+<Steps>
+<Step>
+Select a path or compound path and choose <Click><Ui kind="menu">Object</Ui><Ui>Puppet Pins</Ui></Click> (or
+<Click><Ui kind="menu">Effect</Ui><Ui>Motion</Ui><Ui>Puppet Pins</Ui></Click>). Pins are placed at the centre of the
+shape and at the end of each limb, and show on the canvas as yellow dots while the shape is selected.
+</Step>
+<Step>
+Open the Timeline (<Click><Ui kind="menu">Window</Ui><Ui>Timeline</Ui></Click>), move the playhead and drag a pin.
+The pin is keyed where it is dropped at that time; a pin that is never dragged stays put and holds the shape there.
+</Step>
+<Step>
+Play the Timeline. The shape bends between the keys; the faint ring under a moved pin marks where it sits on the drawn
+outline.
+</Step>
+</Steps>
+
+With the Timeline closed, dragging a pin bends the shape without keys. Each pin's offsets are ordinary keyable numbers,
+`effect:distort.puppet:/pins/0/dx` and `/dy`, so they take eases, expressions (`wiggle(2, 8)` for a pin that
+trembles) and the graph editor like any property. From a script or the agent:
+`anim.puppet {ids, pins: [[x, y], …]}` places pins at page points, `anim.puppet {ids, pin, to: [x, y], t}` keys one
+where it should be at `t`, `add`, `removePin` and `remove: true` change the set; in Python
+`keys.puppet(arm, pins=[(60, 100), (340, 100)])` and `keys.puppet(arm, pin=1, to=(330, 40), t=1)`.
 
 ## Morph one shape into another
 
@@ -596,6 +627,32 @@ objects can share it. The two forms of one mode are exact complements, so an obj
 copy shown through the inverted matte add up to the whole object at every frame.
 
 <Figure file="bg-matte" caption="A title seen through a disc keyed to grow from the middle over 1.5 s; frames rendered by the engine. Matte: the disc alone. Alpha: the title inside it. Inverted: the title outside it. Shown: the share of the title's ink each shows at every frame, measured from 45 rendered frames; the two add up to the whole title." />
+
+### Bending as rigidly as possible
+
+The pins bend a triangle mesh laid over the outline: a grid of cells kept where they cover the filled shape or lie
+near a path, each cut into two triangles. Given where the pins are, the solver looks for the vertex positions $v$ in
+which every triangle is as close as possible to a moved and turned copy of itself. In a first step each triangle
+$(a, b, c)$ is written in the frame of one of its edges, $c - a = x\,(b - a) + y\,R_{90}(b - a)$, and
+
+$$
+E_1(v) = \sum_{\text{triangles}} \big\| v_c - v_a - x\,(v_b - v_a) - y\,R_{90}(v_b - v_a) \big\|^2
++ w \sum_{\text{pins}} \big\| \textstyle\sum_k \beta_k v_k - p \big\|^2
+$$
+
+is minimised, the pins $p$ held by a large weight $w$ through the barycentric coordinates $\beta$ of the triangle they
+sit in. $E_1$ allows each triangle to turn and to grow evenly. The second step fits each rest triangle to its result
+by the best rotation alone and solves once more so every edge matches its fitted triangle, which takes the growth
+out. Both are linear least-squares problems whose matrices are banded (the vertices are numbered row by row), solved
+by a banded Cholesky factorisation; the outline's points then follow the mesh through their barycentric coordinates
+in their rest triangle, its segments split into pieces of half a cell so they bend smoothly.
+
+The mesh depends only on the outline, so it is built once and kept; a frame in which only pins move costs two banded
+solves. Pins sit in the outline's box (as fractions of its width and height), so the effect bends the shape wherever
+it is moved to; turning or scaling the object itself is better done on a group around it, which leaves the pins'
+box upright.
+
+<Figure file="bg-puppet" caption="A bar with three pins, the right one keyed up at 1 s, down at 2 s and back at 3 s, frames rendered by the engine (pins as dots); below, that pin's vertical offset over time with its keys. The pinned left end never moves, and the bar keeps its thickness through the bend: each part of it is only moved and turned." />
 
 ### Morphing one shape into another
 

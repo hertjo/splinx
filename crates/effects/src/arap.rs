@@ -104,7 +104,7 @@ pub struct Mesh {
     pub verts: Vec<Point>,
     pub tris: Vec<[usize; 3]>,
     origin: Point,
-    cell: f64,
+    pub cell: f64,
     nx: usize,
     ny: usize,
     /// Per grid cell: its two triangles (None = cell not part of the mesh).

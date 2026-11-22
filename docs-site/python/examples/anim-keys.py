@@ -349,6 +349,25 @@ with sx.doc("keys-wobble", 940, 170):
     sx.text("ROUGHEN", 115, 54, 9.5, DIM, anchor="right", weight="bold")
     sx.text("ZIG ZAG", 115, 122, 9.5, DIM, anchor="right", weight="bold")
 
+# %% puppet
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, ORANGE = "#62667E", "#3B5BDB", "#E8590C"
+with sx.doc("keys-puppet", 960, 150):
+    arm = sx.rect(-600, 0, 160, 18, fill=BLUE, stroke=None)        # off the page: the keyed one
+    keys.puppet(arm, pins=[(-592, 9), (-520, 9), (-448, 9)])
+    keys.puppet(arm, pin=2, to=(-448, 9), t=0)
+    print(keys.puppet(arm, pin=2, to=(-458, -51), t=1)[0]["pins"][2])   # {'x': -448.0, 'y': 9.0, 'at': [-458.0, -51.0], 'keyed': True}
+    # what it does: the arm with its end pin where the keys put it at 0, 0.25, 0.5, 0.75 and 1 s
+    for k, f in enumerate((0, 0.25, 0.5, 0.75, 1)):
+        x0 = 30 + 190 * k
+        bar = sx.rect(x0, 92, 160, 18, fill=BLUE, stroke=None)
+        u = 3 * f * f - 2 * f ** 3
+        pins = keys.puppet(bar, pins=[(x0 + 8, 101), (x0 + 80, 101), (x0 + 152, 101)])
+        keys.puppet(bar, pin=2, to=(x0 + 152 - 10 * u, 101 - 60 * u))
+        sx.text(f"{f:g} s", x0 + 80, 140, 9, DIM, anchor="center")
+
 # %% echo
 from splinx import draw as sx
 from splinx.anim import keys

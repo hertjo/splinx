@@ -2043,6 +2043,10 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
                 app.run("window.panel", json!({"panel": crate::panels::three_d::ID}))
             })
         }
+        // Puppet Pins from the Effect menu: automatic pins on the selection (dragged on the canvas)
+        "effect.dialog" if p.get("item").is_none() && p.get("effect").and_then(Value::as_str) == Some(splinx_effects::puppet::ID) => {
+            app.run("anim.puppet", json!({}))
+        }
         "effect.dialog" => crate::dialogs::open_effect_dialog(app, p),
         "ui.recolorDialog" => crate::dialogs::recolor::open(app, p),
         "ui.paramDialog" => {

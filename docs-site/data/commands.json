@@ -5733,6 +5733,15 @@
   "params": "{ids?: [id] (the selection), kind?: \"roughen\" (a random outline that drifts) | \"zigZag\" (ridges that travel along the path) (roughen), speed?: phases per second (2; negative: the other way), size?: the effect's size, detail?: roughen points per inch, ridges?: zig zag ridges per segment, seed?: int, remove?: true} make each object's outline move smoothly over time: a Distort › Roughen or Zig Zag live effect with its phase driven by the expression speed * t (key effect:distort.roughen:/phase yourself for other timing) (one undo step) → {wobbles: [{id, effect, speed}]}"
  },
  {
+  "id": "anim.puppet",
+  "label": "Puppet Pins",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), pins?: [[x, y]] page points | \"auto\" (place these pins, replacing any; the first call without pins places automatic ones at the centre and the end of each limb), add?: [x, y] (one more pin), pin?: index with to: [x, y] (move that pin so it lands there: keyed at t when t is given, else its rest offset), t?: s (also the time the points are read at), ease?: of that key, removePin?: index, resolution?: mesh cells across (20, 6–60), expand?: pt (3), remove?: true} live puppet pins: an Effect › Motion › Puppet Pins live effect bends the outline as rigidly as possible so each pin lands where it is moved; the drawn outline stays as it is. Each pin's dx and dy are keyable (effect:distort.puppet:/pins/0/dx) (one undo step) → {puppets: [{id, pins: [{x, y (where it sits), at: [x, y] (where it is now), keyed}]}]}"
+ },
+ {
   "id": "anim.velocity",
   "label": "Keyframe Velocity",
   "menu": [],

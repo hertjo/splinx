@@ -614,6 +614,46 @@
    "tracks": 1
   }
  },
+ "anim.puppet": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "puppets": [
+    {
+     "id": 2,
+     "pins": [
+      {
+       "at": [
+        50.0,
+        121.0
+       ],
+       "keyed": false,
+       "x": 50.0,
+       "y": 121.0
+      },
+      {
+       "at": [
+        160.0,
+        121.0
+       ],
+       "keyed": false,
+       "x": 160.0,
+       "y": 121.0
+      },
+      {
+       "at": [
+        255.0,
+        50.0
+       ],
+       "keyed": false,
+       "x": 270.0,
+       "y": 121.0
+      }
+     ]
+    }
+   ]
+  }
+ },
  "anim.queue.add": {
   "ok": true,
   "picture": false,
