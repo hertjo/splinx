@@ -132,6 +132,13 @@ EXAMPLES = {
         ("anim.echo", {"ids": ["$ball"], "copies": 5, "interval": 0.08})]},
     "anim.onion": {"title": "One picture of the ball with three ghosts each side", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.onion", {"path": "/tmp/splinx-ref-onion.png", "t": 1, "before": 3, "after": 3})]},
+    "anim.wiggle": {"title": "Make the ball's move wander, eight keys a second", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.wiggle", {"ids": ["$ball"], "prop": "position", "frequency": 8, "amount": 6, "seed": 2})]},
+    "anim.smooth": {"title": "Thin out a wiggled move to keys within 3 pt", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.wiggle", {"ids": ["$ball"], "prop": "x", "frequency": 10, "amount": 2}),
+        ("anim.smooth", {"ids": ["$ball"], "prop": "x", "tolerance": 3})]},
+    "anim.sketch": {"title": "Keys from a recorded drag", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.sketch", {"ids": ["$ball"], "points": [[0, 60, 100], [0.25, 110, 60], [0.5, 160, 50], [0.75, 210, 60], [1, 260, 100]]})]},
     "anim.marker.set": {"title": "Mark the moment the ball should drop", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.marker.set", {"name": "drop", "t": 1.5})]},
     "anim.marker.remove": {"title": "Remove a marker", "fixture": "anim-ball", "picture": False, "calls": [

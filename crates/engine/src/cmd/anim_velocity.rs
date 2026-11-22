@@ -147,7 +147,7 @@ impl Curve {
     }
 
     /// Write the eases back to the tracks.
-    fn write(&self, a: &mut Animation, node: NodeId) {
+    pub fn write_to(&self, a: &mut Animation, node: NodeId) {
         for p in &self.props {
             let tr = a.track_mut(node, p);
             for (k, e) in tr.keys.iter_mut().zip(&self.eases) {
@@ -231,7 +231,7 @@ fn velocity(s: &mut Session, p: &Value) -> Result<Value> {
                 influence: inf_out.map_or(lo.map_or(1.0 / 3.0, |s| s.influence), |v| v / 100.0),
             });
             c.set(*i, arrive, leave);
-            c.write(a, *id);
+            c.write_to(a, *id);
         }
         Ok(report(a))
     })?;
@@ -272,7 +272,7 @@ fn auto_bezier(s: &mut Session, p: &Value) -> Result<Value> {
                         changed += 1;
                     }
                 }
-                c.write(a, *id);
+                c.write_to(a, *id);
             }
         }
         Ok(changed)

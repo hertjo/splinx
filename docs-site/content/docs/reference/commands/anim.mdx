@@ -1721,6 +1721,44 @@ Returns:
 
 </Example>
 
+### Motion Sketch [#anim-sketch]
+
+`anim.sketch`
+
+```text
+{ids?: [id] (one object; the selection), points: [[t, x, y], …] (where its centre was on the page at each time, in time order, at least two), tolerance?: pt (1)}
+```
+
+position keys from a recorded drag, as the Timeline's Motion Sketch records one while playing: the fewest smooth keys (each with the drag's speed there) that keep the path within the tolerance of the points; keys of x and y between the first and last time are replaced (one undo step) → \{keys, from, to\}
+
+<Example title="Keys from a recorded drag">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex(
+    "anim.sketch",
+    ids=[ball],
+    points=[[0, 60, 100], [0.25, 110, 60], [0.5, 160, 50], [0.75, 210, 60], [1, 260, 100]],
+)
+```
+
+Returns:
+
+```json
+{"keys": 5, "from": 0.0, "to": 1.0}
+```
+
+</Example>
+
 ### Slide in Time [#anim-slide]
 
 `anim.slide`
@@ -1751,6 +1789,41 @@ Returns:
 
 ```json
 {"moved": 1, "spans": []}
+```
+
+</Example>
+
+### Smoother [#anim-smooth]
+
+`anim.smooth`
+
+```text
+{ids?: [id] (the selection), prop: name | "position", from?: s, to?: s (the first and last key), tolerance?: in the property's units (1; position in pt)}
+```
+
+replace the keys between from and to with as few smooth keys (each with the curve's speed there) as keep the curve within the tolerance of what it was at every frame: dense or jittery keys (baked, recorded, sketched) become a few smooth ones (one undo step) → \{before, after: keys per object\}
+
+<Example title="Thin out a wiggled move to keys within 3 pt">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.wiggle", ids=[ball], prop="x", frequency=10, amount=2)
+s.ex("anim.smooth", ids=[ball], prop="x", tolerance=3)
+```
+
+Returns:
+
+```json
+{"keys": [{"id": 2, "before": 21, "after": 5}]}
 ```
 
 </Example>
@@ -1961,6 +2034,40 @@ Returns:
 
 ```json
 {"prop": "x", "keys": [{"id": 2, "t": 1.0, "in": {"speed": 120.0, "influence": 33.3333}, "out": {"speed": 120.0, "influence": 33.3333}}]}
+```
+
+</Example>
+
+### Wiggler [#anim-wiggle]
+
+`anim.wiggle`
+
+```text
+{ids?: [id] (the selection), prop: name | "position" (x and y together), from?: s, to?: s (the first and last key; with one key or none, give both), frequency?: keys per second (5), amount?: how far each key strays, in the property's units (10; opacity in %), seed?: int (0: the same wiggle each time), smooth?: true (auto-Bézier keys; false: linear, a jitter)}
+```
+
+random keys on top of the property's curve between from and to: the keys in between are replaced, from and to keep the curve's values, so it wiggles and returns (one undo step) → \{keys: added per object\}
+
+<Example title="Make the ball's move wander, eight keys a second">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.wiggle", ids=[ball], prop="position", frequency=8, amount=6, seed=2)
+```
+
+Returns:
+
+```json
+{"keys": [{"id": 2, "added": 15}]}
 ```
 
 </Example>
