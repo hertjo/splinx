@@ -128,3 +128,91 @@ def test_a_word_said_by_another_voice_comes_back(tmp_path):
     sf.write(path, audio, rate)
     assert phonemes.recognise(path, "Nguyen")["ipa"] == r["default"]
     assert 0.8 <= phonemes.pace(0.4, "wˈɪn") <= 1.25
+
+
+def test_sounds_the_voices_do_not_tell_apart_fit_alike():
+    labels = ["", "l", "a", "m", "ɑː", "ə", "æ", "ɛ", "ɹ", "iː", "t", "ɛɹ"]
+    lp = _frames([(1, 1, 3), (2, 4, 8), (3, 9, 11), (2, 12, 15)], 17, labels)
+    lama = phonemes.ctc_logp(lp, [1, 2, 3, 2])
+    # "lˈɑːmə" explains frames that say "l a m a" as well as "lama" itself: the stressed "a" is "ɑː", the last one
+    # an unstressed schwa
+    assert phonemes.fit(lp, labels, "lˈɑːmə") > lama - 0.5
+    assert phonemes.fit(lp, labels, "lˈæmə") < lama - 10
+    # an "r"-coloured vowel said without the "r" (air-meet by a speaker who drops it)
+    lp = _frames([(7, 1, 4), (3, 5, 7), (9, 8, 11), (10, 12, 13)], 15, labels)
+    best = phonemes.ctc_logp(lp, [7, 3, 9, 10])
+    assert phonemes.fit(lp, labels, "ɛɹmˈiːt") > best - 0.5
+    assert phonemes.fit(lp, labels, "ɛɹ mˈiːt") == phonemes.fit(lp, labels, "ɛɹmˈiːt"), "stress and spaces aside"
+
+
+def test_beam_search_lists_the_likely_strings():
+    lp = _frames([(1, 1, 3), (2, 4, 8)], 10, ["", "a", "b", "c"])
+    lp[4:8, 3] = lp[4:8, 2] - 2.0  # "c" the next most likely after "b"
+    lp -= np.logaddexp.reduce(lp, axis=1, keepdims=True)
+    found = phonemes.beam(lp, n=6)
+    assert found[0][1] == phonemes.collapse(lp.argmax(1)) == [1, 2]
+    assert [1, 2, 3] in [s for _, s in found], "a \"c\" heard after the \"b\""
+    assert all(a[0] >= b[0] for a, b in itertools.pairwise(found))
+
+
+def test_as_one_word_and_fold():
+    assert phonemes.as_one_word("dʒˈiː pˈiː tˈiː") == "dʒˌiːpˌiːtˈiː"
+    assert phonemes.fold("kjˈuːb sˈiː") == phonemes.fold("kjuːbsiː") == "kjubsi"
+
+
+def _fake(monkeypatch, labels, lp, written_readings):
+    """recognise() on made-up frames, with the given readings of the written word."""
+    f = {"labels": labels, "logp": lp, "t0": 0.0, "samples": np.zeros(lp.shape[0] * phonemes.HOP, np.float32),
+         "sounding": 0.5}
+    monkeypatch.setattr(phonemes, "frames", lambda path: f)
+    monkeypatch.setattr(phonemes, "default", lambda written, lang="en-us": written_readings[0][0])
+    monkeypatch.setattr(phonemes, "readings", lambda written, lang="en-us": written_readings)
+
+
+def test_a_reading_of_the_written_word_wins_unless_the_sound_says_otherwise(monkeypatch):
+    labels = ["", "dʒ", "tʃ", "iː", "p", "t", "i", "w", "ɪ", "n", "uː", "j", "ɛ"]
+    # GPT through a headset: the first sound heard as "tʃ" rather than "dʒ", the first vowel lost
+    lp = _frames([(2, 1, 3), (4, 5, 6), (6, 7, 9), (5, 11, 12), (6, 13, 15)], 17, labels)
+    lp[1:3, 1] = lp[1:3, 2] - 1.5
+    lp[3, 3] = lp[3, 0] - 2.0
+    lp -= np.logaddexp.reduce(lp, axis=1, keepdims=True)
+    _fake(monkeypatch, labels, lp, [("dʒˌiːpˌiːtˈiː", "default")])
+    r = phonemes.recognise("gpt.wav", "GPT")
+    assert r["ipa"] == "dʒˌiːpˌiːtˈiː" and r["choices"][0]["source"] == "default"
+    assert r["heard"] == "tʃpiti"
+    assert any(c["source"] in ("heard", "guided") for c in r["choices"]), "what was heard is offered too"
+    assert r["choices"][0]["fit"] < 0 and max(c["fit"] for c in r["choices"]) == 0
+    assert len(r["choices"]) == 3 and len({phonemes.fold(c["ipa"]) for c in r["choices"]}) == 3
+    # "Nguyen" said clearly as "win": the voice's reading doesn't fit, what was heard wins
+    lp = _frames([(7, 1, 4), (8, 5, 9), (9, 10, 13)], 15, labels)
+    _fake(monkeypatch, labels, lp, [("nˈuːjɛn", "default")])
+    r = phonemes.recognise("win.wav", "Nguyen")
+    assert r["ipa"] == "wˈɪn" and r["choices"][0]["source"] == "heard"
+    assert [c["ipa"] for c in r["choices"]][-1] == "nˈuːjɛn", "the voice's reading is still offered"
+    assert [p["phoneme"] for p in r["phonemes"]] == ["w", "ɪ", "n"]
+    # several takes are judged together
+    assert phonemes.recognise(["a.wav", "b.wav"], "Nguyen")["ipa"] == "wˈɪn"
+
+
+@pytest.mark.skipif(phonemes.default("GPT") is None, reason="needs the neural voice's package")
+def test_readings_of_a_written_word():
+    def ipas(w):
+        return {ipa: src for ipa, src in phonemes.readings(w)}
+    assert ipas("GPT") == {"dʒˌiːpˌiːtˈiː": "default"}
+    assert ipas("kubectl").get("kjˈuːb sˈiː tˈiː ˈɛl") == "letters"
+    assert ipas("LLaMA").get("lˈɑːmə") == "default", "in lower case"
+    assert ipas("Hermite").get("ɛɹmˈiːt") == "fr-fr"
+    assert all(src not in phonemes.FOREIGN for src in ipas("kubectl").values()), "only names get other languages"
+
+
+# The owner's own takes, recorded with a Bluetooth headset (AirPods), where the recogniser alone heard
+# "ʃjpti", "mjɛn", "ɛmit", "hiːbsitiɛl" and "sikwɛl"
+OWNER_TAKES = [("gpt", "GPT", {"dʒipiti"}), ("nguyen", "Nguyen", {"nujɛn", "njɛn"}), ("hermite", "Hermite", {"ɛɹmit"}),
+               ("kubectl", "kubectl", {"kjubsitiɛl"}), ("sql", "SQL", {"sikwəl"}), ("llama", "LLaMA", {"lɑmə"})]
+
+
+@pytest.mark.skipif(not phonemes.ready() or phonemes.default("GPT") is None, reason="needs the phoneme recogniser")
+@pytest.mark.parametrize("key,written,meant", OWNER_TAKES)
+def test_the_owners_takes(key, written, meant):
+    r = phonemes.recognise(os.path.join(os.path.dirname(__file__), "data", f"pronounce-{key}.wav"), written)
+    assert phonemes.fold(r["ipa"]) in meant, r
