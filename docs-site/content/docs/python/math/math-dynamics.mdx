@@ -72,7 +72,7 @@ with sx.doc("math-dynamics-Cobweb", 480, 270):
 Thousands of particles following an ODE, with fading trails coloured by their speed, as a drawing function.
 
 ```python
-class sx.ODEParticles(P, f, starts=None, n: int = 1000, seed: int = 0, dt: float = 0.01, duration: float = 10.0, trail: float = 0.5, color: str = 'speed', ramp=None, classes: int = 8, dot: float = 1.1, width: float = 0.8, pieces: int = 4, glow=None, spread: float = 2.0, **params)
+class sx.ODEParticles(P, f, starts=None, n: int = 1000, seed: int = 0, dt: float = 0.01, duration: float = 10.0, trail: float = 0.5, color: str = 'speed', ramp=None, classes: int = 8, dot: float = 1.1, width: float = 0.8, pieces: int = 4, glow=None, spread: float = 2.0, interp: str = 'hermite', **params)
 ```
 
 On a plot `P` the system is planar, `f(x, y)` returning `(u, v)`; in a 3D scene (`sx.Scene3D`) it is
@@ -82,8 +82,11 @@ it (Lorenz: `s`, `r`, `b`). `starts` (n, 2 or 3) places the particles; without t
 
 The paths are integrated once, every particle at once, by fourth-order Runge–Kutta with step `dt` up to
 `duration` (`fl.paths`, (steps + 1, n, d)). `fl.time` is a Value: `fl.run(T)` lets $T$ time units pass,
-and each frame draws the particles where they are then (between steps: interpolated), each with a trail of its
-last `trail` time units fading in `pieces` parts towards its tail.
+and each frame draws the particles where they are then, each with a trail of its last `trail` time units fading
+in `pieces` parts towards its tail. Between steps the positions are interpolated: `interp="hermite"` (default)
+by the cubic through the two steps with the velocities there (`fl.velocities`, the field at the steps), an
+error of order $h^4$ in the step $h$ like the steps' own; `"linear"` along the straight chord, order $h^2$. The
+trails are sampled on the same curve.
 
 `color="speed"` colours each particle by its speed on a ramp from slow to fast (`ramp`: hex stops; default
 the theme's violet, sky, lilac and white), split into `classes` colours, so the cost of a frame does not grow
