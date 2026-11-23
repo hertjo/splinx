@@ -11,15 +11,25 @@ How it works:
    downloaded once into the Splinx cache on first use, see :func:`model_dir`). The network looks at the sound in
    overlapping windows and gives, every 20 ms, a probability for each phoneme and for "blank" (nothing new).
 2. **Phonemes.** The most likely symbol of each frame, repeats merged and blanks dropped (CTC decoding), is the
-   phoneme string heard. Only the sounds of English are considered, since the voices speak English.
-3. **The dictionary as a guide.** The voice's own reading of the written word (its default) is used as a prior:
-   the heard string is moved towards the default one phoneme at a time while each change costs the recording less
-   than 2 nats of likelihood, so the heard string wins unless the default fits the sound almost as well. A word said
-   as the voice would say it comes back as the default; a word said differently keeps its differences.
-4. **Stress.** When the word was said with the default's vowels, the default's stress marks are kept; otherwise
-   the recording decides: the main stress goes on the vowel with the most loudness × duration.
-5. **English vowels.** An unstressed open vowel at the end of the word, or one much weaker than the stressed
-   vowel, is a schwa (ə, as in "llama"); the recogniser's open "a" is "ɑː" under stress ("father").
+   phoneme string heard; a beam search adds the next most likely strings. Only the sounds of English are
+   considered, since the voices speak English.
+3. **Candidates.** A real microphone (a Bluetooth headset above all) blurs sounds, the first consonant most, so
+   what was heard is not trusted alone. The readings a person may mean by the written word are gathered too: the
+   voice's own (as written, in lower case, capitalised), the letters one by one (GPT; kube + C T L), and the word
+   as in French, German, Spanish or Italian (names: Hermite as "air-meet"). Each heard string is also moved towards
+   each of these one phoneme at a time while a change costs the recording less than 2 nats of likelihood.
+4. **Ranking.** Every candidate c is scored by how well it explains the recording x: CTC's forced-alignment
+   log-likelihood log p(c | x), summed over every frame path that collapses to c, less the best candidate's. Sounds
+   the voices don't tell apart count as one (a vowel long or short, an unstressed schwa heard as an open vowel, an
+   "r" not said). Several takes are judged together by averaging the score over them. A reading of the written
+   word gets a head start of 12 nats (6 for another language's), so it wins unless the sound clearly says
+   otherwise; the best three are offered, at least one heard and one from the written word.
+5. **Stress.** A reading of the written word keeps its own stress marks. A heard one keeps the default's when it
+   was said with the default's vowels; otherwise the recording decides: the main stress goes on the vowel with the
+   most loudness × duration.
+6. **English vowels.** In a heard reading, an unstressed open vowel at the end of the word, or one much weaker
+   than the stressed vowel, is a schwa (ə, as in "llama"), as is an unstressed "ɛ" before a final "l" ("sequel");
+   the recogniser's open "a" is "ɑː" under stress ("father").
 
 :func:`pace` compares how long the word lasts in the recording with how long a voice takes, for a speed factor.
 
@@ -36,7 +46,7 @@ import threading
 
 from .. import storage
 
-__all__ = ["recognise", "frames", "pace", "model_dir", "model", "ready"]
+__all__ = ["recognise", "readings", "fit", "frames", "pace", "model_dir", "model", "ready"]
 
 MODEL = "wav2vec2-lv-60-espeak-cv-ft"
 # the 8-bit ONNX export of facebook/wav2vec2-lv-60-espeak-cv-ft (Apache-2.0), pinned to one revision
@@ -412,6 +422,10 @@ def marks(heard: list[str], default: str, loudness: list[float], words: int = 1)
         weak = top is not None and i < len(loudness) and top < len(loudness) and loudness[i] < 0.6 * loudness[top]
         if i == vowels[-1] and (i == len(heard) - 1 or weak) or weak:
             heard[i] = "ə"
+    # an unstressed "ɛ" before a word-final "l" is the schwa of English "-el" (sequel, model)
+    for i in vowels:
+        if heard[i] == "ɛ" and not got.get(i) and i == len(heard) - 2 and heard[-1] == "l":
+            heard[i] = "ə"
     # the recogniser's open "a" has no place of its own in the voices' English: "ɑː" when stressed (father)
     for i in vowels:
         if heard[i] == "a":
@@ -425,10 +439,9 @@ def marks(heard: list[str], default: str, loudness: list[float], words: int = 1)
 def default(written: str, lang: str = "en-us") -> str | None:
     """The neural voice's own phoneme spelling of `written` (None without its package)."""
     try:
-        from kokoro_onnx.tokenizer import Tokenizer
+        return _g2p(written, lang)
     except ImportError:
         return None
-    return Tokenizer().phonemize(written, lang)
 
 
 def _single(seq: list[int]) -> list[int]:
@@ -436,41 +449,307 @@ def _single(seq: list[int]) -> list[int]:
     return [s for i, s in enumerate(seq) if i == 0 or s != seq[i - 1]]
 
 
-def recognise(path: str, written: str | None = None, lang: str = "en-us", tau: float = TAU) -> dict:
-    """The phoneme spelling of the word or name said in the recording at `path`, for the neural voice.
+# ---- candidate readings, ranked by how well each explains the recording
 
-    `written` is the word as written (``"LLaMA"``): its default reading guides the result and gives the stress marks
-    and, for a phrase, the spaces between words (see the module's notes). `lang` is the voice's language for that
-    default, ``"en-us"`` or ``"en-gb"``. The result: ``ipa`` (the spelling to store, as in
-    ``{"written": …, "ipa": …}``), ``heard`` (the recogniser's own reading, no guide), ``default`` (the voice's
-    reading of `written`, or None), ``phonemes`` (``[{"phoneme", "start", "end"}]``, each phoneme's segment in file seconds) and
-    ``seconds`` (how long the word lasts: from its first phoneme's segment to its last)."""
+# Scoring a reading, each of its symbols stands for the recogniser's symbols the voices don't tell apart or that
+# the recogniser mixes up in the same place: a vowel long or short, an unstressed schwa heard as any open or central
+# vowel, an "r"-coloured vowel said without the "r" (as most non-American speakers do), "t"/"d" and the flap.
+_SAME = {}
+for _group in (["i", "iː"], ["u", "uː"], ["a", "ɑ", "ɑː"], ["ɔ", "ɔː", "ɒ"], ["ɜ", "ɜː", "ɚ"], ["oʊ", "əʊ", "o"],
+               ["eɪ", "e"], ["ɛɹ", "eə", "ɛ"], ["ɪɹ", "iə", "ɪ"], ["ʊɹ", "ʊə"], ["əl", "l̩"]):
+    for _s in _group:
+        _SAME[_s] = _group
+_SAME.update({"ɛ": ["ɛ"], "ɪ": ["ɪ"], "ə": ["ə", "ɐ", "ʌ", "a", "ɑ", "ɚ", "ᵻ", "ɪ"], "ɚ": ["ɚ", "ə", "ɜ", "ɜː", "ɐ"],
+              "ɑːɹ": ["ɑːɹ", "ɑː", "ɑ", "a"], "ɔːɹ": ["ɔːɹ", "oːɹ", "ɔː", "ɔ"], "oːɹ": ["ɔːɹ", "oːɹ", "ɔː", "ɔ"],
+              "t": ["t", "ɾ"], "d": ["d", "ɾ"], "ɾ": ["ɾ", "t", "d"]})
+# a symbol the recogniser may also hear as two (an "r"-coloured vowel and an "r", a syllabic "l" as "ə l")
+_PARTS = {"ɛɹ": ["ɛ", "ɹ"], "ɑːɹ": ["ɑː", "ɹ"], "ɔːɹ": ["ɔː", "ɹ"], "oːɹ": ["ɔː", "ɹ"], "ɪɹ": ["ɪ", "ɹ"],
+          "ʊɹ": ["ʊ", "ɹ"], "əl": ["ə", "l"], "l̩": ["ə", "l"], "n̩": ["ə", "n"], "aɪɚ": ["aɪ", "ɚ"], "aɪə": ["aɪ", "ə"]}
+BONUS = 12.0  # nats: how much better a reading only heard must fit than the voice's reading of the word, to win
+FOREIGN_BONUS = 6.0  # the same for a reading as in another language (less likely meant than the voice's own)
+# other languages a name or word may come from: their readings (by the same speech engine as the voice's default)
+FOREIGN = {"fr-fr": "French", "de": "German", "es": "Spanish", "it": "Italian"}
+# their sounds as the nearest the English voices have
+_FOREIGN_SOUNDS = [("ɛ̃", "æn"), ("ɑ̃", "ɑn"), ("ɔ̃", "ɔn"), ("œ̃", "æn"), ("ɐ̃", "ən"), ("ĩ", "in"), ("ũ", "un"),
+                   ("̃", ""), ("ʁ", "ɹ"), ("ʀ", "ɹ"), ("r", "ɹ"), ("ɾ", "ɹ"), ("x", "k"), ("ç", "h"), ("ʝ", "j"),
+                   ("β", "v"), ("ɣ", "ɡ"), ("ʎ", "lj"), ("ɲ", "nj"), ("ɔø", "ɔɪ"), ("ø", "ɜː"), ("œ", "ɜ"),
+                   ("y", "uː"), ("ɨ", "ɪ"), ("ɐ", "ə"), ("ʏ", "ʊ")]
+_VOWEL_LETTERS = set("aeiouyAEIOUY")
+
+
+_TOKENIZER = None
+
+
+_ENGINES: dict = {}
+
+
+def _g2p(text: str, lang: str) -> str:
+    """`text` as the voice reads it, in phonemes (the speech engine of :func:`default`); another language's engine
+    is started once and kept."""
+    from kokoro_onnx.tokenizer import Tokenizer
+    global _TOKENIZER
+    if _TOKENIZER is None:
+        _TOKENIZER = Tokenizer()
+    if lang in ("en-us", "en-gb"):
+        return _TOKENIZER.phonemize(text, lang)
+    if lang not in _ENGINES:
+        from phonemizer.backend import EspeakBackend
+        _ENGINES[lang] = EspeakBackend(lang, preserve_punctuation=True, with_stress=True)
+    out = _ENGINES[lang].phonemize([Tokenizer.normalize_text(text)], strip=True)[0]
+    return "".join(c for c in out if c in _TOKENIZER.vocab).strip()
+
+
+def as_one_word(ipa: str) -> str:
+    """A reading of several words said as one: no spaces, every main stress but the last a secondary one."""
+    n, k, out = ipa.count("ˈ"), 0, []
+    for c in ipa:
+        if c == " ":
+            continue
+        if c == "ˈ":
+            k += 1
+            c = "ˈ" if k == n else "ˌ"
+        out.append(c)
+    return "".join(out)
+
+
+def foreign(written: str, lang: str) -> str | None:
+    """`written` read as in another language (``"fr-fr"``, ``"de"``, ``"es"``, ``"it"``), in the English voices'
+    sounds: ``foreign("Hermite", "fr-fr")`` is ``"ɛɹmˈiːt"``. None when the speech engine doesn't know the language."""
+    s = _g2p(written, lang)
+    if "(" in s:  # the engine switched to another language for this word
+        return None
+    for a, b in _FOREIGN_SOUNDS:
+        s = s.replace(a, b)
+    out: list[str] = []
+    for t in split(s):
+        if t in "ˈˌ ":
+            out.append(t)
+            continue
+        stressed = bool(out) and out[-1] in "ˈˌ"
+        t = {"e": "eɪ" if stressed else "ɛ", "o": "oʊ", "i": "iː", "u": "uː", "a": "ɑː"}.get(t, t)
+        if out and out[-1] == t and t not in VOWELS:  # a double consonant is said once (llama)
+            continue
+        if t in ENGLISH or t in ("ɑː", "iː", "uː", "oʊ", "eɪ"):
+            out.append(t)
+    return to_voice(out).strip() or None
+
+
+def readings(written: str, lang: str = "en-us") -> list[tuple[str, str]]:
+    """The readings of `written` a person may mean, each as (phoneme spelling, source): the voice's own (as written,
+    in lower case and capitalised: ``"default"``), the letters one by one (``"letters"``, for short or capitalised
+    words like GPT and LLaMA; and a word with its last consonants spelled, kube + C T L), and as in French, German, Spanish or Italian (for
+    names written with a capital and then small letters). No two the same."""
+    w = " ".join(written.split())
+    out = [(_g2p(w, lang), "default")]
+    for v in (w.lower(), w.capitalize()):
+        if v != w:
+            out.append((_g2p(v, lang), "default"))
+    letters = "".join(c for c in w if c.isalpha() and c.isascii())
+    if 1 < len(letters) <= 6 and (any(c.isupper() for c in letters[1:]) or len(letters) <= 3
+                                  or not set(letters) & _VOWEL_LETTERS):
+        out.append((as_one_word(_g2p(" ".join(letters.upper()), lang)), "letters"))
+    if " " not in w:
+        for i in range(2, len(w) - 1):
+            head, tail = w[:i], w[i:]
+            if len(tail) >= 2 and tail.isalpha() and not set(tail) & _VOWEL_LETTERS and set(head) & _VOWEL_LETTERS:
+                out.append((_g2p(head.lower(), lang) + " " + _g2p(" ".join(tail.upper()), lang), "letters"))
+    # a name (a capital, then small letters) may come from another language; reading it so costs the speech engine
+    # about half a second a language, once
+    if w[:1].isupper() and w[1:].replace(" ", "").islower():
+        for code in FOREIGN:
+            f = foreign(w, code)
+            if f:
+                out.append((f, code))
+    seen, unique = set(), []
+    for ipa, src in out:
+        if ipa and ipa not in seen:
+            seen.add(ipa)
+            unique.append((ipa, src))
+    return unique
+
+
+def _emission(lp, symbol, labels, cache):
+    if symbol not in cache:
+        import numpy as np
+        cols = [labels.index(m) for m in _SAME.get(symbol, [symbol]) if m in labels]
+        cache[symbol] = np.logaddexp.reduce(lp[:, cols], axis=1) if cols else np.full(lp.shape[0], -1e9)
+    return cache[symbol]
+
+
+def _soft_logp(lp, symbols, labels, cache) -> float:
+    """CTC's log p(symbols | frames), each symbol any of the recogniser's symbols it stands for (:data:`_SAME`)."""
     import numpy as np
-    f = frames(path)
-    lp, labels = f["logp"], f["labels"]
-    index = {s: i for i, s in enumerate(labels) if i}
-    heard = _single(collapse(lp.argmax(-1)))
-    dflt = default(written, lang) if written else None
-    final = heard
-    if dflt:
-        prior = [index[s] for s in split(dflt) if s in index]
-        final = _single(towards(lp, heard, _single(prior), tau))
-    spans = align(lp, final)
-    y = f["samples"]
-    loud = []
-    for a, b in spans:
+    if not symbols:
+        return float(lp[:, 0].sum())
+    E = np.stack([lp[:, 0]] + [_emission(lp, s, labels, cache) for s in symbols], 1)
+    S = 2 * len(symbols) + 1
+    col = np.zeros(S, int)
+    col[1::2] = np.arange(1, len(symbols) + 1)
+    skip = np.zeros(S, bool)
+    for k in range(3, S, 2):
+        skip[k] = symbols[k // 2] != symbols[k // 2 - 1]
+    a = np.full(S, -np.inf)
+    a[0], a[1] = E[0, 0], E[0, 1]
+    Ec = E[:, col]
+    for t in range(1, lp.shape[0]):
+        b = a.copy()
+        b[1:] = np.logaddexp(b[1:], a[:-1])
+        b[2:][skip[2:]] = np.logaddexp(b[2:][skip[2:]], a[:-2][skip[2:]])
+        a = b + Ec[t]
+    return float(np.logaddexp(a[-1], a[-2]))
+
+
+def fit(lp, labels, ipa: str, cache=None) -> float:
+    """How well the reading `ipa` explains a recording's frames: log p(reading | frames) by CTC's forward sum, each
+    symbol standing for the ones the voices don't tell apart (length, an unstressed schwa, a vowel's "r"); a symbol
+    the recogniser may hear as two (``ɛɹ`` as ``ɛ ɹ``) taken either way, whichever fits better."""
+    import itertools
+    cache = {} if cache is None else cache
+    symbols = [t for t in split(ipa) if t not in "ˈˌ "]
+    two = [i for i, t in enumerate(symbols) if t in _PARTS][:3]
+    best = -float("inf")
+    for choice in itertools.product((False, True), repeat=len(two)):
+        seq: list[str] = []
+        for i, t in enumerate(symbols):
+            seq += _PARTS[t] if i in two and choice[two.index(i)] else [t]
+        best = max(best, _soft_logp(lp, seq, labels, cache))
+    return best
+
+
+def beam(lp, width: int = 12, n: int = 6, floor: float = -8.0) -> list[tuple[float, list[int]]]:
+    """The `n` most likely symbol strings (CTC prefix beam search, `width` kept each frame, symbols under `floor` in
+    a frame skipped), as (log-probability, symbol indices), the most likely first."""
+    import numpy as np
+    neg = -np.inf
+    beams: dict = {(): (0.0, neg)}  # string → (log p ending in blank, log p ending in its last symbol)
+    for t in range(lp.shape[0]):
+        row = lp[t]
+        nxt: dict = {}
+
+        def add(key, pb, pn, nxt=nxt):
+            ob, on = nxt.get(key, (neg, neg))
+            nxt[key] = (np.logaddexp(ob, pb), np.logaddexp(on, pn))
+        for key, (pb, pn) in beams.items():
+            total = np.logaddexp(pb, pn)
+            add(key, total + row[0], neg)
+            last = key[-1] if key else None
+            for k in np.flatnonzero(row > floor):
+                k = int(k)
+                if k == 0:
+                    continue
+                if k == last:
+                    add(key, neg, pn + row[k])
+                    add(key + (k,), neg, pb + row[k])
+                else:
+                    add(key + (k,), neg, total + row[k])
+        beams = dict(sorted(nxt.items(), key=lambda kv: -np.logaddexp(*kv[1]))[:width])
+    return sorted(((float(np.logaddexp(*v)), list(k)) for k, v in beams.items()), reverse=True)[:n]
+
+
+def fold(ipa: str) -> str:
+    """A reading without stress marks, spaces and length marks: two readings the same this way sound alike."""
+    return "".join(c for c in ipa if c not in "ˈˌ ː")
+
+
+def _loudness(f, ids):
+    import numpy as np
+    y, out = f["samples"], []
+    for a, b in align(f["logp"], ids):
         seg = y[a * HOP:b * HOP]
-        loud.append(float(np.sqrt((seg ** 2).mean() + 1e-12)) * (b - a) if len(seg) else 0.0)
-    symbols = [labels[i] for i in final]
-    ipa = marks(symbols, dflt or "", loud, len(written.split()) if written else 1)
+        out.append(float(np.sqrt((seg ** 2).mean() + 1e-12)) * (b - a) if len(seg) else 0.0)
+    return out
+
+
+def _heard(f, ids, dflt, words):
+    """A heard symbol string as a reading for the voice (stress, schwas: :func:`marks`)."""
+    labels = f["labels"]
+    return marks([labels[i] for i in ids], dflt or "", _loudness(f, ids), words)
+
+
+def recognise(path, written: str | None = None, lang: str = "en-us", tau: float = TAU, choices: int = 3,
+              bonus: float | None = None) -> dict:
+    """The phoneme spelling of the word or name said in the recording at `path`, for the neural voice; `path` may
+    be a list of recordings of the same word (several takes), which are then judged together.
+
+    Readings are gathered and ranked by how well they explain the recording: the readings of `written` (the voice's
+    own, the letters one by one, as in other languages: :func:`readings`), what the recogniser heard (its most
+    likely strings, and each moved towards a reading of `written` while that costs the sound under `tau` nats: see
+    the module's notes). Each is scored by CTC's log-likelihood of the reading given the recording, less the best
+    reading's, averaged over the takes; a reading of `written` gets `bonus` nats, so it wins unless the sound
+    clearly says otherwise.
+
+    `lang` is the voice's language, ``"en-us"`` or ``"en-gb"``. The result: ``ipa`` (the best reading, to store as
+    ``{"written": …, "ipa": …}``), ``choices`` (the best `choices` readings as ``{"ipa", "source", "fit"}``:
+    ``source`` one of ``default`` ``letters`` ``fr-fr`` ``de`` ``es`` ``it`` ``heard`` ``guided``; ``fit`` the nats
+    the reading explains the recording worse than the best fitting one, 0 or less), ``heard`` (the recogniser's own
+    reading of the first take, no guide), ``default`` (the voice's reading of `written`, or None), ``phonemes``
+    (``[{"phoneme", "start", "end"}]``, each phoneme's segment in the first take, in file seconds) and ``seconds``
+    (how long the word lasts in the first take)."""
+    paths = [path] if isinstance(path, (str, os.PathLike)) else list(path)
+    takes = [frames(str(p)) for p in paths]
+    labels = takes[0]["labels"]
+    index = {s: i for i, s in enumerate(labels) if i}
+    words = len(written.split()) if written else 1
+    dflt = default(written, lang) if written else None
+    lexical = readings(written, lang) if written and dflt is not None else []
+    found: list[tuple[str, str]] = []
+    heard0 = None
+    for f in takes:
+        lp = f["logp"]
+        heard = _single(collapse(lp.argmax(-1)))
+        heard0 = heard if heard0 is None else heard0
+        strings = [heard] + [_single(s) for _, s in beam(lp)]
+        for k, s in enumerate(strings):
+            if s:
+                found.append((_heard(f, s, dflt, words), "heard"))
+        for ipa, _ in lexical:
+            prior = _single([index[t] for t in split(ipa) if t in index])
+            moved = _single(towards(lp, heard, prior, tau))
+            if moved:
+                found.append((_heard(f, moved, dflt, words), "guided"))
+    caches = [{} for _ in takes]
+    best: dict[str, dict] = {}
+    for ipa, src in lexical + found:
+        key = fold(ipa)
+        if key in best and (best[key]["source"] not in ("heard", "guided") or src in ("heard", "guided")):
+            continue
+        best[key] = {"ipa": ipa, "source": src}
+    cands = list(best.values())
+    for f, cache in zip(takes, caches):
+        s = [fit(f["logp"], labels, c["ipa"], cache) for c in cands]
+        top = max(s)
+        for c, v in zip(cands, s):
+            c["fit"] = c.get("fit", 0.0) + (v - top) / len(takes)
+    for c in cands:
+        c["fit"] = round(c["fit"], 2)
+    bonus = BONUS if bonus is None else bonus
+
+    def prior(src):
+        return 0.0 if src in ("heard", "guided") else FOREIGN_BONUS if src in FOREIGN else bonus
+    cands.sort(key=lambda c: -(c["fit"] + prior(c["source"])))
+    # the choices: the best, but at most all but one of one kind (heard, or from the written word), so a reading of
+    # the written word is offered even when the sound was unclear, and what was heard even when the word guided
+    kept, count = [], {True: 0, False: 0}
+    for c in cands:
+        kind = c["source"] in ("heard", "guided")
+        if count[kind] < max(1, choices - 1) or not any(k["source"] in ("heard", "guided") != kind for k in cands):
+            kept.append(c)
+            count[kind] += 1
+        if len(kept) == choices:
+            break
+    chosen = cands[0]["ipa"] if cands else ""
+    f = takes[0]
+    final = [index[t] for t in split(chosen) if t in index]
+    spans = align(f["logp"], final)
     step = HOP / RATE
     # CTC places each phoneme as a short peak; its segment runs from halfway after the peak before to halfway
     # before the peak after (the first and last reach 60 ms beyond their peaks)
     cuts = [(spans[k][1] + spans[k + 1][0]) / 2 for k in range(len(spans) - 1)]
     edges = ([max(0.0, spans[0][0] - 3)] + cuts + [spans[-1][1] + 3]) if spans else []
-    return {"ipa": ipa, "heard": to_voice(labels[i] for i in heard), "default": dflt,
-            "phonemes": [{"phoneme": s, "start": round(f["t0"] + edges[k] * step, 3),
-                          "end": round(f["t0"] + edges[k + 1] * step, 3)} for k, s in enumerate(symbols)],
+    return {"ipa": chosen, "choices": kept, "heard": to_voice(labels[i] for i in heard0 or []),
+            "default": dflt,
+            "phonemes": [{"phoneme": labels[s], "start": round(f["t0"] + edges[k] * step, 3),
+                          "end": round(f["t0"] + edges[k + 1] * step, 3)} for k, s in enumerate(final)],
             # the word's length: its phonemes' span (a level threshold also counts a real microphone's noise floor)
             "seconds": round((edges[-1] - edges[0]) * step if spans else f["sounding"], 3)}
 
