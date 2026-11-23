@@ -45,13 +45,23 @@ colours with the left, so the reader can match the two.
 A vector field is drawn as arrows, as stream lines, or as both. `quiver(X, Y, U, V)` puts an arrow at each grid
 point; `compress="tanh"` shortens long arrows smoothly so that weak and strong regions both stay readable.
 `streamlines(f, density)` traces evenly spaced lines along the field, each stopping before it crowds another.
-Trajectories of a differential equation, computed with scipy and drawn with `line`, turn a field into a phase
-portrait.
+For a differential equation $\dot x = u(x, y)$, $\dot y = v(x, y)$, `sm.phase_portrait(P, f, starts=…)` from the
+math pack draws its whole phase portrait in one call:
 
-<PyExample file="science-figures-fields-phase-portrait" title="The phase portrait of a damped pendulum" alt="Left: pale blue stream lines and arrows of the pendulum's flow in the angle and angular velocity plane, six coloured trajectories spiralling into the stable points at 0 and 2 pi, and open circles at the saddles at plus and minus pi. Right: the angle against time for the same six trajectories, settling at multiples of 2 pi" />
+- stream lines, and with `arrows=` a grid of arrows;
+- the nullclines, dashed, where $u = 0$ and where $v = 0$;
+- the fixed points, found and classified (see the Background);
+- the separatrices of each saddle, the curves that divide the plane into regions of different fate;
+- trajectories from the given starts, integrated by Runge–Kutta for `t` time units.
 
-Fixed points are marked by kind: filled for stable spirals, open for saddles. Field lines of electric charges are
-drawn the same way on the [Physics](/docs/guide/science-figures/physics) page.
+It returns the fixed points, nullclines, separatrices and trajectories, so a second panel can plot the same
+trajectories against time. `sm.fixed_points(f, box)` and `sm.nullclines(f, box)` give the numbers without drawing.
+
+<PyExample file="science-figures-fields-phase-portrait" title="The phase portrait of a damped pendulum" alt="Left: pale blue stream lines and arrows of the pendulum's flow in the angle and angular velocity plane, dashed grey nullclines, blue separatrices through the saddles at plus and minus pi, six coloured trajectories spiralling into the stable points at 0 and plus and minus 2 pi, filled dots at the stable points and rings with a cross at the saddles. Right: the angle against time for the same six trajectories, settling at multiples of 2 pi" />
+
+Fixed points are marked by kind: filled when stable, an open ring when not, a ring with a cross for a saddle and a
+ring with a dot for a centre. Field lines of electric charges are drawn the same way on the
+[Physics](/docs/guide/science-figures/physics) page.
 
 ## Surfaces in 3D
 
@@ -71,8 +81,8 @@ numbered 3D axes, lighting, depth of field and orbits for animation.
 
 The figures on this page rest on three pieces of numerical work: turning a sampled field into filled regions,
 finding a path across an energy surface, and drawing a vector field whose arrows differ in length by orders of
-magnitude. This section explains each, with the constants the code uses, and the fixed points of the pendulum
-example.
+magnitude. This section explains each, with the constants the code uses, and how the fixed points of a flow are
+found and classified.
 
 ### Filled contours as nested regions
 
@@ -160,6 +170,51 @@ $\theta = (2k + 1)\pi$, $\cos\theta = -1$: the eigenvalues are real and of oppos
 balanced upside down. The eigenvector of the negative eigenvalue gives the direction of the saddle's stable
 manifold; followed backwards in time, these curves divide the plane into the basins of the different stable points.
 
+#### Classifying by trace and determinant
+
+The eigenvalues of a $2 \times 2$ matrix depend only on its trace $\tau = \operatorname{tr} J$ and determinant
+$\Delta = \det J$:
+
+$$
+\lambda_{1,2} = \frac{\tau \pm \sqrt{\tau^2 - 4\Delta}}{2},
+\qquad \lambda_1 + \lambda_2 = \tau, \qquad \lambda_1 \lambda_2 = \Delta .
+$$
+
+So every fixed point has a place in the $(\tau, \Delta)$ plane, and the place gives its kind:
+
+- $\Delta < 0$: the eigenvalues are real with opposite signs, a saddle.
+- $\Delta > 0$ and $\tau^2 > 4\Delta$: real with the same sign, a node.
+- $\Delta > 0$ and $\tau^2 < 4\Delta$: complex, a spiral, turning at the angular speed $\sqrt{4\Delta - \tau^2}/2$.
+- $\tau < 0$ makes a node or spiral stable, $\tau > 0$ unstable.
+- $\tau = 0$ with $\Delta > 0$ is a centre of the linearisation. There the nonlinear terms decide, so a centre found
+  this way is marked as neither stable nor unstable.
+
+On the parabola $\tau^2 = 4\Delta$ the two eigenvalues are equal: a star when $J$ is a multiple of the identity,
+else a degenerate node with one eigendirection. For the pendulum, $\tau = -\gamma$ at every fixed point and
+$\Delta = \cos\theta$, so the point at $\theta = 0$ sits at $(-\gamma, 1)$ and crosses the parabola at $\gamma = 2$:
+above it the pendulum swings to rest, below it creeps back without swinging.
+
+<Figure file="bg-trace-determinant" caption="The trace–determinant plane. Above and below it, the flow of a linear system for one point of each region (blue), with one trajectory in orange: into a stable point, out of an unstable one, past a saddle. The violet parabola separates spirals from nodes. In orange, the damped pendulum's fixed points at theta = 0 and theta = pi for gamma = 0.25, and the path of the first as the damping grows to 3; at gamma = 2 it crosses the parabola and becomes a node." />
+
+#### Finding fixed points and nullclines
+
+`sm.fixed_points` runs Newton's method from a grid of $24 \times 24$ seeds over the window, all seeds at once:
+
+$$
+z_{k+1} = z_k - J(z_k)^{-1} f(z_k),
+$$
+
+with $J$ by central differences (or the `jac` given). Each step is cut to at most a tenth of the window, so a seed
+does not jump across several basins. Seeds that converge to $|f| \approx 0$ inside the window are kept, and points
+closer than $10^{-6}$ of the window are taken as one. A fixed point between two seeds of the grid is usually found
+from both. One whose basin of attraction for Newton's method contains no seed is missed; a finer grid (`n=`)
+finds it.
+
+The nullclines are the level sets $u = 0$ and $v = 0$, traced by marching squares on a $200 \times 200$ grid. A sign
+change through a pole (as $\tan x$ at $\pi/2$) is also a level crossing for marching squares; such pieces are
+dropped by checking that $|u|$ is small at their middle. Fixed points are exactly where the two kinds of nullcline
+cross.
+
 ### Arrows that stay readable
 
 Arrow lengths in a field can span several orders of magnitude, such as the force near and far from a charge. Drawn
@@ -188,7 +243,8 @@ left out, and heads are at most $0.45$ of an arrow's length, so a short arrow is
 
 ## See also
 
-- Python: [`splinx.plot.fields`](/docs/python/plots/plot-fields) (`iso_bands`, `quiver`),
+- Python: [`splinx.math.phase`](/docs/python/math/math-phase) (`phase_portrait`, `fixed_points`, `nullclines`),
+  [`splinx.plot.fields`](/docs/python/plots/plot-fields) (`iso_bands`, `quiver`),
   [`splinx.plot.charts`](/docs/python/plots/plot-charts) (`colorbar`), [`splinx.physics.flows`](/docs/python/physics/physics-flows)
   (stream lines) and [`splinx.three.scene`](/docs/python/three/three-scene) (`Scene3D`).
 - [Plots and charts](/docs/guide/science-figures/plots) for the axes and ticks these share.

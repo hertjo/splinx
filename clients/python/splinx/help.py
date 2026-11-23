@@ -255,6 +255,12 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   sm.attractor_trails(S, path, upto=k, length=400, colors=None, w=1.4, glow=True) fading glowing trails in a Scene3D
     (S = sx.Scene3D(…, res=0.25) when only trails are drawn)
   pts = sm.ifs("fern"|"sierpinski"|"dragon"|(maps, probs), n=100_000)  chaos game, (n, 2) y up → P.dots(…); sm.IFS
+  phase portraits of x' = u(x, y), y' = v(x, y), f(x, y) → (u, v):
+    sm.phase_portrait(P, f, starts=[(x, y), …], t=20, arrows=0) stream lines, dashed nullclines, saddle separatrices,
+    classified fixed points (filled stable, ring unstable, ring+cross saddle, ring+dot centre), trajectories
+    → {points, nullclines, separatrices, paths}
+    sm.fixed_points(f, box | P) → [FixedPoint(x, y, J, eigenvalues, kind, stable, name)]   sm.classify(J)
+    sm.nullclines(f, box) → (u = 0 lines, v = 0 lines)   sm.separatrices(f, fp, box)
   examples: math/mandelbrot_zoom.py, julia_morph.py, logistic_map.py, lorenz_attractor.py
 """,
     "math-number": r"""NUMBER THEORY  (import splinx.math as sm; every name also sx.<name>)

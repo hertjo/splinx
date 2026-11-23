@@ -46,6 +46,7 @@ else:
     from .sphere import *  # noqa: F401,F403
     from .contour import *  # noqa: F401,F403
     from .dynamics import *  # noqa: F401,F403
+    from .phase import *  # noqa: F401,F403
     from .number import *  # noqa: F401,F403
     from .construct import *  # noqa: F401,F403
     from .proof import *  # noqa: F401,F403
