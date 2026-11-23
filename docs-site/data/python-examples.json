@@ -3146,6 +3146,43 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.math.phase.FixedPoint": {
+  "media": null,
+  "ok": true,
+  "prints": "stable spiral [0. 0.] trace -0.25 det 1.0\n[[ 0.    1.  ]\n [-1.   -0.25]]"
+ },
+ "splinx.math.phase.classify": {
+  "media": null,
+  "ok": true,
+  "prints": "[[-1, 0], [0, -2]] \u2192 ('node', True)\n[[1, 0], [0, -1]] \u2192 ('saddle', False)\n[[0, 1], [-1, 0]] \u2192 ('centre', None)\n[[-1, 2], [-2, -1]] \u2192 ('spiral', True)\n[[-1, 1], [0, -1]] \u2192 ('degenerate node', True)"
+ },
+ "splinx.math.phase.fixed_point_mark": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.phase.fixed_points": {
+  "media": null,
+  "ok": true,
+  "prints": "(0.000, 0.000)  saddle    eigenvalues [-0.75  1.  ]\n(3.000, 2.000)  centre    eigenvalues [0.+0.866j 0.-0.866j]"
+ },
+ "splinx.math.phase.jacobian2": {
+  "media": null,
+  "ok": true,
+  "prints": "[[ 1.755165  0.479426]\n [ 1.       -1.      ]]"
+ },
+ "splinx.math.phase.nullclines": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.phase.phase_portrait": {
+  "media": "shot",
+  "ok": true,
+  "prints": "(-1.00, +0.00)  stable spiral\n(+0.00, +0.00)  saddle\n(+1.00, +0.00)  stable spiral"
+ },
+ "splinx.math.phase.separatrices": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.math.prob.bands.density": {
   "media": "shot",
   "ok": true

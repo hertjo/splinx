@@ -797,6 +797,9 @@
  "bg-trace-corners": {
   "media": "shot"
  },
+ "bg-trace-determinant": {
+  "media": "shot"
+ },
  "bg-trace-fit": {
   "media": "shot"
  },
