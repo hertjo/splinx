@@ -1832,7 +1832,7 @@ _PACK_NAMES = {
     ".math.contour": ('contour_integral', 'residue', 'winding_number', 'circle_contour', 'ellipse_contour',
                       'ContourIntegral',),
     ".math.dynamics": ('complex_window', 'zoom_width', 'escape_time', 'fractal_rgb', 'fractal', 'logistic',
-                       'bifurcation_rgb', 'bifurcation', 'Cobweb', 'SYSTEMS', 'trajectories', 'attractor_trails', 'IFS',
+                       'bifurcation_rgb', 'bifurcation', 'Cobweb', 'SYSTEMS', 'trajectories', 'attractor_trails', 'ODEParticles', 'IFS',
                        'ifs',),
     ".math.phase": ('FixedPoint', 'classify', 'jacobian2', 'fixed_points', 'nullclines', 'separatrices',
                     'phase_portrait', 'fixed_point_mark',),

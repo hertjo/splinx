@@ -2522,6 +2522,10 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.math.dynamics.ODEParticles": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.math.dynamics.attractor_trails": {
   "media": "shot",
   "ok": true

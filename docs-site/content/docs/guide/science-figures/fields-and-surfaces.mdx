@@ -63,6 +63,19 @@ Fixed points are marked by kind: filled when stable, an open ring when not, a ri
 ring with a dot for a centre. Field lines of electric charges are drawn the same way on the
 [Physics](/docs/guide/science-figures/physics) page.
 
+### Particles in a flow
+
+`sm.ODEParticles(P, f, n=…)` follows thousands of particles in the same kind of flow, all at once. Each particle
+leaves a short trail, fading towards its tail and coloured by its speed. The paths are computed once, so a frame
+only looks them up: `fl.draw(t)` draws a still at time `t`, and as a drawing function in an animation the particles
+move as `fl.run(T)` lets time pass. In a 3D scene (`sx.Scene3D`) the same class takes a system in space, such as
+`"lorenz"` (see `examples/math/lorenz_particles.py`).
+
+<PyExample file="science-figures-fields-particles" title="1,500 particles drawn onto the limit cycle of the Van der Pol oscillator" alt="Three square panels of the same run. At t = 0, dots spread evenly over the plane, dark where the flow is fast. At t = 0.8, the particles have streaked into an S-shaped band with trails. At t = 4, most have gathered on one closed loop, pale where they move slowly along its flat parts and dark where they jump" />
+
+The colours are classes of speed: the particles are split into `classes` groups, each drawn as one path, so a frame
+costs the same for ten particles or ten thousand.
+
 ## Surfaces in 3D
 
 `sx.Scene3D(W, H, az, el, box)` is a 3D view in a panel of the page. `surface(X, Y, Z, colors=Z, stops=…)` draws a
@@ -81,8 +94,8 @@ numbered 3D axes, lighting, depth of field and orbits for animation.
 
 The figures on this page rest on three pieces of numerical work: turning a sampled field into filled regions,
 finding a path across an energy surface, and drawing a vector field whose arrows differ in length by orders of
-magnitude. This section explains each, with the constants the code uses, and how the fixed points of a flow are
-found and classified.
+magnitude. This section explains each, with the constants the code uses, how the fixed points of a flow are found
+and classified, and how accurately particles follow a flow.
 
 ### Filled contours as nested regions
 
@@ -215,6 +228,27 @@ change through a pole (as $\tan x$ at $\pi/2$) is also a level crossing for marc
 dropped by checking that $|u|$ is small at their middle. Fixed points are exactly where the two kinds of nullcline
 cross.
 
+### Particles: steps, and what lies between them
+
+`ODEParticles` integrates every particle once, with the classical fourth-order Runge–Kutta method at a fixed step
+$h$ (`dt`). After $k$ steps the position differs from the exact solution by a global error of order $h^4$. A frame
+usually falls between two steps, at $t = t_k + s h$ with $0 \le s \le 1$, and there the position is interpolated
+along the straight line between the two computed points,
+
+$$
+x(t) \approx (1 - s)\, x_k + s\, x_{k+1} .
+$$
+
+The chord misses the curved path by up to about $\tfrac18 h^2 \max |\ddot x|$, an error of order $h^2$. So between
+steps the interpolation error dominates by far: halving $h$ divides it by four, and the step error by sixteen. A
+step of $0.01$ to $0.02$ time units keeps both well under a tenth of a point at the usual scales; a larger step
+mostly shows as trails made of visible straight pieces.
+
+<Figure file="bg-particle-steps" caption="Frames: 400 particles in the linear flow x' = Ax with a stable spiral, at five moments. Error: the largest distance of any particle from the exact solution exp(tA) x0, on a logarithmic scale. With steps of 0.25 (orange) the error is near 1e-4 at each step (dots) and arches to about 1e-2 between steps, where the position is interpolated. With steps of 0.02 (blue) the error at the steps falls to about 1e-8 and the peaks between them to 1e-4." />
+
+Speeds are taken from the same steps, $|x_{k+1} - x_k| / h$, and the colour scale is fixed for the whole run: its
+top is the 95th percentile of all speeds, so a colour means the same speed in every frame.
+
 ### Arrows that stay readable
 
 Arrow lengths in a field can span several orders of magnitude, such as the force near and far from a charge. Drawn
@@ -244,6 +278,7 @@ left out, and heads are at most $0.45$ of an arrow's length, so a short arrow is
 ## See also
 
 - Python: [`splinx.math.phase`](/docs/python/math/math-phase) (`phase_portrait`, `fixed_points`, `nullclines`),
+  [`splinx.math.dynamics`](/docs/python/math/math-dynamics) (`ODEParticles`, `trajectories`),
   [`splinx.plot.fields`](/docs/python/plots/plot-fields) (`iso_bands`, `quiver`),
   [`splinx.plot.charts`](/docs/python/plots/plot-charts) (`colorbar`), [`splinx.physics.flows`](/docs/python/physics/physics-flows)
   (stream lines) and [`splinx.three.scene`](/docs/python/three/three-scene) (`Scene3D`).

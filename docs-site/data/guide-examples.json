@@ -554,6 +554,9 @@
  "bg-page-boxes": {
   "media": "shot"
  },
+ "bg-particle-steps": {
+  "media": "shot"
+ },
  "bg-path-copying": {
   "media": "shot"
  },
@@ -1083,6 +1086,9 @@
   "media": "shot"
  },
  "science-figures-fields-heatmap": {
+  "media": "shot"
+ },
+ "science-figures-fields-particles": {
   "media": "shot"
  },
  "science-figures-fields-phase-portrait": {
