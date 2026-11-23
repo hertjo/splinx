@@ -190,7 +190,7 @@ fn ease_cubic(e: splinx_doc::animation::Ease) -> Option<Ease> {
         E::Out => [1.0 / 3.0, 1.0, 2.0 / 3.0, 1.0],
         E::Bezier(h) => h,
         // no single cubic draws these: their frames are written as keys of their own
-        E::Hold | E::Back(_) | E::Elastic { .. } | E::Bounce | E::Spring { .. } => return None,
+        E::Hold | E::Back(_) | E::Elastic { .. } | E::Bounce | E::ExpoIn | E::ExpoOut | E::ExpoInOut | E::Spring { .. } => return None,
     })
 }
 

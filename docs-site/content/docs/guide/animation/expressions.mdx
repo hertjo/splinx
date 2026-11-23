@@ -21,7 +21,7 @@ Open the Timeline: <Click><Ui kind="menu">Window</Ui><Ui>Timeline</Ui></Click> o
 </Step>
 <Step>
 Choose the property: <Click><Ui kind="button">Expression ▾</Ui><Ui kind="option">Position Y</Ui></Click>. The menu
-lists Position X and Y, Rotation, Scale, Opacity, Stroke width and the numbers of the object's live effects.
+lists Position X and Y, Rotation, Scale, Opacity, the fill and stroke colours, Stroke width and the numbers of the object's live effects.
 </Step>
 <Step>
 Type the formula, for example `value - 30 * abs(sin(pi * t))`. Below the field the editor says at once whether
@@ -88,6 +88,7 @@ Rotation, a factor for Scale, a percentage (0 to 100) for Opacity, points for St
 | `lerp(a, b, f)`, `step(edge, x)`, `smoothstep(a, b, x)` | blends and thresholds |
 | `linear(x, x0, x1, y0, y1)`, `ease(…)`, `easeIn(…)`, `easeOut(…)` | $x$ from $x_0..x_1$ mapped to $y_0..y_1$ and held outside; `linear(t, 1, 2, 0, 100)` ramps from 0 to 100 between 1 s and 2 s |
 | `easeBack(…)`, `easeElastic(…)`, `easeBounce(…)`, `easeSpring(…)` | the same remap with the [physical eases](/docs/guide/animation/easing#overshoot-bounce-and-springs): past the end and back, swinging, bouncing, settling |
+| `easeExpoIn(…)`, `easeExpoOut(…)`, `easeExpo(…)` | the same remap with the [exponential eases](/docs/guide/animation/easing#exponential-eases): slow then fast, fast then slow, or both |
 | `spring(start, from, to[, stiffness, damping])` | a damped spring let go at `start` seconds from `from` towards `to` (stiffness 100, damping 10); `spring(marker('drop'), 0, 120)` springs from 0 to 120 from the marker drop on |
 | `wiggle(freq, amp[, octaves, mult])` | `value` plus smooth random motion of about `freq` jitters a second, at most `amp` away |
 | `noise(x[, y[, z]])`, `random(seed[, lo, hi])` | smooth noise in −1..1; a fixed random number for a seed |
@@ -101,6 +102,24 @@ Rotation, a factor for Scale, a percentage (0 to 100) for Opacity, points for St
 about each.
 
 <Clip name="guide-animation-expressions-prop" caption="A gear train from two expressions. The big gear (object 5, 16 teeth) turns at 45 * t degrees; the small gear, half its size, gets -2 * prop(5, 'rotation'): twice as fast and the other way, so the teeth stay in mesh." />
+
+## Colours
+
+The fill and stroke colours (and a gradient's stops and a live effect's colours) take an expression too. It gives a
+colour: `"#E8590C"`, `value` (the keyed colour, or the colour as drawn), `mix(a, b, u)` (colour `a` to colour `b` a
+share `u` of the way, `u` held between 0 and 1) or `rgb(r, g, b)` (0 to 255). Every number in it is an expression,
+so a colour follows the time, a marker or a spoken word:
+
+| Effect | Expression (on Fill colour) |
+|---|---|
+| blue to orange between 1 s and 2 s | `mix("#3B5BDB", "#E8590C", linear(t, 1, 2, 0, 1))` |
+| turn red as the narrator says "wrong" | `mix(value, "#E03131", easeExpoOut(since("wrong"), 0, 0.4, 0, 1))` |
+| flash white for a tenth of a second on a marker | `mix(value, "#FFFFFF", 1 if 0 <= since("hit") < 0.1 else 0)` |
+| a hue that follows another object's height | `mix("#2B8A3E", "#E03131", linear(prop(12, "y"), 0, 200, 0, 1))` |
+
+`mix` blends in OKLab, as colour keys do: halfway between blue and orange is a neutral, even mid-tone rather than the
+dull grey a mix of the red, green and blue numbers gives ([below](#colours-in-oklab)). In Python:
+`keys.expression(card, "fill", "mix(value, '#E03131', since('wrong') >= 0)")`.
 
 ## Follow the sound
 
@@ -241,6 +260,22 @@ and a single stop.
 
 <Figure file="bg-expr-remap" caption="(a) The four progress curves, evaluated by the engine. (b) Their speed, the finite difference of the same samples: linear is constant, ease rises from rest to 1.5 and back, easeIn and easeOut are mirror images peaking at 4/3." />
 
+### Colours in OKLab
+
+`mix(a, b, u)` converts both colours to OKLab, a space built so that equal distances look like equal differences,
+blends there and converts back:
+
+$$
+\mathbf{c}(u) = \mathrm{OKLab}^{-1}\bigl((1 - u)\,\mathrm{OKLab}(\mathbf{a}) + u\,\mathrm{OKLab}(\mathbf{b})\bigr), \qquad u \in [0, 1].
+$$
+
+OKLab's lightness $L$ is close to how light a colour looks, so a blend from blue to orange keeps an even lightness and
+passes through a clean mid-tone. Blending the sRGB numbers instead darkens and greys the middle, because sRGB is
+gamma-encoded: its numbers are not proportional to light. The time course comes from $u$ alone, so any remap shapes
+the change: `linear` evenly, `easeExpoOut` with most of the change at the start.
+
+<Figure file="bg-colour-expression" caption="A card's fill with mix('#3B5BDB', '#F59F00', easeExpoOut(since('wrap'), 0, 1.2, 0, 1)), from the engine. Frames: the card around the word wrap. OKLab: the fill over time, sampled from the engine. sRGB: the same u blending the sRGB numbers instead, greyer in the middle. Lightness: OKLab's L of both bands, the sRGB blend darker all through the change. u: most of the change in the first quarter second." />
+
 ### Loops
 
 `loop` repeats the keys between the first key $t_0$ and the last $t_1$ (one pass lasts $d = t_1 - t_0$) after the last
@@ -275,8 +310,8 @@ little energy barely moves it, a sustained note does.
 
 ### Trade-offs
 
-- **Numbers only.** Expressions compute numbers; fill and stroke colours take keys. A colour can still follow a
-  number through a live effect's parameter.
+- **Numbers, text and colours.** Shapes (outlines) take keys only. A colour expression is one colour built from
+  `mix`, `rgb`, colours and `value`; it has no names of its own (`u = …` lines) and cannot read another colour.
 - **Literal references.** `prop` takes a written-out object id, not a computed one, so that the dependencies are
   known in advance. An expression cannot pick its source at run time.
 - **Keys stay keys.** An expression does not change the keys under it; dragging a key on the Timeline still moves

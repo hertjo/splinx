@@ -41,7 +41,7 @@ pub struct ExprError {
 }
 
 impl ExprError {
-    fn new(message: impl Into<String>, at: usize) -> Self {
+    pub(crate) fn new(message: impl Into<String>, at: usize) -> Self {
         Self { message: message.into(), at }
     }
 
@@ -137,6 +137,9 @@ pub const FUNCTIONS: &[(&str, usize, usize, &str)] = &[
     ("easeBack", 3, 5, "like linear, past the end and back (the Back ease)"),
     ("easeElastic", 3, 5, "like linear, swinging round the end (the Elastic ease)"),
     ("easeBounce", 3, 5, "like linear, bouncing on the end (the Bounce ease)"),
+    ("easeExpoIn", 3, 5, "like linear, exponential: slow, then fast at the end (the expoIn ease)"),
+    ("easeExpoOut", 3, 5, "like linear, exponential: fast at the start, then slow (the expoOut ease)"),
+    ("easeExpo", 3, 5, "like linear, exponential at both ends (the expo ease)"),
     ("easeSpring", 3, 5, "like linear, a spring settling on the end within the span (the Spring ease)"),
     ("noise", 1, 3, "noise(x[, y[, z]]): smooth noise in -1..1"),
     ("random", 1, 3, "random(seed): a fixed random number in 0..1 for that seed; random(seed, lo, hi)"),
@@ -266,6 +269,9 @@ enum Func {
     EaseBack,
     EaseElastic,
     EaseBounce,
+    EaseExpoIn,
+    EaseExpoOut,
+    EaseExpo,
     EaseSpring,
     Noise,
     Random,
@@ -311,6 +317,9 @@ impl Func {
             "easeBack" => Func::EaseBack,
             "easeElastic" => Func::EaseElastic,
             "easeBounce" => Func::EaseBounce,
+            "easeExpoIn" => Func::EaseExpoIn,
+            "easeExpoOut" => Func::EaseExpoOut,
+            "easeExpo" => Func::EaseExpo,
             "easeSpring" => Func::EaseSpring,
             "noise" => Func::Noise,
             "random" => Func::Random,
@@ -553,6 +562,9 @@ fn call(f: Func, a: &[f64], m: &Moment, host: &dyn Host) -> f64 {
         Func::EaseBack => remap(a, |u| crate::animation::Ease::Back(crate::animation::BACK).at(u)),
         Func::EaseElastic => remap(a, |u| crate::animation::Ease::Elastic { amplitude: 1.0, period: 0.3 }.at(u)),
         Func::EaseBounce => remap(a, |u| crate::animation::Ease::Bounce.at(u)),
+        Func::EaseExpoIn => remap(a, |u| crate::animation::Ease::ExpoIn.at(u)),
+        Func::EaseExpoOut => remap(a, |u| crate::animation::Ease::ExpoOut.at(u)),
+        Func::EaseExpo => remap(a, |u| crate::animation::Ease::ExpoInOut.at(u)),
         Func::EaseSpring => remap(a, |u| crate::animation::Ease::Spring { stiffness: 100.0, damping: 10.0 }.at(u)),
         Func::Noise => match a.len() {
             1 => noise1(0, x),

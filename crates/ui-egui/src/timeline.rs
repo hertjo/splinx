@@ -1635,7 +1635,13 @@ fn rename_window(app: &mut SplinxApp, ctx: &egui::Context) {
 
 /// Open the expression editor for `ids`' `prop`, with the expression the first of them has (else `value`).
 fn open_expression(app: &mut SplinxApp, anim: &Animation, ids: Vec<NodeId>, prop: Prop) {
-    let start = if prop == Prop::Text { "{value}" } else { "value" };
+    let start = if prop == Prop::Text {
+        "{value}"
+    } else if prop.is_color() {
+        "mix(value, \"#E8590C\", linear(t, 0, 1, 0, 1))"
+    } else {
+        "value"
+    };
     let text = ids.first().and_then(|n| anim.track(*n, &prop)).and_then(|tr| tr.expr.clone()).unwrap_or_else(|| start.into());
     app.timeline.expr_edit = Some(ExprEdit { ids, prop, text, error: None, focus: true });
 }
@@ -1680,6 +1686,12 @@ fn expression_window(app: &mut SplinxApp, ctx: &egui::Context, strip: f32) {
                     Ok(_) => ui.label(egui::RichText::new(tl!("✓ valid")).size(11.0).color(t.text_dim)),
                     Err(e) => ui.label(egui::RichText::new(e).size(11.0).color(t.error)),
                 };
+            } else if ed.prop.is_color() {
+                // a colour: "#rrggbb", value, mix(a, b, u), rgb(r, g, b)
+                match splinx_doc::colorexpr::ColorExpr::compile(&ed.text) {
+                    Ok(_) => ui.label(egui::RichText::new(tl!("✓ valid")).size(11.0).color(t.text_dim)),
+                    Err(e) => ui.label(egui::RichText::new(e.describe(&ed.text)).size(11.0).color(t.error)),
+                };
             } else {
                 match splinx_doc::expr::Program::compile(&ed.text) {
                     Ok(p) => {
@@ -1694,6 +1706,15 @@ fn expression_window(app: &mut SplinxApp, ctx: &egui::Context, strip: f32) {
             }
             if let Some(e) = &ed.error {
                 ui.label(egui::RichText::new(e).size(11.0).color(t.error));
+            }
+            if ed.prop.is_color() {
+                ui.label(
+                    egui::RichText::new(tl!(
+                        "\"#rrggbb\", value (the keyed colour) · mix(a, b, u): a to b a share u of the way · rgb(r, g, b) · numbers as in any expression: since('word'), linear(…), easeExpoOut(…)"
+                    ))
+                    .size(10.5)
+                    .color(t.text_dim),
+                );
             }
             ui.label(
                 egui::RichText::new(tl!(
@@ -1861,7 +1882,7 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
             .add_enabled(enabled, egui::Button::new(tl!("Expression ▾")))
             .on_hover_text(tl!("Give a property of the selected objects an expression: a formula for its value at each moment"));
         egui::Popup::menu(&resp).show(|ui| {
-            for (name, lab) in PROPS.iter().filter(|(n, _)| !matches!(*n, "fill" | "stroke")) {
+            for (name, lab) in PROPS.iter() {
                 if ui.button(tl!(lab)).clicked()
                     && let Some(p) = Prop::parse(name)
                 {
@@ -2612,6 +2633,9 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                         ("elastic", "Elastic"),
                         ("bounce", "Bounce"),
                         ("spring", "Spring"),
+                        ("expoIn", "Expo in"),
+                        ("expoOut", "Expo out"),
+                        ("expo", "Expo"),
                     ] {
                         if ui.button(tl!(lab)).clicked() {
                             // on every selected key
@@ -3240,12 +3264,20 @@ fn handles(e: Ease) -> Option<[f64; 4]> {
         Ease::In | Ease::Hold => EASES[2].2,
         Ease::Out => EASES[3].2,
         // the physical eases are no single cubic: their curve shows, with their numbers to set
-        Ease::Back(_) | Ease::Elastic { .. } | Ease::Bounce | Ease::Spring { .. } => return None,
+        Ease::Back(_) | Ease::Elastic { .. } | Ease::Bounce | Ease::ExpoIn | Ease::ExpoOut | Ease::ExpoInOut | Ease::Spring { .. } => return None,
     })
 }
 
 /// The physical eases the editor offers: (name, label).
-const PHYSICAL: &[(&str, &str)] = &[("back", "Back"), ("elastic", "Elastic"), ("bounce", "Bounce"), ("spring", "Spring")];
+const PHYSICAL: &[(&str, &str)] = &[
+    ("back", "Back"),
+    ("elastic", "Elastic"),
+    ("bounce", "Bounce"),
+    ("spring", "Spring"),
+    ("expoIn", "Expo in"),
+    ("expoOut", "Expo out"),
+    ("expo", "Expo"),
+];
 
 fn round3(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0
@@ -3929,6 +3961,37 @@ mod tests {
         assert_eq!(app.timeline.expr_edit.as_ref().unwrap().text, "{value}");
         app.run("anim.setExpression", json!({"ids": [id], "prop": "text", "expr": "{t * 10:.0f} %"})).unwrap();
         assert_eq!(app.run("anim.valueAt", json!({"id": id, "prop": "text", "t": 1.5})).unwrap(), json!("15 %"));
+    }
+
+    /// Expression ▾ › Fill opens a colour expression, checked as a colour, and applied, the fill follows it.
+    #[test]
+    fn a_colour_expression_opens_for_the_fill_and_applies() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        app.run("select.set", json!({"ids": [id]})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(2);
+        h.get_by_label("Expression ▾").click();
+        h.run_steps(2);
+        h.get_by_label("Fill colour").click();
+        h.run_steps(2);
+        assert!(h.state().timeline.expr_edit.as_ref().unwrap().text.starts_with("mix(value"), "a colour to start from");
+        h.state_mut().timeline.expr_edit.as_mut().unwrap().text = "mix('#3B5BDB', '#E8590C', step(1, t))".into();
+        h.run_steps(2);
+        assert!(h.query_by_label("✓ valid").is_some(), "checked as a colour");
+        h.get_by_label("Apply").click();
+        h.run_steps(2);
+        let v = h.state_mut().run("anim.valueAt", json!({"id": id, "prop": "fill", "t": 2})).unwrap();
+        assert_eq!(v, json!("#e8590c"));
     }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.

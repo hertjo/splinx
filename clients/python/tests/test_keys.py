@@ -51,3 +51,16 @@ def test_text_keys(tmp_path):
         for k in range(4):
             keys.key(label, "text", k * 0.5, str(k * 10))
         assert keys.value_at(label, "text", 1.2) == "20"
+
+
+def test_a_colour_expression_turns_the_fill_on_a_marker(tmp_path):
+    from splinx.anim import markers
+    with sx.doc("colour-expr", 120, 80, out=str(tmp_path)):
+        card = sx.rect(20, 20, 40, 30, fill="#3B5BDB", stroke=None)
+        markers.set("wrap", 1.0)
+        keys.expression(card, "fill", "mix(value, '#E8590C', easeExpoOut(since('wrap'), 0, 0.5, 0, 1))")
+        assert keys.value_at(card, "fill", 0.5) == "#3b5bdb"
+        assert keys.value_at(card, "fill", 2.0) == "#e8590c"
+        keys.key(card, "x", 0, 0, ease="expoIn")
+        keys.key(card, "x", 1, 1023)
+        assert keys.value_at(card, "x", 0.5) == pytest.approx(31.0)

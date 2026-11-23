@@ -565,7 +565,7 @@ Prints:
 
 ### expression [#expression]
 
-Give a number property of `obj` an expression (`anim.setExpression`); `None` or `""` removes it.
+Give a property of `obj` an expression (`anim.setExpression`); `None` or `""` removes it.
 
 ```python
 splinx.anim.keys.expression(obj, prop: str, expr: str | None) -> dict
@@ -574,8 +574,10 @@ splinx.anim.keys.expression(obj, prop: str, expr: str | None) -> dict
 The expression is evaluated at every frame: `t` is the time in seconds and `value` the keyed value (the value
 as drawn when there are no keys), so `"value + 8 * sin(tau * t)"` bobs around the keys, `"wiggle(3, 5)"`
 jitters by up to 5 about three times a second, `"loop('cycle')"` repeats the keys after the last one and
-`"prop(12, 'x') / 2"` follows object 12 at half the distance. Errors name the line and column; expressions
-that would read each other in a circle are refused. Returns `{set}` or `{removed}`.
+`"prop(12, 'x') / 2"` follows object 12 at half the distance. On `"fill"` or `"stroke"` it gives a colour:
+`"mix(value, '#E8590C', easeExpoOut(since('wrap'), 0, 0.4, 0, 1))"` turns orange as the word is said. Errors name
+the line and column; expressions that would read each other in a circle are refused. Returns `{set}` or
+`{removed}`.
 
 <Example title="expression">
 

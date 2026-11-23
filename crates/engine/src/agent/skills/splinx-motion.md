@@ -43,7 +43,7 @@ x, y, rotation, scale, scaleX, scaleY, opacity (%), fill, stroke, strokeWidth, `
 
 `anim.marker.set {name, t}`; `anim.marker.fromNarration` marks every spoken word;
 `anim.marker.moveWord {name, n, by}` moves one onto the recording (kept on re-voicing). Expressions read
-them: `linear(since('agent'), 0, 0.6, 0, 120)`; `sc.at_word("agent")` ties the next beats to it. Sounds:
+them: `linear(since('agent'), 0, 0.6, 0, 120)`; colours too: fill `mix(value, '#E03131', easeExpoOut(since('wrong'), 0, 0.4, 0, 1))`; `sc.at_word("agent")` ties the next beats to it. Sounds:
 `anim.sound {sound: "whoosh", at: "agent"}`; a music bed: `{sound: "bed.m4a", t: 0, track: "music"}` (ducked).
 
 ## More moves
