@@ -20,20 +20,61 @@ How it works:
    downloaded once into the Splinx cache on first use, see `model_dir`). The network looks at the sound in
    overlapping windows and gives, every 20 ms, a probability for each phoneme and for "blank" (nothing new).
 2. **Phonemes.** The most likely symbol of each frame, repeats merged and blanks dropped (CTC decoding), is the
-   phoneme string heard. Only the sounds of English are considered, since the voices speak English.
-3. **The dictionary as a guide.** The voice's own reading of the written word (its default) is used as a prior:
-   the heard string is moved towards the default one phoneme at a time while each change costs the recording less
-   than 2 nats of likelihood, so the heard string wins unless the default fits the sound almost as well. A word said
-   as the voice would say it comes back as the default; a word said differently keeps its differences.
-4. **Stress.** When the word was said with the default's vowels, the default's stress marks are kept; otherwise
-   the recording decides: the main stress goes on the vowel with the most loudness × duration.
-5. **English vowels.** An unstressed open vowel at the end of the word, or one much weaker than the stressed
-   vowel, is a schwa (ə, as in "llama"); the recogniser's open "a" is "ɑː" under stress ("father").
+   phoneme string heard; a beam search adds the next most likely strings. Only the sounds of English are
+   considered, since the voices speak English.
+3. **Candidates.** A real microphone (a Bluetooth headset above all) blurs sounds, the first consonant most, so
+   what was heard is not trusted alone. The readings a person may mean by the written word are gathered too: the
+   voice's own (as written, in lower case, capitalised), the letters one by one (GPT; kube + C T L), and the word
+   as in French, German, Spanish or Italian (names: Hermite as "air-meet"). Each heard string is also moved towards
+   each of these one phoneme at a time while a change costs the recording less than 2 nats of likelihood.
+4. **Ranking.** Every candidate c is scored by how well it explains the recording x: CTC's forced-alignment
+   log-likelihood log p(c | x), summed over every frame path that collapses to c, less the best candidate's. Sounds
+   the voices don't tell apart count as one (a vowel long or short, an unstressed schwa heard as an open vowel, an
+   "r" not said). Several takes are judged together by averaging the score over them. A reading of the written
+   word gets a head start of 12 nats (6 for another language's), so it wins unless the sound clearly says
+   otherwise; the best three are offered, at least one heard and one from the written word.
+5. **Stress.** A reading of the written word keeps its own stress marks. A heard one keeps the default's when it
+   was said with the default's vowels; otherwise the recording decides: the main stress goes on the vowel with the
+   most loudness × duration.
+6. **English vowels.** In a heard reading, an unstressed open vowel at the end of the word, or one much weaker
+   than the stressed vowel, is a schwa (ə, as in "llama"), as is an unstressed "ɛ" before a final "l" ("sequel");
+   the recogniser's open "a" is "ɑː" under stress ("father").
 
 `pace` compares how long the word lasts in the recording with how long a voice takes, for a speed factor.
 
 Runs on the computer's own processor (ONNX Runtime, two threads) on macOS, Windows and Linux; a one-second
 recording takes about a tenth of a second once the model is loaded. Needs `splinx[voice]`.
+
+### fit [#fit]
+
+How well the reading `ipa` explains a recording's frames: log p(reading | frames) by CTC's forward sum, each
+symbol standing for the ones the voices don't tell apart (length, an unstressed schwa, a vowel's "r"); a symbol
+the recogniser may hear as two (`ɛɹ` as `ɛ ɹ`) taken either way, whichever fits better.
+
+```python
+splinx.anim.phonemes.fit(lp, labels, ipa: str, cache=None) -> float
+```
+
+<Example title="fit">
+
+```python
+from splinx.anim import phonemes, speech
+
+said = speech.speak("Hermite", "bm_george", engine="kokoro", lexicon=[{"written": "Hermite", "ipa": "ɛɹmˈiːt"}])
+f = phonemes.frames(said)
+for ipa in ["ɛɹmˈiːt", "ɛmˈiːt", "hˈɜːmaɪt"]:             # log p(reading | recording): higher fits better
+    print(ipa, round(phonemes.fit(f["logp"], f["labels"], ipa), 1))
+```
+
+Prints:
+
+```text
+ɛɹmˈiːt -5.7
+ɛmˈiːt -5.7
+hˈɜːmaɪt -18.5
+```
+
+</Example>
 
 ### frames [#frames]
 
@@ -152,8 +193,38 @@ print("af_heart at", phonemes.pace(heard["seconds"], heard["ipa"], "af_heart")) 
 Prints:
 
 ```text
-kˌuːbənˈɛɾiːz 1.04 s
+kˌuːbɚnˈɛɾiːz 1.04 s
 af_heart at 0.8
+```
+
+</Example>
+
+### readings [#readings]
+
+The readings of `written` a person may mean, each as (phoneme spelling, source): the voice's own (as written,
+in lower case and capitalised: `"default"`), the letters one by one (`"letters"`, for short or capitalised
+words like GPT and LLaMA; and a word with its last consonants spelled, kube + C T L), and as in French, German, Spanish or Italian (for
+names written with a capital and then small letters). No two the same.
+
+```python
+splinx.anim.phonemes.readings(written: str, lang: str = 'en-us') -> list[tuple[str, str]]
+```
+
+<Example title="readings">
+
+```python
+from splinx.anim import phonemes
+
+for word in ["GPT", "kubectl", "Hermite"]:               # what a person may mean by the written word
+    print(word, phonemes.readings(word))
+```
+
+Prints:
+
+```text
+GPT [('dʒˌiːpˌiːtˈiː', 'default')]
+kubectl [('kjˈuːbɛktəl', 'default'), ('kjˈuːb sˈiː tˈiː ˈɛl', 'letters'), ('kjˈuːbɛk tˈiː ˈɛl', 'letters')]
+Hermite [('hˈɜːmaɪt', 'default'), ('ɛɹmˈiːt', 'fr-fr'), ('hɛɹmˈiːtə', 'de'), ('ɛɹmˈiːtɛ', 'es')]
 ```
 
 </Example>
@@ -184,18 +255,27 @@ True
 
 ### recognise [#recognise]
 
-The phoneme spelling of the word or name said in the recording at `path`, for the neural voice.
+The phoneme spelling of the word or name said in the recording at `path`, for the neural voice; `path` may
+be a list of recordings of the same word (several takes), which are then judged together.
 
 ```python
-splinx.anim.phonemes.recognise(path: str, written: str | None = None, lang: str = 'en-us', tau: float = 2.0) -> dict
+splinx.anim.phonemes.recognise(path, written: str | None = None, lang: str = 'en-us', tau: float = 2.0, choices: int = 3, bonus: float | None = None) -> dict
 ```
 
-`written` is the word as written (`"LLaMA"`): its default reading guides the result and gives the stress marks
-and, for a phrase, the spaces between words (see the module's notes). `lang` is the voice's language for that
-default, `"en-us"` or `"en-gb"`. The result: `ipa` (the spelling to store, as in
-`{"written": …, "ipa": …}`), `heard` (the recogniser's own reading, no guide), `default` (the voice's
-reading of `written`, or None), `phonemes` (`[{"phoneme", "start", "end"}]`, each phoneme's segment in file seconds) and
-`seconds` (how long the word lasts: from its first phoneme's segment to its last).
+Readings are gathered and ranked by how well they explain the recording: the readings of `written` (the voice's
+own, the letters one by one, as in other languages: `readings`), what the recogniser heard (its most
+likely strings, and each moved towards a reading of `written` while that costs the sound under `tau` nats: see
+the module's notes). Each is scored by CTC's log-likelihood of the reading given the recording, less the best
+reading's, averaged over the takes; a reading of `written` gets `bonus` nats, so it wins unless the sound
+clearly says otherwise.
+
+`lang` is the voice's language, `"en-us"` or `"en-gb"`. The result: `ipa` (the best reading, to store as
+`{"written": …, "ipa": …}`), `choices` (the best `choices` readings as `{"ipa", "source", "fit"}`:
+`source` one of `default` `letters` `fr-fr` `de` `es` `it` `heard` `guided`; `fit` the nats
+the reading explains the recording worse than the best fitting one, 0 or less), `heard` (the recogniser's own
+reading of the first take, no guide), `default` (the voice's reading of `written`, or None), `phonemes`
+(`[{"phoneme", "start", "end"}]`, each phoneme's segment in the first take, in file seconds) and `seconds`
+(how long the word lasts in the first take).
 
 <Example title="recognise">
 
@@ -203,10 +283,12 @@ reading of `written`, or None), `phonemes` (`[{"phoneme", "start", "end"}]`, eac
 from splinx.anim import phonemes, speech
 
 said = speech.speak("Nguyen", "bm_george", engine="kokoro", lexicon=[{"written": "Nguyen", "ipa": "wˈɪn"}])
-heard = phonemes.recognise(said, "Nguyen")               # the written word guides the stress and the spelling
+heard = phonemes.recognise(said, "Nguyen")               # readings ranked by how well they explain the sound
 print("default ", heard["default"])                      # how the voices read it without an entry
 print("heard   ", heard["heard"])                        # the recogniser alone
 print("ipa     ", heard["ipa"])                          # what to store: {"written": "Nguyen", "ipa": …}
+for c in heard["choices"]:                               # the best three, as the review offers them
+    print("choice  ", c["ipa"], c["source"], c["fit"])
 print("phonemes", [(p["phoneme"], p["start"], p["end"]) for p in heard["phonemes"]])
 ```
 
@@ -216,6 +298,9 @@ Prints:
 default  nˈuːjɛn
 heard    wɛn
 ipa      wˈɛn
+choice   wˈɛn heard 0.0
+choice   wˈin heard -0.13
+choice   nˈuːjɛn default -17.88
 phonemes [('w', 0.03, 0.14), ('ɛ', 0.14, 0.26), ('n', 0.26, 0.41)]
 ```
 

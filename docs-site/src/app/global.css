@@ -138,6 +138,7 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-planned-body { margin-top: 0.6rem; font-size: 0.92rem; color: var(--sx-dim); }
 .sx-planned-body ul { margin: 0; padding-left: 1.1rem; list-style: disc; }
 .sx-planned-body li { margin: 0.2rem 0; }
+.sx-beta { font-family: 'Inter', system-ui, sans-serif; display: inline-block; margin-left: 0.5rem; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em; line-height: 1.5; vertical-align: 0.2em; color: var(--sx-accent); background: color-mix(in srgb, var(--sx-accent) 13%, transparent); border: 1px solid color-mix(in srgb, var(--sx-accent) 30%, transparent); }
 
 .sx-kbd { display: inline-block; min-width: 1.4em; padding: 0 0.38em; border: 1px solid var(--sx-line); border-radius: 5px; background: color-mix(in srgb, var(--sx-soft) 60%, transparent); font-family: var(--sx-mono); font-size: 0.78em; font-weight: 500; line-height: 1.6; text-align: center; color: var(--sx-ink); vertical-align: 0.08em; white-space: nowrap; }
 
@@ -328,5 +329,5 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .prose .sx-pt-table td.sx-pt-cell { padding: 0; vertical-align: top; }
 .sx-pt-term { display: block; font-weight: 600; color: var(--sx-ink); }
 .sx-pt-line { display: block; font-family: var(--sx-serif); font-size: 0.82rem; line-height: 1.4; color: var(--sx-dim); }
-.prose .sx-pt-ipa { padding: 0; border: 0; background: none; font-size: 0.82rem; color: var(--sx-ink); white-space: nowrap; }
+.prose .sx-pt-ipa { padding: 0; border: 0; background: none; font-size: 0.82rem; color: var(--sx-ink); white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .prose .sx-pt-table td.sx-pt-missing { padding: 0.62rem 0.75rem; font-size: 0.78rem; font-style: italic; color: var(--sx-dim); }

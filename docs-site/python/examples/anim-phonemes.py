@@ -6,10 +6,12 @@
 from splinx.anim import phonemes, speech
 
 said = speech.speak("Nguyen", "bm_george", engine="kokoro", lexicon=[{"written": "Nguyen", "ipa": "wˈɪn"}])
-heard = phonemes.recognise(said, "Nguyen")               # the written word guides the stress and the spelling
+heard = phonemes.recognise(said, "Nguyen")               # readings ranked by how well they explain the sound
 print("default ", heard["default"])                      # how the voices read it without an entry
 print("heard   ", heard["heard"])                        # the recogniser alone
 print("ipa     ", heard["ipa"])                          # what to store: {"written": "Nguyen", "ipa": …}
+for c in heard["choices"]:                               # the best three, as the review offers them
+    print("choice  ", c["ipa"], c["source"], c["fit"])
 print("phonemes", [(p["phoneme"], p["start"], p["end"]) for p in heard["phonemes"]])
 
 # %% frames
@@ -35,6 +37,20 @@ with sx.doc("phonemes-frames", x0 + T * cw + 20, 30 + ch * len(rows) + 40):
     y = 20 + ch * len(rows) + 16
     for t in range(0, T, 25):
         sx.text(f"{t * 0.02:.1f} s", x0 + t * cw, y, 9.5, "#62667E", anchor="center")
+
+# %% readings  [no picture]
+from splinx.anim import phonemes
+
+for word in ["GPT", "kubectl", "Hermite"]:               # what a person may mean by the written word
+    print(word, phonemes.readings(word))
+
+# %% fit  [no picture]
+from splinx.anim import phonemes, speech
+
+said = speech.speak("Hermite", "bm_george", engine="kokoro", lexicon=[{"written": "Hermite", "ipa": "ɛɹmˈiːt"}])
+f = phonemes.frames(said)
+for ipa in ["ɛɹmˈiːt", "ɛmˈiːt", "hˈɜːmaɪt"]:             # log p(reading | recording): higher fits better
+    print(ipa, round(phonemes.fit(f["logp"], f["labels"], ipa), 1))
 
 # %% pace  [no picture]
 from splinx.anim import phonemes, speech

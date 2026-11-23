@@ -92,11 +92,16 @@ the cursor into <Click><Ui kind="field">how it is said</Ui></Click>.
 After a change, the lines are spoken again through the new list. A line whose spoken text is the same as before
 comes straight from the speech cache, so only the lines the entry touches are made again.
 
-## Teach a word by saying it
+## Teach a word by saying it <span className="sx-beta" title="Works, but still being improved">Beta</span> [#teach-a-word-by-saying-it]
 
 A name or a term the voice gets wrong can be taught by saying it once. Splinx listens to the word, works out its
 phonemes and keeps them as the entry's phoneme spelling, so every neural voice, American or British, female or male,
 says it the way you did. The sound is recognised on your computer; nothing is sent anywhere.
+
+This is a beta. Splinx ranks the readings that could be meant by how well each explains your recording, and offers
+the best three; it works best with a clear recording from the computer's built-in microphone. A headset
+microphone, Bluetooth above all, blurs consonants, so the best reading is not always first: pick by ear, say the
+word again, or type how it sounds.
 
 <Steps>
 <Step>
@@ -110,10 +115,16 @@ shows that you are heard; the recording stops by itself a moment after the word 
 <Click><Ui kind="button">Stop</Ui></Click>).
 </Step>
 <Step>
-The phonemes heard appear next to the word, with the voice's own reading under them. Click
-<Click><Ui kind="button">▶ Recording</Ui></Click> and <Click><Ui kind="button">▶ Voice</Ui></Click> to compare
-your recording with the narrator's voice saying those phonemes. Edit a phoneme in the field if one sound is off, or
-click <Click><Ui kind="button">Record again</Ui></Click>.
+The three readings that fit your recording best appear under the word, the best one chosen (◉), each with where it
+comes from: the voice's reading, spelled letter by letter, as in French (or German, Spanish, Italian), or heard.
+Click <Click><Ui kind="button">▶</Ui></Click> beside a reading to hear the narrator's voice say it, and click the
+reading itself to choose it; <Click><Ui kind="button">▶ Recording</Ui></Click> plays your recording to compare.
+</Step>
+<Step>
+None quite right? Type the word the way it sounds in <Click><Ui kind="field">Type how it sounds</Ui></Click>
+(`sequel` for SQL, `air meet` for Hermite) and press Enter: its phonemes become the first reading. Or click
+<Click><Ui kind="button">Say it again</Ui></Click>: the readings are then ranked on both takes together. The
+phonemes stay editable in the <Click><Ui kind="field">Phonemes</Ui></Click> field.
 </Step>
 <Step>
 Click <Click><Ui kind="button">Keep</Ui></Click>. The entry is added and read aloud; it shows its phonemes in the
@@ -121,26 +132,37 @@ list, and the recording is kept next to the document's takes.
 </Step>
 </Steps>
 
-<Clip name="guide-explainer-video-pronounce-record" caption="“Nguyen” typed in the add row, then Record, and the name said as “win”: the recording stops by itself and is recognised. The voice reads the name “new-yen” by default (nˈuːjɛn); the phonemes heard, wˈɛn, are kept as the entry's spelling, marked recorded." />
+<Clip name="guide-explainer-video-pronounce-record" caption="“Hermite” typed in the add row, then Record, and the name said “air-meet” into a headset microphone: the recording stops by itself, and the three best readings are offered. The French reading, ɛɹmˈiːt, fits the sound almost as well as what was heard (ˈɛhmit) and comes first; Keep adds it, marked recorded. The voice's own reading is hˈɜːmaɪt." />
 
 The first recording downloads the phoneme recogniser once (318 MB, into the Splinx cache); after that a word takes
-about a tenth of a second to recognise. It needs the neural voice's package, `splinx[voice]`, which the Script
+a few seconds to recognise, most of it starting the recogniser. It needs the neural voice's package, `splinx[voice]`, which the Script
 panel's Python already has when the neural voice works.
 
 <PronounceTable />
 
 Each row reads a sentence with the voice's default pronunciation (Before), then plays the word as recorded, then
 the same sentence after the word was learned from that recording (After). The phonemes beside Before and After are
-what the voice reads. GPT is a control: the voice already says it right, and the recording keeps it so.
+what the voice reads. Every recording here is the same person's, a German speaker of English, made with a
+Bluetooth headset (AirPods) and taken as recorded. Nguyen and GPT are controls: the voice already says them the way
+this speaker does, and the recording keeps them so.
 
-Tips for a recording that is recognised well: a quiet room, the microphone at a hand's width, the word said once at
-a normal pace. A name with several parts ("Ada Lovelace") is one recording; the spaces between its words are
+Tips for a recording that is recognised well: a quiet room, the word said once at a normal pace. A Bluetooth
+headset works, but it blurs consonants, the first one most; when the readings offered are off, say the word again
+or type how it sounds. A name with several parts ("Ada Lovelace") is one recording; the spaces between its words are
 kept.
 
 From a script, give the recording's file:
 
 ```python
-sx.pronounce("LLaMA", recording="llama.wav")     # the phonemes heard become the entry's ipa
+sx.pronounce("LLaMA", recording="llama.wav")     # the best reading becomes the entry's ipa
+```
+
+`phonemes.recognise` gives all three readings, and takes several recordings of the same word:
+
+```python
+from splinx.anim import phonemes
+r = phonemes.recognise(["sql-1.wav", "sql-2.wav"], "SQL")
+r["choices"]    # [{"ipa": "sˈikwəl", "source": "heard", "fit": 0.0}, …]
 ```
 
 The recogniser is wav2vec2-lv-60-espeak-cv-ft by Meta AI, under the Apache-2.0 licence, used as an 8-bit ONNX
@@ -199,9 +221,9 @@ speech.words(path)   # [{"text": "In", …}, {"text": "DDPM", "start": 0.23, "en
 | `narration.lexicon.remove` | `{written, scope?}` |
 | `narration.lexicon.list` | the document's entries (`lexicon`) and, in the app, the global ones (`global`) |
 | `narration.lexicon.test` | `{text, voice?, ipa?}` reads a word or sentence aloud through the entries in force (with `ipa`: with those phonemes) |
-| `narration.lexicon.record` | `{written, scope?, path?}` listens for the word (or recognises the sound file at `path`) |
+| `narration.lexicon.record` <Beta /> | `{written, scope?, path?, again?}` listens for the word (or recognises the sound file at `path`); `again`: another take of the word under review, ranked with the earlier ones |
 | `narration.lexicon.stop` | `{keep?}` stops listening now |
-| `narration.lexicon.review` | `{ipa?, play?: recording\|voice}` the word being learned: the phonemes heard, the voice's default, the length |
+| `narration.lexicon.review` <Beta /> | `{choose?, ipa?, respell?, play?: recording\|voice, choice?}` the word being learned: the readings offered (`choices`), the one to keep, the voice's default, the length; `choose` picks a reading, `respell` turns "sequel" into phonemes |
 | `narration.lexicon.keep` | `{ipa?}` adds the entry `{written, ipa, source: "recording", file, seconds}` |
 | `narration.lexicon.discard` | drops it |
 
@@ -284,26 +306,53 @@ collapsed, is the string heard. Only the sounds of English are considered, since
 
 <Figure file="bg-pronounce-ctc" caption="(a) The recording. (b) The recogniser's probabilities every 20 ms, darker for more likely, blank on top: each phoneme is a short peak between blanks. (c) The most likely symbol of each frame (dots: blank). (d) Collapsed, then guided by the voice's reading: each phoneme with its segment, and the spelling kept, with its stress mark." />
 
-### The voice's reading as a guide
+### Ranking candidate readings
 
-A recogniser alone mishears an unstressed vowel or a soft consonant now and then. The voice's own reading of the
-written word, $d$, is a good guess wherever the speaker agrees with it, so the heard string $h$ is moved towards $d$
-one edit at a time (a substitution, insertion or deletion on a shortest edit path), taking the most likely edit
-while it costs the recording little:
+The string heard is not trusted alone: on a real microphone, a Bluetooth headset above all, the recogniser often
+mishears a sound, the first consonant most ("GPT" heard as `ʃ p j t i`, "Nguyen" as `m j ɛ n`). So Splinx gathers
+candidate readings and asks which one explains the recording best:
+
+- the voice's own reading of the written word, $d$, also in lower case and capitalised (LLaMA, llama);
+- the letters one by one, for short or mixed-case words (GPT), and a word with its last consonants spelled
+  (kube + C T L);
+- a name read as in French, German, Spanish or Italian by the same speech engine, its sounds mapped to the nearest
+  English ones (Hermite, French ɛʁmit, becomes ɛɹmˈiːt);
+- the strings heard: the most likely symbol of each frame collapsed, and the next most likely strings of a CTC
+  beam search;
+- each heard string $h$ moved towards each reading one edit at a time (a substitution, insertion or deletion on a
+  shortest edit path) while the edit costs the recording little, $\log p(h' \mid x) > \log p(h \mid x) - \tau$ with
+  $\tau = 2$.
+
+Each candidate $c$ is scored by its forced-alignment log-likelihood, the CTC sum above over every frame path that
+collapses to $c$, against the best candidate:
 
 $$
-\log p(h' \mid x) > \log p(h \mid x) - \tau, \qquad \tau = 2 ,
+F(c) = \log p(c \mid x) - \max_{c'} \log p(c' \mid x) \;\le\; 0 .
 $$
 
-that is, only while the default fits the sound almost as well as what was heard. A word said as the voice says it
-comes back as the voice's spelling; where the recording differs, the difference stays.
+Sounds the voices don't tell apart count as one, by summing their probabilities in each frame: a vowel long or
+short (i, iː), an unstressed schwa heard as an open vowel (ə, a, ɑ, ʌ), an "r"-coloured vowel said without the "r"
+(ɛɹ as ɛ), t, d and the flap ɾ. With several takes $x_1, \dots, x_K$ of the word, the scores are averaged,
+$F(c) = \tfrac1K \sum_k F_k(c)$: a sound blurred in one take is usually clear in another.
 
-Stress comes from $d$ only when the word was said with exactly $d$'s vowels. Otherwise the recording decides: the
-main stress goes on the vowel with the largest loudness × duration, $\arg\max_v E_v T_v$, and no other vowel is
-marked. Two rules then put the vowels into the voices' English: an open vowel that is unstressed and last in the word,
-or much weaker than the stressed one ($E_v T_v < 0.6\, E_s T_s$), is a schwa, ə; and the recogniser's open "a" is
-"ɑː" when stressed. A recording of "LLaMA" said "LAH-muh" (heard `l a m a`) becomes lˈɑːmə, where the voice's
-default spells the letters, ˈɛl lˌæ mˈɑː.
+A reading of the written word is the likelier thing to have been meant, so it starts ahead by $b(c)$: 12 nats for
+the voice's reading or the letters, 6 for another language's, 0 for a string only heard. The reading chosen is
+
+$$
+\hat c = \arg\max_c \big( F(c) + b(c) \big),
+$$
+
+so a heard string wins only when it explains the sound clearly better, by more than $e^{12}$ in likelihood. The
+review offers the best three, at least one heard and one from the written word, and the ear decides.
+
+<Figure file="bg-pronounce-rank" caption="(a) The owner saying “Hermite” as “air-meet” into a Bluetooth headset. (b) The most likely symbol of each 20 ms frame (dots: blank). (c) Candidate readings, each aligned to the recording on CTC's most likely path, with F(c) and F(c) + b(c). The French reading fits within 1 nat of the string heard (ɛ for ɛɹ, i for iː, no h) and wins with its head start; the voice's own reading, hˈɜːmaɪt, explains the sound 20 nats worse." />
+
+A heard reading keeps the stress marks of $d$ only when it was said with exactly $d$'s vowels. Otherwise the
+recording decides: the main stress goes on the vowel with the largest loudness × duration, $\arg\max_v E_v T_v$,
+and no other vowel is marked. Then the vowels are put into the voices' English: an open vowel that is unstressed and
+last in the word, or much weaker than the stressed one ($E_v T_v < 0.6\, E_s T_s$), is a schwa, ə, as is an
+unstressed ɛ before a final l (sequel); the recogniser's open "a" is "ɑː" when stressed. A reading of the written
+word keeps its own stress marks.
 
 ### Before and after
 
@@ -347,11 +396,14 @@ which breaks the melody of the sentence.
   `ipa`; add `spoken` by hand when the system's voices are used.
 - **Only the sounds of English.** The voices speak English, so the recogniser chooses among English phonemes; a
   German "ch" or a French nasal vowel comes back as the nearest English sound.
-- **The guide can win.** When a recording is unclear, the voice's reading can pull a sound back to its default; edit
-  the phonemes in the review, or record again more clearly.
-- **Measured on synthetic speech.** Before release the method was checked with other synthetic voices standing in
-  for a person: the voice saying the learned spelling was closer to the recording than the default reading in 57 of
-  60 checks. A real person's voice, which the recogniser was trained on, is usually recognised better.
+- **The written word can win.** Its readings start 12 nats ahead, so a sound said only slightly differently (one
+  vowel) can lose to the voice's reading; the sound said is still among the three choices, a click away.
+- **Spellings that hide the sound.** A reading that cannot be guessed from the letters, SQL said "sequel", is found
+  only when the recording is clear; otherwise type how it sounds.
+- **Measured on real recordings.** On 60 takes of six words by one speaker through a Bluetooth headset, the reading
+  meant came first in 55 and among the three offered in 58 (from 19 first before candidates were ranked). Tuned
+  without the word being tested (leave one word out), 54 and 57. The two misses are takes of SQL with no "l" to
+  hear; a second take or the typed "sequel" gets it.
 
 </Background>
 

@@ -251,6 +251,13 @@ f = ph.frames(REC)
 r = ph.recognise(REC, WORD)
 if os.path.exists("pronounce-llama.ipa"):  # the reading the owner kept in the review
     r["ipa"] = open("pronounce-llama.ipa", encoding="utf-8").read().strip()
+    # its phonemes on their frames (CTC's most likely path), each segment from halfway after the peak before to
+    # halfway before the peak after, as recognise() gives them
+    ids = [f["labels"].index(s) for s in ph.split(r["ipa"]) if s in f["labels"][1:]]
+    sp = ph.align(f["logp"], ids)
+    edges = [max(0.0, sp[0][0] - 3)] + [(sp[k][1] + sp[k + 1][0]) / 2 for k in range(len(sp) - 1)] + [sp[-1][1] + 3]
+    r["phonemes"] = [{"phoneme": f["labels"][i], "start": f["t0"] + edges[k] * 0.02, "end": f["t0"] + edges[k + 1] * 0.02}
+                     for k, i in enumerate(ids)]
 P = np.exp(f["logp"])
 best = P.argmax(1)
 lab = f["labels"]
