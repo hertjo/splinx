@@ -132,8 +132,8 @@ with sx.doc("frame", 640, 140):                      # the move at 0, 1 and 2 s,
 Prints:
 
 ```text
-{'scene': 5, 'target': [235.0, 145.0, -25.0], 'zoom': 127.80362782222502, 'view': [240.0, 135.0], 't': 0.0}
-{'scene': 5, 'target': [345.0, 145.0, -25.0], 'zoom': 184.90378991359688, 'view': [240.0, 135.0], 't': 2.0}
+{'scene': 5, 'target': [235.0, 145.0, 25.0], 'zoom': 136.008403618373, 'view': [240.0, 135.0], 't': 0.0}
+{'scene': 5, 'target': [345.0, 145.0, 25.0], 'zoom': 196.93026759277885, 'view': [240.0, 135.0], 't': 2.0}
 ```
 
 </Example>
@@ -163,7 +163,7 @@ with sx.doc("space-place", 460, 200):
         card = sx.rect(60 + 230 * k, 70, 120, 70, fill="#3B5BDB", stroke=None)
         s.ex("effect.apply", effect="threeD.extrude", ids=[card.id], params={"depth": 20})
         label = s.ex("text.create", x=88 + 230 * k, y=110, text="engine", size=16)["id"]
-        space.place(label, z=10, face=face)
+        space.place(label, z=30, face=face)   # just above the card's top (20 deep)
         space.scene([card, label], tilt=58, turn=25)
         sx.text("lying in its plane" if not face else "facing the camera", 120 + 230 * k, 190, 10, "#6C6A8E", anchor="center")
 ```
@@ -176,8 +176,11 @@ with sx.doc("space-place", 460, 200):
 
 Group `objs` into a 3D scene (`object.group` and the 3D Scene effect) with its camera tilted `tilt`
 degrees back, turned `turn` degrees and rolled `roll` degrees, and `perspective` (0: orthographic);
-further keywords are the effect's parameters (`lights`, `shadows`…). Returns the group's id; animate the
-camera as `effect:threeD.scene:rotateX` (tilt), `…:rotateZ` (turn) and `…:rotateY` (roll).
+further keywords are the effect's parameters (`lights`, `shadows`…). The scene is a stage: the page is its
+floor, solids stand on it (their front face on top) and the turn orbits the camera round the floor's vertical;
+`stage=False` keeps the convention of scenes made before (solids run into the page, the turn spins the
+picture). Returns the group's id; animate the camera as `effect:threeD.scene:rotateX` (tilt), `…:rotateZ`
+(turn) and `…:rotateY` (roll).
 
 ```python
 splinx.anim.space.scene(objs, tilt: float = 55.0, turn: float = 20.0, roll: float = 0.0, perspective: float = 0.0, **params) -> int
