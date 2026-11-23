@@ -580,9 +580,85 @@ pub fn drive(app: &mut SplinxApp) -> Option<Drive> {
     Some(Drive::Frame(asm.frame_playing(tl, pos)))
 }
 
-/// The playhead (output seconds): the transport's while it plays, else the frame shown.
+/// What the tracks' transport (play, loop, the playhead, the ruler) drives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Plays {
+    /// The script timeline's recorded frames (it has them).
+    Script,
+    /// The active document's keyframe animation, on the Timeline (no script timeline has frames).
+    Keys,
+    /// Neither: nothing to play.
+    Nothing,
+}
+
+/// The active document's keyframe animation, when it has one.
+fn keyed(app: &SplinxApp) -> Option<&splinx_doc::animation::Animation> {
+    app.session.active().and_then(|s| s.doc.animation.as_deref())
+}
+
+/// Which timeline the tracks play: a script timeline with frames keeps them; else the document's keyframe animation.
+pub fn plays(app: &SplinxApp) -> Plays {
+    if app.script.timeline.ready() {
+        Plays::Script
+    } else if keyed(app).is_some() {
+        Plays::Keys
+    } else {
+        Plays::Nothing
+    }
+}
+
+/// Is what the tracks drive playing?
+pub fn is_playing(app: &SplinxApp) -> bool {
+    match plays(app) {
+        Plays::Script => app.script.timeline.playing.is_some(),
+        Plays::Keys => app.timeline.playing(),
+        Plays::Nothing => false,
+    }
+}
+
+/// Play or pause what the tracks drive.
+pub fn toggle_play(app: &mut SplinxApp) -> Result<Value, String> {
+    match plays(app) {
+        Plays::Script => {
+            crate::script_timeline::bring_forward(app);
+            app.run("script.timeline.play", json!({}))
+        }
+        Plays::Keys => app.run("timeline.play", json!({})),
+        Plays::Nothing => Err("nothing to play: run a script with a timeline, or set keys on the Timeline".into()),
+    }
+}
+
+/// Pause whatever plays (the script timeline, the keyframe animation).
+pub fn pause(app: &mut SplinxApp) {
+    if app.script.timeline.playing.is_some() {
+        let _ = app.run("script.timeline.play", json!({"on": false}));
+    }
+    if app.timeline.playing() {
+        let _ = app.run("timeline.play", json!({"on": false}));
+    }
+}
+
+/// The length the tracks show (output seconds): the assembly's, the whole keyframe animation at least.
+pub fn length(app: &SplinxApp) -> f64 {
+    let anim = if plays(app) == Plays::Keys { keyed(app).map_or(0.0, |a| a.duration) } else { 0.0 };
+    app.narration.asm.length.max(anim)
+}
+
+/// The frame rate the tracks count frames at: the keyframe animation's when it plays, else the assembly's.
+pub fn fps(app: &SplinxApp) -> f64 {
+    match plays(app) {
+        Plays::Keys => keyed(app).map_or(app.narration.asm.fps, |a| a.fps),
+        _ => app.narration.asm.fps,
+    }
+}
+
+/// The playhead (output seconds): the transport's while it plays, else the frame shown (the Timeline's playhead
+/// for a keyframe animation).
 pub fn playhead(app: &SplinxApp) -> f64 {
     let tl = &app.script.timeline;
+    if plays(app) == Plays::Keys {
+        return app.timeline.t;
+    }
     if app.narration.audio.driving
         && let Some(t) = &app.narration.audio.transport
     {
@@ -597,6 +673,13 @@ pub fn playhead(app: &SplinxApp) -> f64 {
 /// Move the playhead to output time `out`: the frame there is shown and, while dragging, a snippet of the sound
 /// there plays.
 pub fn seek(app: &mut SplinxApp, out: f64, scrub: bool) {
+    if plays(app) == Plays::Keys {
+        // the Timeline's playhead: its frame shows, its sound follows (a snippet while dragged and paused)
+        let out = out.clamp(0.0, length(app));
+        app.timeline.open = true;
+        crate::timeline::scrub_to(app, out, scrub);
+        return;
+    }
     let asm = app.narration.asm.clone();
     let out = out.clamp(0.0, asm.length.max(0.0));
     let tl = &app.script.timeline;
@@ -629,6 +712,11 @@ pub fn play_clip(app: &mut SplinxApp, source: Source) -> Result<Value, String> {
         app.script.timeline.playing = Some((crate::now_ms(), k));
         app.narration.audio.driving = false;
         app.narration.audio.stop_at = Some(b);
+    } else if plays(app) == Plays::Keys {
+        // the keyframe animation plays from the line's start and stops at its end
+        app.run("timeline.seek", json!({"t": a}))?;
+        app.run("timeline.play", json!({"on": true}))?;
+        app.narration.audio.stop_at = Some(b);
     } else {
         let open = app.services.open_audio.as_mut();
         let t = app.narration.audio.ensure_output(open);
@@ -639,14 +727,17 @@ pub fn play_clip(app: &mut SplinxApp, source: Source) -> Result<Value, String> {
 
 /// Is `source` the clip playing on its own now?
 pub fn clip_playing(app: &SplinxApp, source: Source) -> bool {
-    app.narration.playing_clip == Some(source) && app.script.timeline.playing.is_some() && app.narration.audio.stop_at.is_some()
+    app.narration.playing_clip == Some(source)
+        && (app.script.timeline.playing.is_some() || app.timeline.playing())
+        && app.narration.audio.stop_at.is_some()
 }
 
 /// ▶ on a line: play it on its own, or stop it when it is playing.
 pub fn toggle_clip(app: &mut SplinxApp, source: Source) {
     let r = if clip_playing(app, source) {
         app.narration.playing_clip = None;
-        app.run("script.timeline.play", json!({"on": false}))
+        pause(app);
+        Ok(Value::Null)
     } else {
         play_clip(app, source)
     };

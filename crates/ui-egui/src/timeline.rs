@@ -994,6 +994,14 @@ pub fn tick(app: &mut SplinxApp, ctx: &egui::Context) {
         }
         None => from + (now - since) / 1000.0,
     };
+    // a narration line played on its own: up to its end
+    if let Some(stop) = app.narration.audio.stop_at.filter(|s| t >= *s) {
+        app.timeline.t = stop.min(wb);
+        app.timeline.playing = None;
+        app.narration.audio.stop_at = None;
+        crate::timeline_sound::stop(app);
+        return;
+    }
     // within the work area (the whole timeline without one)
     if t >= wb && !looping {
         app.timeline.t = wb;
@@ -1191,6 +1199,8 @@ pub fn records(app: &SplinxApp, id: &str) -> bool {
 
 fn play(app: &mut SplinxApp, on: bool) {
     unpose(app);
+    // a narration line played on its own stops at its end; any other play or pause forgets that end
+    app.narration.audio.stop_at = None;
     let (from, to) = app.session.active().and_then(|s| s.doc.animation.as_deref().map(Animation::range)).unwrap_or((0.0, 5.0));
     if on {
         // from the start (of the work area) again when at its end or outside it
@@ -1221,6 +1231,12 @@ fn scrub(app: &mut SplinxApp, t: f64) {
     if app.timeline.playing.is_none() {
         crate::timeline_sound::seek(app, app.timeline.t, true);
     }
+}
+
+/// The playhead moved to `t` from elsewhere (the narration tracks' ruler): dragged (`scrub`) as on the ruler, else a
+/// plain seek.
+pub(crate) fn scrub_to(app: &mut SplinxApp, t: f64, scrub_it: bool) {
+    if scrub_it { scrub(app, t) } else { seek(app, t) }
 }
 
 /// Onion skin's settings (right-click its switch): ghosts before and after, frames apart, tint, fade.

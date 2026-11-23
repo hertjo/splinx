@@ -165,8 +165,8 @@ pub fn start(app: &mut SplinxApp, id: u64) -> Result<Value, String> {
         return Err("no such line".into());
     }
     // stop playback: the speakers would be heard in the take
-    if app.narration.audio.driving {
-        let _ = app.run("script.timeline.play", json!({"on": false}));
+    if app.narration.audio.driving || super::is_playing(app) {
+        super::pause(app);
     }
     let device = app.narration.record.device.clone();
     let input: Result<Box<dyn Input>, String> = match app.narration.record.open.as_mut() {
