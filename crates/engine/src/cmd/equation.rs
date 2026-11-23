@@ -67,6 +67,15 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             glyphs
         ),
+        cmd!(
+            query "equation.match",
+            "Match Equations",
+            [],
+            None,
+            "{a: LaTeX, b: LaTeX, preamble?, hints?: [{a: text of a, b: text of b}] parts that become each other, cancel?: [text of a] parts struck out (besides a's \\cancel{…}), copies?: bool (true: leftover glyphs pair with copies of the same symbol), force?: bool (morph even between different statements), sheet?: path of a PNG to write: the in-betweens at 0, ¼, ½, ¾ and 1, one under the other} which glyph of equation a becomes which glyph of b, as an equation step plays it → {pairs: [{a, b: glyph indices (null: none), aText, bText: their atoms' source, motion: move|morph|split|merge|fadeOut|fadeIn|cancel, reason: hint|tag|term|sign|order|symbol|fold|copy|none, arc: degrees, transposed, order: 0–1 start, group: cancel group}], counts: {motion: n}, carry: share of glyphs that keep their order or of variables both have, whichever is more, replace: shown as one statement replacing the other (carry under 0.5 without marks), advice, coded: [a, b] glyphs traced to the source, sheet}",
+            has_doc,
+            match_eqs
+        ),
     ]
 }
 
@@ -454,6 +463,108 @@ fn glyphs(s: &mut Session, p: &Value) -> Result<Value> {
               "coded": sp.coded, "note": sp.note, "glyphs": list, "atoms": atoms, "terms": terms, "tags": ps.tags}))
 }
 
+/// `p[key]`: a list of strings.
+fn strings(p: &Value, key: &str, cmd: &str) -> Result<Vec<String>> {
+    match p.get(key) {
+        None | Some(Value::Null) => Ok(vec![]),
+        Some(Value::Array(v)) if v.len() <= 256 => {
+            v.iter().map(|x| x.as_str().map(str::to_string).ok_or_else(|| bad(cmd, format!("`{key}` holds strings")))).collect()
+        }
+        Some(_) => Err(bad(cmd, format!("`{key}` must be a list of up to 256 strings"))),
+    }
+}
+
+/// `hints: [{a, b}]`.
+pub(crate) fn hints_param(p: &Value, cmd: &str) -> Result<Vec<splinx_doc::eqmorph::correspond::Hint>> {
+    match p.get("hints") {
+        None | Some(Value::Null) => Ok(vec![]),
+        Some(Value::Array(v)) if v.len() <= 256 => v
+            .iter()
+            .map(|h| match (h.get("a").and_then(Value::as_str), h.get("b").and_then(Value::as_str)) {
+                (Some(a), Some(b)) => Ok(splinx_doc::eqmorph::correspond::Hint { a: a.into(), b: b.into() }),
+                _ => Err(bad(cmd, "each hint is {a: text of the first source, b: text of the second}")),
+            })
+            .collect(),
+        Some(_) => Err(bad(cmd, "`hints` must be a list of up to 256 {a, b}")),
+    }
+}
+
+/// The two sources of `equation.match` and their preamble.
+fn match_keys(s: &Session, p: &Value, cmd: &str) -> Result<(String, String, String)> {
+    let get = |k: &str| -> Result<String> {
+        let v = p.get(k).and_then(Value::as_str).ok_or_else(|| bad(cmd, format!("`{k}` (LaTeX) is required")))?;
+        if v.trim().is_empty() || v.len() > equation::MAX_LATEX {
+            return Err(bad(cmd, format!("`{k}` must be LaTeX of 1 to {} bytes", equation::MAX_LATEX)));
+        }
+        Ok(v.to_string())
+    };
+    let head = match str_param(p, "preamble") {
+        Some(h) => h.to_string(),
+        None => s.doc()?.doc.tex.head(),
+    };
+    check_head(&head, cmd)?;
+    Ok((head, get("a")?, get("b")?))
+}
+
+fn match_eqs(s: &mut Session, p: &Value) -> Result<Value> {
+    use splinx_doc::eqmorph::correspond::{MatchOptions, correspond};
+    const C: &str = "equation.match";
+    let (head, la, lb) = match_keys(s, p, C)?;
+    let hints = hints_param(p, C)?;
+    let cancel = strings(p, "cancel", C)?;
+    let a = spanned(s, &TexKey::new(head.clone(), la), C)?;
+    let b = spanned(s, &TexKey::new(head, lb), C)?;
+    let o = MatchOptions { hints: &hints, cancel: &cancel, no_copies: !bool_or(p, "copies", true), force: bool_or(p, "force", false) };
+    let c = correspond(&a, &b, &o);
+    let text = |e: &splinx_doc::eqmorph::Spanned, g: Option<u32>| g.and_then(|g| e.atom(g as usize)).map(|at| e.text(at).to_string());
+    let pairs: Vec<Value> = c
+        .pairs
+        .iter()
+        .map(|q| {
+            json!({"a": q.a, "b": q.b, "aText": text(&a, q.a), "bText": text(&b, q.b), "motion": q.motion.id(), "reason": q.reason.id(),
+                   "arc": (q.arc * 10.0).round() / 10.0, "transposed": q.transposed, "order": (q.order * 1000.0).round() / 1000.0, "group": q.group})
+        })
+        .collect();
+    let mut counts = serde_json::Map::new();
+    for (m, n) in c.counts() {
+        counts.insert(m.id().to_string(), json!(n));
+    }
+    let mut out = json!({"pairs": pairs, "counts": counts, "carry": c.carry, "replace": c.replace, "advice": c.advice, "coded": [a.coded, b.coded]});
+    if let Some(path) = str_param(p, "sheet") {
+        let png = contact_sheet(&a, &b, &c)?;
+        std::fs::write(path, png).map_err(|e| bad(C, format!("{path}: {e}")))?;
+        out["sheet"] = json!(path);
+    }
+    Ok(out)
+}
+
+/// The in-betweens of a step at 0, ¼, ½, ¾ and 1, one under the other at 30 pt, as a PNG.
+fn contact_sheet(
+    a: &splinx_doc::eqmorph::Spanned,
+    b: &splinx_doc::eqmorph::Spanned,
+    c: &splinx_doc::eqmorph::correspond::Correspondence,
+) -> Result<Vec<u8>> {
+    use splinx_doc::eqmorph::pose::{PoseOptions, banded, pose};
+    const K: f64 = 3.0;
+    const M: f64 = 24.0;
+    let w = a.bx.width.max(b.bx.width) * K + 2.0 * M;
+    let row = a.bx.height.max(b.bx.height) * K + M;
+    let mut doc = Document::new(w.max(60.0), row * 5.0 + M);
+    let layer = doc.default_layer();
+    let ink = Paint::solid(Color::rgb(0.086, 0.078, 0.235));
+    for (k, u) in [0.0, 0.25, 0.5, 0.75, 1.0].into_iter().enumerate() {
+        let base = M + row * k as f64 + a.bx.baseline.max(b.bx.baseline) * K;
+        let place = |e: &splinx_doc::eqmorph::Spanned| Affine::translate((M, base)) * Affine::scale(K) * Affine::translate((0.0, -e.bx.baseline));
+        for r in banded(pose(a, b, c, u, place(a), place(b), &PoseOptions::default()), 32) {
+            let id = doc.alloc_id();
+            let mut n = Node::path(id, PathData::from_bezpath(&r.path), Appearance::basic(ink.clone(), Paint::None, 0.0));
+            n.opacity = r.opacity as f32;
+            doc.insert(layer, usize::MAX, n).map_err(|e| EngineError::Other(format!("contact sheet: {e:?}")))?;
+        }
+    }
+    super::fileio::encode(&doc, "png", &json!({"scale": 2.0, "background": "white"}))
+}
+
 fn list(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(Value::Array(equations(&s.doc()?.doc).into_iter().map(|(id, e)| json!({"id": id.0, "latex": e.latex, "size": e.size})).collect()))
 }
@@ -493,6 +604,16 @@ impl Session {
                     std::iter::once(display).chain(coded).collect()
                 }
                 Ok(k) => vec![k],
+                Err(_) => return vec![],
+            },
+            "equation.match" => match match_keys(self, p, command) {
+                Ok((head, a, b)) => [a, b]
+                    .iter()
+                    .flat_map(|l| {
+                        let (display, coded, _) = crate::tex::span_keys(&head, l);
+                        std::iter::once(display).chain(coded)
+                    })
+                    .collect(),
                 Err(_) => return vec![],
             },
             "equation.preamble" => {
@@ -579,6 +700,117 @@ mod tests {
         assert_eq!(r["coded"], false);
         assert!(r["note"].is_string());
         assert!(r["glyphs"][0]["atom"].is_null());
+    }
+
+    #[test]
+    fn match_reports_pairs_and_writes_a_contact_sheet() {
+        let (mut s, _) = session();
+        let dir = splinx_testkit::temp_dir("eq-match");
+        let sheet = dir.join("sheet.png");
+        let r = s.execute("equation.match", &json!({"a": "ab", "b": "ba", "sheet": sheet.to_string_lossy()})).unwrap();
+        // the fake typesetter can't trace glyphs: they pair by shape (all its glyphs look alike)
+        assert_eq!(r["coded"], json!([false, false]));
+        assert_eq!(r["pairs"].as_array().unwrap().len(), 2);
+        assert_eq!(r["counts"]["move"], 2);
+        let png = std::fs::read(&sheet).unwrap();
+        assert_eq!(&png[..4], b"\x89PNG");
+        assert!(s.execute("equation.match", &json!({"a": "x"})).is_err(), "b is required");
+        assert!(s.execute("equation.match", &json!({"a": "x", "b": "y", "hints": [{"a": 1}]})).is_err());
+        assert_eq!(s.tex_needs("equation.match", &json!({"a": "p+1", "b": "q+1"})).len(), 4, "both pages of both");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Forty classic steps with the real tools (skipped without them): what each must do. Set
+    /// `SPLINX_EQ_MATCH_PRINT=1` to print every pair.
+    #[test]
+    fn classic_steps_correspond() {
+        use splinx_doc::eqmorph::correspond::{MatchOptions, Motion::*, correspond};
+        if crate::tex::find_tool("tectonic").is_none() || crate::tex::find_tool("pdftocairo").is_none() {
+            return;
+        }
+        let ts = crate::tex::Typesetter::default();
+        let head = splinx_doc::equation::default_head();
+        let print = std::env::var_os("SPLINX_EQ_MATCH_PRINT").is_some();
+        type Want = &'static [(&'static str, &'static str, splinx_doc::eqmorph::correspond::Motion)];
+        let cases: &[(&str, &str, Want)] = &[
+            ("2x + 3 = 7", "2x = 7 - 3", &[("+", "-", Morph), ("3", "3", Move), ("7", "7", Move), ("=", "=", Move)]),
+            ("2x = 7 - 3", "2x = 4", &[("2", "2", Move), ("=", "=", Move), ("", "4", FadeIn)]),
+            ("2x = 4", "x = \\frac{4}{2}", &[("x", "x", Move), ("4", "4", Move), ("2", "2", Move)]),
+            ("x = \\frac{4}{2}", "x = 2", &[("x", "x", Move), ("=", "=", Move), ("\\frac", "", FadeOut)]),
+            ("x + 5 = 12", "x = 12 - 5", &[("+", "-", Morph), ("5", "5", Move)]),
+            ("x - 4 = 10", "x = 10 + 4", &[("-", "+", Morph), ("4", "4", Move)]),
+            ("3x = 2x + 5", "3x - 2x = 5", &[("", "-", FadeIn), ("+", "", FadeOut), ("5", "5", Move)]),
+            ("5x + 2 = 3x + 10", "5x - 3x = 10 - 2", &[("5", "5", Move), ("3", "3", Move)]),
+            ("\\frac{x}{2} = 6", "x = 6 \\cdot 2", &[("x", "x", Move), ("2", "2", Move), ("6", "6", Move)]),
+            ("\\frac{x}{3} + 1 = 5", "\\frac{x}{3} = 5 - 1", &[("+", "-", Morph), ("1", "1", Move), ("\\frac", "\\frac", Move)]),
+            ("4x = 12", "x = \\frac{12}{4}", &[("4", "4", Move), ("x", "x", Move)]),
+            ("x = \\frac{12}{4}", "x = 3", &[("x", "x", Move), ("=", "=", Move)]),
+            ("2(x + 3) = 10", "2x + 6 = 10", &[("x", "x", Move), ("=", "=", Move)]),
+            ("2(x + 3) = 10", "x + 3 = 5", &[("x", "x", Move), ("3", "3", Move)]),
+            ("\\frac{\\cancel{3}x}{\\cancel{3}} = 5", "x = 5", &[("3", "", Cancel), ("x", "x", Move), ("5", "5", Move)]),
+            (
+                "\\frac{\\cancel{2}(x+1)}{\\cancel{2}y}",
+                "\\frac{x+1}{y}",
+                &[("2", "", Cancel), ("x", "x", Move), ("y", "y", Move), ("\\frac", "\\frac", Move)],
+            ),
+            ("\\frac{6x}{3}", "2x", &[("x", "x", Move)]),
+            ("x^2 = 9", "x = \\pm 3", &[("x", "x", Move), ("=", "=", Move)]),
+            ("x^2 + 6x + 5 = 0", "x^2 + 6x = -5", &[("+", "-", Morph), ("5", "5", Move)]),
+            ("x^2 + 6x = -5", "x^2 + 6x + 9 = -5 + 9", &[("", "9", FadeIn), ("5", "5", Move)]),
+            ("(x+3)^2 = 4", "x + 3 = \\pm 2", &[("x", "x", Move), ("3", "3", Move)]),
+            ("x + 3 = \\pm 2", "x = -3 \\pm 2", &[("+", "-", Morph), ("3", "3", Move), ("\\pm", "\\pm", Move)]),
+            ("a^2 - b^2", "(a-b)(a+b)", &[("a", "a", Move), ("b", "b", Move)]),
+            ("(a+b)^2", "a^2 + 2ab + b^2", &[("a", "a", Move), ("b", "b", Move)]),
+            ("y = mx + b", "y - b = mx", &[("+", "-", Morph), ("b", "b", Move), ("m", "m", Move)]),
+            ("y - b = mx", "\\frac{y - b}{m} = x", &[("m", "m", Move), ("b", "b", Move), ("", "\\frac", FadeIn)]),
+            ("\\frac{a}{b} = \\frac{c}{d}", "ad = bc", &[("a", "a", Move), ("d", "d", Move), ("b", "b", Move), ("c", "c", Move)]),
+            ("e^{i\\pi} + 1 = 0", "e^{i\\pi} = -1", &[("+", "-", Morph), ("1", "1", Move), ("\\pi", "\\pi", Move)]),
+            ("\\sin^2\\theta + \\cos^2\\theta = 1", "\\sin^2\\theta = 1 - \\cos^2\\theta", &[("+", "-", Morph), ("1", "1", Move)]),
+            ("a \\cdot b = c", "b = \\frac{c}{a}", &[("a", "a", Move), ("b", "b", Move), ("c", "c", Move)]),
+            ("\\sqrt{x} = 4", "x = 16", &[("x", "x", Move), ("=", "=", Move)]),
+            ("a/b", "\\frac{a}{b}", &[("/", "\\frac", Morph), ("a", "a", Move), ("b", "b", Move)]),
+            ("\\frac{a}{b}", "a/b", &[("\\frac", "/", Morph)]),
+            ("x + x", "2x", &[("x", "x", Merge)]),
+            ("2x + 3x", "5x", &[("x", "x", Move), ("x", "x", Merge)]),
+            ("a + b = c", "c = a + b", &[("a", "a", Move), ("b", "b", Move), ("c", "c", Move)]),
+            ("x^2 + 2x + 1", "(x + 1)^2", &[("x", "x", Move), ("1", "1", Move)]),
+            ("-x = 5", "x = -5", &[("-", "-", Move), ("x", "x", Move), ("5", "5", Move)]),
+            ("4x \\le 12", "x \\le 3", &[("\\le", "\\le", Move), ("x", "x", Move)]),
+            ("-2x > 6", "x < -3", &[(">", "<", Morph), ("x", "x", Move)]),
+        ];
+        assert_eq!(cases.len(), 40);
+        let mut failures = vec![];
+        let mut times = vec![];
+        for (la, lb, want) in cases {
+            let a = ts.spanned(&head, la).unwrap();
+            let b = ts.spanned(&head, lb).unwrap();
+            assert!(a.coded && b.coded, "{la} / {lb}");
+            let t0 = std::time::Instant::now();
+            let c = correspond(&a, &b, &MatchOptions::default());
+            times.push(t0.elapsed().as_secs_f64() * 1e6);
+            let text = |e: &splinx_doc::eqmorph::Spanned, g: Option<u32>| {
+                g.and_then(|g| e.atom(g as usize)).map_or(String::new(), |at| e.text(at).to_string())
+            };
+            let got: Vec<(String, String, splinx_doc::eqmorph::correspond::Motion)> =
+                c.pairs.iter().map(|p| (text(&a, p.a), text(&b, p.b), p.motion)).collect();
+            if print {
+                println!("{la}  →  {lb}  carry {:?} replace {}\n  {got:?}", c.carry, c.replace);
+            }
+            for (x, y, m) in *want {
+                if !got.iter().any(|(p, q, n)| p == x && q == y && n == m) {
+                    failures.push(format!("{la} → {lb}: no ({x}, {y}, {m:?}) in {got:?}"));
+                }
+            }
+            if c.replace && !la.contains("cancel") {
+                failures.push(format!("{la} → {lb}: replaced (carry {:?})", c.carry));
+            }
+            // every glyph of both sides takes part exactly once as a source of a move, morph or fade
+            let used_b: usize = c.pairs.iter().filter(|p| p.b.is_some() && p.motion != splinx_doc::eqmorph::correspond::Motion::Merge).count();
+            assert_eq!(used_b, b.glyphs.len(), "{la} → {lb}: every glyph of b arrives once");
+        }
+        times.sort_by(f64::total_cmp);
+        println!("correspond: median {:.1} us, max {:.1} us per pair of equations", times[times.len() / 2], times[times.len() - 1]);
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
     #[test]
