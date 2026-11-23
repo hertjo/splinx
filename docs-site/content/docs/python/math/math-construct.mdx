@@ -28,6 +28,9 @@ sx.play(sx.Create(circ))                     # drawn like a compass stroke
 
 Each object computes its geometry from its parents when it is drawn (or `obj.value()`), so a moving point drags
 the whole figure along; an object whose construction fails (two lines that don't meet) draws nothing.
+`G.locus(point, x, a, b)` is the path a point draws while the value `x` it depends on runs from `a` to `b`,
+and `G.equal_ticks`, `G.parallel_marks` and `G.angle(…, arcs=n)` mark equal and parallel parts. To play a
+construction as a proof, step by step with narration, see `Proof`.
 
 ### Construction [#construction-c]
 

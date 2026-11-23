@@ -200,7 +200,8 @@ class Scene:
         """Go to where the marker (or narration word) ``word`` is, the ``n``-th of that name, and tie the beats
         after it to it: their properties are written as ``since()`` expressions, so they move with the marker."""
         from . import markers
-        found = [m for m in markers.listing(words=True) if m["name"] == word]
+        # counted as since() counts them: "The" and "the" are the same word
+        found = [m for m in markers.listing(words=True) if m["name"].lower() == word.lower()]
         if len(found) < n:
             raise ValueError(f"no marker or narration word {word!r} (#{n}): add one with sc.mark() or narration")
         self.t = float(found[n - 1]["t"])

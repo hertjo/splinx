@@ -608,6 +608,9 @@
  "bg-projective-grid": {
   "media": "shot"
  },
+ "bg-proof-words": {
+  "media": "shot"
+ },
  "bg-raster-ppi": {
   "media": "shot"
  },
@@ -1102,6 +1105,9 @@
  },
  "science-figures-maths-marks": {
   "media": "shot"
+ },
+ "science-figures-maths-proof": {
+  "media": "clip"
  },
  "science-figures-multi-panel": {
   "media": "shot"

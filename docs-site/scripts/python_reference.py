@@ -57,7 +57,7 @@ BLOCKS = [
      ["splinx.math.calculus", "splinx.math.conformal", "splinx.math.construct", "splinx.math.contour",
       "splinx.math.curves", "splinx.math.domain", "splinx.math.dynamics", "splinx.math.factor", "splinx.math.gp",
       "splinx.math.linalg", "splinx.math.matops", "splinx.math.matrices", "splinx.math.mesh", "splinx.math.multivar",
-      "splinx.math.number", "splinx.math.sampling", "splinx.math.series", "splinx.math.space3d", "splinx.math.sphere",
+      "splinx.math.number", "splinx.math.proof", "splinx.math.sampling", "splinx.math.series", "splinx.math.space3d", "splinx.math.sphere",
       "splinx.math.symmetry", "splinx.math.theme", "splinx.math.manifold", "splinx.math"], "dt-equation"),
     ("transport", "Probability and transport", "Measures, diffusion, flow matching, bridges and optimal transport.",
      ["splinx.math.prob"], "dt-atom"),

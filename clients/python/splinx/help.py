@@ -275,8 +275,14 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
     G.angle_bisector(A, V, B)   circles: G.circle(centre, through | radius) G.circumcircle(A, B, C)
   G.polygon(*points, fill=…)   ang = G.angle(A, V, B, label="α", readout=True) arc + live degrees; ang.degrees()
   style keywords on any: col, w, dash, glow, fill, r (point size), size, offset, anchor; obj.styled(col=…)
+  marks: G.equal_ticks(seg | A, n, B=B) (one count per class of equal segments) G.parallel_marks(seg, n)
+    G.angle(A, V, B, arcs=n) (a right angle gets a square); page: sx.equal_ticks/sx.parallel_marks(a, b, n), sx.angle(…, arcs=n)
+  G.locus(point, x, a, b, trace=False) the path a point draws while the Value x runs from a to b
   move a free point's Value and everything built on it follows; sx.Create(circle) draws it like a compass
-  examples: math/euclid_i1.py, inscribed_angle.py, nine_point_circle.py, pythagoras_rearrangement.py
+  proofs: with persist.Scene(…) as sc: pf = sm.Proof(sc, x, y, width); pf.given/construct/step/claim(text, show=[…],
+    mark=[…], highlight=[…], say="narration line", at="word"); pf.qed(); pf.finish()  (keys tied to narration words)
+  examples: math/euclid_i1.py, inscribed_angle.py, nine_point_circle.py, pythagoras_rearrangement.py,
+    thales_proof.py, inscribed_angle_proof.py
 """,
     "math-symmetry": r"""GROUPS AND SYMMETRY  (import splinx.math as sm; every name also sx.<name>)
   D = sm.Dihedral(n) the 2n symmetries of a regular n-gon: D.names (Unicode) / D.tex_names (LaTeX), D.order,

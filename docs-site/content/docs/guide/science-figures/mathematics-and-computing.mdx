@@ -62,6 +62,35 @@ names the class; a construction warns when segments of different lengths carry t
 
 <PyExample file="science-figures-maths-marks" title="Equal sides, equal angles and parallel sides, marked on two constructions" alt="Panel a: an isosceles triangle ABC with one blue tick on each of the equal sides AB and AC, two violet arcs at each of the equal base angles B and C, the dashed bisector from A to D at the base with a right-angle square, and two orange ticks on each half BD and DC. Panel b: a parallelogram ABCD with one blue arrowhead and one blue tick on the sides AB and DC, two orange arrowheads and two orange ticks on AD and BC, and its dashed diagonals crossing at M, the halves of one marked with three violet ticks and of the other with four" />
 
+### Narrated proofs
+
+`sm.Proof` plays a construction as a proof, one step at a time, in a persistent scene (`splinx.anim.persist.Scene`),
+so the result is an ordinary animated document with keys on the Timeline. Each step has:
+
+- a statement in a column beside the figure, tagged Given, Construct, Claim or numbered, in LaTeX text;
+- `show`: the objects it draws. Lines, circles and arcs are drawn on like a ruler and compass, from their first
+  point; points, fills and labels fade in;
+- `mark`: the marks it adds (equal ticks, angle arcs, right angles);
+- `highlight`: objects drawn before that it talks about. Their strokes thicken and settle back;
+- `say`: one line of narration, added to the document's narration, and `at`: the word of that line on which the
+  step's beats start.
+
+```python
+pf = sm.Proof(sc, x=48, y=46, width=340)
+pf.given(r"$AB$ is a diameter, $P$ on the circle.", show=[circ, ab, A, B, P], say="Take a circle with diameter A B.")
+pf.step(r"$OA = OP = OB$.", mark=radii, say="O A, O P and O B are all radii.", at="radii")
+pf.qed()
+```
+
+Earlier statements dim when a new one comes in, and all of them come back at the end, when `qed()` adds the closing
+square. `pf.finish()` runs the scene's clock past the last line. `G.locus(point, x, a, b)` adds the path a point
+draws while the value `x` it depends on runs from `a` to `b` (with `trace=True` it grows as `x` is played).
+
+<PyExample file="science-figures-maths-proof" title="Thales' theorem as a narrated proof" alt="A video on a dark background: a column of statements on the left, Given, Claim, Construct and four numbered steps, each fading in while the earlier ones dim; on the right a violet circle drawn like a compass stroke, the diameter AB, the point P, the sides PA and PB, the radius OP dashed with equal ticks on the three radii, angle arcs alpha and beta at A, B and P, and finally a right-angle square at P and the closing square" />
+
+The examples `examples/math/thales_proof.py` and `examples/math/inscribed_angle_proof.py` (the angle at the centre
+is twice the angle at the circumference) also save the document, to open in the app and voice there.
+
 ## Commutative diagrams
 
 A commutative diagram is a grid of objects joined by arrows with labels. Two small functions of a figure script are
@@ -161,6 +190,27 @@ $G = \tfrac13(A + B + C)$. Hence $O$, $G$ and $H$ lie on one line with $OG : GH 
 through the midpoints of the sides, the feet of the altitudes and the midpoints from each vertex to $H$, has its
 centre $N$ halfway between $O$ and $H$ and radius $R/2$, half the circumradius. The example computes $O$ from the
 vertices and the rest from these relations, so every point lies on the line to rounding.
+
+### Proof steps that follow the narration
+
+A narration line is said over some seconds, and a step should start on the word that names what it shows, such as
+"radii" in "O A, O P and O B are all radii". Before the narration is voiced its words are placed by an estimate:
+the line's length is shared among its words by their number of characters. Once the lines are voiced or recorded,
+their real lengths move every word.
+
+Each step's beats are therefore written relative to their word. For a step anchored on the $n$-th occurrence of the
+word $w$ (counted over the whole narration, ignoring case), a key that the recording puts at $t_k$ seconds, with the
+word at $t_w$, is stored as an expression of `since(w, n)` with the offset $t_k - t_w$. When the word moves to
+$t_w'$, the key moves to
+
+$$
+t_k' = t_w' + (t_k - t_w),
+$$
+
+so the order and spacing of a step's beats are kept, and only where the step starts changes. A word said twice in
+the same line is told apart by $n$.
+
+<Figure file="bg-proof-words" caption="Thales' proof recorded with sm.Proof. Frames: the figure at five moments. Words: the narration's word markers, each line a pale bar, the word each step is anchored on in orange. Keys: the reveal keys of every step (statement, objects, marks), one short bar each. Voiced: the same lines at the pace of a voice, with their anchor words in violet, and below them the same keys, each step moved with its word and its beats unchanged." />
 
 ### Dijkstra's algorithm
 
