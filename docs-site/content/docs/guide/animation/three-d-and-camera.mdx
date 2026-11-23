@@ -79,6 +79,42 @@ its label while the stage turns.
 | `camera.frame {ids?, t?, margin?, ease?, scene?}` | aims and zooms the camera so members (the selection) fill the artboard, keyed at `t` or set |
 | `effect:threeD.scene:targetX` … `targetZ`, `zoom`, `viewX`, `viewY` | the camera's target, zoom (%) and view point, keyable |
 
+## Lines between points in space
+
+A flat member has one depth, so a line drawn on the page can't join a point high in a scene to one lower down. A
+**line in space** can: an open path with the effect <Click><Ui kind="menu">Effect</Ui><Ui kind="menu">3D and Materials</Ui><Ui>Line in Space…</Ui></Click>,
+whose points each have their own height. In the scene it is projected through the camera point by point, drawn
+among the members by its depth (nearer dots cover it, farther ones go under it), and its stroke keeps its width on
+the page whatever the camera's zoom. `threeD.addLine` makes one through members of the scene, or fixed points
+`[x, y, z]`; a point given as a member follows it when it moves, so a line from a query to its nearest neighbours
+stays joined while the query drifts through the cloud and the camera turns.
+
+<Example title="Lines from a query to its neighbours">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys, space
+
+with sx.doc("cloud", 400, 300):
+    dots = [sx.circle(x, y, 5, fill="#62667E") for x, y in [(120, 120), (260, 110), (200, 200)]]
+    query = sx.circle(190, 140, 7, fill="#E8590C")
+    for d, z in zip(dots, [10, 70, -30]):
+        space.place(d, z=z, face=True)
+    space.place(query, z=40, face=True)
+    space.scene(dots + [query], tilt=55, turn=20)
+    for d in dots:
+        space.line([query, d], width=1.2, color="#3B5BDB")    # follows the query and the dot
+    keys.key(query, "x", 0, 0)
+    keys.key(query, "x", 2, 60)                              # the lines' ends go with it
+```
+
+</Example>
+
+| Command | Does |
+|---|---|
+| `threeD.addLine {points: [[x, y, z] \| id, …], scene?, follow?, width?, color?, dash?}` | a line in space through scene points or members, added to the scene; members are followed |
+| `effect:threeD.line:/points/1/2` | one number of a point (here the second point's z), keyable and open to expressions |
+
 ## Move the camera: target, pan, zoom, fit
 
 Besides its turn and tilt, a scene's camera has a **target**, the point it looks at and turns about, and a **zoom**.
@@ -211,6 +247,23 @@ its own shape, which is why its text stays sharp and level while the scene turns
 a member the same way: an upright one is its own bounds moved by $\pi(\mathbf{c}) - \mathbf{c}$, one lying in its
 plane the box of its projected outline, a solid the box of its projected corners, each then placed by the lens
 ($q \mapsto v + z\,(q - t_{xy})$, see below).
+
+### Lines in space
+
+A line's points $\mathbf{p}_0, \dots, \mathbf{p}_{n-1}$ are scene points: x and y on the page and z off it, as a
+flat member's anchor is. Each is projected on its own, to $\pi(\mathbf{p}_i)$ and a depth $\delta(\mathbf{p}_i)$, and
+the line is the polyline through the projected points, so each segment stays straight (the projection of a straight
+segment is straight, with or without perspective). In the painter's order it is one layer at the mean depth
+$\bar\delta = \frac{1}{n} \sum_i \delta(\mathbf{p}_i)$: for a line from the query to a neighbour that is the depth of
+its midpoint, so a dot nearer than the middle covers it and a farther one goes under it. The members its points lie on (the
+dots it joins) are drawn after it, so it starts at their edges even where its far end lies behind its middle. The lens then scales the
+whole scene by its zoom $z$; the line's stroke is drawn $w / z$ wide before it, so it is $w$ on the page. Lines are
+left out of the box the scene turns about, so a line whose ends follow moving members never moves the camera. A
+point following member $m$ is three expressions, $x_0 + \text{prop}(m, \text{x})$, $y_0 + \text{prop}(m, \text{y})$
+and $z_0 + \text{prop}(m, \text{z})$, where $(x_0, y_0)$ is the member's centre at rest and $z_0$ what lies between
+its place and its depth (0 for a flat member).
+
+<Figure file="bg-line-space" caption="A query (orange) moving right through a point cloud, joined to its three nearest neighbours by lines in space (threeD.addLine), while the camera turns. Frames rendered by the engine. Below, the x of the query as keyed and of the lines' ends as the engine evaluates their expressions: the ends follow it." />
 
 ### The painter's order, and labels among solids
 

@@ -16,12 +16,13 @@ into a scene with a camera. The camera's turn and tilt are the effect's numbers,
         keys.expression(stage, "effect:threeD.scene:rotateZ", "20 + 20 * t")
 
 :func:`frame` aims and zooms the scene's camera at some of its members (``targetX/Y/Z``, ``zoom``), keyed at a time,
-so a camera moves from one framing to the next. The engine commands are ``object.place3d``, ``effect.apply`` of
-``threeD.scene`` and ``camera.frame``.
+so a camera moves from one framing to the next. :func:`line` joins points at different heights, members of the scene
+or fixed points, with a line that follows the members as they move. The engine commands are ``object.place3d``,
+``effect.apply`` of ``threeD.scene``, ``camera.frame`` and ``threeD.addLine``.
 """
 from __future__ import annotations
 
-__all__ = ["place", "scene", "frame", "focus"]
+__all__ = ["place", "scene", "frame", "focus", "line"]
 
 
 def _session():
@@ -84,3 +85,26 @@ def focus(obj, aperture: float | None = None, t: float | None = None, scene: int
     then another, to pull focus. Returns ``{scene, focus, aperture, t}``."""
     p = {k: v for k, v in (("aperture", aperture), ("t", t), ("scene", scene), ("ease", ease)) if v is not None}
     return _session().ex("camera.focus", ids=_ids(obj), **p)
+
+
+def line(points, width: float | None = None, color: str | None = None, dash: list | None = None, scene: int | None = None,
+         follow: bool | None = None) -> int:
+    """A line in space through ``points`` (``threeD.addLine``): each an ``(x, y, z)`` scene point (x, y on the page,
+    z off it, as :func:`place` sets) or a member of a 3D scene (an object or id), the line going through where it is.
+    The line joins the scene (the one holding the first member, else ``scene``), is projected through its camera
+    point by point and drawn among the members by depth; its stroke (``width`` pt, 1; ``color``; ``dash``) keeps its
+    width on the page. A point given as a member follows it as it moves (``follow=False``: stays where it is now).
+    Each number of the line is keyable as ``effect:threeD.line:/points/<i>/<0|1|2>``. Returns the line's id::
+
+        for n in neighbours:
+            space.line([query, n], width=1.2, color="#3B5BDB")
+    """
+    pts = []
+    for q in points:
+        if isinstance(q, (list, tuple)):
+            pts.append([float(v) for v in q])
+        else:
+            pts.append(_ids(q)[0])
+    p = {k: v for k, v in (("width", width), ("color", color), ("dash", dash), ("scene", scene), ("follow", follow))
+         if v is not None}
+    return _session().ex("threeD.addLine", points=pts, **p)["id"]

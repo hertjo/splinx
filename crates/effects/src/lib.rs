@@ -90,7 +90,8 @@ pub use three::{
     has_splats, has_three_d, is_raytraced, is_splats, is_three_d, model_size, ray_image, ray_job, register_model, register_splats, splat_camera,
     splat_filter, splat_image, splat_job, splat_render_region, splat_reset_view, splats_of, three_d_art, uv_map,
 };
-pub use three::{Lens as SceneLens, member_bounds as scene_member_bounds, member_depth, scene_fit, scene_lens};
+pub use three::line::{LINE as THREE_D_LINE, MAX_POINTS as THREE_D_LINE_MAX_POINTS};
+pub use three::{Lens as SceneLens, member_bounds as scene_member_bounds, member_depth, member_point as scene_member_point, scene_fit, scene_lens};
 pub use three::{MaterialPreset, material_preset, material_presets, preset_params};
 pub use warp::{WarpStyle, warp_point};
 
@@ -462,6 +463,13 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         json!({"rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0, "ambient": 50.0, "lightAngle": 130.0, "lightHeight": 45.0, "lightIntensity": 100.0, "highlight": 60.0, "highlightSize": 90.0, "zoom": 100.0}),
     ));
     v.push(g(
+        three::line::LINE,
+        "Line in Space…",
+        THREE_D,
+        "{points: [[x, y, z], …] (scene points: x, y on the page, z off it, as Place in 3D sets; fewer than two: the path's own anchor points), z: pt (0, the depth of the path's points when points gives none)} an open path whose points each have a depth: in a 3D scene it is projected through the scene's camera point by point and drawn among the members by the mean depth of its points, its strokes keeping their width on the page; outside a scene it is the flat polyline through the points. Every number is keyable (effect:threeD.line:/points/1/2), so an expression can make an end follow a moving member; shape.line3d makes one",
+        json!({"points": [], "z": 0.0}),
+    ));
+    v.push(g(
         CROP_MARKS,
         "Crop Marks",
         &["Effect"],
@@ -678,6 +686,7 @@ pub(crate) fn apply_one(id: &str, p: &Value, path: &PathData, b: Rect, ctx: &Geo
             splinx_pathops::offset_path(path, off, join(p, "joins"), num(p, "miterLimit", 4.0).clamp(1.0, 500.0))
         }
         "path.trim" => trim::trim(path, p),
+        three::line::LINE => three::line::flat(path, p),
         // a text animator moves the glyphs of type (see `type_animate`); on other art it changes nothing
         type_animate::ID => path.clone(),
         "path.outlineStroke" => {

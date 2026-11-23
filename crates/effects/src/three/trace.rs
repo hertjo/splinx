@@ -89,7 +89,8 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
                 Member::Solid(_, b) if !b.water => {
                     Some((TraceSolid { mesh: b.mesh.clone(), color: b.base, material: b.material, maps: vec![] }, b.p.get("maps").cloned()))
                 }
-                Member::Solid(..) => None,
+                // (a line in space has no surface: vector scenes draw it)
+                Member::Solid(..) | Member::Line(_) => None,
                 // flat art in the scene: a thin matte sheet of its colour (it catches and casts shadows)
                 Member::Flat(c) => {
                     let rings: Vec<Vec<splinx_three::P2>> = outline(c)
