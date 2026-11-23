@@ -365,6 +365,15 @@
    ]
   }
  },
+ "anim.marker.moveWord": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "moved": 1,
+   "shift": 0.25,
+   "t": 1.85
+  }
+ },
  "anim.marker.remove": {
   "ok": true,
   "picture": false,

@@ -99,3 +99,15 @@ with sx.doc("markers-sound", 600, 180):
         sx.text(f"whoosh at {start:.2f} s", X(start) + 95 * 0.9 + 6, y + 14, 9, ORANGE)
     for s_ in range(6):
         sx.text(f"{s_} s", X(s_), 170, 9, DIM, anchor="center")
+
+# %% move_word
+from splinx import draw as sx
+from splinx.anim import markers
+
+s = sx.session()
+s.ex("file.new", width=100, height=100)
+s.ex("narration.add", text="The agent calls a tool.")
+line = s.ex("narration.list")["lines"][0]["id"]
+markers.from_narration({line: 2.3})
+r = markers.move_word("tool", by=0.25)                    # the recording says it a quarter second later
+print(round(r["t"], 2), round(r["shift"], 2), r["moved"])   # where it is now, how far it moved, how many words

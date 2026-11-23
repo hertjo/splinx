@@ -25,7 +25,8 @@ with sx.doc("drop", 300, 160):
 ```
 
 `from_narration` makes a marker per spoken word, so `since('agent')` starts a motion when the narrator says
-"agent", and follows the narration when it is re-voiced. `sound` ties a sound effect to a marker the same
+"agent", and follows the narration when it is re-voiced; `move_word` moves one word to where the recording
+says it, and the word keeps that offset through later re-voicing. `sound` ties a sound effect to a marker the same
 way. The engine commands are `anim.marker.*` and `anim.sound`.
 
 ### from_narration [#from_narration]
@@ -76,7 +77,7 @@ Prints:
 
 ### listing [#listing]
 
-The markers, `[{t, name, duration?, word?}]` in time order (`anim.marker.list`); with `words=True` also
+The markers, `[{t, name, duration?, word?, shift?}]` in time order (`anim.marker.list`); with `words=True` also
 the narration's word markers.
 
 ```python
@@ -99,6 +100,45 @@ Prints:
 
 ```text
 [{'t': 0.4, 'name': 'hold', 'duration': 1.0}, {'t': 1.5, 'name': 'drop'}]
+```
+
+</Example>
+
+### move_word [#move_word]
+
+Move the `n`-th word marker `name` (as `since(name, n)` counts) to `t` seconds, or `by` seconds
+(`anim.marker.moveWord`); `reset=True` puts it back where the narration places it. With `ripple=True` the
+words after it in its line move as far (or go back too). Motions and sounds on the word follow it, and it keeps
+its offset when `from_narration` runs again after re-voicing. Returns `{t, shift, moved}`, for example:
+
+```python
+splinx.anim.markers.move_word(name: str, n: int = 1, t: float | None = None, by: float | None = None, reset: bool = False, ripple: bool = False) -> dict
+```
+
+```python
+markers.from_narration()
+markers.move_word("agent", n=2, by=0.25)        # the recording says it a quarter second later
+```
+
+<Example title="move_word">
+
+```python
+from splinx import draw as sx
+from splinx.anim import markers
+
+s = sx.session()
+s.ex("file.new", width=100, height=100)
+s.ex("narration.add", text="The agent calls a tool.")
+line = s.ex("narration.list")["lines"][0]["id"]
+markers.from_narration({line: 2.3})
+r = markers.move_word("tool", by=0.25)                    # the recording says it a quarter second later
+print(round(r["t"], 2), round(r["shift"], 2), r["moved"])   # where it is now, how far it moved, how many words
+```
+
+Prints:
+
+```text
+2.05 0.25 1
 ```
 
 </Example>
