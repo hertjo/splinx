@@ -5493,7 +5493,7 @@
   "label": "Write Soundtrack",
   "menu": [],
   "shortcut": null,
-  "params": "{path: file .wav, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end)} the document's sound effects mixed as anim.export puts them under the video (each at its place, level, fades and envelope; the Sound track's level; the loudness target and true-peak ceiling), written as 48 kHz 32-bit float stereo → {path, seconds, effects, loudness: integrated LUFS, peak: dBFS}"
+  "params": "{path: file .wav, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end)} the document's sound mixed as the app mixes it and as anim.export puts it under the video: the narration's recorded lines (active takes, cleaned up, at their tempo, placed by the narration's layout, brought to the speech loudness), the sound effects, and the sounds on the Music track (looped as the bed, ducked under the voice, the Music lane's points); each at its level, fades and envelope; the tracks' levels; the loudness target and true-peak ceiling; written as 48 kHz 32-bit float stereo. Lines without a recording are spoken by the app's voices only → {path, seconds, lines, unvoiced, effects, music, loudness: integrated LUFS, peak: dBFS}"
  },
  {
   "id": "anim.mixSounds",
@@ -5517,18 +5517,25 @@
   "params": "{name?: a marker's name, words?: true (every marker made from the narration)} remove markers (one undo step) → {removed}"
  },
  {
+  "id": "anim.marker.moveWord",
+  "label": "Move Word Marker",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name: a spoken word, n?: which time it is said (1, counted in time order as since(\"word\", n) counts), t?: s (where it goes) | by?: s (how far, + later) | reset?: true (back where the narration places it), ripple?: false (the words after it in its line move as far; with reset, they go back too)} move one word marker made from the narration (anim.marker.fromNarration), say where the recording says the word: motion written since(\"word\", n) and sounds tied to the word follow it, and it keeps its offset when the words are made again after re-voicing (one undo step) → {t, shift, moved}"
+ },
+ {
   "id": "anim.marker.list",
   "label": "List Markers",
   "menu": [],
   "shortcut": null,
-  "params": "{words?: false (also the narration's word markers)} → {markers: [{t, name, duration?, word?}]}"
+  "params": "{words?: false (also the narration's word markers)} → {markers: [{t, name, duration?, word?, shift?: s (a word moved by hand: how far from where the narration places it)}]}"
  },
  {
   "id": "anim.marker.fromNarration",
   "label": "Markers from Narration",
   "menu": [],
   "shortcut": null,
-  "params": "{lengths?: {line id: s} (the app fills in the measured ones)} a marker per spoken word of the narration, at the time it is said (each line's words timed by their share of its characters, as captions are), replacing the word markers there were; expressions then read marker(\"agent\") or since(\"agent\", 2) (the second time it is said), and follow the narration when it is re-voiced and this runs again (one undo step) → {words, lines}"
+  "params": "{lengths?: {line id: s} (the app fills in the measured ones)} a marker per spoken word of the narration, at the time it is said (each line's words timed by their share of its characters, as captions are), replacing the word markers there were (a word moved with anim.marker.moveWord keeps its offset); expressions then read marker(\"agent\") or since(\"agent\", 2) (the second time it is said), and follow the narration when it is re-voiced and this runs again (one undo step) → {words, lines}"
  },
  {
   "id": "anim.parent",

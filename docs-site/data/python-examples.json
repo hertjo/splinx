@@ -359,6 +359,11 @@
   "ok": true,
   "prints": "[{'t': 0.4, 'name': 'hold', 'duration': 1.0}, {'t': 1.5, 'name': 'drop'}]"
  },
+ "splinx.anim.markers.move_word": {
+  "media": null,
+  "ok": true,
+  "prints": "2.05 0.25 1"
+ },
  "splinx.anim.markers.remove": {
   "media": null,
   "ok": true,

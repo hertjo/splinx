@@ -24,3 +24,21 @@ def test_markers_drive_expressions_and_follow_the_narration(tmp_path):
         assert [m["name"] for m in markers.listing()] == ["drop"]
         assert len(markers.listing(words=True)) == 7
         assert markers.remove(words=True) == 6 and markers.remove("drop") == 1
+
+
+def test_a_word_moved_by_hand_keeps_its_offset_through_re_voicing(tmp_path):
+    with sx.doc("move-word", 120, 80, out=str(tmp_path)):
+        ball = sx.circle(60, 20, 6, fill="#3B5BDB", stroke=None)
+        s = sx.session()
+        s.ex("narration.add", text="First the agent, then the tool.")
+        line = s.ex("narration.list")["lines"][0]["id"]
+        markers.from_narration({line: 3.0})
+        keys.expression(ball, "x", "marker('tool')")
+        at = keys.value_at(ball, "x", 0)
+        r = markers.move_word("tool", by=0.25)
+        assert r["moved"] == 1 and r["shift"] == pytest.approx(0.25)
+        assert keys.value_at(ball, "x", 0) == pytest.approx(at + 0.25)
+        markers.from_narration({line: 6.0})                      # re-voiced: the offset stays
+        assert keys.value_at(ball, "x", 0) == pytest.approx(2 * at + 0.25)
+        markers.move_word("tool", reset=True)
+        assert keys.value_at(ball, "x", 0) == pytest.approx(2 * at)

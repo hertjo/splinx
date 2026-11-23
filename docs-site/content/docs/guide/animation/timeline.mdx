@@ -346,6 +346,13 @@ spoken word (faint ticks along the ruler's foot). `since('agent')` then starts a
 markers move, and every motion that reads them with them. <Click><Ui kind="option">Remove Word Markers</Ui></Click>
 clears them.
 
+**Moving one word.** The words are placed by their share of the line's characters, so one can land a little before
+or after the recording says it. Drag its tick along the ruler's foot to where it is said: everything written against
+it follows. Hold Alt while dragging to move the rest of its line with it. The word keeps that offset when Markers from
+Narration runs again after re-voicing; right-click the tick and choose
+<Click><Ui kind="option">Put Word Back</Ui></Click> to drop it. `anim.marker.moveWord {name, n?, t? | by? | reset?,
+ripple?}` does the same (`n` counts as `since('agent', 2)` does); in Python `markers.move_word("agent", n=2, by=0.25)`.
+
 **Sounds on markers.** A sound effect can be tied to a marker the same way: it starts a set time after the marker,
 wherever the marker is, so dragging the marker or re-voicing the narration moves the sound with the motion.
 <Click><Ui kind="canvas">right-click the flag</Ui><Ui kind="option">Sound on This Marker</Ui><Ui kind="option">Soft Impact</Ui></Click>
@@ -593,6 +600,11 @@ $$
 Speech is not that even, but over a line the error is a fraction of a word, and the times come from the line's
 measured length, so they follow its take. Motions written against the words instead of absolute times keep their
 place when the narration changes; keys stay where they were put.
+
+A word moved by hand keeps an offset $s_k$ (seconds) from that estimate: it is placed at $t_k + s_k$, and the offset
+stays with the word (its line and its place in the line) when the line is placed again, so a correction made against
+one take still holds after the next. With ripple the words after it in its line take the same offset on top of their
+own, so the rest of the line keeps its spacing.
 
 <Figure file="bg-marker-follow" caption="A line re-voiced more slowly (its words above each panel). Two dots should rise as the narrator says tool (blue) and answers (orange). (a) Keys left at the first take's times: the dots rise before their words. (b) The same rise written as since(word): each dot rises on its word in the new take." />
 

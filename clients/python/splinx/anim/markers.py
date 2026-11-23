@@ -14,12 +14,13 @@ instead of every key:
         markers.set("drop", 2.0)                                               # …now at 2 s
 
 :func:`from_narration` makes a marker per spoken word, so ``since('agent')`` starts a motion when the narrator says
-"agent", and follows the narration when it is re-voiced. :func:`sound` ties a sound effect to a marker the same
+"agent", and follows the narration when it is re-voiced; :func:`move_word` moves one word to where the recording
+says it, and the word keeps that offset through later re-voicing. :func:`sound` ties a sound effect to a marker the same
 way. The engine commands are ``anim.marker.*`` and ``anim.sound``.
 """
 from __future__ import annotations
 
-__all__ = ["set", "remove", "listing", "from_narration", "sound"]
+__all__ = ["set", "remove", "listing", "from_narration", "move_word", "sound"]
 
 
 
@@ -51,7 +52,7 @@ def remove(name: str | None = None, words: bool = False) -> int:
 
 
 def listing(words: bool = False) -> list:
-    """The markers, ``[{t, name, duration?, word?}]`` in time order (``anim.marker.list``); with ``words=True`` also
+    """The markers, ``[{t, name, duration?, word?, shift?}]`` in time order (``anim.marker.list``); with ``words=True`` also
     the narration's word markers."""
     return _session().ex("anim.marker.list", words=words)["markers"]
 
@@ -63,6 +64,26 @@ def from_narration(lengths: dict | None = None) -> dict:
     spoken lengths in seconds by line id (the app fills in the measured ones). Returns ``{words, lines}``."""
     p = {"lengths": {str(k): v for k, v in lengths.items()}} if lengths else {}
     return _session().ex("anim.marker.fromNarration", **p)
+
+
+def move_word(name: str, n: int = 1, t: float | None = None, by: float | None = None, reset: bool = False,
+              ripple: bool = False) -> dict:
+    """Move the ``n``-th word marker ``name`` (as ``since(name, n)`` counts) to ``t`` seconds, or ``by`` seconds
+    (``anim.marker.moveWord``); ``reset=True`` puts it back where the narration places it. With ``ripple=True`` the
+    words after it in its line move as far (or go back too). Motions and sounds on the word follow it, and it keeps
+    its offset when :func:`from_narration` runs again after re-voicing. Returns ``{t, shift, moved}``, for example:
+
+        markers.from_narration()
+        markers.move_word("agent", n=2, by=0.25)        # the recording says it a quarter second later
+    """
+    p = {"name": name, "n": n, "ripple": ripple}
+    if reset:
+        p["reset"] = True
+    if t is not None:
+        p["t"] = t
+    if by is not None:
+        p["by"] = by
+    return _session().ex("anim.marker.moveWord", **p)
 
 
 def sound(sound: str, at: str | None = None, offset: float = 0.0, n: int = 1, t: float | None = None,

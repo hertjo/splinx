@@ -212,6 +212,10 @@ EXAMPLES = {
         ("narration.add", {"text": "The ball drops, then it rolls."}),
         ("anim.marker.fromNarration", {}),
         ("anim.marker.list", {"words": True})]},
+    "anim.marker.moveWord": {"title": "Say rolls a quarter second later", "fixture": "anim-ball", "picture": False, "calls": [
+        ("narration.add", {"text": "The ball drops, then it rolls."}),
+        ("anim.marker.fromNarration", {"lengths": {"1": 2.0}}),
+        ("anim.marker.moveWord", {"name": "rolls", "by": 0.25})]},
     "anim.parent": {"title": "Let a dot follow the ball", "fixture": "anim-ball", "picture": False, "calls": [
         ("dot", "shape.ellipse", {"x": 52, "y": 60, "width": 16, "height": 16}),
         ("anim.parent", {"ids": ["$dot"], "parent": "$ball"}),

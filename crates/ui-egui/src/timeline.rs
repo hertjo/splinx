@@ -79,6 +79,8 @@ pub struct Timeline {
     expr_edit: Option<ExprEdit>,
     /// A marker being dragged along the ruler: (its name, the time it is dragged to).
     marker_drag: Option<(String, f64)>,
+    /// A narration word's tick being dragged along the ruler: (its index among the markers, the time it is dragged to).
+    word_drag: Option<(usize, f64)>,
     /// A marker being renamed: (its name, the new name).
     marker_rename: Option<(String, String)>,
     /// The graph editor, shown instead of the key rows ([`crate::graph_editor`]).
@@ -2133,13 +2135,60 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             tp.line_segment([pos2(x0, ruler.bottom() - 1.5), pos2(x1.max(x0 + 1.0), ruler.bottom() - 1.5)], Stroke::new(3.0, green));
         }
     }
-    // the narration's words: faint ticks along the ruler's foot
-    for m in anim.markers.iter().filter(|m| m.word) {
-        let x = x_of(m.t);
-        tp.line_segment([pos2(x, ruler.bottom() - 3.0), pos2(x, ruler.bottom())], Stroke::new(1.0, t.text_dim.gamma_multiply(0.5)));
-    }
     // markers: a flag each, clicked to go there, dragged to move, right-clicked to rename or delete
     let mut marker_action: Option<Action> = None;
+    // the narration's words: faint ticks along the ruler's foot, each dragged to where the recording says the word
+    // (Alt: the rest of its line moves with it)
+    let mut said: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+    for (i, m) in anim.markers.iter().enumerate().filter(|(_, m)| m.word) {
+        // which time the word is said, as since("word", n) counts
+        let n = {
+            let c = said.entry(m.name.to_lowercase()).or_insert(0);
+            *c += 1;
+            *c
+        };
+        let dragged = app.timeline.word_drag.filter(|(k, _)| *k == i).map(|d| d.1);
+        let x = x_of(dragged.unwrap_or(m.t));
+        if !on_axis(x) {
+            continue;
+        }
+        let hit = Rect::from_min_max(pos2(x - 3.0, ruler.bottom() - 7.0), pos2(x + 3.0, ruler.bottom()));
+        let resp = ui.interact(hit, ui.id().with(("word", i)), Sense::click_and_drag());
+        let label = format!("word {} {n}", m.name);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.clone()));
+        let (h, col) = if resp.hovered() || dragged.is_some() { (7.0, t.warning) } else { (3.0, t.text_dim.gamma_multiply(0.5)) };
+        tp.line_segment([pos2(x, ruler.bottom() - h), pos2(x, ruler.bottom())], Stroke::new(1.0, col));
+        if resp.clicked() {
+            let mt = m.t;
+            marker_action = Some(Box::new(move |app: &mut SplinxApp| seek(app, mt)));
+        }
+        if resp.dragged()
+            && let Some(p) = resp.interact_pointer_pos()
+        {
+            let mut targets = snap_targets(anim, Some(app.timeline.t), &|_, _, _| false);
+            targets.retain(|g| (g - m.t).abs() > 1e-6);
+            let (to, hit) = snap_t(t_of(p.x), &targets);
+            guide = hit;
+            app.timeline.word_drag = Some((i, to.max(0.0)));
+        }
+        if resp.drag_stopped()
+            && let Some((_, to)) = app.timeline.word_drag.take()
+        {
+            let (name, ripple) = (m.name.clone(), ui.input(|inp| inp.modifiers.alt));
+            marker_action = Some(Box::new(move |app: &mut SplinxApp| {
+                crate::menus::invoke(app, "anim.marker.moveWord", json!({"name": name, "n": n, "t": to, "ripple": ripple}));
+            }));
+        }
+        let shift = if m.shift != 0.0 { format!(" · moved {:+.2} s", m.shift) } else { String::new() };
+        let name = m.name.clone();
+        resp.on_hover_text(format!("{} · {:.2} s{shift}\n{}", m.name, m.t, tl!("Drag to move the word; with Alt the rest of its line moves too")))
+            .context_menu(|ui| {
+                if ui.add_enabled(m.shift != 0.0, egui::Button::new(tl!("Put Word Back"))).clicked() {
+                    crate::menus::invoke(app, "anim.marker.moveWord", json!({"name": name, "n": n, "reset": true}));
+                    ui.close();
+                }
+            });
+    }
     for m in anim.markers.iter().filter(|m| !m.word) {
         let dragged = app.timeline.marker_drag.as_ref().filter(|(n, _)| *n == m.name).map(|d| d.1);
         let x = x_of(dragged.unwrap_or(m.t));
@@ -3341,7 +3390,7 @@ mod tests {
         a.tracks.push(splinx_doc::animation::Track { node: n, prop: splinx_doc::animation::Prop::X, keys: vec![], expr: None, morph: None });
         a.tracks[0].set(0.5, splinx_doc::animation::AnimValue::Number(1.0), None);
         a.tracks[0].set(2.5, splinx_doc::animation::AnimValue::Number(2.0), None);
-        a.markers.push(splinx_doc::animation::Marker { t: 1.5, name: "drop".into(), duration: 0.0, word: false });
+        a.markers.push(splinx_doc::animation::Marker { t: 1.5, name: "drop".into(), ..Default::default() });
         let g = super::snap_targets(&a, Some(4.0), &|n2, p, t| n2 == n && *p == splinx_doc::animation::Prop::X && (t - 0.5).abs() < 1e-4);
         assert!(!g.contains(&0.5) && g.contains(&2.5) && g.contains(&1.5) && g.contains(&4.0), "{g:?}");
         let (major, minor) = super::ruler_step(600.0, 30.0);
@@ -4001,6 +4050,64 @@ mod tests {
         assert!(list["markers"].as_array().unwrap().iter().all(|m| m["t"] == 1.5), "renamed in place");
         h.state_mut().run("edit.undo", json!({})).unwrap();
         assert_eq!(names(&mut h), ["Marker 1", "Marker 2"], "one undo step");
+    }
+
+    /// A narration word's tick on the ruler is dragged to a new time: the word marker moves (expressions on it
+    /// follow), and with Alt held the rest of its line moves with it.
+    #[test]
+    fn a_word_tick_is_dragged_to_move_the_word() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        app.run("anim.settings", json!({"duration": 4})).unwrap();
+        app.run("narration.add", json!({"text": "The agent calls a tool."})).unwrap();
+        let line = app.run("narration.list", json!({})).unwrap()["lines"][0]["id"].as_u64().unwrap();
+        app.run("anim.marker.fromNarration", json!({"lengths": {line.to_string(): 2.3}})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(3);
+        let words = |h: &mut egui_kittest::Harness<'_, SplinxApp>| -> Vec<f64> {
+            let l = h.state_mut().run("anim.marker.list", json!({"words": true})).unwrap();
+            l["markers"].as_array().unwrap().iter().map(|m| m["t"].as_f64().unwrap()).collect()
+        };
+        let before = words(&mut h);
+        let area = h.get_by_label("timeline keys area").rect();
+        let per_s = area.width() / 4.0;
+        let drag = |h: &mut egui_kittest::Harness<'_, SplinxApp>, label: &str, dt: f32, modifiers: egui::Modifiers| {
+            let from = h.get_by_label(label).rect().center();
+            let to = from + egui::vec2(dt * per_s, 0.0);
+            h.event(egui::Event::ModifiersChanged(modifiers));
+            h.event(egui::Event::PointerMoved(from));
+            h.event(egui::Event::PointerButton { pos: from, button: egui::PointerButton::Primary, pressed: true, modifiers });
+            h.run_steps(2);
+            for k in 1..=6 {
+                h.event(egui::Event::PointerMoved(from + (to - from) * (k as f32 / 6.0)));
+                h.run_steps(1);
+            }
+            h.event(egui::Event::PointerButton { pos: to, button: egui::PointerButton::Primary, pressed: false, modifiers });
+            h.run_steps(2);
+            h.event(egui::Event::ModifiersChanged(egui::Modifiers::NONE));
+            h.run_steps(1);
+        };
+        // "agent" alone, about 0.4 s later
+        drag(&mut h, "word agent 1", 0.4, egui::Modifiers::NONE);
+        let after = words(&mut h);
+        assert!((after[1] - before[1] - 0.4).abs() < 0.06, "{before:?} → {after:?}");
+        assert_eq!((after[0], after[2]), (before[0], before[2]), "the others stay");
+        // "calls" with Alt: "a" and "tool" follow
+        drag(&mut h, "word calls 1", 0.3, egui::Modifiers::ALT);
+        let rippled = words(&mut h);
+        for k in 2..5 {
+            assert!((rippled[k] - after[k] - 0.3).abs() < 0.06, "{after:?} → {rippled:?}");
+        }
+        h.state_mut().run("edit.undo", json!({})).unwrap();
+        assert_eq!(words(&mut h), after, "one undo step");
     }
 
     #[test]

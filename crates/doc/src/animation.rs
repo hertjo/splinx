@@ -324,7 +324,7 @@ const MAX_PARENT_DEPTH: usize = 64;
 const MAX_FOLLOW_DEPTH: u32 = 8;
 
 /// A named moment on the timeline: a beat ("intro", "drop") or, from the narration, a spoken word.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Marker {
     pub t: f64,
@@ -335,6 +335,14 @@ pub struct Marker {
     /// Made from a word of the narration ([`Animation::markers`] keeps them apart from hand-made ones).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub word: bool,
+    /// A word marker's place in the narration: its line's id and the word's index in the line (from 0, counting the
+    /// words that make markers), so the word is found again when the narration is placed anew.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<[u64; 2]>,
+    /// How far a word marker was moved from where the narration places it (seconds): kept when the words are placed
+    /// again, so a word moved by hand stays that far off its estimate after re-voicing.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub shift: f64,
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -2352,16 +2360,16 @@ mod tests {
     fn expressions_read_markers_and_follow_them_when_they_move() {
         let (doc, id) = doc_with_square();
         let mut a = Animation::default();
-        a.set_marker(Marker { t: 2.0, name: "drop".into(), duration: 0.0, word: false });
-        a.set_marker(Marker { t: 1.0, name: "Agent".into(), duration: 0.0, word: true });
-        a.set_marker(Marker { t: 3.0, name: "agent".into(), duration: 0.0, word: true });
+        a.set_marker(Marker { t: 2.0, name: "drop".into(), word: false, ..Default::default() });
+        a.set_marker(Marker { t: 1.0, name: "Agent".into(), word: true, ..Default::default() });
+        a.set_marker(Marker { t: 3.0, name: "agent".into(), word: true, ..Default::default() });
         assert_eq!(a.markers.iter().map(|m| m.t).collect::<Vec<_>>(), vec![1.0, 2.0, 3.0], "in time order");
         a.track_mut(id, &Prop::Y).expr = Some("linear(since('drop'), 0, 1, 0, 100)".into());
         a.track_mut(id, &Prop::X).expr = Some("marker('agent', 2)".into());
         assert_eq!(a.value(&doc, id, &Prop::Y, 2.5), Some(AnimValue::Number(50.0)));
         assert_eq!(a.value(&doc, id, &Prop::X, 0.0), Some(AnimValue::Number(3.0)), "words match whatever their case");
         // moving the marker retimes the motion
-        a.set_marker(Marker { t: 3.0, name: "drop".into(), duration: 0.0, word: false });
+        a.set_marker(Marker { t: 3.0, name: "drop".into(), word: false, ..Default::default() });
         assert_eq!(a.markers.len(), 3);
         assert_eq!(a.value(&doc, id, &Prop::Y, 2.5), Some(AnimValue::Number(0.0)));
         assert_eq!(a.value(&doc, id, &Prop::Y, 3.5), Some(AnimValue::Number(50.0)));
