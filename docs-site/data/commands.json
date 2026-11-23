@@ -7272,7 +7272,7 @@
   "label": "Add Pronunciation",
   "menu": [],
   "shortcut": null,
-  "params": "{written: a word or phrase as written (or a pattern / LaTeX), spoken?: how it is said (\"D D P M\"), ipa?: a phoneme spelling for the neural voice, kind?: word|regex|latex, case?: false, scope?: document|global (the app keeps global entries for every document)} how a word is said: captions keep the written text, only speech uses this; an entry with the same written text is replaced → {lexicon}"
+  "params": "{written: a word or phrase as written (or a pattern / LaTeX), spoken?: how it is said (\"D D P M\"), ipa?: a phoneme spelling for the neural voice, kind?: word|regex|latex, case?: false, scope?: document|global (the app keeps global entries for every document), source?: \"recording\" with file? and seconds? (an entry learned from a recording: narration.lexicon.record in the app, sx.pronounce(recording=) in Python)} how a word is said: captions keep the written text, only speech uses this; an entry with the same written text is replaced → {lexicon}"
  },
  {
   "id": "narration.lexicon.remove",

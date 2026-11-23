@@ -13063,7 +13063,37 @@
       "id": "narration.lexicon.test",
       "label": "Hear Pronunciation",
       "shortcut": "",
-      "params": "{text, voice?} hear a word or sentence read through the pronunciations in force (the document's, then the global ones; default: the narrator's voice) → {queued}"
+      "params": "{text, voice?, ipa?} hear a word or sentence read through the pronunciations in force (the document's, then the global ones; default: the narrator's voice); ipa: read text with these phonemes first → {queued}"
+    },
+    {
+      "id": "narration.lexicon.record",
+      "label": "Record Pronunciation",
+      "shortcut": "",
+      "params": "{written, scope?: document|global, path?: a sound file} learn how a word is said from a recording: listens to the microphone (narration.inputs picks it) and stops after the word and a moment of silence (or narration.lexicon.stop); with path, recognises that file instead. The phonemes are recognised locally (splinx.anim.phonemes; the recogniser downloads once, 318 MB); then narration.lexicon.review shows them → {recording | recognising}"
+    },
+    {
+      "id": "narration.lexicon.stop",
+      "label": "Stop Recording Pronunciation",
+      "shortcut": "",
+      "params": "{keep?: true} stop listening now: the recording is written and recognised (keep false: thrown away) → {kept, seconds}"
+    },
+    {
+      "id": "narration.lexicon.review",
+      "label": "Review Pronunciation",
+      "shortcut": "",
+      "params": "{ipa?: edit the phonemes, play?: recording|voice} the word being learned → {stage: idle|recording|recognising|review, written, scope, ipa (to keep), suggested, heard (the recogniser alone), default (the voice's own reading), seconds, file, level?, error?}"
+    },
+    {
+      "id": "narration.lexicon.keep",
+      "label": "Keep Pronunciation",
+      "shortcut": "",
+      "params": "{ipa?} add the reviewed word as an entry {written, ipa, source: \"recording\", file, seconds} (in its scope) and read it aloud → {lexicon | global}"
+    },
+    {
+      "id": "narration.lexicon.discard",
+      "label": "Discard Pronunciation",
+      "shortcut": "",
+      "params": "{} drop the word being learned (a recording under way stops) → {discarded}"
     },
     {
       "id": "narration.caption.export",

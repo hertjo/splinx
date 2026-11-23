@@ -187,12 +187,12 @@ pub fn start(app: &mut SplinxApp, id: u64) -> Result<Value, String> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn open_mic(device: Option<&str>) -> Result<Box<dyn Input>, String> {
+pub(super) fn open_mic(device: Option<&str>) -> Result<Box<dyn Input>, String> {
     splinx_voice::audio::Mic::start_on(device).map(|m| Box::new(m) as Box<dyn Input>)
 }
 
 #[cfg(target_arch = "wasm32")]
-fn open_mic(_device: Option<&str>) -> Result<Box<dyn Input>, String> {
+pub(super) fn open_mic(_device: Option<&str>) -> Result<Box<dyn Input>, String> {
     Err("recording works in the desktop app".into())
 }
 

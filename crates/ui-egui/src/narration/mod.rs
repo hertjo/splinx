@@ -18,6 +18,7 @@ pub mod audio;
 pub mod lexicon;
 pub mod overlay;
 pub mod panel;
+pub mod pronounce;
 pub mod record;
 pub mod render;
 pub mod review;
@@ -118,6 +119,8 @@ pub struct Runtime {
     pub stems: Option<std::sync::mpsc::Receiver<Result<f64, String>>>,
     /// Recording takes from the microphone.
     pub record: record::State,
+    /// A word being learned from a recording (the Pronunciation section's Record).
+    pub learn: pronounce::State,
     /// The global pronunciations (every document's).
     pub lexicon: lexicon::Global,
     /// This frame's timeline.
@@ -319,6 +322,7 @@ pub(crate) fn python(app: &SplinxApp) -> Option<crate::script::PythonCommand> {
 /// Per frame: take made sounds and decoded audio, make what is missing, assemble the timeline, feed the mixer.
 pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     record::poll(app, ctx);
+    pronounce::poll(app, ctx);
     carry_over(app);
     // a new run: what was written into the script is what it runs now
     if app.narration.pending_run != app.script.runs {
@@ -407,30 +411,7 @@ fn play_preview(app: &mut SplinxApp) {
     match (st, path) {
         (Status::Made, Some(path)) => {
             app.narration.preview_want = None;
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                let decoded = std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| splinx_audio::decode::decode(&b));
-                match decoded {
-                    Ok(a) => {
-                        let mono: Vec<f32> = (0..a.frames())
-                            .map(|i| {
-                                let (l, r) = a.frame(i);
-                                0.5 * (l + r)
-                            })
-                            .collect();
-                        match splinx_voice::audio::Player::start() {
-                            Ok(p) => {
-                                p.queue().push(&splinx_voice::Pcm { rate: a.rate, samples: mono });
-                                app.narration.preview = Some(p);
-                            }
-                            Err(e) => app.status(e),
-                        }
-                    }
-                    Err(e) => app.status(e),
-                }
-            }
-            #[cfg(target_arch = "wasm32")]
-            let _ = path;
+            play_file(app, &path);
         }
         (Status::Failed(e), _) => {
             app.narration.preview_want = None;
@@ -438,6 +419,34 @@ fn play_preview(app: &mut SplinxApp) {
         }
         _ => {}
     }
+}
+
+/// Play the sound file at `path` on its own, as a voice sample is (desktop).
+pub fn play_file(app: &mut SplinxApp, path: &str) {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let decoded = std::fs::read(path).map_err(|e| e.to_string()).and_then(|b| splinx_audio::decode::decode(&b));
+        match decoded {
+            Ok(a) => {
+                let mono: Vec<f32> = (0..a.frames())
+                    .map(|i| {
+                        let (l, r) = a.frame(i);
+                        0.5 * (l + r)
+                    })
+                    .collect();
+                match splinx_voice::audio::Player::start() {
+                    Ok(p) => {
+                        p.queue().push(&splinx_voice::Pcm { rate: a.rate, samples: mono });
+                        app.narration.preview = Some(p);
+                    }
+                    Err(e) => app.status(e),
+                }
+            }
+            Err(e) => app.status(e),
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = (app, path);
 }
 
 /// What playback shows this frame.
@@ -680,9 +689,17 @@ pub fn inject(app: &SplinxApp, id: &str, params: &mut Value) {
 /// Hear `text` read through the pronunciations in force (the narrator's voice unless `voice`): made in the
 /// background and played on its own.
 pub fn test_speak(app: &mut SplinxApp, text: &str, voice: Option<String>) -> Value {
+    test_speak_with(app, text, voice, None)
+}
+
+/// [`test_speak`] with `first`, an entry tried before all others (phonemes under review).
+pub fn test_speak_with(app: &mut SplinxApp, text: &str, voice: Option<String>, first: Option<Value>) -> Value {
     app.narration.lexicon.ensure();
     let n = app.narration.asm.narration.clone();
-    let lex = lexicon_of(app, &n);
+    let mut lex = lexicon_of(app, &n);
+    if let (Some(e), Some(list)) = (first, lex.as_array_mut()) {
+        list.insert(0, e);
+    }
     let voice = voice.or_else(|| n.voice.clone()).filter(|v| !v.is_empty());
     let key = format!("test|{}|{text}|{}", voice.as_deref().unwrap_or(""), lexicon::tag(&lex));
     let job = speech::Job::speak(key.clone(), text.to_string(), voice, n.rate, lex);
@@ -704,20 +721,7 @@ fn global_lexicon(app: &mut SplinxApp, id: &str, p: &Value) -> Result<Value, Str
             return Err(format!("no global entry for {written:?}"));
         }
     } else {
-        let kind = text("kind", 10).unwrap_or_else(|| "word".into());
-        if !["word", "regex", "latex"].contains(&kind.as_str()) {
-            return Err("kind: word, regex or latex".into());
-        }
-        let e = splinx_doc::narration::Respelling {
-            written: written.clone(),
-            spoken: text("spoken", 400),
-            ipa: text("ipa", 400),
-            kind: if kind == "word" { String::new() } else { kind },
-            case: p.get("case").and_then(Value::as_bool).unwrap_or(false),
-        };
-        if e.spoken.is_none() && e.ipa.is_none() {
-            return Err("give spoken (a respelling) or ipa (phonemes)".into());
-        }
+        let e = splinx_engine::cmd::narration::respelling_from("narration.lexicon.add", p).map_err(|e| e.to_string())?;
         app.narration.lexicon.set(Some(e), &written);
     }
     app.narration.lexicon.save()?;
@@ -1033,8 +1037,15 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 return Some(Err("text: the word or sentence to hear".into()));
             };
             let voice = p.get("voice").and_then(Value::as_str).map(str::to_string);
-            Ok(test_speak(app, text, voice))
+            // with ipa: the text read with those phonemes, before any entry
+            let first = p.get("ipa").and_then(Value::as_str).filter(|i| !i.trim().is_empty()).map(|i| json!({"written": text, "ipa": i.trim()}));
+            Ok(test_speak_with(app, text, voice, first))
         }
+        "narration.lexicon.record" => pronounce::start(app, p),
+        "narration.lexicon.stop" => pronounce::stop(app, p.get("keep").and_then(Value::as_bool).unwrap_or(true)),
+        "narration.lexicon.review" => pronounce::review(app, p),
+        "narration.lexicon.keep" => pronounce::keep(app, p),
+        "narration.lexicon.discard" => Ok(pronounce::discard(app)),
         "narration.caption.export" => caption_export(app, p),
         "narration.voices" => {
             app.narration.speech.list_system_voices();

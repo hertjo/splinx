@@ -1273,8 +1273,130 @@ fn pronunciation_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &T
                     Err(e) => app.status(e),
                 }
             }
+            let d = &app.narration.lex_draft;
+            let can_record = !d.written.trim().is_empty() && app.narration.learn.learn.is_none() && d.kind == "word";
+            let rec = egui::Button::new(RichText::new(format!("● {}", tl!("Record"))).size(11.5));
+            if ui
+                .add_enabled(can_record, rec)
+                .on_hover_text(tl!("Say the word: its phonemes are learned from your voice, for every neural voice"))
+                .on_disabled_hover_text(tl!("Type the word as written first"))
+                .clicked()
+            {
+                let p = json!({"written": d.written.trim(), "scope": if d.global { "global" } else { "document" }});
+                if let Err(e) = super::run(app, "narration.lexicon.record", p) {
+                    app.status(e);
+                }
+            }
         });
+        learn_card(app, ui, t);
     });
+}
+
+/// The word being learned from a recording: the level while listening, a spinner while recognising, then the
+/// phonemes to review (editable) with the recording and the voice to compare.
+fn learn_card(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
+    use super::pronounce::Stage;
+    if let Some(e) = app.narration.learn.error.clone().filter(|_| app.narration.learn.learn.is_none()) {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(e).size(11.0).color(t.warning));
+            if ui.small_button("×").on_hover_text(tl!("Dismiss")).clicked() {
+                app.narration.learn.error = None;
+            }
+        });
+    }
+    let Some(l) = app.narration.learn.learn.as_ref() else { return };
+    let written = l.written.clone();
+    /// The stage, copied out so the card can change the learning.
+    enum View {
+        Listening(f32),
+        Recognising,
+        Review(Option<String>, f64),
+    }
+    let view = match &l.stage {
+        Stage::Recording { levels, .. } => View::Listening(levels.last().copied().unwrap_or(0.0)),
+        #[cfg(not(target_arch = "wasm32"))]
+        Stage::Recognising { .. } => View::Recognising,
+        Stage::Review(h) => View::Review(h.default.clone(), h.seconds),
+    };
+    let mut act: Option<(&str, serde_json::Value)> = None;
+    ui.add_space(6.0);
+    egui::Frame::NONE.fill(t.panel).corner_radius(CornerRadius::same(6)).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        match view {
+            View::Listening(level) => {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("●").size(12.0).color(Color32::from_rgb(226, 86, 86)));
+                    ui.label(RichText::new(format!("{} “{written}”", tl!("Say"))).size(12.0).color(t.text_strong));
+                    let (r, _) = ui.allocate_exact_size(vec2(120.0, 8.0), Sense::hover());
+                    let x = r.left() + r.width() * ((splinx_audio::db(level) + 60.0) / 60.0).clamp(0.0, 1.0);
+                    ui.painter().rect_filled(r, CornerRadius::same(4), t.text_dim.gamma_multiply(0.15));
+                    ui.painter().rect_filled(Rect::from_min_max(r.min, pos2(x, r.bottom())), CornerRadius::same(4), t.track_voice);
+                    if ui.button(RichText::new(tl!("Stop")).size(11.5)).on_hover_text(tl!("It stops by itself after the word")).clicked() {
+                        act = Some(("narration.lexicon.stop", json!({})));
+                    }
+                    if ui.small_button("×").on_hover_text(tl!("Discard")).clicked() {
+                        act = Some(("narration.lexicon.discard", json!({})));
+                    }
+                });
+            }
+            View::Recognising => {
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+                    spinner(ui, r.center(), 6.0, t.text_dim);
+                    ui.label(RichText::new(format!("{} “{written}”…", tl!("Listening to"))).size(11.5).color(t.text));
+                    ui.label(RichText::new(tl!("(the first time, the recogniser downloads once, 318 MB)")).size(10.5).color(t.text_dim));
+                });
+            }
+            View::Review(default, seconds) => {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&written).font(theme::mono(11.5)).color(t.text_strong));
+                    ui.label(RichText::new("→").size(11.0).color(t.text_dim));
+                    let mut ipa = app.narration.learn.learn.as_ref().map(|l| l.ipa.clone()).unwrap_or_default();
+                    let edit = ui.add(egui::TextEdit::singleline(&mut ipa).desired_width(150.0).font(theme::mono(12.0)))
+                        .on_hover_text(tl!("The phonemes heard; edit them if a sound is off"));
+                    if edit.changed()
+                        && let Some(l) = app.narration.learn.learn.as_mut()
+                    {
+                        l.ipa = ipa;
+                    }
+                    if seconds > 0.0 {
+                        ui.label(RichText::new(format!("{seconds:.2} s")).size(10.5).color(t.text_dim));
+                    }
+                });
+                if let Some(d) = default {
+                    ui.label(RichText::new(format!("{} /{d}/", tl!("the voice by default:"))).size(10.5).color(t.text_dim));
+                }
+                ui.horizontal(|ui| {
+                    if ui.button(RichText::new(format!("▶ {}", tl!("Recording"))).size(11.5)).on_hover_text(tl!("Your recording")).clicked() {
+                        act = Some(("narration.lexicon.review", json!({"play": "recording"})));
+                    }
+                    if ui.button(RichText::new(format!("▶ {}", tl!("Voice"))).size(11.5)).on_hover_text(tl!("The narrator's voice with these phonemes")).clicked() {
+                        act = Some(("narration.lexicon.review", json!({"play": "voice"})));
+                    }
+                    if ui.button(RichText::new(tl!("Record again")).size(11.5)).clicked() {
+                        let scope = if app.narration.learn.learn.as_ref().is_some_and(|l| l.global) { "global" } else { "document" };
+                        app.narration.learn.learn = None;
+                        act = Some(("narration.lexicon.record", json!({"written": written, "scope": scope})));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.small_button("×").on_hover_text(tl!("Discard")).clicked() {
+                            act = Some(("narration.lexicon.discard", json!({})));
+                        }
+                        if ui.button(RichText::new(tl!("Keep")).size(11.5).strong()).on_hover_text(tl!("Add it to the pronunciations")).clicked() {
+                            act = Some(("narration.lexicon.keep", json!({})));
+                        }
+                    });
+                });
+            }
+        }
+    });
+    if let Some((id, p)) = act {
+        match super::run(app, id, p) {
+            Ok(_) if id == "narration.lexicon.keep" => app.narration.lex_draft.written.clear(),
+            Ok(_) => {}
+            Err(e) => app.status(e),
+        }
+    }
 }
 
 /// Mix: the microphone, the music ducked under the voice, voice clips evened out, and the loudness target.

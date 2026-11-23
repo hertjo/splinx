@@ -1193,3 +1193,120 @@ fn chapters_tied_to_scenes_start_exactly_with_them_and_follow_holds() {
     assert_eq!(app.run("narration.chapters", json!({})).unwrap()["chapters"][1]["start"].as_f64(), Some(2.5));
     assert!(run(&mut app, "narration.chapter.add", json!({"scene": 2})).is_err(), "a scene by number is refused");
 }
+
+/// A recogniser that answers like `splinx.anim.phonemes.recognise`, and remembers what it was asked.
+fn stub_recogniser(app: &mut SplinxApp) -> std::sync::Arc<std::sync::Mutex<Vec<(String, String)>>> {
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let a = asked.clone();
+    app.narration.learn.recognise = Some(std::sync::Arc::new(move |path: &str, written: &str| {
+        a.lock().unwrap().push((path.to_string(), written.to_string()));
+        if !std::path::Path::new(path).is_file() {
+            return Err(format!("no file {path}"));
+        }
+        Ok(json!({"ipa": "lˈɑːmə", "heard": "lɑːmɛ", "default": "ˈɛl lˌæ mˈɑː", "seconds": 0.48, "phonemes": []}))
+    }));
+    asked
+}
+
+/// Tick until the word being learned is reviewed (the recogniser runs on its own thread).
+fn until_reviewed(app: &mut SplinxApp) {
+    let t0 = std::time::Instant::now();
+    while app.run("narration.lexicon.review", json!({})).unwrap()["stage"] == "recognising" && t0.elapsed().as_secs() < 10 {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        tick(app);
+    }
+}
+
+#[test]
+fn a_word_is_learned_from_a_recording_reviewed_and_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_with(30, 30.0, segs(), json!([]));
+    let doc = dir.path().join("talk.splx").to_string_lossy().into_owned();
+    app.session.active_mut().unwrap().path = Some(doc);
+    tick(&mut app);
+    let mic = with_virtual_mic(&mut app);
+    let asked = stub_recogniser(&mut app);
+    assert!(app.run("narration.lexicon.record", json!({})).is_err(), "needs the written word");
+    assert_eq!(app.run("narration.lexicon.record", json!({"written": "LLaMA"})).unwrap()["recording"], "LLaMA");
+    assert!(app.run("narration.lexicon.record", json!({"written": "GPT"})).is_err(), "one word at a time");
+    assert_eq!(app.run("narration.lexicon.review", json!({})).unwrap()["stage"], "recording");
+    // the Record card shows while listening
+    {
+        let a = std::mem::replace(&mut app, SplinxApp::new(splinx_engine::Session::new(), Default::default()));
+        let mut h = harness(a, 520.0, 900.0, panel::show);
+        h.run_steps(2);
+        h.get_by_label_contains("Say “LLaMA”");
+        app = h.into_state();
+    }
+    mic.push(&voice(44_100, 0.6));
+    let r = app.run("narration.lexicon.stop", json!({})).unwrap();
+    assert!((r["seconds"].as_f64().unwrap() - 0.6).abs() < 0.01, "{r}");
+    until_reviewed(&mut app);
+    let st = app.run("narration.lexicon.review", json!({})).unwrap();
+    assert_eq!((st["stage"].as_str(), st["ipa"].as_str(), st["default"].as_str()), (Some("review"), Some("lˈɑːmə"), Some("ˈɛl lˌæ mˈɑː")));
+    let file = st["file"].as_str().unwrap().to_string();
+    assert!(file.starts_with("talk takes/pronounce-llama-") && file.ends_with(".wav"), "{file}");
+    let (path, written) = asked.lock().unwrap()[0].clone();
+    assert_eq!(written, "LLaMA");
+    let a = splinx_audio::decode::decode(&std::fs::read(&path).unwrap()).unwrap();
+    assert!((a.seconds() - 0.6).abs() < 0.01, "the recording is written as a WAV");
+    // the review card: phonemes to edit, the two to compare, Keep
+    {
+        let a = std::mem::replace(&mut app, SplinxApp::new(splinx_engine::Session::new(), Default::default()));
+        let mut h = harness(a, 520.0, 900.0, panel::show);
+        h.run_steps(2);
+        h.get_by_label("Keep");
+        h.get_by_label_contains("the voice by default");
+        app = h.into_state();
+    }
+    // edited, then kept: an entry from a recording, saved with the document
+    app.run("narration.lexicon.review", json!({"ipa": "lˈɑːmɐ"})).unwrap();
+    app.run("narration.lexicon.keep", json!({})).unwrap();
+    tick(&mut app);
+    let list = app.run("narration.lexicon.list", json!({})).unwrap();
+    let e = &list["lexicon"][0];
+    assert_eq!((e["written"].as_str(), e["ipa"].as_str(), e["source"].as_str()), (Some("LLaMA"), Some("lˈɑːmɐ"), Some("recording")));
+    assert_eq!((e["file"].as_str(), e["seconds"].as_f64()), (Some(file.as_str()), Some(0.48)));
+    assert_eq!(app.run("narration.lexicon.review", json!({})).unwrap()["stage"], "idle");
+    assert!(app.run("narration.lexicon.keep", json!({})).is_err(), "nothing left to keep");
+}
+
+#[test]
+fn a_word_recording_stops_after_the_word_and_takes_sound_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_with(30, 30.0, segs(), json!([]));
+    app.session.active_mut().unwrap().path = Some(dir.path().join("talk.splx").to_string_lossy().into_owned());
+    tick(&mut app);
+    let mic = with_virtual_mic(&mut app);
+    stub_recogniser(&mut app);
+    app.run("narration.lexicon.record", json!({"written": "LLaMA"})).unwrap();
+    mic.push(&voice(44_100, 0.5));
+    tick(&mut app);
+    // the word was heard a while ago; now quiet: it stops by itself and is recognised
+    if let Some(pronounce::Learn { stage: pronounce::Stage::Recording { spoke, .. }, .. }) = app.narration.learn.learn.as_mut() {
+        *spoke = Some(crate::now_ms() - pronounce::TAIL_MS - 100.0);
+    }
+    mic.push(&vec![0.0; 4410]);
+    tick(&mut app);
+    until_reviewed(&mut app);
+    let st = app.run("narration.lexicon.review", json!({})).unwrap();
+    assert_eq!(st["stage"], "review", "{st}");
+    let path = app.narration.learn.learn.as_ref().unwrap().path.clone();
+    assert_eq!(app.run("narration.lexicon.discard", json!({})).unwrap()["discarded"], true);
+    // silence only: nothing kept, and it says so
+    app.run("narration.lexicon.record", json!({"written": "GPT"})).unwrap();
+    mic.push(&vec![0.001; 44_100]);
+    assert!(app.run("narration.lexicon.stop", json!({})).is_err());
+    assert!(app.narration.learn.error.as_deref().is_some_and(|e| e.contains("Nothing was heard")));
+    // an existing sound file is recognised directly
+    assert!(app.run("narration.lexicon.record", json!({"written": "LLaMA", "path": "/no/such/file.wav"})).is_err());
+    assert_eq!(app.run("narration.lexicon.record", json!({"written": "LLaMA", "path": path})).unwrap()["recognising"], "LLaMA");
+    until_reviewed(&mut app);
+    assert_eq!(app.run("narration.lexicon.review", json!({})).unwrap()["file"].as_str(), Some(path.as_str()));
+    assert!(app.run("narration.lexicon.review", json!({"play": "loud"})).is_err());
+    // without a recogniser (no Python): an error, nothing left half done
+    app.run("narration.lexicon.discard", json!({})).unwrap();
+    app.narration.learn.recognise = None;
+    assert!(app.run("narration.lexicon.record", json!({"written": "LLaMA", "path": path})).is_err());
+    assert_eq!(app.run("narration.lexicon.review", json!({})).unwrap()["stage"], "idle");
+}
