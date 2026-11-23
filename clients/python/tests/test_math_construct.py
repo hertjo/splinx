@@ -92,3 +92,39 @@ def test_a_construction_draws_and_animates():
     seq.add(A, B)
     seq.play(sx.Create(G.circle(A, B)), duration=0.5)
     assert seq.duration == pytest.approx(0.5)
+
+
+def test_marks_follow_the_figure_and_ticks_sit_on_equal_sides():
+    from splinx.morph import capture
+    G = sm.Construction()
+    x = sx.Value(40.0)
+    A, B = G.point(0.0, 100.0), G.point(200.0, 100.0)
+    C = G.point(lambda: (100.0, x()))                 # an isosceles apex over the midpoint of AB
+    marks = [G.equal_ticks(G.segment(A, C), 2), G.equal_ticks(C, 2, B=B), G.parallel_marks(A, 1, B=B)]
+    for v in (40.0, -30.0):
+        x._now = v
+        a, b, c = A.value(), B.value(), C.value()
+        for mark, (p, q) in zip(marks, [(a, c), (c, b), (a, b)]):
+            items = capture(mark).items
+            segs = [s for it in items for s, _ in it.subs]
+            pts = np.concatenate([np.concatenate([s[:, 0], s[-1:, 3]]) for s in segs])
+            np.testing.assert_allclose((pts.min(0) + pts.max(0)) / 2, (p + q) / 2, atol=0.01)  # symmetric marks
+        assert len([s for it in capture(marks[0]).items for s, _ in it.subs]) == 2
+
+
+def test_an_angle_with_two_arcs_and_a_right_angle_square():
+    from splinx.morph import capture
+    G = sm.Construction()
+    O, A, B = G.point(0, 0), G.point(10, 0), G.point(10, -10)
+    two = G.angle(A, O, B, arcs=2, radius=5, spacing=2)
+    strokes = [it for it in capture(two).items if it.look.get("stroke")]
+    assert len(strokes) == 2
+    radii = sorted(float(np.hypot(*it.subs[0][0][0, 0])) for it in strokes)
+    assert radii == pytest.approx([5, 7], abs=0.01)
+    # Thales: the angle in a semicircle is right, so it is marked with a square
+    c = G.circle(O, 5.0)
+    P, Q, X = G.on(c, np.pi), G.on(c, 0.0), G.on(c, 1.1)
+    right = G.angle(P, X, Q)
+    assert right.degrees() == pytest.approx(90, abs=1e-9)
+    corner = [it for it in capture(right).items if it.look.get("stroke")]
+    assert len(corner) == 1 and len(corner[0].subs[0][0]) == 2, "two sides of a square, not an arc"

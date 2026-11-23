@@ -45,6 +45,22 @@ operations on shapes.
 
 <PyExample file="science-figures-maths-geometry" title="The Euler line and the nine-point circle of a triangle" alt="A triangle ABC inside its grey circumcircle, the altitudes dashed with right-angle marks at their feet, a violet nine-point circle through the midpoints of the sides and the feet of the altitudes, and an orange line through the orthocentre H, the nine-point centre N, the centroid G and the circumcentre O, with the relations between them written below" />
 
+A proof figure also says which parts are equal, with the marks a textbook uses:
+
+- `sx.equal_ticks(a, b, n)` crosses a segment with `n` short ticks. Segments with the same number of ticks are
+  equal.
+- `sx.angle(vertex, a, b, arcs=n)` draws `n` concentric arcs. Angles with the same number of arcs are equal.
+- `sx.parallel_marks(a, b, n)` puts `n` open arrowheads on a segment, pointing from `a` to `b`. Lines with the same
+  number of arrowheads are parallel.
+
+A dynamic construction (`sm.Construction`, see [Construct](/docs/python/math/math-construct)) has the same marks as
+objects: `G.equal_ticks(segment, n)`, `G.parallel_marks(segment, n)` and `G.angle(A, V, B, arcs=n)`. They are
+recomputed from the figure whenever it is drawn, so they stay on their segments while its free points move, and a
+construction's angle of $90^\circ$ is marked with a square. Ticks and arrowheads keep their size in points
+whatever the plot's scale.
+
+<PyExample file="science-figures-maths-marks" title="Equal sides, equal angles and parallel sides, marked on two constructions" alt="Panel a: an isosceles triangle ABC with one blue tick on each of the equal sides AB and AC, two violet arcs at each of the equal base angles B and C, the dashed bisector from A to D at the base with a right-angle square, and two orange ticks on each half BD and DC. Panel b: a parallelogram ABCD with one blue arrowhead and one blue tick on the sides AB and DC, two orange arrowheads and two orange ticks on AD and BC, and its dashed diagonals crossing at M, the halves of one marked with three violet ticks and of the other with one" />
+
 ## Commutative diagrams
 
 A commutative diagram is a grid of objects joined by arrows with labels. Two small functions of a figure script are

@@ -1,4 +1,5 @@
-"""Regular polygons, stars, ellipses, arcs, sectors and rings, arrows with two heads or a bend, and angle marks.
+"""Regular polygons, stars, ellipses, arcs, sectors and rings, arrows with two heads or a bend, and the marks of
+geometry for angles, equal lengths and parallel lines.
 
 These shapes complement the basic ones of the drawing module and are what geometric constructions are usually
 built from. Each is one path (``path.create``) with the usual look keywords (``fill=``, ``stroke=``, ``width=``,
@@ -14,7 +15,7 @@ import numpy as np
 from .. import draw as _draw
 from ..anim.morphs import path_d
 
-__all__ = ["polygon", "star", "ellipse", "arc", "sector", "annulus", "angle"]
+__all__ = ["polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "equal_ticks", "parallel_marks"]
 
 
 def _arc_segs(cx, cy, rx, ry, a0, a1) -> np.ndarray:
@@ -187,12 +188,14 @@ def fancy_arrow(a, b, col=_draw.INK, w=0.9, head=4.5, both: bool = False, bend: 
 
 
 def angle(vertex, a, b, r: float = 14.0, label: str | None = None, size: float = 9.0, col=_draw.INK, w: float = 0.9,
-          right: bool | None = None, gap: float = 4.0):
+          right: bool | None = None, gap: float = 4.0, arcs: int = 1, spacing: float = 3.0):
     """Marks the smaller angle at ``vertex`` between the rays to ``a`` and to ``b``.
 
     The mark is an arc of radius ``r``, or a small square for a right angle (with ``right=None``: when within half a
     degree of $90^\\circ$), with an
-    optional LaTeX ``label`` placed ``gap`` pt beyond it on the bisector."""
+    optional LaTeX ``label`` placed ``gap`` pt beyond it on the bisector. ``arcs`` draws that many concentric arcs,
+    ``spacing`` pt apart outwards from ``r``: the usual way to say that angles with the same number of arcs are
+    equal."""
     v, pa, pb = (np.asarray(p, float) for p in (vertex, a, b))
     t = lambda p: math.degrees(math.atan2(-(p[1] - v[1]), p[0] - v[0]))  # noqa: E731
     a0, a1 = t(pa), t(pb)
@@ -208,9 +211,65 @@ def angle(vertex, a, b, r: float = 14.0, label: str | None = None, size: float =
         _emit([(_lines([v + ua * k, v + (ua + ub) * k, v + ub * k]), False)], {"stroke": col, "width": w, "fill": None})
         reach = r
     else:
-        _emit([(_arc_segs(v[0], v[1], r, r, a0, a0 + sweep), False)], {"stroke": col, "width": w, "fill": None})
-        reach = r
+        n = max(1, int(arcs))
+        _emit([(_arc_segs(v[0], v[1], r + i * spacing, r + i * spacing, a0, a0 + sweep), False) for i in range(n)],
+              {"stroke": col, "width": w, "fill": None})
+        reach = r + (n - 1) * spacing
     if label:
         bx = _draw.texbox(label, size)
         p = v + bis * (reach + gap + max(bx["w"], bx["h"]) / 2)
         _draw.tex(label, p[0], p[1], size, col, anchor="center", valign="middle")
+
+
+def _mark_frame(a, b, at):
+    """The point ``at`` of the way from ``a`` to ``b``, the unit direction and the unit normal (page, y down)."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    d = b - a
+    L = float(np.hypot(*d))
+    if L < 1e-9:
+        return None
+    u = d / L
+    return a + d * float(at), u, np.array([-u[1], u[0]]), L
+
+
+def equal_ticks(a, b, n: int = 1, size: float = 8.0, spacing: float = 3.4, at: float = 0.5, col=_draw.INK,
+                w: float = 1.0, slant: float = 0.0):
+    """Marks the segment from ``a`` to ``b`` with ``n`` short ticks across it, the sign of equal lengths.
+
+    Segments marked with the same number of ticks are equal. The ticks are ``size`` pt long and ``spacing`` pt
+    apart, centred ``at`` of the way along the segment (0.5: its midpoint); ``slant`` tilts them by that many
+    degrees, for the slashed style some textbooks use."""
+    f = _mark_frame(a, b, at)
+    if f is None:
+        return None
+    m, u, nrm, _ = f
+    if slant:
+        c, s = math.cos(math.radians(slant)), math.sin(math.radians(slant))
+        nrm = nrm * c + u * s
+    k = max(1, int(n))
+    subs = []
+    for i in range(k):
+        c = m + u * spacing * (i - (k - 1) / 2)
+        subs.append((_lines([c - nrm * size / 2, c + nrm * size / 2]), False))
+    return _emit(subs, {"stroke": col, "width": w, "fill": None, "cap": "round"})
+
+
+def parallel_marks(a, b, n: int = 1, size: float = 7.0, spacing: float = 4.6, at: float = 0.5, col=_draw.INK,
+                   w: float = 1.0):
+    """Marks the segment from ``a`` to ``b`` with ``n`` open arrowheads pointing from ``a`` to ``b``, the sign of
+    parallel lines.
+
+    Lines marked with the same number of arrowheads are parallel. Each head is ``size`` pt wide and a little over
+    half as deep, the heads ``spacing`` pt apart, the group centred ``at`` of the way along the segment."""
+    f = _mark_frame(a, b, at)
+    if f is None:
+        return None
+    m, u, nrm, _ = f
+    k = max(1, int(n))
+    subs = []
+    for i in range(k):
+        depth = size * 0.55
+        tip = m + u * (depth / 2 + spacing * (i - (k - 1) / 2))
+        back = tip - u * depth
+        subs.append((_lines([back + nrm * size * 0.5, tip, back - nrm * size * 0.5]), False))
+    return _emit(subs, {"stroke": col, "width": w, "fill": None, "cap": "round"})
