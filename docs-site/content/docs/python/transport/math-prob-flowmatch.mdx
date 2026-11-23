@@ -13,7 +13,7 @@ target is a Gaussian mixture, minibatch optimal transport couplings (from `ot`),
 kernel estimate of the velocity, hence approximate) and measures of straightness, together with a view that draws
 the paths.
 
-```python
+```text
 fm = sp.FlowMatching(g)                      # g: a GMM target, source standard normal
 fm.velocity(x, t)  fm.marginal(t)  fm.flow(x0, steps)    # exact closed forms; paths (T, N, d)
 x0, x1 = sp.ot_pairs(x0, x1)                 # minibatch OT coupling (exact assignment): nearly straight paths

@@ -13,7 +13,7 @@ the probability-flow velocity are exact and no network is needed. This module bu
 of `sde` and the mixtures of `measures`, and draws forward noising, reverse-SDE and probability-flow
 generation, score fields and density evolution.
 
-```python
+```text
 D = sp.Diffusion(g, sp.Schedule.vp_linear())     # g: a GMM (or a Cloud: a narrow Gaussian on every atom)
 D.marginal(t)  D.score(x, t)  D.pf_velocity(x, t)  D.drift(x, t)  D.sample_prior(n)
 fw = sp.ForwardNoising(P, D, n=1500)             # coherent noised particles over the marginal's bands

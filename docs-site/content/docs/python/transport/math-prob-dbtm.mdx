@@ -13,7 +13,7 @@ as vertices of a product of simplices, evaluates the exact autonomous field that
 data, integrates its flow, and computes the commitment times at which each level of the code is decided. The views
 draw on `ProductSimplex` from `simplex`.
 
-```python
+```text
 code = sp.HierarchicalCode((3, 3), words=[...])      # word to (cluster, word in cluster): a vertex of the duoprism
 F = sp.DBTMField((3, 3), a=(5, 1), sigma=0.55)      # the exact autonomous field of [H, Prop. 3.3]
 F.b(x)  F.M(x)  F.pbar(x)                            # field, common speed, tilted mean [H, Lemma 3.6]

@@ -25,8 +25,9 @@ with sx.doc("stage", 300, 220):
 ```
 
 `frame` aims and zooms the scene's camera at some of its members (`targetX/Y/Z`, `zoom`), keyed at a time,
-so a camera moves from one framing to the next. The engine commands are `object.place3d`, `effect.apply` of
-`threeD.scene` and `camera.frame`.
+so a camera moves from one framing to the next. `line` joins points at different heights, members of the scene
+or fixed points, with a line that follows the members as they move. The engine commands are `object.place3d`,
+`effect.apply` of `threeD.scene`, `camera.frame` and `threeD.addLine`.
 
 ### focus [#focus]
 
@@ -36,7 +37,7 @@ spreads (the scene's own, else 20; 0 turns it off). With `t` the focus is keyed 
 then another, to pull focus. Returns `{scene, focus, aperture, t}`.
 
 ```python
-splinx.anim.space.focus(obj, aperture: float | None = None, t: float | None = None, scene: int | None = None, ease: str | None = None) -> dict
+splinx.anim.space.focus(obj, aperture: float | None = None, t: float | dict | None = None, scene: int | None = None, ease: str | None = None) -> dict
 ```
 
 <Example title="focus">
@@ -85,13 +86,14 @@ Prints:
 
 Aim and zoom a 3D scene's camera so that `obj` (members of the scene, groups of them, or a list) fills the
 artboard the scene stands on, centred, less `margin` (a share on each side, 0.08) (`camera.frame`). With
-`t` the camera is keyed there (`ease`, smooth): frame several times to move it from one view to the next;
-without, it is set. The scene is the one holding the first object unless `scene` is given. The camera's
-numbers are the effect's `targetX`, `targetY`, `targetZ` (what it looks at and turns about), `zoom` (%)
-and `viewX`, `viewY` (where the target is shown). Returns `{scene, target, zoom, view, t}`.
+`t` the camera is keyed there (`ease`, smooth; `t` may be `at`, a time tied to a
+spoken word that moves with it): frame several times to move it from one view to the next; without, it is set.
+The scene is the one holding the first object unless `scene` is given. The camera's numbers are the effect's
+`targetX`, `targetY`, `targetZ` (what it looks at and turns about), `zoom` (%) and `viewX`, `viewY`
+(where the target is shown). Returns `{scene, target, zoom, view, t}`.
 
 ```python
-splinx.anim.space.frame(obj, t: float | None = None, margin: float | None = None, scene: int | None = None, ease: str | None = None) -> dict
+splinx.anim.space.frame(obj, t: float | dict | None = None, margin: float | None = None, scene: int | None = None, ease: str | None = None) -> dict
 ```
 
 <Example title="frame">
@@ -137,6 +139,24 @@ Prints:
 ```
 
 </Example>
+
+### line [#line]
+
+A line in space through `points` (`threeD.addLine`): each an `(x, y, z)` scene point (x, y on the page,
+z off it, as `place` sets) or a member of a 3D scene (an object or id), the line going through where it is.
+The line joins the scene (the one holding the first member, else `scene`), is projected through its camera
+point by point and drawn among the members by depth; its stroke (`width` pt, 1; `color`; `dash`) keeps its
+width on the page. A point given as a member follows it as it moves (`follow=False`: stays where it is now).
+Each number of the line is keyable as `effect:threeD.line:/points/<i>/<0|1|2>`. Returns the line's id::
+
+```python
+splinx.anim.space.line(points, width: float | None = None, color: str | None = None, dash: list | None = None, scene: int | None = None, follow: bool | None = None) -> int
+```
+
+```python
+for n in neighbours:
+    space.line([query, n], width=1.2, color="#3B5BDB")
+```
 
 ### place [#place]
 

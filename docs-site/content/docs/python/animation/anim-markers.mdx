@@ -29,6 +29,17 @@ with sx.doc("drop", 300, 160):
 says it, and the word keeps that offset through later re-voicing. `sound` ties a sound effect to a marker the same
 way. The engine commands are `anim.marker.*` and `anim.sound`.
 
+### at [#at]
+
+A time tied to a marker or a spoken word: `offset` seconds after the `n`-th marker called `name`. Pass it
+where a time is taken: `keys.span(obj, start=markers.at("agent", offset=-0.2))`, `space.frame(obj,
+t=markers.at("cloud"))`, `space.focus`. The time then moves with the marker when it moves (making the word
+markers again after re-voicing, moving a word); a time in seconds, or moving it by hand, lets go of it.
+
+```python
+splinx.anim.markers.at(name: str, n: int = 1, offset: float = 0.0) -> dict
+```
+
 ### from_narration [#from_narration]
 
 A marker per spoken word of the document's narration, at the time it is said (`anim.marker.fromNarration`):

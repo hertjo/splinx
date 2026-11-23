@@ -13,7 +13,7 @@ grids, triangle meshes carrying density bands, the Dirichlet distribution, a tur
 simplices (the square, the prism and the duoprism). It is the stage for the categorical diffusions of `catdiff`
 and the Beckmann transport of `dbtm`.
 
-```python
+```text
 T = sp.Ternary(240, 135, 200, labels=("$e_1$", "$e_2$", "$e_3$"))   # centre and side length in pt
 T = sp.Ternary(240, 135, 200, geometry="fisher_rao")   # the grid curved: Fisher–Rao geodesics, evenly spaced
 sp.fisher_rao(p, q) sp.fisher_rao_geodesic(p, q, t) sp.hellinger(p, q) sp.sqrt_lift(p)

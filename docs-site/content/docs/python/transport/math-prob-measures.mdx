@@ -12,7 +12,7 @@ discrete measure (weighted atoms), the input of optimal transport and of empiric
 Gaussian mixture with an exact density, log-density, score and sampler, which is what makes the diffusion,
 flow-matching and bridge modules exact rather than learned. Both are plain numpy objects.
 
-```python
+```text
 c = sp.Cloud(points, weights=None)          # n atoms in d dimensions, weights normalised to 1
 c = sp.Cloud.moons(400, seed=1)             # also .ring, .crescent, .blobs, .spiral, .gaussian
 g = sp.GMM(weights, means, covs)            # covs: one number, one per component, or (K, d, d)

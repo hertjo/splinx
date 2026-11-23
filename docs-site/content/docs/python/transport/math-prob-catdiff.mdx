@@ -12,7 +12,7 @@ module provides three such processes: the Wright–Fisher diffusion, whose stati
 probability path of Dirichlet flow matching; and continuous-time Markov chains that corrupt a category, uniformly or
 by absorbing it into a mask state. They are drawn on the triangles of `simplex` and integrated with `sde`.
 
-```python
+```text
 wf = sp.WrightFisher([2, 2, 2], x0, ts)     # paths on the simplex; wf.at(t) -> (n, K); stationary law Dirichlet
 dp = sp.DirichletPath(3)                    # uniform at t = 0, concentrating on the vertex as t grows
 dp.pdf(x, t)  dp.conditional(i, t)

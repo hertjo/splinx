@@ -26,7 +26,7 @@ sx.add(D)
 
 **Style**: an optional `canvas { width = 800  height = 700 }` and blocks
 
-```python
+```text
 forall Set x { x.icon = Circle { r: ?  fillColor: rgba(0.1, 0.6, 0.9, 0.3) }
                x.text = Equation { string: x.label  fontSize: "22px" }
                ensure contains(x.icon, x.text)
@@ -71,7 +71,7 @@ arrowhead style; `concat` joins lists (an extension).
 The error raised when a Domain, Substance or Style program can't be read or compiled, naming the line.
 
 ```python
-class sx.PenroseError(…)
+class sx.PenroseError(...)
 ```
 
 <Example title="PenroseError">

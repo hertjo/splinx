@@ -12,7 +12,7 @@ Heun predictor–corrector on a given grid, drawing its noise from seeded tables
 and run sees the same paths. `Schedule` holds the noise schedules of diffusion models, used by
 `diffusion`; the Wright–Fisher diffusion of `catdiff` also runs on this integrator.
 
-```python
+```text
 X = sp.integrate(x0, drift, g, ts, seed=0, method="em")   # (len(ts), n, d)
 drift(x, t) -> (n, d);  g: a number, g(t) (scalar noise), or noise(x, t, dW) -> the noise increment (any
 state-dependent diffusion, such as Wright–Fisher's on the simplex);  project(x): applied after every step.

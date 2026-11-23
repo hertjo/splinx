@@ -158,10 +158,14 @@ def call_name(mod: str, name: str, obj) -> str:
 
 
 def signature(obj) -> str:
+    """`obj`'s signature as valid Python (the page's signature block must parse): a default without a literal (a
+    dataclass field's factory, a sentinel object) shows as `...`."""
     try:
         s = str(inspect.signature(obj))
     except (TypeError, ValueError):
-        return "(…)"
+        return "(...)"
+    s = s.replace("<factory>", "...")
+    s = re.sub(r"(=\s*)<[^<>]*? at 0x[0-9a-f]+>", r"\1...", s)
     s = re.sub(r"<([^>]+?) at 0x[0-9a-f]+>", r"\1", s)
     # postponed annotations print as strings: show them as written
     return re.sub(r"(: |-> )'([^']*)'", r"\1\2", s)
@@ -203,6 +207,16 @@ def _prose_md(text: str) -> str:
     return "`".join(parts)
 
 
+def parses(code: str) -> bool:
+    """Is `code` valid Python? A docstring's cheat sheet in pseudo-code (calls run together on one line, `…` for
+    arguments) is shown as text, so every Python block on a page parses."""
+    try:
+        compile(code, "<doc>", "exec")
+    except (SyntaxError, ValueError):
+        return False
+    return True
+
+
 def doc_md(doc: str) -> str:
     """A docstring as MDX: indented blocks become code blocks (shell for command lines, else Python), a paragraph
     ending in `::` introduces one with a colon, and the prose keeps its paragraphs and lists."""
@@ -228,7 +242,7 @@ def doc_md(doc: str) -> str:
             cut = min(indent(l) for l in block if l.strip())
             code = "\n".join(l[cut:] for l in block).strip("\n")
             shell = all(l.lstrip().startswith(("python -m", "$ ", "splinx", "cargo ", "pip ", "npm ")) for l in code.splitlines() if l.strip())
-            out.append(("```sh\n" if shell else "```python\n") + code + "\n```")
+            out.append(f"```{'sh' if shell else 'python' if parses(code) else 'text'}\n" + code + "\n```")
             continue
         if not line.strip():
             flush()
