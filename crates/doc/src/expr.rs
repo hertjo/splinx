@@ -144,14 +144,29 @@ pub const FUNCTIONS: &[(&str, usize, usize, &str)] = &[
     ("noise", 1, 3, "noise(x[, y[, z]]): smooth noise in -1..1"),
     ("random", 1, 3, "random(seed): a fixed random number in 0..1 for that seed; random(seed, lo, hi)"),
     ("wiggle", 2, 4, "wiggle(freq, amp[, octaves, mult]): value plus smooth noise, about freq jitters a second, at most amp"),
-    ("spring", 3, 5, "spring(start, from, to[, stiffness, damping]): a damped spring let go at time start from from towards to (stiffness 100, damping 10: rings a little and settles in about a second)"),
+    (
+        "spring",
+        3,
+        5,
+        "spring(start, from, to[, stiffness, damping]): a damped spring let go at time start from from towards to (stiffness 100, damping 10: rings a little and settles in about a second)",
+    ),
     ("loop", 0, 1, "loop(\"cycle\"|\"pingpong\"|\"offset\"|\"continue\"): repeat the keys after the last one"),
     ("valueAt", 1, 1, "valueAt(time): this property's keyed value at another time"),
     ("velocity", 0, 0, "the keyed value's rate of change now, per second"),
     ("prop", 1, 2, "prop(id, \"name\"): another property's value now (prop(\"name\"): this object's)"),
-    ("marker", 1, 2, "marker(\"name\"[, n]): the time of the Timeline marker of that name (the n-th, for a word said more than once)"),
-    ("since", 1, 2, "since(\"name\"[, n]): seconds since that marker (negative before it)"),
-    ("amp", 0, 2, "amp([\"track\"[, smooth]]): how loud the sound is now, 0 (silent) to 1 (its loudest): the whole mix, or \"voice\", \"sound\", \"music\"; smooth averages over that many seconds before (anim.audioEnvelope reads the levels)"),
+    (
+        "marker",
+        1,
+        3,
+        "marker(\"name\"[, n[, \"case\"]]): the time of the Timeline marker of that name (the n-th, for a word said more than once; a narration word matches in any case unless \"case\" is given)",
+    ),
+    ("since", 1, 3, "since(\"name\"[, n[, \"case\"]]): seconds since that marker (negative before it; n and \"case\" as for marker)"),
+    (
+        "amp",
+        0,
+        2,
+        "amp([\"track\"[, smooth]]): how loud the sound is now, 0 (silent) to 1 (its loudest): the whole mix, or \"voice\", \"sound\", \"music\"; smooth averages over that many seconds before (anim.audioEnvelope reads the levels)",
+    ),
     ("propAt", 2, 3, "propAt(id, \"name\", time): another property's value at a time"),
 ];
 
@@ -368,8 +383,8 @@ pub struct Program {
     ops: Vec<Op>,
     /// The properties it reads, in slot order.
     pub refs: Vec<Ref>,
-    /// The markers it reads (name, occurrence from 1), in slot order.
-    pub markers: Vec<(String, u32)>,
+    /// The markers it reads (name, occurrence from 1, matched in exact case), in slot order.
+    pub markers: Vec<(String, u32, bool)>,
     /// The sound tracks whose level it reads (`amp`), in slot order.
     pub amps: Vec<String>,
     stack: usize,
@@ -385,10 +400,14 @@ pub trait Host {
     fn key_span(&self) -> Option<(f64, f64)>;
     /// A number of its own for every object and property: seeds `wiggle` and `random`.
     fn seed(&self) -> u64;
-    /// The time of the `n`-th marker (from 1) called `name`, if there is one.
+    /// The time of the `n`-th marker (from 1) called `name`, if there is one (a narration word matching in any case).
     fn marker(&self, name: &str, n: u32) -> Option<f64> {
         let _ = (name, n);
         None
+    }
+    /// [`Host::marker`] with narration words matched in exact case too.
+    fn marker_case(&self, name: &str, n: u32) -> Option<f64> {
+        self.marker(name, n)
     }
     /// The level (0–1) of sound track `track` at `t`, averaged over the `smooth` seconds before, if its levels are
     /// known.
@@ -471,8 +490,8 @@ impl Program {
                 }
                 Op::Loop(mode) => st.push(looped(*mode, m, host)),
                 Op::Marker(k) | Op::Since(k) => {
-                    let (name, n) = &self.markers[*k as usize];
-                    let at = host.marker(name, *n).unwrap_or(f64::NAN);
+                    let (name, n, case) = &self.markers[*k as usize];
+                    let at = if *case { host.marker_case(name, *n) } else { host.marker(name, *n) }.unwrap_or(f64::NAN);
                     st.push(if matches!(op, Op::Since(_)) { m.t - at } else { at });
                 }
                 Op::Amp(k) => {
@@ -787,7 +806,7 @@ struct Parser {
     i: usize,
     ops: Vec<Op>,
     refs: Vec<Ref>,
-    markers: Vec<(String, u32)>,
+    markers: Vec<(String, u32, bool)>,
     amps: Vec<String>,
     locals: Vec<String>,
     depth: usize,
@@ -1113,7 +1132,10 @@ impl Parser {
                     [Arg::Text(t, _)] => (t.clone(), None),
                     [Arg::Text(t, _), Arg::Code(mark, _)] => (t.clone(), Some(*mark)),
                     [Arg::Code(_, a), ..] | [_, Arg::Text(_, a)] => {
-                        return Err(ExprError::new("`amp` takes a track's name as text (\"voice\", \"sound\", \"music\"), then seconds to smooth over", *a));
+                        return Err(ExprError::new(
+                            "`amp` takes a track's name as text (\"voice\", \"sound\", \"music\"), then seconds to smooth over",
+                            *a,
+                        ));
                     }
                     _ => return Err(ExprError::new("`amp` takes at most a track and a smoothing time", at)),
                 };
@@ -1133,6 +1155,16 @@ impl Parser {
                 let Some(Arg::Text(label, _)) = args.first() else {
                     return Err(ExprError::new(format!("`{name}` takes a marker's name as text, e.g. {name}(\"intro\")"), at));
                 };
+                let case = match args.get(2) {
+                    None => false,
+                    Some(Arg::Text(t, _)) if t == "case" => true,
+                    Some(a) => {
+                        return Err(ExprError::new(
+                            format!("the third argument of `{name}` is \"case\" (match a narration word's case exactly)"),
+                            a.at(),
+                        ));
+                    }
+                };
                 let n = match args.get(1) {
                     None => 1,
                     Some(Arg::Code(mark, a)) => match self.ops[*mark..] {
@@ -1144,7 +1176,7 @@ impl Parser {
                 if let Some(Arg::Code(mark, _)) = args.get(1) {
                     self.ops.truncate(*mark);
                 }
-                let key = (label.clone(), n);
+                let key = (label.clone(), n, case);
                 let slot = match self.markers.iter().position(|x| *x == key) {
                     Some(k) => k,
                     None => {
@@ -1437,10 +1469,17 @@ mod tests {
         assert_eq!(at("linear(since('drop'), 0, 1, 0, 100)", 2.5), Some(50.0));
         assert_eq!(at("marker('nowhere')", 1.0), None, "a missing marker: the keyed value stays");
         let p = Program::compile("since('drop') + marker('drop') + marker('drop', 2)").unwrap();
-        assert_eq!(p.markers, vec![("drop".to_string(), 1), ("drop".to_string(), 2)]);
-        for (src, msg) in
-            [("marker(3)", "name as text"), ("since('a', 0)", "whole number"), ("marker('a', 'b')", "is a number"), ("marker()", "takes 1 to 2")]
-        {
+        assert_eq!(p.markers, vec![("drop".to_string(), 1, false), ("drop".to_string(), 2, false)]);
+        let p = Program::compile("since('Drop', 1, 'case')").unwrap();
+        assert_eq!(p.markers, vec![("Drop".to_string(), 1, true)]);
+        for (src, msg) in [
+            ("marker(3)", "name as text"),
+            ("since('a', 0)", "whole number"),
+            ("marker('a', 'b')", "is a number"),
+            ("marker()", "takes 1 to 3"),
+            ("since('a', 1, 'exact')", "is \"case\""),
+            ("since('a', 1, 2)", "is \"case\""),
+        ] {
             let e = Program::compile(src).expect_err(src);
             assert!(e.message.contains(msg), "{src}: {}", e.message);
         }

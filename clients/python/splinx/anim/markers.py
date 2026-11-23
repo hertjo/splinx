@@ -20,7 +20,7 @@ way. The engine commands are ``anim.marker.*`` and ``anim.sound``.
 """
 from __future__ import annotations
 
-__all__ = ["set", "remove", "listing", "from_narration", "move_word", "sound"]
+__all__ = ["set", "remove", "listing", "from_narration", "move_word", "sound", "at"]
 
 
 
@@ -105,3 +105,11 @@ def sound(sound: str, at: str | None = None, offset: float = 0.0, n: int = 1, t:
     if track is not None:
         p["track"] = track
     return _session().ex("anim.sound", **p)
+
+
+def at(name: str, n: int = 1, offset: float = 0.0) -> dict:
+    """A time tied to a marker or a spoken word: ``offset`` seconds after the ``n``-th marker called ``name``. Pass it
+    where a time is taken: ``keys.span(obj, start=markers.at("agent", offset=-0.2))``, ``space.frame(obj,
+    t=markers.at("cloud"))``, ``space.focus``. The time then moves with the marker when it moves (making the word
+    markers again after re-voicing, moving a word); a time in seconds, or moving it by hand, lets go of it."""
+    return {"at": name, "n": int(n), "offset": float(offset)}

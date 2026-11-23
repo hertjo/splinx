@@ -65,11 +65,12 @@ def scene(objs, tilt: float = 55.0, turn: float = 20.0, roll: float = 0.0, persp
     return g
 
 
-def frame(obj, t: float | None = None, margin: float | None = None, scene: int | None = None,
+def frame(obj, t: float | dict | None = None, margin: float | None = None, scene: int | None = None,
           ease: str | None = None) -> dict:
     """Aim and zoom a 3D scene's camera so that ``obj`` (members of the scene, groups of them, or a list) fills the
     artboard the scene stands on, centred, less ``margin`` (a share on each side, 0.08) (``camera.frame``). With
-    ``t`` the camera is keyed there (``ease``, smooth): frame several times to move it from one view to the next;
+    ``t`` the camera is keyed there (``ease``, smooth; ``t`` may be :func:`splinx.anim.markers.at`, a time tied to a
+spoken word that moves with it): frame several times to move it from one view to the next;
     without, it is set. The scene is the one holding the first object unless ``scene`` is given. The camera's
     numbers are the effect's ``targetX``, ``targetY``, ``targetZ`` (what it looks at and turns about), ``zoom`` (%)
     and ``viewX``, ``viewY`` (where the target is shown). Returns ``{scene, target, zoom, view, t}``."""
@@ -77,7 +78,7 @@ def frame(obj, t: float | None = None, margin: float | None = None, scene: int |
     return _session().ex("camera.frame", ids=_ids(obj), **p)
 
 
-def focus(obj, aperture: float | None = None, t: float | None = None, scene: int | None = None,
+def focus(obj, aperture: float | None = None, t: float | dict | None = None, scene: int | None = None,
           ease: str | None = None) -> dict:
     """Depth of field on a 3D scene: keep ``obj`` (members of the scene) sharp and blur what lies in front of or
     behind it with distance (``camera.focus``). ``aperture`` (pt) is how far something one scene size off the focus

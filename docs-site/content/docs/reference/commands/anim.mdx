@@ -2519,7 +2519,7 @@ Returns:
 `anim.span`
 
 ```text
-{ids?: [id] (the selection), in?: s (the object's in point; default: its current one, else 0), out?: s (its out point; default: its current one, else the timeline's end), remove?: true (always there again)}
+{ids?: [id] (the selection), in?: s | {at: a marker or narration word, n?: which one (1), offset?: s (0)} (the object's in point; default: its current one, else 0; tied to a marker it moves with it, so re-voicing the narration and making its word markers again moves it), out?: s | {at, n?, offset?} (its out point; default: its current one, else the timeline's end), remove?: true (always there again)}
 ```
 
 when the objects exist: each is drawn from its in point up to its out point and not at all outside them (its keys stay where they are; the timeline grows to the last out point) (one undo step) → \{spans: [\{id, in, out\}]\}

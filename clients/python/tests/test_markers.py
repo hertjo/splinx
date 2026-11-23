@@ -42,3 +42,19 @@ def test_a_word_moved_by_hand_keeps_its_offset_through_re_voicing(tmp_path):
         assert keys.value_at(ball, "x", 0) == pytest.approx(2 * at + 0.25)
         markers.move_word("tool", reset=True)
         assert keys.value_at(ball, "x", 0) == pytest.approx(2 * at)
+
+
+def test_spans_tied_to_words_follow_a_re_voiced_line(tmp_path):
+    with sx.doc("tied", 120, 80, out=str(tmp_path)):
+        card = sx.rect(10, 10, 40, 30, fill="#3B5BDB", stroke=None)
+        s = sx.session()
+        s.ex("narration.add", text="Agent calls the agent tool.")
+        line = s.ex("narration.list")["lines"][0]["id"]
+        markers.from_narration({line: 3.0})
+        span = keys.span(card, start=markers.at("tool", offset=-0.1))["spans"][0]
+        first = span["in"]
+        markers.from_narration({line: 6.0})                      # re-voiced at half the speed
+        sp = s.ex("anim.span", ids=[card.id])["spans"][0]
+        assert sp["in"] == pytest.approx(2 * (first + 0.1) - 0.1)
+        keys.expression(card, "x", "marker('agent', 1, 'case') - marker('agent', 2)")
+        assert keys.value_at(card, "x", 0) == pytest.approx(0.0)  # the lower-case one is the second "agent"
