@@ -238,8 +238,9 @@ def envelope(x, cols):
 # The recording of one word, from samples to what the recogniser reads: the waveform with four 25 ms Hann
 # windows, those windowed frames and their spectra, the spectrogram |X(m,k)|² in dB and the 40-band mel energies.
 import os
-# The recording: the owner's own, saved as assets/pronounce-llama.wav. STAND-IN until that file exists: another voice
-# of the neural engine (bm_george) told to say the word as "lˈɑːmə"; replace it with the real recording.
+# The recording: the owner's own, assets/pronounce-llama.wav, and the phonemes they kept after the review,
+# assets/pronounce-llama.ipa. Without the recording, another voice of the neural engine (bm_george) told to say
+# the word as "lˈɑːmə" stands in.
 REC = "pronounce-llama.wav"
 if not os.path.exists(REC):
     from splinx.anim import speech as _speech
