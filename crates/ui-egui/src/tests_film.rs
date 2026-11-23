@@ -10,7 +10,9 @@
 //! point: a stroke as drawn by hand), where a target is a label, `[x, y]` on screen or `{"doc": [x, y]}` (a point
 //! of the document, where the canvas shows it),
 //! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"scroll": [dx, dy]}` (the wheel, in points; `[dx, dy, "Cmd"]` with modifiers held), `{"run": [command, params]}`,
-//! `{"wait": seconds}`. A label is matched
+//! `{"wait": seconds}`, `{"speak": true}` (the scene's `"mic"`, a WAV file in the scenes' folder, played into a virtual microphone in
+//! real time from here on). `"python": true` lets the app run the package's Python (`$SX_FILM_PYTHON`, else
+//! `python3`, with `clients/python` on its path), for scenes that speak or recognise. A label is matched
 //! exactly first, then as the start of a control's label; `"Label#2"` takes the second match.
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, pos2};
@@ -27,6 +29,9 @@ struct Film {
     down: bool,
     key: Option<String>,
     fps: f64,
+    /// A recording played into the virtual microphone: the input, the samples, how far it has played.
+    feed: Option<(crate::narration::record::Virtual, Vec<f32>, usize)>,
+    feeding: bool,
 }
 
 /// The wgpu renderer without the test harness's own pointer: the harness paints a small triangle at the hover
@@ -59,6 +64,16 @@ type H<'a> = egui_kittest::Harness<'a, SplinxApp>;
 impl Film {
     /// Run one frame and write it with the pointer's state.
     fn frame(&mut self, h: &mut H) {
+        if self.feeding
+            && let Some((mic, samples, at)) = self.feed.as_mut()
+        {
+            let n = (f64::from(mic.rate) / self.fps) as usize;
+            let end = (*at + n).min(samples.len());
+            mic.push(&samples[*at..end]);
+            // after the recording, silence (a microphone keeps giving samples)
+            mic.push(&vec![0.0; n - (end - *at)]);
+            *at = end;
+        }
         h.step();
         let n = self.frames.len();
         if let Ok(img) = h.render() {
@@ -212,6 +227,25 @@ fn film(scene: &Value, dir: &str, dark: bool) {
     // flicker as the app's changed shape from frame to frame)
     app.pointer_synthetic = true;
     app.filming = true;
+    if scene["python"].as_bool() == Some(true) {
+        let program = std::env::var("SX_FILM_PYTHON").unwrap_or_else(|_| "python3".into());
+        let pkg = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../clients/python").to_string_lossy().into_owned();
+        app.services.python_command = Some(Box::new(move |_| crate::script::PythonCommand {
+            program: program.clone(),
+            args: vec![],
+            env: vec![("PYTHONPATH".into(), pkg.clone()), ("SPLINX_PHONEME_THREADS".into(), "2".into())],
+        }));
+    }
+    let feed = scene["mic"].as_str().map(|name| {
+        // relative to the scenes' folder
+        let path = std::path::Path::new(&std::env::var("SX_SCENES").unwrap_or_default()).join(name);
+        let a = splinx_audio::decode::decode(&std::fs::read(&path).unwrap_or_else(|e| panic!("mic {name}: {e}"))).unwrap();
+        let samples: Vec<f32> = (0..a.frames()).map(|i| a.frame(i).0).collect();
+        let mic = crate::narration::record::Virtual::new(a.rate);
+        let m = mic.clone();
+        app.narration.record.open = Some(Box::new(move |_| Ok(Box::new(m.clone()) as Box<dyn crate::narration::record::Input>)));
+        (mic, samples, 0)
+    });
     for step in scene["setup"].as_array().into_iter().flatten() {
         app.run(step[0].as_str().unwrap(), step.get(1).cloned().unwrap_or(json!({}))).unwrap_or_else(|e| panic!("setup {step}: {e}"));
     }
@@ -240,7 +274,16 @@ fn film(scene: &Value, dir: &str, dark: bool) {
     h.run_steps(10);
     let start =
         scene["start"].as_array().map_or(pos2(size.x * 0.62, size.y * 0.55), |a| pos2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32));
-    let mut f = Film { frames: vec![], dir: dir.to_string(), pointer: start, down: false, key: None, fps: scene["fps"].as_f64().unwrap_or(30.0) };
+    let mut f = Film {
+        frames: vec![],
+        dir: dir.to_string(),
+        pointer: start,
+        down: false,
+        key: None,
+        fps: scene["fps"].as_f64().unwrap_or(30.0),
+        feed,
+        feeding: false,
+    };
     h.event(Event::PointerMoved(start));
     f.hold(&mut h, 0.4);
     for step in scene["steps"].as_array().into_iter().flatten() {
@@ -304,6 +347,8 @@ fn film(scene: &Value, dir: &str, dark: bool) {
             h.event(Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers: m });
             f.hold(&mut h, 0.6);
             f.key = None;
+        } else if step.get("speak").and_then(Value::as_bool) == Some(true) {
+            f.feeding = true;
         } else if let Some(r) = step.get("run") {
             h.state_mut().run(r[0].as_str().unwrap(), r.get(1).cloned().unwrap_or(json!({}))).unwrap_or_else(|e| panic!("run {r}: {e}"));
             f.frame(&mut h);

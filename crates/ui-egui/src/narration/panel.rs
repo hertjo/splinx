@@ -1207,10 +1207,15 @@ fn pronunciation_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &T
             ui.horizontal(|ui| {
                 ui.label(RichText::new(&e.written).font(theme::mono(11.5)).color(t.text_strong));
                 ui.label(RichText::new("→").size(11.0).color(t.text_dim));
-                let said = e.spoken.clone().unwrap_or_default();
-                ui.label(RichText::new(format!("“{said}”")).size(11.5).color(t.text));
+                if let Some(said) = &e.spoken {
+                    ui.label(RichText::new(format!("“{said}”")).size(11.5).color(t.text));
+                }
                 if let Some(ipa) = &e.ipa {
                     ui.label(RichText::new(format!("/{ipa}/")).size(10.5).color(t.text_dim)).on_hover_text(tl!("Phonemes for the neural voice"));
+                }
+                if e.source.as_deref() == Some("recording") {
+                    ui.label(RichText::new(tl!("recorded")).size(10.0).color(t.text_dim))
+                        .on_hover_text(e.file.clone().unwrap_or_default());
                 }
                 if !e.kind.is_empty() && e.kind != "word" {
                     ui.label(RichText::new(&e.kind).size(10.0).color(t.text_dim));
@@ -1352,7 +1357,8 @@ fn learn_card(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
                     ui.label(RichText::new(&written).font(theme::mono(11.5)).color(t.text_strong));
                     ui.label(RichText::new("→").size(11.0).color(t.text_dim));
                     let mut ipa = app.narration.learn.learn.as_ref().map(|l| l.ipa.clone()).unwrap_or_default();
-                    let edit = ui.add(egui::TextEdit::singleline(&mut ipa).desired_width(150.0).font(theme::mono(12.0)))
+                    // the proportional face has the IPA letters and stress marks the mono one lacks
+                    let edit = ui.add(egui::TextEdit::singleline(&mut ipa).desired_width(150.0).font(FontId::proportional(12.5)))
                         .on_hover_text(tl!("The phonemes heard; edit them if a sound is off"));
                     if edit.changed()
                         && let Some(l) = app.narration.learn.learn.as_mut()
