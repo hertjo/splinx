@@ -304,8 +304,10 @@ from, two planes are drawn in the order of $\sigma z$ (farther first; at the sam
 and a plane at $z_0$ is drawn before every solid whose points all have $\sigma(z - z_0) \ge 0$ (standing on it, or
 above it) and after every solid with $\sigma(z - z_0) \le 0$ throughout. Those constraints come first and the
 order by depth fills in the rest (a topological sort). A large floor is then drawn under every solid on it, also
-those standing behind its middle, whose mean depth is farther than the floor's anchor. Only members that overlap on
-the page are ordered this way; the others need no order between them.
+those standing behind its middle, whose mean depth is farther than the floor's anchor. An upright member is ordered
+against the planes by the height of its anchor in the same way: after a plane at $z_0$ when $\sigma(z - z_0) \ge 0$,
+before it otherwise, so a label standing far back on a stage stays over the floor. Only members that overlap on the
+page are ordered this way; the others need no order between them.
 
 A solid lying wholly inside another's box (a ball in a glass case) can't be ordered against it as a whole: the
 case's faces are split at the inner solid's mean depth, those behind it drawn before it and the rest after it, so
@@ -372,8 +374,14 @@ $$
 where $S$ is the scene's size (the diagonal of the box around its members): something one scene size off the focus spreads
 over $A$ points, half of that as the blur's radius. A member's faces are blurred together, so a solid stays one
 soft shape. `camera.focus` sets $f$ to the mean depth of the members it is given; keyed, $f$ eases between them and
-every member's blur follows. The vector blur is per member, not per point: a long member reaching through depth is
-blurred evenly at its mean depth, where a ray-traced scene blurs each point by its own depth.
+every member's blur follows. A member reaching through depth (a long block receding from the viewer, a floor) is
+blurred along its length: when the radii of its points differ by more than 1 pt, its depth is fitted as a plane over
+the page, $z \approx a\,x + b\,y + c$, and the member is drawn in bands across the direction $(a, b)$ in which its
+depth grows, each band the member's art blurred at the radius of the band's middle and clipped to the band. Bands are
+about 0.5 pt of radius apart, at most 12 per member, so the blur changes in small steps; a ray-traced scene blurs each
+point by its own depth.
+
+<Figure file="bg-depth-of-field-bands" caption="A bar 600 pt long receding from the viewer, rendered by the engine with the focus on its far end and then on its near end. Below, the blur radius along the bar: the bands the bar is drawn in (steps), and dashed, the one radius it had at its mean depth before, too sharp at one end and too soft at the other." />
 
 <Figure file="bg-depth-of-field" caption="Three cards at depths −80, 0 and 80 pt in one scene, the focus keyed from the back card (0 s) to the front card (1.5 s); frames rendered by the engine. Below, each card's blur radius over time, from the formula with the scene's aperture: the card in focus at 0, the others growing with their distance from the focus." />
 

@@ -1455,7 +1455,21 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
         }
     }
     order_line_ends(&mut layers, &members);
-    depth_of_field(&mut layers, p, size);
+    // each member's points on the page with their depth, for depth of field along a member reaching through depth
+    let reach = |mi: usize| -> Vec<([f64; 2], f64)> {
+        match members.get(mi) {
+            Some(Member::Solid(_, b)) if !b.water => b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| pr.project(*q)).collect(),
+            Some(Member::Flat(c)) if !c.place3d.unwrap_or_default().face => {
+                let z = c.place3d.unwrap_or_default().z;
+                c.geometric_bounds().map_or(vec![], |r| {
+                    [[r.x0, r.y0, z], [r.x1, r.y0, z], [r.x0, r.y1, z], [r.x1, r.y1, z]].into_iter().map(|q| pr.project(q)).collect()
+                })
+            }
+            Some(Member::Line(c)) => line::points_of(c).unwrap_or_default().into_iter().map(|q| pr.project(q)).collect(),
+            _ => vec![],
+        }
+    };
+    depth_of_field(&mut layers, p, size, &reach);
     Some(lens.frame(group_like(n, layers.into_iter().flat_map(|(_, l, _)| l).collect())))
 }
 
@@ -1470,21 +1484,160 @@ pub fn blur_at(aperture: f64, focus: f64, size: f64, depth: f64) -> f64 {
 }
 
 /// Depth of field for a vector scene (`aperture`, `focus`): each member's art blurred by its distance from the focus
-/// depth, with the live Gaussian blur (a group around the member's art, so a solid's faces blur as one).
-fn depth_of_field(layers: &mut [SceneLayer], p: &Value, size: f64) {
+/// depth, with the live Gaussian blur (a group around the member's art, so a solid's faces blur as one). A member
+/// reaching through depth (a long block receding from the viewer, a floor) is blurred along its length: `reach` gives
+/// its points on the page with their depths, and when their blur radii differ by more than [`DOF_BAND_SPREAD`] the
+/// member is drawn in bands across the direction its depth grows on the page, each band the whole member's art
+/// blurred at the band's depth and shown through a soft mask over the band.
+fn depth_of_field(layers: &mut [SceneLayer], p: &Value, size: f64, reach: &dyn Fn(usize) -> Vec<([f64; 2], f64)>) {
     let (aperture, focus) = (num(p, "aperture", 0.0), num(p, "focus", 0.0));
     if aperture <= 0.0 {
         return;
     }
-    for (depth, art, _) in layers.iter_mut() {
-        let r = blur_at(aperture, focus, size, *depth);
-        if r < 0.05 || art.is_empty() {
+    for (depth, art, member) in layers.iter_mut() {
+        if art.is_empty() {
             continue;
         }
-        let mut g = Node::group(art[0].id, std::mem::take(art));
+        let id = art[0].id;
+        if let Some(bands) = member.and_then(|mi| depth_bands(&reach(mi), |d| blur_at(aperture, focus, size, d))) {
+            *art = vec![Arc::new(banded(id, std::mem::take(art), &bands))];
+            continue;
+        }
+        let r = blur_at(aperture, focus, size, *depth);
+        if r < 0.05 {
+            continue;
+        }
+        let mut g = Node::group(id, std::mem::take(art));
         g.appearance.effects.push(splinx_doc::Effect { id: "blur.gaussian".into(), params: serde_json::json!({ "radius": r }), visible: true });
         *art = vec![Arc::new(g)];
     }
+}
+
+/// A member is drawn in depth bands once its blur radii differ by more than this (pt).
+const DOF_BAND_SPREAD: f64 = 1.0;
+/// The blur radius step between neighbouring bands (pt), and the most bands one member is drawn in.
+const DOF_BAND_STEP: f64 = 0.5;
+const DOF_MAX_BANDS: usize = 12;
+
+/// One depth band of a member: the page region `s0 ≤ u·q ≤ s1` across the direction `u` its depth grows in on the page
+/// (the end bands open outwards), and the blur radius there.
+struct DepthBand {
+    s0: f64,
+    s1: f64,
+    radius: f64,
+}
+
+/// A member's depth bands and where they lie on the page.
+struct DepthBands {
+    /// The direction the depth grows in on the page (unit), the member's middle, and how far the bands reach along
+    /// their length either side of it.
+    u: [f64; 2],
+    mid: [f64; 2],
+    long: f64,
+    bands: Vec<DepthBand>,
+}
+
+/// The bands a member with page points and depths `pts` is blurred in, `None` when one radius serves (it is level in
+/// depth, or its radii differ by at most [`DOF_BAND_SPREAD`]). Its depth is fitted as a plane over the page,
+/// depth ≈ a·x + b·y + c, whose gradient gives the bands' direction; the radius of each band is taken at its middle.
+fn depth_bands(pts: &[([f64; 2], f64)], radius: impl Fn(f64) -> f64) -> Option<DepthBands> {
+    let pts: Vec<&([f64; 2], f64)> = pts.iter().filter(|(q, d)| q[0].is_finite() && q[1].is_finite() && d.is_finite()).collect();
+    if pts.len() < 3 {
+        return None;
+    }
+    let rs = pts.iter().map(|(_, d)| radius(*d));
+    let (rlo, rhi) = rs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), r| (a.min(r), b.max(r)));
+    if rhi - rlo <= DOF_BAND_SPREAD {
+        return None;
+    }
+    // least squares about the centroid: [Sxx Sxy; Sxy Syy] (a, b) = (Sxd, Syd)
+    let n = pts.len() as f64;
+    let (mx, my, md) = pts.iter().fold((0.0, 0.0, 0.0), |(x, y, d), (q, dq)| (x + q[0] / n, y + q[1] / n, d + dq / n));
+    let (mut sxx, mut sxy, mut syy, mut sxd, mut syd) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for (q, d) in &pts {
+        let (x, y, d) = (q[0] - mx, q[1] - my, d - md);
+        sxx += x * x;
+        sxy += x * y;
+        syy += y * y;
+        sxd += x * d;
+        syd += y * d;
+    }
+    let det = sxx * syy - sxy * sxy;
+    if !det.is_finite() || det.abs() <= 1e-9 * (sxx * syy).max(1e-12) {
+        return None;
+    }
+    let (a, b) = ((sxd * syy - syd * sxy) / det, (syd * sxx - sxd * sxy) / det);
+    let g = a.hypot(b);
+    if !(g.is_finite() && g > 1e-9) {
+        return None;
+    }
+    let u = [a / g, b / g];
+    let along = |q: &[f64; 2]| u[0] * q[0] + u[1] * q[1];
+    let (lo, hi) = pts.iter().map(|(q, _)| along(q)).fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), s| (l.min(s), h.max(s)));
+    let count = (((rhi - rlo) / DOF_BAND_STEP).ceil() as usize).clamp(2, DOF_MAX_BANDS);
+    let step = (hi - lo) / count as f64;
+    if !step.is_finite() || step <= 1e-9 {
+        return None;
+    }
+    // the strips reach past the member far enough for its widest blur
+    let (x0, x1, y0, y1) =
+        pts.iter().fold((f64::MAX, f64::MIN, f64::MAX, f64::MIN), |(a, b, c, d), (q, _)| (a.min(q[0]), b.max(q[0]), c.min(q[1]), d.max(q[1])));
+    let long = (x1 - x0).hypot(y1 - y0) + 3.0 * rhi + 10.0;
+    let s_mid = along(&[mx, my]);
+    let depth_at = |s: f64| md + g * (s - s_mid);
+    let bands = (0..count)
+        .map(|k| {
+            let (a, b) = (lo + k as f64 * step, lo + (k + 1) as f64 * step);
+            let s0 = if k == 0 { a - long } else { a };
+            let s1 = if k + 1 == count { b + long } else { b };
+            DepthBand { s0, s1, radius: radius(depth_at((a + b) / 2.0)) }
+        })
+        .collect();
+    Some(DepthBands { u, mid: [mx, my], long, bands })
+}
+
+/// `art` drawn once per depth band: blurred at the band's radius and clipped to the band. Neighbouring bands meet
+/// edge to edge (an overlap would darken the see-through parts of a blur, drawn twice there). A single faded
+/// group's opacity is applied once round all the bands.
+fn banded(id: splinx_doc::NodeId, mut art: Vec<Arc<Node>>, d: &DepthBands) -> Node {
+    let mut opacity = 1.0;
+    if let [one] = art.as_mut_slice()
+        && one.opacity < 1.0
+    {
+        opacity = one.opacity;
+        Arc::make_mut(one).opacity = 1.0;
+    }
+    let v = [-d.u[1], d.u[0]];
+    let across = v[0] * d.mid[0] + v[1] * d.mid[1];
+    let at = |s: f64, t: f64| Point::new(d.u[0] * s + v[0] * t, d.u[1] * s + v[1] * t);
+    let (t0, t1) = (across - d.long, across + d.long);
+    let parts = d
+        .bands
+        .iter()
+        .map(|b| {
+            let ring = [at(b.s0, t0), at(b.s1, t0), at(b.s1, t1), at(b.s0, t1)];
+            let mut clip = Node::path(id, PathData::single(SubPath::polyline(&ring, true)), Appearance::default());
+            if let NodeKind::Path { clipping, .. } = &mut clip.kind {
+                *clipping = true;
+            }
+            let mut blurred = Node::group(id, art.clone());
+            if b.radius >= 0.05 {
+                blurred.appearance.effects.push(splinx_doc::Effect {
+                    id: "blur.gaussian".into(),
+                    params: serde_json::json!({ "radius": b.radius }),
+                    visible: true,
+                });
+            }
+            let mut g = Node::group(id, vec![Arc::new(clip), Arc::new(blurred)]);
+            if let NodeKind::Group { clip, .. } = &mut g.kind {
+                *clip = true;
+            }
+            Arc::new(g)
+        })
+        .collect();
+    let mut out = Node::group(id, parts);
+    out.opacity = opacity;
+    out
 }
 
 /// A scene's camera beyond its turn: the point it looks at and turns about (`targetX/Y/Z`), where that point is
@@ -2123,6 +2276,12 @@ fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_th
         let c = pr.project([0.0, 0.0, 0.0]).1;
         if pr.project([0.0, 0.0, 1.0]).1 >= c { 1.0 } else { -1.0 }
     };
+    // the upright members' (labels') z, by member: one standing above a plane is drawn after it wherever it stands,
+    // also behind the plane's middle, where by mean depth it would come first
+    let upright_z = |mi: usize| match members.get(mi) {
+        Some(Member::Flat(c)) if c.place3d.unwrap_or_default().face => Some(c.place3d.unwrap_or_default().z),
+        _ => None,
+    };
     // each solid's extent in z
     let span = |mi: usize| match members.get(mi) {
         Some(Member::Solid(_, b)) if !b.water => {
@@ -2136,6 +2295,7 @@ fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_th
     let n = layers.len();
     let planes: Vec<Option<f64>> = layers.iter().map(|l| l.2.and_then(plane_z)).collect();
     let spans: Vec<Option<(f64, f64)>> = layers.iter().map(|l| l.2.and_then(span)).collect();
+    let uprights: Vec<Option<f64>> = layers.iter().map(|l| l.2.and_then(upright_z)).collect();
     // where each plane and solid is drawn on the page: only those overlapping there need an order
     let page = |pts: &mut dyn Iterator<Item = [f64; 3]>| {
         pts.map(|q| pr.project(q).0).fold(None, |b: Option<[f64; 4]>, a| {
@@ -2147,8 +2307,15 @@ fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_th
         .map(|l| match l.2.and_then(|mi| members.get(mi)) {
             Some(Member::Solid(_, b)) => page(&mut b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten().copied())),
             Some(Member::Flat(c)) => {
-                let z = c.place3d.unwrap_or_default().z;
+                let place = c.place3d.unwrap_or_default();
                 let r = c.geometric_bounds()?;
+                if place.face {
+                    // upright: its own size round its projected centre
+                    let (at, _) = pr.project([(r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0, place.z]);
+                    let (hw, hh) = (r.width() / 2.0, r.height() / 2.0);
+                    return Some([at[0] - hw, at[1] - hh, at[0] + hw, at[1] + hh]);
+                }
+                let z = place.z;
                 page(&mut [[r.x0, r.y0, z], [r.x1, r.y0, z], [r.x0, r.y1, z], [r.x1, r.y1, z]].into_iter())
             }
             Some(Member::Line(c)) => page(&mut line::points_of(c)?.into_iter()),
@@ -2172,6 +2339,9 @@ fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_th
                 // two planes: the farther first; level ones in page order (each pair once)
                 let (si, sj) = (toward * zi, toward * zj);
                 Some(if (si - sj).abs() > 1e-9 { si < sj } else { layers[i].2 < layers[j].2 }).filter(|f| *f)
+            } else if let Some(zj) = uprights[j] {
+                // an upright member on the plane or on the viewer's side of it after the plane, one beyond it before
+                Some(toward * (zj - zi) >= -EPS)
             } else if let Some((lo, hi)) = spans[j] {
                 let (near, far) = if toward > 0.0 { (lo >= zi - EPS, hi <= zi + EPS) } else { (hi <= zi + EPS, lo >= zi - EPS) };
                 match (near, far) {
@@ -3020,6 +3190,72 @@ mod tests {
             assert!(floor[0] < back[0] && floor[0] < front[0], "turn {turn}: floor {floor:?}, blocks {back:?} {front:?}");
             assert!(under[0] < floor[0], "turn {turn}: the plane below first");
         }
+    }
+
+    /// An upright label standing above a large floor is drawn after the floor wherever it stands, also far back
+    /// (by mean depth the floor's middle is nearer than a label behind it, so the floor was drawn over it); one below
+    /// the floor comes before it.
+    #[test]
+    fn an_upright_label_above_a_floor_is_drawn_after_it() {
+        let plane = |id: u64, x0: f64, y0: f64, x1: f64, y1: f64, z: f64, face: bool| {
+            let path = PathData::single(SubPath::polyline(&[Point::new(x0, y0), Point::new(x1, y0), Point::new(x1, y1), Point::new(x0, y1)], true));
+            let mut n = Node::path(NodeId(id), path, Appearance::basic(Paint::solid(Color::rgb(0.9, 0.9, 0.85)), Paint::None, 0.0));
+            n.place3d = Some(splinx_doc::Place3d { z, face });
+            n
+        };
+        for turn in [-30.0, 0.0, 40.0, 160.0] {
+            // a floor 600 across, a block on it near the front, a label at height 60 near the back (clear of the
+            // block on the page) and one sunk below the floor
+            let members = vec![
+                plane(2, 0.0, 0.0, 600.0, 600.0, 0.0, false),
+                block(3, 280.0, 480.0, 40.0, 30.0),
+                plane(4, 280.0, 80.0, 360.0, 105.0, 60.0, true),
+                plane(5, 280.0, 300.0, 360.0, 325.0, -40.0, true),
+            ];
+            let p = crate::merged_params(SCENE, &json!({"stage": true, "rotateX": 54, "rotateZ": turn, "shadows": false}));
+            let art = three_d_art(&scene_of(members, p)).unwrap();
+            let (floor, label, sunk) = (drawn_of(&art, 2).0, drawn_of(&art, 4).0, drawn_of(&art, 5).0);
+            assert!(label[0] > floor[0], "turn {turn}: the floor is drawn over the label ({label:?} vs {floor:?})");
+            assert!(sunk[0] < floor[0], "turn {turn}: the label below the floor comes first ({sunk:?} vs {floor:?})");
+        }
+    }
+
+    /// A long member receding in depth is blurred along its length: drawn in bands, sharp at the end in focus and
+    /// blurred more and more towards the other; a small member stays one blur.
+    #[test]
+    fn depth_of_field_blurs_a_long_member_along_its_depth() {
+        // a bar 40 wide and 400 long on a stage (its far end at the back), a small cube by its near end
+        let mut bar = block(2, 0.0, 0.0, 40.0, 20.0);
+        bar.transform(kurbo::Affine::scale_non_uniform(1.0, 10.0), false);
+        let cube = block(3, 80.0, 360.0, 30.0, 30.0);
+        let p = crate::merged_params(SCENE, &json!({"stage": true, "rotateX": 54, "rotateZ": 0, "shadows": false}));
+        // the focus at the bar's near end, where the cube stands
+        let near = member_depth(&scene_of(vec![bar.clone(), cube.clone()], p.clone()), &p, &[NodeId(3)]).unwrap();
+        let mut p = p;
+        p["aperture"] = json!(60);
+        p["focus"] = json!(near);
+        let art = three_d_art(&scene_of(vec![bar, cube], p)).unwrap();
+        let kids = art.children().unwrap();
+        let blur = |n: &Node| n.appearance.effects.iter().find(|e| e.id == "blur.gaussian").and_then(|e| e.params["radius"].as_f64()).unwrap_or(0.0);
+        let bar = kids.iter().find(|c| c.id == NodeId(2)).unwrap();
+        // bands from the far end to the near one: each a clip group, the bar's art blurred at the band's radius
+        let bands: Vec<f64> = bar
+            .children()
+            .unwrap()
+            .iter()
+            .map(|b| {
+                assert!(matches!(b.kind, NodeKind::Group { clip: true, .. }), "each band is clipped");
+                blur(&b.children().unwrap()[1])
+            })
+            .collect();
+        assert!(bands.len() >= 3, "{bands:?}");
+        assert!(bands.windows(2).all(|w| w[0] >= w[1]), "sharper towards the near end in focus: {bands:?}");
+        let (soft, sharp) = (bands[0], *bands.last().unwrap());
+        assert!(sharp < 3.0 && soft > 5.0 * sharp, "{bands:?}");
+        // the cube, short in depth and in focus, isn't drawn in bands
+        let cube: Vec<_> = kids.iter().filter(|c| c.id == NodeId(3)).collect();
+        let clipped = |k: &Arc<Node>| matches!(k.kind, NodeKind::Group { clip: true, .. });
+        assert!(!cube.is_empty() && cube.iter().all(|c| c.children().is_none_or(|k| !k.iter().any(clipped))));
     }
 
     /// Depth of field in a vector scene: flat members placed at three depths, the focus on the middle one; it stays
