@@ -19,6 +19,9 @@ coordinates or directly on the page.
 
 Each object computes its geometry from its parents when it is drawn (or ``obj.value()``), so a moving point drags
 the whole figure along; an object whose construction fails (two lines that don't meet) draws nothing.
+``G.locus(point, x, a, b)`` is the path a point draws while the value ``x`` it depends on runs from ``a`` to ``b``,
+and ``G.equal_ticks``, ``G.parallel_marks`` and ``G.angle(…, arcs=n)`` mark equal and parallel parts. To play a
+construction as a proof, step by step with narration, see :class:`~splinx.math.proof.Proof`.
 """
 from __future__ import annotations
 
@@ -211,6 +214,20 @@ class _Mark(_Obj):
                            at=at, col=col, w=w)
 
 
+class _Locus(_Obj):
+    """The path a point draws while a value it depends on runs over a range."""
+
+    kind = "locus"
+
+    def _draw(self, pts):
+        t = math_theme()
+        G, st = self.G, self.style
+        for run in pts:
+            if len(run) > 1:
+                _draw.poly(np.array([G._px(q) for q in run]), stroke=st.get("col", t.lilac),
+                           width=st.get("w", 1.6 * G.scale), fill=None, dash=st.get("dash"), glow=st.get("glow"))
+
+
 class Construction:
     """A dynamic construction of points, lines, circles and angles that follow their free points as they move.
 
@@ -381,6 +398,33 @@ class Construction:
         same number of arcs are equal. A right angle is marked with a small square (``right=True`` or ``False``
         forces it either way)."""
         return _Angle(self, A, V, B, label, style, readout, arcs)
+
+    def locus(self, point, driver, start: float, end: float, n: int = 240, trace: bool = False, **style) -> _Locus:
+        """The locus of ``point`` as the ``sx.Value`` ``driver`` it depends on runs from ``start`` to ``end``: a
+        curve through ``n`` positions, broken where the point is undefined. With ``trace=True`` it is drawn only
+        from ``start`` up to the driver's current value, so it grows behind the point as the driver is played."""
+        def compute():
+            now = driver._now
+            stop = float(np.clip(float(np.asarray(now)), min(start, end), max(start, end))) if trace else end
+            if stop == start:
+                return []
+            runs, run = [], []
+            try:
+                for v in np.linspace(start, stop, max(2, int(n * abs(stop - start) / max(abs(end - start), 1e-12)))):
+                    driver._now = float(v)
+                    q = point.value()
+                    if q is None or not np.all(np.isfinite(q)):
+                        if run:
+                            runs.append(run)
+                        run = []
+                    else:
+                        run.append(np.asarray(q, float))
+            finally:
+                driver._now = now
+            if run:
+                runs.append(run)
+            return runs
+        return _Locus(self, compute, None, style)
 
     # ---------------------------------------------------------------- marks
     def _ends(self, seg, B=None):

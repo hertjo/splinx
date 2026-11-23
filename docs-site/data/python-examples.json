@@ -3458,6 +3458,10 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.math.proof.Proof": {
+  "media": "clip",
+  "ok": true
+ },
  "splinx.math.sampling.clip_polyline": {
   "media": "shot",
   "ok": true
