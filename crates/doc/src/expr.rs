@@ -26,8 +26,10 @@
 
 use std::fmt;
 
-/// The longest expression accepted, in bytes.
-pub const MAX_SOURCE: usize = 4096;
+/// The longest expression accepted, in bytes. Lexing, parsing and folding are linear in the length and nesting is
+/// capped separately, so the limit only keeps a pasted runaway text from being stored; evaluation cost follows the
+/// number of operations left after folding.
+pub const MAX_SOURCE: usize = 65_536;
 /// How deeply brackets and operators may nest.
 const MAX_NESTING: usize = 64;
 /// The most local names one expression may define.
@@ -917,20 +919,25 @@ impl Parser {
         r
     }
 
-    /// One whole expression: `a if c else b` binds loosest.
+    /// One whole expression: `a if c else b` binds loosest. A chain `a if c else b if d else e` is read in a loop
+    /// rather than by recursion, so a long piecewise expression (a camera with a hundred moves) doesn't count as
+    /// nesting.
     fn expr(&mut self) -> Result<(), ExprError> {
         self.nest(|p| {
             p.or()?;
-            if p.is_word("if") {
+            let mut selects = 0usize;
+            while p.is_word("if") {
                 p.i += 1;
                 p.or()?;
                 if !p.is_word("else") {
                     return Err(ExprError::new("expected `else`", p.at()));
                 }
                 p.i += 1;
-                p.expr()?;
-                p.ops.push(Op::Select);
+                p.or()?;
+                selects += 1;
             }
+            // `a c b d e` + two selects = a if c else (b if d else e): the chain groups to the right, as in Python
+            p.ops.extend(std::iter::repeat_n(Op::Select, selects));
             Ok(())
         })
     }
@@ -1379,6 +1386,41 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_long_piecewise_expression_compiles_and_runs() {
+        // 400 eased moves, one `… if t < … else` per move: about 30 kB, far past the old 4,096-byte cap, and a chain
+        // that long must not count as 400 levels of nesting
+        let n = 400;
+        let mut src = String::new();
+        for k in 0..n {
+            src += &format!("ease(t, {k}, {k}.5, {k}, {}) if t < {k}.5 else ", k + 1);
+        }
+        src += &format!("{n}");
+        assert!(src.len() > 4 * 4096, "{}", src.len());
+        let p = Program::compile(&src).unwrap_or_else(|e| panic!("{}", e.describe(&src)));
+        let m = |t: f64| Moment { t, value: 0.0, fps: 30.0, duration: 500.0 };
+        assert_eq!(p.eval(&m(57.25), &Keys), Some(57.5), "inside move 57, halfway");
+        assert_eq!(p.eval(&m(57.75), &Keys), Some(58.0), "between moves 57 and 58 the next move's start holds");
+        assert_eq!(p.eval(&m(999.0), &Keys), Some(n as f64), "after the last move");
+        assert_eq!(at("1 if t < 1 else 2 if t < 2 else 3", 1.5), Some(2.0), "the chain groups to the right");
+        assert_eq!(at("(1 if t < 1 else 2) if t < 2 else 3", 0.5), Some(1.0));
+        // the largest accepted text of the most expensive kind still compiles quickly
+        let mut worst = String::new();
+        for k in 1.. {
+            let term = format!("prop({k}, 'x') + ");
+            if worst.len() + term.len() + 1 > MAX_SOURCE {
+                break;
+            }
+            worst += &term;
+        }
+        worst += "0";
+        assert!(worst.len() <= MAX_SOURCE);
+        let start = std::time::Instant::now();
+        let p = Program::compile(&worst).unwrap_or_else(|e| panic!("{}", e.describe(&worst)));
+        assert!(p.refs.len() > 3000, "{}", p.refs.len());
+        assert!(start.elapsed().as_secs_f64() < 5.0, "compiling took {:?}", start.elapsed());
+    }
+
     fn at(src: &str, t: f64) -> Option<f64> {
         let p = Program::compile(src).unwrap_or_else(|e| panic!("{src}: {}", e.describe(src)));
         p.eval(&Moment { t, value: Keys.keyed(t), fps: 30.0, duration: 4.0 }, &Keys)
@@ -1559,6 +1601,6 @@ mod tests {
         }
         let e = Program::compile("u = 1\nv = foo").unwrap_err();
         assert_eq!(e.line_col("u = 1\nv = foo"), (2, 5));
-        assert!(Program::compile(&"1+".repeat(3000)).is_err(), "too long");
+        assert!(Program::compile(&"1+".repeat(MAX_SOURCE)).is_err(), "too long");
     }
 }
