@@ -14,10 +14,12 @@ How it works:
    phoneme string heard. Only the sounds of English are considered, since the voices speak English.
 3. **The dictionary as a guide.** The voice's own reading of the written word (its default) is used as a prior:
    the heard string is moved towards the default one phoneme at a time while each change costs the recording less
-   than a fixed amount of likelihood. A word said as the voice would say it comes back as the default; a
-   word said differently keeps the differences that the sound clearly shows.
-4. **Stress.** Stress marks come from the default where its vowels line up with the heard ones; otherwise the
-   main stress goes on the loudest, longest vowel of the recording.
+   than 2 nats of likelihood, so the heard string wins unless the default fits the sound almost as well. A word said
+   as the voice would say it comes back as the default; a word said differently keeps its differences.
+4. **Stress.** When the word was said with the default's vowels, the default's stress marks are kept; otherwise
+   the recording decides: the main stress goes on the vowel with the most loudness × duration.
+5. **English vowels.** An unstressed open vowel at the end of the word, or one much weaker than the stressed
+   vowel, is a schwa (ə, as in "llama"); the recogniser's open "a" is "ɑː" under stress ("father").
 
 :func:`pace` compares how long the word lasts in the recording with how long a voice takes, for a speed factor.
 
@@ -58,7 +60,9 @@ VOWELS = frozenset("i iː ɪ e eɪ ɛ æ a aɪ aʊ ɑ ɑː ɒ ɔ ɔː ɔɪ o oʊ
 # symbols the voice's alphabet writes differently, or that it has no sound for, as the nearest it has
 _TO_VOICE = {"oːɹ": "ɔːɹ", "n̩": "ən", "l̩": "əl", "o": "oʊ", "e": "eɪ"}
 _TOKENS = sorted(set(ENGLISH) | {"ʤ", "ʧ"}, key=len, reverse=True)
-TAU = 4.0  # nats: the most one step towards the default may cost the recording
+TAU = 2.0  # nats: the most one step towards the default may cost the recording (the heard string is preferred)
+# unstressed vowels the recogniser writes for an English schwa, and the open "a" it uses for "ɑː" under stress
+_SCHWA_LIKE = {"a", "ɐ", "ʌ", "ɑ"}
 
 _LOCK = threading.Lock()
 _SESSION = None
@@ -347,6 +351,12 @@ def _cost(a: str, b: str) -> int:
     return 0 if a == b else (1 if (a in VOWELS) == (b in VOWELS) else 2)
 
 
+def _vowel_class(v: str) -> str:
+    """A vowel as compared with the default's: length aside, the r-coloured and reduced schwas one."""
+    v = v.replace("ː", "")
+    return {"ɚ": "ə", "ɐ": "ə", "ᵻ": "ɪ", "ɜ": "ə"}.get(v, v)
+
+
 def marks(heard: list[str], default: str, loudness: list[float], words: int = 1) -> str:
     """The heard symbols as a spelling for the voice, with stress marks and word spaces: taken from `default` where
     its vowels line up with the heard ones (main stress on the loudest vowel when none does); spaces only when the
@@ -382,12 +392,30 @@ def marks(heard: list[str], default: str, loudness: list[float], words: int = 1)
             i -= 1
         else:
             j -= 1
-    # a mark carries over only to the same vowel (length aside): a different vowel is a different syllable
-    got = {i: mark[pair[i]] for i, t in enumerate(heard)
-           if t in VOWELS and pair.get(i) in mark and t.rstrip("ː") == plain[pair[i]].rstrip("ː")}
     vowels = [i for i, t in enumerate(heard) if t in VOWELS]
+    dvowels = [j for j, t in enumerate(plain) if t in VOWELS]
+    # the default's stress only when the word was said with the default's vowels (the same ones, in order, length
+    # and r-colouring aside);
+    # otherwise the recording decides: the main stress on the vowel with the most loudness × duration, no others
+    if vowels and [_vowel_class(heard[i]) for i in vowels] == [_vowel_class(plain[j]) for j in dvowels]:
+        got = {i: mark[j] for i, j in zip(vowels, dvowels) if j in mark}
+    else:
+        got = {}
     if vowels and "ˈ" not in got.values():
-        got[max(vowels, key=lambda i: loudness[i] if i < len(loudness) else 0.0)] = "ˈ"
+        got = {max(vowels, key=lambda i: loudness[i] if i < len(loudness) else 0.0): "ˈ"}
+    heard = list(heard)
+    top = next((i for i, m in got.items() if m == "ˈ"), None)
+    for i in vowels:
+        if heard[i] not in _SCHWA_LIKE or got.get(i):
+            continue
+        # an unstressed open vowel at the end, or short and quiet beside the stressed one: a schwa
+        weak = top is not None and i < len(loudness) and top < len(loudness) and loudness[i] < 0.6 * loudness[top]
+        if i == vowels[-1] and (i == len(heard) - 1 or weak) or weak:
+            heard[i] = "ə"
+    # the recogniser's open "a" has no place of its own in the voices' English: "ɑː" when stressed (father)
+    for i in vowels:
+        if heard[i] == "a":
+            heard[i] = "ɑː" if got.get(i) == "ˈ" else "ɑ"
     gaps = {i for i in range(len(heard) - 1) if pair.get(i) in space}
     if len(gaps) != words - 1:
         gaps = set()
@@ -416,7 +444,7 @@ def recognise(path: str, written: str | None = None, lang: str = "en-us", tau: f
     default, ``"en-us"`` or ``"en-gb"``. The result: ``ipa`` (the spelling to store, as in
     ``{"written": …, "ipa": …}``), ``heard`` (the recogniser's own reading, no guide), ``default`` (the voice's
     reading of `written`, or None), ``phonemes`` (``[{"phoneme", "start", "end"}]``, each phoneme's segment in file seconds) and
-    ``seconds`` (how long the word sounds)."""
+    ``seconds`` (how long the word lasts: from its first phoneme's segment to its last)."""
     import numpy as np
     f = frames(path)
     lp, labels = f["logp"], f["labels"]

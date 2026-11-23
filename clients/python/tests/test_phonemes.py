@@ -60,6 +60,8 @@ def test_the_default_guides_only_where_the_sound_allows():
 def test_stress_and_spaces_for_the_voice():
     # stress carried over from the default where the vowels match
     assert phonemes.marks(phonemes.split("kuːbɚnɛtiːz"), "kˌuːbɚnˈɛɾiːz", [0] * 9) == "kˌuːbɚnˈɛtiːz"
+    # the same vowels, a schwa for the r-coloured one: still the default's stress
+    assert phonemes.marks(phonemes.split("kuːbənɛtiz"), "kˌuːbɚnˈɛɾiːz", [5, 0, 0, 0, 0, 0, 0, 0, 0]) == "kˌuːbənˈɛtiz"
     # a different vowel takes no mark from the default; the loudest vowel takes the main stress
     assert phonemes.marks(["l", "ɑː", "m", "ə"], "ˈɛl lˌæ mˈɑː", [0, 3, 0, 1]) == "lˈɑːmə"
     # spaces between words only for a phrase, where the default has them
@@ -67,6 +69,11 @@ def test_stress_and_spaces_for_the_voice():
     assert phonemes.marks(two, "dʒˈoʊhænz hˈɜːɾɚ", [1] * len(two), words=2) == "jˈoʊhɑnəs hɛɹtɚ"
     assert " " not in phonemes.marks(["l", "æ", "m", "ɑː"], "ˈɛl lˌæ mˈɑː", [0, 1, 0, 2], words=1)
     assert phonemes.split("ʤˈiː") == ["dʒ", "ˈ", "iː"]
+    # said differently from the default: stress from the recording only, an open final vowel is a schwa and the
+    # stressed open "a" the voices' "ɑː"
+    assert phonemes.marks(["l", "a", "m", "a"], "ˈɛl lˌæ mˈɑː", [0, 3, 0, 1]) == "lˈɑːmə"
+    # a final vowel as strong as the stressed one stays (but takes no stress copied from the default)
+    assert phonemes.marks(["l", "a", "m", "ɑː"], "ˈɛl lˌæ mˈɑː", [0, 3, 0, 2.9]) == "lˈɑːmɑː"
     assert phonemes.to_voice(["oːɹ", "n̩"]) == "ɔːrən".replace("r", "ɹ")
 
 
@@ -91,6 +98,15 @@ def test_pronounce_from_a_recording(monkeypatch, tmp_path):
         sx.pronounce("GPT", recording=str(tmp_path / "missing.wav"))
     with pytest.raises(ValueError):
         sx.pronounce(r"v(\d+)", recording=str(wav), kind="regex")
+
+
+@pytest.mark.skipif(not phonemes.ready() or speech._neural() is None, reason="needs the phoneme recogniser")
+def test_a_person_saying_llama():
+    # a real recording (the owner saying "LLaMA" as "LAH-muh"): the stress stays on the first syllable and the final
+    # vowel short, though the voice's default spells the letters with the stress on the last ("ˈɛl lˌæ mˈɑː")
+    r = phonemes.recognise(os.path.join(os.path.dirname(__file__), "data", "pronounce-llama.wav"), "LLaMA")
+    assert r["ipa"] == "lˈɑːmə", r
+    assert r["heard"].startswith("l") and 0.3 < r["seconds"] < 1.5
 
 
 @pytest.mark.skipif(not phonemes.ready() or speech._neural() is None or not speech._kokoro_ready(),
