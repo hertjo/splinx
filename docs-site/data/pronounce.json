@@ -6,7 +6,7 @@
    "term": "LLaMA",
    "line": "We fine-tuned LLaMA on our own data.",
    "before": "ˈɛl lˌæ mˈɑː",
-   "after": "lˈama",
+   "after": "lˈɑːma",
    "recorded": true
   },
   {
@@ -14,40 +14,40 @@
    "term": "kubectl",
    "line": "Check the pods with kubectl before you deploy.",
    "before": "kjˈuːbɛktəl",
-   "after": null,
-   "recorded": false
+   "after": "kjˈuːb sˈiː tˈiː ˈɛl",
+   "recorded": true
   },
   {
    "key": "sql",
    "term": "SQL",
    "line": "The results are stored in SQL tables.",
    "before": "ˌɛskjˌuːˈɛl",
-   "after": null,
-   "recorded": false
+   "after": "sˈiːkwəl",
+   "recorded": true
   },
   {
    "key": "nguyen",
    "term": "Nguyen",
    "line": "The proof is due to Nguyen and her students.",
    "before": "nˈuːjɛn",
-   "after": null,
-   "recorded": false
+   "after": "nˈuːjɛn",
+   "recorded": true
   },
   {
    "key": "hermite",
    "term": "Hermite",
    "line": "The Hermite polynomials are orthogonal.",
    "before": "hˈɜːmaɪt",
-   "after": null,
-   "recorded": false
+   "after": "ɛɹmˈiːt",
+   "recorded": true
   },
   {
    "key": "gpt",
    "term": "GPT",
    "line": "We asked GPT to summarise the paper.",
    "before": "dʒˌiːpˌiːtˈiː",
-   "after": null,
-   "recorded": false
+   "after": "dʒˌiːpˌiːtˈiː",
+   "recorded": true
   }
  ]
 }

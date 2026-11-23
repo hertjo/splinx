@@ -1292,9 +1292,21 @@ fn pronunciation_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &T
                     app.status(e);
                 }
             }
+            beta_pill(ui, t);
         });
         learn_card(app, ui, t);
     });
+}
+
+/// A small "Beta" pill: learning a word from a recording is still being improved.
+fn beta_pill(ui: &mut Ui, t: &Tokens) {
+    egui::Frame::NONE
+        .fill(t.accent.gamma_multiply(0.14))
+        .corner_radius(CornerRadius::same(7))
+        .inner_margin(egui::Margin::symmetric(5, 1))
+        .show(ui, |ui| ui.label(RichText::new(tl!("Beta")).size(9.5).strong().color(t.accent)))
+        .response
+        .on_hover_text(tl!("Beta: the readings offered can be off, above all with a headset microphone; pick by ear, say it again or type how it sounds"));
 }
 
 /// The word being learned from a recording: the level while listening, a spinner while recognising, then the

@@ -6,7 +6,7 @@ import { Click, Ui } from './click';
 import { PyExample } from './py-example';
 import { AppIcon } from './app-icon';
 import { Clip, Hero, Shot } from './media';
-import { Example, Kbd, Planned } from './blocks';
+import { Beta, Example, Kbd, Planned } from './blocks';
 import { Background } from './background';
 import { Figure } from './figure';
 import { VoiceTable } from './voices';
@@ -29,6 +29,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Figure,
     VoiceTable,
     PronounceTable,
+    Beta,
     AudioExample,
     AudioCompare,
     Gallery,

@@ -485,6 +485,11 @@
   "ok": true,
   "prints": "2.5"
  },
+ "splinx.anim.phonemes.fit": {
+  "media": null,
+  "ok": true,
+  "prints": "\u025b\u0279m\u02c8i\u02d0t -5.7\n\u025bm\u02c8i\u02d0t -5.7\nh\u02c8\u025c\u02d0ma\u026at -18.5"
+ },
  "splinx.anim.phonemes.frames": {
   "media": "shot",
   "ok": true
@@ -502,7 +507,12 @@
  "splinx.anim.phonemes.pace": {
   "media": null,
   "ok": true,
-  "prints": "k\u02ccu\u02d0b\u0259n\u02c8\u025b\u027ei\u02d0z 1.04 s\naf_heart at 0.8"
+  "prints": "k\u02ccu\u02d0b\u025an\u02c8\u025b\u027ei\u02d0z 1.04 s\naf_heart at 0.8"
+ },
+ "splinx.anim.phonemes.readings": {
+  "media": null,
+  "ok": true,
+  "prints": "GPT [('d\u0292\u02cci\u02d0p\u02cci\u02d0t\u02c8i\u02d0', 'default')]\nkubectl [('kj\u02c8u\u02d0b\u025bkt\u0259l', 'default'), ('kj\u02c8u\u02d0b s\u02c8i\u02d0 t\u02c8i\u02d0 \u02c8\u025bl', 'letters'), ('kj\u02c8u\u02d0b\u025bk t\u02c8i\u02d0 \u02c8\u025bl', 'letters')]\nHermite [('h\u02c8\u025c\u02d0ma\u026at', 'default'), ('\u025b\u0279m\u02c8i\u02d0t', 'fr-fr'), ('h\u025b\u0279m\u02c8i\u02d0t\u0259', 'de'), ('\u025b\u0279m\u02c8i\u02d0t\u025b', 'es')]"
  },
  "splinx.anim.phonemes.ready": {
   "media": null,
@@ -512,7 +522,7 @@
  "splinx.anim.phonemes.recognise": {
   "media": null,
   "ok": true,
-  "prints": "default  n\u02c8u\u02d0j\u025bn\nheard    w\u025bn\nipa      w\u02c8\u025bn\nphonemes [('w', 0.03, 0.14), ('\u025b', 0.14, 0.26), ('n', 0.26, 0.41)]"
+  "prints": "default  n\u02c8u\u02d0j\u025bn\nheard    w\u025bn\nipa      w\u02c8\u025bn\nchoice   w\u02c8\u025bn heard 0.0\nchoice   w\u02c8in heard -0.13\nchoice   n\u02c8u\u02d0j\u025bn default -17.88\nphonemes [('w', 0.03, 0.14), ('\u025b', 0.14, 0.26), ('n', 0.26, 0.41)]"
  },
  "splinx.anim.profiler.Profile": {
   "media": "shot",

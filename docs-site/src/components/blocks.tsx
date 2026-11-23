@@ -24,3 +24,12 @@ export function Planned({ children }: { children: ReactNode }) {
 export function Kbd({ children }: { children: ReactNode }) {
   return <kbd className="sx-kbd">{children}</kbd>;
 }
+
+/** A small "Beta" pill beside a heading or a name: the feature works but is still being improved. */
+export function Beta({ title = 'Works, but still being improved' }: { title?: string }) {
+  return (
+    <span className="sx-beta not-prose" title={title}>
+      Beta
+    </span>
+  );
+}

@@ -1270,6 +1270,7 @@ fn a_word_is_learned_from_a_recording_reviewed_and_kept() {
         h.run_steps(2);
         h.get_by_label("Keep");
         h.get_by_label("Say it again");
+        h.get_by_label("Beta");
         h.get_by_label_contains("/ˈɛl lˌæ mˈɑː/");
         h.get_by_label_contains("◉ /lˈɑːmə/");
         // a choice picked by ear
