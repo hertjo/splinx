@@ -55,13 +55,13 @@ impl TexKey {
             "{}\\fontsize{{{k:.1}}}{{{:.2}}}\\selectfont\n\\sbox0{{\\scalebox{{{PAGE_SCALE:.0}}}{{{}}}}}\\immediate\\write-1{{{BOX_LINE} \\the\\ht0,\\the\\dp0}}\\usebox0\n\\end{{document}}\n",
             with_graphicx(&self.head),
             k * 1.2,
-            escape(&self.latex)
+            escape(&math_mode(&self.latex))
         )
     }
 
     /// The name of its files in the cache: the figure package's (`sha1("head|10.0|x10|latex")[:16]`).
     pub fn cache_name(&self) -> String {
-        let s = format!("{}|{:.1}|x{PAGE_SCALE:.0}|{}", self.head, TYPESET_SIZE, escape(&self.latex));
+        let s = format!("{}|{:.1}|x{PAGE_SCALE:.0}|{}", self.head, TYPESET_SIZE, escape(&math_mode(&self.latex)));
         sha1_hex(s.as_bytes())[..16].to_string()
     }
 }
@@ -200,6 +200,22 @@ impl Typesetter {
             Err(TexFailure::Tool(m)) => Err(m),
         }
     }
+}
+
+/// `latex` as LaTeX typesets it (the page is in text mode): bare maths (`x^2 + 1`, `\frac{a}{b}`) between `$…$`, so
+/// it doesn't stop at "Missing $ inserted". Left as it is: a source with its own maths delimiters or environments,
+/// and plain words (`Hello world`, set as text).
+pub fn math_mode(latex: &str) -> std::borrow::Cow<'_, str> {
+    let t = latex.trim();
+    let delimited = t.contains('$') || ["\\(", "\\[", "\\begin", "\\ensuremath"].iter().any(|d| t.contains(d));
+    if delimited || t.is_empty() || is_words(t) { latex.into() } else { format!("${t}$").into() }
+}
+
+/// Plain words: two or more, each with a letter or digit, of those and sentence punctuation only (no maths signs,
+/// no commands).
+fn is_words(t: &str) -> bool {
+    let word = |w: &str| w.chars().any(char::is_alphanumeric) && w.chars().all(|c| c.is_alphanumeric() || ".,;:!?'\"()-".contains(c));
+    t.split_whitespace().count() > 1 && t.split_whitespace().all(word)
 }
 
 /// Escape what silently breaks a one-line label: `%` (a comment: the rest is cut off) and `#` (a
@@ -587,6 +603,19 @@ pub(crate) mod tests {
         ));
         let bare = TexKey::new("\\documentclass{standalone}\n\\begin{document}\n", "$x$");
         assert!(bare.source().starts_with("\\documentclass{standalone}\n\\usepackage{graphicx}\n\\begin{document}\n"));
+    }
+
+    #[test]
+    fn bare_maths_goes_between_dollars() {
+        assert_eq!(math_mode("x^2 + 1"), "$x^2 + 1$");
+        assert_eq!(math_mode(" \\frac{a}{b} "), "$\\frac{a}{b}$");
+        assert_eq!(math_mode("x"), "$x$");
+        assert_eq!(math_mode("x - y"), "$x - y$");
+        for kept in ["$x$", "a $b$", "\\(x\\)", "\\[x\\]", "\\begin{align}a\\end{align}", "Hello world", "Step 2, again."] {
+            assert_eq!(math_mode(kept), kept);
+        }
+        let head = "\\documentclass{standalone}\\begin{document}";
+        assert_eq!(TexKey::new(head, "x^2").cache_name(), TexKey::new(head, "$x^2$").cache_name(), "the same page");
     }
 
     #[test]

@@ -29,7 +29,9 @@ Press <Kbd>↩</Kbd> to keep it (one undo step), or <Kbd>Esc</Kbd> to cancel.
 </Steps>
 
 The source is LaTeX in text mode, so mathematics goes between `$…$` (add `\displaystyle` for full-size fractions and limits); plain words
-outside the dollars are set in the equation font. While LaTeX works, or when the source has an error, the last
+outside the dollars are set in the equation font. A source with no dollars or other maths delimiters
+(`\(…\)`, `\[…\]`, an environment) that isn't plain words, such as `x^2 + 1` or `\frac{a}{b}`, is typeset
+as mathematics, as if it were between `$…$`; plain words such as `Hello world` stay text. While LaTeX works, or when the source has an error, the last
 good rendering stays on the canvas. For longer sources, the <Ui icon="maximize-2">Edit in a large window</Ui> button in the editor (<Kbd>⇧⌘↩</Kbd>)
 opens a multi-line editor, where <Kbd>⌘↩</Kbd> typesets at once.
 

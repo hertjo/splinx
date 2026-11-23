@@ -26,7 +26,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Create Equation",
             [],
             None,
-            "{latex, x, y, size?: pt (12), color?, anchor?: left|center|right (left), valign?: baseline|top|middle|bottom (baseline), preamble?: complete LaTeX preamble (\\documentclass…\\begin{document}; default: the document's), outlines?: {d, width, height, baseline}} a live equation with its anchor point at (x, y), typeset with LaTeX; outlines = the source already typeset at 10 pt (SVG path data, y down, the box's top-left at 0,0) → {id, bounds}",
+            "{latex: LaTeX in text mode (maths between $…$; bare maths such as x^2 + 1 is typeset as if between them), x, y, size?: pt (12), color?, anchor?: left|center|right (left), valign?: baseline|top|middle|bottom (baseline), preamble?: complete LaTeX preamble (\\documentclass…\\begin{document}; default: the document's), outlines?: {d, width, height, baseline}} a live equation with its anchor point at (x, y), typeset with LaTeX; outlines = the source already typeset at 10 pt (SVG path data, y down, the box's top-left at 0,0) → {id, bounds}",
             has_doc,
             create
         ),
@@ -455,6 +455,17 @@ mod tests {
 
     fn bounds(s: &Session, id: u64) -> splinx_geom::Rect {
         s.doc().unwrap().doc.node(NodeId(id)).unwrap().geometric_bounds().unwrap()
+    }
+
+    #[test]
+    fn bare_maths_is_typeset_in_maths_mode() {
+        let (mut s, fake) = session();
+        let id = s.execute("equation.create", &json!({"latex": "E = mc^2", "x": 10, "y": 10})).unwrap()["id"].as_u64().unwrap();
+        assert_eq!(eq(&s, id)["latex"], "E = mc^2", "the source stays as typed");
+        let src = fake.runs.lock().unwrap().last().unwrap().source();
+        assert!(src.contains("{$E = mc^2$}"), "{src}");
+        s.execute("equation.edit", &json!({"id": id, "latex": "$x$"})).unwrap();
+        assert!(fake.runs.lock().unwrap().last().unwrap().source().contains("{$x$}"), "explicit dollars stay single");
     }
 
     #[test]
