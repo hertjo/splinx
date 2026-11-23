@@ -148,12 +148,14 @@ def lexicon() -> list[dict]:
 
 
 def pronounce(written: str, spoken: str | None = None, ipa: str | None = None, kind: str = "word",
-              case: bool = False) -> list[dict]:
+              case: bool = False, recording: str | None = None) -> list[dict]:
     """Say ``written`` as ``spoken`` (or the phoneme spelling ``ipa``, for the neural voice) in this script's
     narration, as the Narration panel's pronunciation list does for a document. ``kind``: "word" (a word or phrase),
     "regex" (a pattern matched against a whole word, ``spoken`` may use ``\\1``) or "latex" (a LaTeX command for
-    the maths reader); ``case``: match case. Captions keep the written text. ``spoken=None`` and ``ipa=None``
-    removes the entry. Returns the script's entries."""
+    the maths reader); ``case``: match case. ``recording``: a sound file of someone saying the word; its phonemes
+    become ``ipa`` (see :mod:`splinx.anim.phonemes`), and the entry keeps ``source: "recording"``, the file and
+    how long the word lasts in it (``seconds``). Captions keep the written text. ``spoken=None``, ``ipa=None`` and
+    no recording removes the entry. Returns the script's entries."""
     if not isinstance(written, str) or not written.strip():
         raise ValueError("pronounce() needs the written word or phrase")
     if kind not in ("word", "regex", "latex"):
@@ -161,6 +163,16 @@ def pronounce(written: str, spoken: str | None = None, ipa: str | None = None, k
     if kind == "regex":
         re.compile(written)
     _SCRIPT_LEXICON[:] = [e for e in _SCRIPT_LEXICON if e["written"] != written]
+    heard = None
+    if recording is not None:
+        if kind != "word":
+            raise ValueError("a recording gives the phonemes of a word or phrase (kind 'word')")
+        if not os.path.isfile(recording):
+            raise FileNotFoundError(f"no recording at {recording!r}")
+        from . import phonemes
+        heard = phonemes.recognise(recording, written)
+        if ipa is None:
+            ipa = heard["ipa"]
     if spoken is not None or ipa is not None:
         e: dict = {"written": written}
         if spoken is not None:
@@ -171,6 +183,8 @@ def pronounce(written: str, spoken: str | None = None, ipa: str | None = None, k
             e["kind"] = kind
         if case:
             e["case"] = True
+        if heard is not None:
+            e.update(source="recording", file=os.path.abspath(recording), seconds=heard["seconds"])
         _SCRIPT_LEXICON.append(e)
     return [dict(e) for e in _SCRIPT_LEXICON]
 

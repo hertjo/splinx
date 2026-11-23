@@ -161,6 +161,9 @@ from splinx.anim.lexicon import respell
 sx.pronounce("DDPM", "D D P M")                            # this script's own entries, after the app's
 sx.pronounce("Kokoro", ipa="kˈOkəɹO")                      # a phoneme spelling for the neural voice
 print(respell("The DDPM paper, read by Kokoro.", speech.lexicon())[0])
+# from a recording: a voice told to say "win" stands in for a person here
+said = speech.speak("Nguyen", "bm_george", engine="kokoro", lexicon=[{"written": "Nguyen", "ipa": "wˈɪn"}])
+print(sx.pronounce("Nguyen", recording=said)[-1]["ipa"])   # the phonemes heard, stored as the entry's ipa
 
 # %% wpm  [no picture]
 from splinx.anim import speech
