@@ -173,12 +173,13 @@ from splinx.anim import frames, rig, space
 
 # A bar 600 pt long lying in a 3D scene and receding from the viewer, rendered by the engine with the focus on its far
 # end and then on its near end. Under the frames, the blur radius along the bar, aperture · |z − focus| / (2 · scene
-# size): in the depth bands the engine draws (steps) and, dashed, the one radius the whole bar had at its mean depth
-# before. Each end's depth is the engine's (camera.focus on a marker there); the bands are laid out as the engine
-# lays them out (at most 12, about 0.5 pt of radius apart).
+# size), which changes continuously, with the levels the far-end-sharp frame is mixed from (dots), and the weights of
+# those levels along the bar: hats over the Gaussian width σ = r / 2, adding up to 1. The levels are laid out as the
+# renderer lays them out for the frame's pixels (about a pixel of σ apart, closer towards the sharp end, at most 8).
 W, H = 1180, 600
 LONG, WIDE, TALL, APERTURE = 600, 40, 40, 70
 TILT, TURN = 86, 62
+SCALE = 3
 tmp = tempfile.mkdtemp()
 
 with sx.doc("bar", 640, 220, out=tmp):
@@ -192,7 +193,7 @@ with sx.doc("bar", 640, 220, out=tmp):
     box = rig.bounds_at(bar, 0.0)
     for i, e in enumerate(ends):
         space.focus(e, aperture=APERTURE)
-        frames.render_frames(os.path.join(tmp, f"f{i}"), format="ppm", fps=1, start=0, end=0, scale=3)
+        frames.render_frames(os.path.join(tmp, f"f{i}"), format="ppm", fps=1, start=0, end=0, scale=SCALE)
 
 
 def ppm(path):
@@ -219,10 +220,29 @@ xa, xb = at[0][0], at[1][0]
 xs = np.linspace(xa, xb, 400)
 d_of = lambda x: depth[0] + (depth[1] - depth[0]) * (x - xa) / (xb - xa)  # noqa: E731
 radius = lambda d, f: APERTURE * abs(d - f) / (2 * S)  # noqa: E731
-mean = (depth[0] + depth[1]) / 2
 
-H = int(14 + 2 * (fh + 14) + 22 + 150 + 36)
-with sx.doc("bg-depth-of-field-bands", W, H):
+
+def levels(lo, hi):
+    """The renderer's levels (Gaussian σ in pixels) for σ from lo to hi."""
+    span = hi - lo
+    if span <= 1e-3:
+        return [lo]
+    n = int(min(max(math.ceil(span) + 1, 2), 8))
+    return [lo + span * (j / (n - 1)) ** 1.5 for j in range(n)]
+
+
+def weight(lv, j, s):
+    s = min(max(s, lv[0]), lv[-1])
+    if j > 0 and s < lv[j]:
+        return max(0.0, (s - lv[j - 1]) / (lv[j] - lv[j - 1]))
+    if j + 1 < len(lv) and s > lv[j]:
+        return max(0.0, (lv[j + 1] - s) / (lv[j + 1] - lv[j]))
+    return 1.0
+
+
+ph, wh = 130, 90
+H = int(14 + 2 * (fh + 14) + 22 + ph + 30 + wh + 36)
+with sx.doc("bg-depth-of-field-along", W, H):
     rows = [("far end sharp", depth[0], PLUM), ("near end sharp", depth[1], ORANGE)]
     y = 14
     for i, (name, f, col) in enumerate(rows):
@@ -233,26 +253,37 @@ with sx.doc("bg-depth-of-field-bands", W, H):
         sx.image(crop, X0 + 1, y + 1, X1 - X0 - 2, fh - 2, smooth=True)
         sx.text(name.upper(), X0 - 16, y + fh / 2 + 4, 9.5, col, anchor="right", weight="bold", tracking=1.1)
         y += fh + 14
-    # the blur radius along the bar, on the frames' x
-    py, ph = y + 22, 150
+    # the blur radius along the bar, on the frames' x: continuous, with the far-end-sharp frame's levels
+    py = y + 22
     top = max(radius(depth[0], depth[1]), 1) * 1.12
     Y = lambda r: py + ph - r / top * ph  # noqa: E731
     sx.text("BLUR", X0 - 16, py + ph / 2 + 4, 9.5, DIM, anchor="right", weight="bold", tracking=1.1)
     sx.line(page_x(xa), py + ph, page_x(xb), py + ph, stroke=FAINT, width=1)
+    rs = [radius(d_of(x), depth[0]) for x in xs]
+    lv = levels(min(rs) / 2 * SCALE, max(rs) / 2 * SCALE)   # σ in the frame's pixels
     for name, f, col in rows:
-        r = [radius(d_of(x), f) for x in xs]
-        spread = max(r) - min(r)
-        n = int(min(max(math.ceil(spread / 0.5), 2), 12))
-        edges = np.linspace(xa, xb, n + 1)
-        steps = []
-        for j in range(n):
-            rj = radius(d_of((edges[j] + edges[j + 1]) / 2), f)
-            steps += [(float(page_x(edges[j])), Y(rj)), (float(page_x(edges[j + 1])), Y(rj))]
-        curve(steps, col, 2.4)
-        one = radius(mean, f)
-        sx.line(page_x(xa), Y(one), page_x(xb), Y(one), stroke=col, width=1.4, dash=[6, 4])
-    sx.text("bands", page_x(xb) + 8, Y(radius(d_of(xb), depth[0])) + 4, 10, PLUM, weight="bold")
-    sx.text("one radius", page_x(xb) + 8, Y(radius(mean, depth[0])) + 4, 10, DIM, weight="bold")
+        curve([(float(page_x(x)), Y(radius(d_of(x), f))) for x in xs], col, 2.4)
+    # each level where the far-end-sharp radius reaches it
+    r0, r1 = rs[0], rs[-1]
+    level_x = [xa + (xb - xa) * (2 * s / SCALE - r0) / (r1 - r0) for s in lv]
+    for x, s in zip(level_x, lv):
+        point(float(page_x(x)), Y(2 * s / SCALE), PLUM, 3.6)
+    sx.text("r", page_x(xb) + 8, Y(r1) + 4, 11, PLUM, weight="bold")
+    # the levels' weights along the bar (far end sharp): hats adding up to 1
+    wy = py + ph + 30
+    WY = lambda v: wy + wh - v * wh  # noqa: E731
+    sx.text("WEIGHTS", X0 - 16, wy + wh / 2 + 4, 9.5, DIM, anchor="right", weight="bold", tracking=1.1)
+    sx.line(page_x(xa), wy + wh, page_x(xb), wy + wh, stroke=FAINT, width=1)
+    sx.line(page_x(xa), WY(1), page_x(xb), WY(1), stroke=FAINT, width=1, dash=[5, 4])
+    sx.text("1", page_x(xa) - 8, WY(1) + 4, 10, DIM, anchor="right")
+    sx.text("0", page_x(xa) - 8, WY(0) + 4, 10, DIM, anchor="right")
+    sig = [r / 2 * SCALE for r in rs]
+    tints = [PLUM, TEAL]
+    for j in range(len(lv)):
+        # each hat only where it is above 0 (with the points where it meets 0)
+        w = [weight(lv, j, s) for s in sig]
+        on = [i for i in range(len(xs)) if w[i] > 0 or (i > 0 and w[i - 1] > 0) or (i + 1 < len(xs) and w[i + 1] > 0)]
+        curve([(float(page_x(xs[i])), WY(w[i])) for i in on], tints[j % 2], 2.0)
     for x, t in ((xa, "far end"), (xb, "near end")):
-        sx.line(page_x(x), py + ph, page_x(x), py + ph + 5, stroke=FAINT, width=1)
-        sx.text(t, float(page_x(x)), py + ph + 19, 10, DIM, anchor="center")
+        sx.line(page_x(x), wy + wh, page_x(x), wy + wh + 5, stroke=FAINT, width=1)
+        sx.text(t, float(page_x(x)), wy + wh + 19, 10, DIM, anchor="center")

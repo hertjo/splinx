@@ -375,13 +375,35 @@ where $S$ is the scene's size (the diagonal of the box around its members): some
 over $A$ points, half of that as the blur's radius. A member's faces are blurred together, so a solid stays one
 soft shape. `camera.focus` sets $f$ to the mean depth of the members it is given; keyed, $f$ eases between them and
 every member's blur follows. A member reaching through depth (a long block receding from the viewer, a floor) is
-blurred along its length: when the radii of its points differ by more than 1 pt, its depth is fitted as a plane over
-the page, $z \approx a\,x + b\,y + c$, and the member is drawn in bands across the direction $(a, b)$ in which its
-depth grows, each band the member's art blurred at the radius of the band's middle and clipped to the band. Bands are
-about 0.5 pt of radius apart, at most 12 per member, so the blur changes in small steps; a ray-traced scene blurs each
-point by its own depth.
+blurred along its length: when the radii of its points differ by more than 0.5 pt, its depth is fitted as a plane over
+the page, $z \approx a\,x + b\,y + c$, so its radius
 
-<Figure file="bg-depth-of-field-bands" caption="A bar 600 pt long receding from the viewer, rendered by the engine with the focus on its far end and then on its near end. Below, the blur radius along the bar: the bands the bar is drawn in (steps), and dashed, the one radius it had at its mean depth before, too sharp at one end and too soft at the other." />
+$$
+r(x, y) = \frac{A\,\lvert a\,x + b\,y + c - f\rvert}{2\,S}
+$$
+
+changes continuously across the page, held to the range its points take. The member's art is drawn once and blurred
+at a few widths $\sigma_0 < \sigma_1 < \dots < \sigma_{L-1}$ (the Gaussian's $\sigma = r/2$) spanning that range (about a pixel of $\sigma$ apart,
+closer together towards the sharp end, at most 8), and each pixel $p$ mixes the two levels around its own width $\sigma(p) = r(p)/2$:
+
+$$
+I(p) = \sum_i w_i\big(\sigma(p)\big)\, I_i(p), \qquad \sum_i w_i = 1,
+$$
+
+where $w_i$ is a hat, 1 at $\sigma_i$ and falling linearly to 0 at its neighbours $\sigma_{i-1}$ and $\sigma_{i+1}$.
+The pictures hold colour already multiplied by coverage, so the sum mixes both together: the blur grows without
+seams, and no part is drawn twice, so the see-through edges are as light as one blur's. Where the radius is 0 the
+first level is the art itself, so the end in focus is exactly sharp. A ray-traced scene blurs each point by its own
+depth.
+
+PNG frames and videos show this picture. PDF leaves a scene's depth of field out (its art is drawn sharp). SVG writes
+the member once per level, sharpest first, each blurred and shown through a mask that is a linear gradient along
+$(a, b)$. SVG viewers lay pictures over each other rather than add them, so each mask is a trapezoid rather than a hat:
+it rises from the level below, stays 1 up to the level above and falls to 0 at the next, so between two levels the
+sharper one is whole and the softer one fades in over it. Opaque art comes out as in the app and the blur still grows
+without steps; see-through edges keep a little of the sharper level. HTML has one CSS blur, at the middle of the range.
+
+<Figure file="bg-depth-of-field-along" caption="A bar 600 pt long receding from the viewer, rendered by the engine with the focus on its far end and then on its near end. Below, the blur radius along the bar, which changes continuously (dots: the levels the far-end-sharp frame is mixed from), and the weights of those levels along the bar, hats that add up to 1 everywhere." />
 
 <Figure file="bg-depth-of-field" caption="Three cards at depths −80, 0 and 80 pt in one scene, the focus keyed from the back card (0 s) to the front card (1.5 s); frames rendered by the engine. Below, each card's blur radius over time, from the formula with the scene's aperture: the card in focus at 0, the others growing with their distance from the focus." />
 

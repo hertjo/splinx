@@ -58,3 +58,41 @@ fn geometry_effects_on_type_export_as_its_reshaped_outlines() {
     assert!(!svg.contains("<text") && svg.contains("<path"), "{svg}");
     assert!(svg.contains("<filter "), "the shadow stays a filter: {svg}");
 }
+
+/// A blur whose radius changes across the page is written as its levels, sharpest first, each blurred and masked
+/// along the slope; at every stop some level shows whole (opaque art stays opaque), and the masks change gradually.
+#[test]
+fn a_depth_blur_exports_as_masked_levels() {
+    let r = Node::path(
+        NodeId(0),
+        shapes::rectangle(Rect::new(20.0, 80.0, 180.0, 120.0)),
+        Appearance::basic(Paint::solid(Color::BLACK), Paint::None, 0.0),
+    );
+    let mut g = Node::group(NodeId(0), vec![std::sync::Arc::new(r)]);
+    g.appearance.effects.push(Effect {
+        id: splinx_effects::DEPTH_BLUR.into(),
+        params: json!({"at": [20, 100], "slope": [0.05, 0], "radius": 0, "min": 0, "max": 8}),
+        visible: true,
+    });
+    let svg = export(&doc_with(g), &ExportOptions::default());
+    let levels = svg.matches("<mask ").count();
+    assert!((2..=splinx_effects::MAX_BLUR_LEVELS).contains(&levels), "{svg}");
+    // the sharpest level has no filter
+    assert_eq!(svg.matches("<feGaussianBlur").count(), levels - 1, "{svg}");
+    let stops = |grad: &str| -> Vec<(f64, f64)> {
+        grad.split("<stop offset=\"")
+            .skip(1)
+            .map(|s| {
+                let num = |s: &str| s[..s.find('"').unwrap()].parse::<f64>().unwrap();
+                (num(s), num(&s[s.find("stop-opacity=\"").unwrap() + 14..]))
+            })
+            .collect()
+    };
+    let grads: Vec<Vec<(f64, f64)>> = svg.split("<linearGradient").skip(1).map(|g| stops(&g[..g.find("</linearGradient>").unwrap()])).collect();
+    assert_eq!(grads.len(), levels);
+    for i in 0..grads[0].len() {
+        let top = grads.iter().map(|g| g[i].1).fold(0.0, f64::max);
+        assert!((top - 1.0).abs() < 1e-6, "stop {i}: no level whole");
+    }
+    assert!(grads[0].first().unwrap().1 == 1.0 && grads[0].last().unwrap().1 == 0.0, "sharp at the start only: {:?}", grads[0]);
+}

@@ -263,8 +263,8 @@ fn transpose(src: &[f32], dst: &mut [f32], w: usize, h: usize) {
     }
 }
 
-/// Gaussian-blur an alpha plane in place (three box passes per axis).
-fn blur_alpha(a: &mut Vec<f32>, w: usize, h: usize, sigma: f64) {
+/// Gaussian-blur a plane in place (three box passes per axis).
+pub(crate) fn blur_plane(a: &mut Vec<f32>, w: usize, h: usize, sigma: f64) {
     if sigma < 0.2 {
         return;
     }
@@ -335,7 +335,7 @@ impl Renderer {
                 off.render(&mut pm, &mut self.resources);
                 let (wu, hu) = (w as usize, h as usize);
                 let mut a: Vec<f32> = pm.data().iter().map(|p| p.a as f32).collect();
-                blur_alpha(&mut a, wu, hu, blur / 2.0 / f.px);
+                blur_plane(&mut a, wu, hu, blur / 2.0 / f.px);
                 let [cr, cg, cb] = f.ink.rgb(&color);
                 let tint = |v: f32, ch: f32| (v * ch).round().clamp(0.0, 255.0) as u8;
                 for (px, av) in pm.data_mut().iter_mut().zip(&a) {
@@ -562,7 +562,76 @@ impl Renderer {
                 c.pop_layer();
             });
         }
-        // The content itself (blurred / feathered).
+        // The content itself (blurred / feathered). A blur whose radius changes across the page takes the others'
+        // radius as an addition to its own, at every point.
+        if let Some(field) = rfx.iter().find_map(|x| match x {
+            RasterFx::DepthBlur(field) => Some(*field),
+            _ => None,
+        }) {
+            let extra: f64 = rfx
+                .iter()
+                .map(|fx| match fx {
+                    RasterFx::Feather { radius } | RasterFx::GaussianBlur { radius } => radius.max(0.0),
+                    _ => 0.0,
+                })
+                .sum();
+            if !self.draw_depth_blurred(ctx, f, reach, &field, extra, paint) {
+                // too large a picture: one radius, the middle of the field's range
+                let one = RasterFx::GaussianBlur { radius: (field.min + field.max) / 2.0 };
+                let rest: Vec<RasterFx> = rfx.iter().filter(|x| !matches!(x, RasterFx::DepthBlur(_))).cloned().chain([one]).collect();
+                self.content_blurred(ctx, f, content, &rest, paint);
+            }
+        } else {
+            self.content_blurred(ctx, f, content, rfx, paint);
+        }
+        // Above the content: inner glows, clipped to its outline.
+        let Some((g, rule)) = content.outline else { return };
+        for fx in rfx {
+            let RasterFx::InnerGlow { mode, opacity, blur, color, center } = fx else { continue };
+            let filter = shadow_filter(0.0, 0.0, *blur, pcolor(f.ink, color));
+            self.with_filters(ctx, f, g.bounding_box(), *blur, Some((*mode, *opacity)), |_, c, fr, comp| {
+                // The blend layer goes outside the clip: a clip layer is isolated, so a blend
+                // inside it would mix with nothing instead of the content below.
+                if let Some((m, o)) = comp {
+                    c.set_transform(Affine::IDENTITY);
+                    c.push_layer(None, Some(blend_mode(m)), Some(o), None, None);
+                }
+                c.set_transform(fr.view);
+                c.set_fill_rule(fill_rule(rule));
+                c.push_clip_layer(g);
+                c.push_layer(None, None, None, None, Some(filter));
+                c.set_paint(peniko::Color::BLACK);
+                if *center {
+                    c.set_fill_rule(fill_rule(rule));
+                    c.fill_path(g);
+                } else {
+                    // Everything outside the shape, so the glow bleeds in from the edges.
+                    let pad = blur * 2.0 + 4.0 * fr.px;
+                    let mut inv = g.bounding_box().inflate(pad, pad).to_path(0.1);
+                    inv.extend(g.iter());
+                    c.set_fill_rule(peniko::Fill::EvenOdd);
+                    c.fill_path(&inv);
+                }
+                c.pop_layer();
+                c.pop_layer();
+                if comp.is_some() {
+                    c.pop_layer();
+                }
+            });
+        }
+    }
+
+    /// The content of [`Self::raster_fx`] drawn blurred and feathered by its Gaussian blurs and feathers (as it is
+    /// without them).
+    fn content_blurred(
+        &mut self,
+        ctx: &mut RenderContext,
+        f: &Frame,
+        content: &Content,
+        rfx: &[RasterFx],
+        paint: &mut dyn FnMut(&mut Self, &mut RenderContext, &Frame),
+    ) {
+        let reach = content.reach;
         let blur: f64 = rfx
             .iter()
             .map(|fx| match fx {
@@ -600,41 +669,6 @@ impl Renderer {
             });
         } else {
             paint(self, ctx, f);
-        }
-        // Above the content: inner glows, clipped to its outline.
-        let Some((g, rule)) = content.outline else { return };
-        for fx in rfx {
-            let RasterFx::InnerGlow { mode, opacity, blur, color, center } = fx else { continue };
-            let filter = shadow_filter(0.0, 0.0, *blur, pcolor(f.ink, color));
-            self.with_filters(ctx, f, g.bounding_box(), *blur, Some((*mode, *opacity)), |_, c, fr, comp| {
-                // The blend layer goes outside the clip: a clip layer is isolated, so a blend
-                // inside it would mix with nothing instead of the content below.
-                if let Some((m, o)) = comp {
-                    c.set_transform(Affine::IDENTITY);
-                    c.push_layer(None, Some(blend_mode(m)), Some(o), None, None);
-                }
-                c.set_transform(fr.view);
-                c.set_fill_rule(fill_rule(rule));
-                c.push_clip_layer(g);
-                c.push_layer(None, None, None, None, Some(filter));
-                c.set_paint(peniko::Color::BLACK);
-                if *center {
-                    c.set_fill_rule(fill_rule(rule));
-                    c.fill_path(g);
-                } else {
-                    // Everything outside the shape, so the glow bleeds in from the edges.
-                    let pad = blur * 2.0 + 4.0 * fr.px;
-                    let mut inv = g.bounding_box().inflate(pad, pad).to_path(0.1);
-                    inv.extend(g.iter());
-                    c.set_fill_rule(peniko::Fill::EvenOdd);
-                    c.fill_path(&inv);
-                }
-                c.pop_layer();
-                c.pop_layer();
-                if comp.is_some() {
-                    c.pop_layer();
-                }
-            });
         }
     }
 
