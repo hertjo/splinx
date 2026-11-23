@@ -2302,22 +2302,25 @@ fn order_billboards(layers: &mut Vec<SceneLayer>, billboards: &[(usize, [f64; 3]
         let card = [at[0] - half[0], at[1] - half[1], at[0] + half[0], at[1] + half[1]];
         let Some(from) = layers.iter().position(|l| l.2 == Some(*mi)) else { continue };
         let item = layers.remove(from);
-        let pos = |si: usize| layers.iter().position(|l| l.2 == Some(si));
+        // a solid may be drawn as two layers (a glass case's back faces before what it holds, its front faces after):
+        // a label it hides goes before its first layer, one in front of it after its last
+        let first = |si: usize| layers.iter().position(|l| l.2 == Some(si));
+        let last = |si: usize| layers.iter().rposition(|l| l.2 == Some(si));
         // the solids the label overlaps on the page: the first that hides it, and the last it is in front of
         let (mut behind, mut front): (Option<usize>, Option<usize>) = (None, None);
         for (si, lo, hi, page) in &boxes {
             if card[2] < page[0] || page[2] < card[0] || card[3] < page[1] || page[3] < card[1] {
                 continue;
             }
-            let Some(k) = pos(*si) else { continue };
+            let (Some(k0), Some(k1)) = (first(*si), last(*si)) else { continue };
             let over = |a: &[f64; 2]| page[0] <= a[0] && a[0] <= page[2] && page[1] <= a[1] && a[1] <= page[3];
             // a point of the card inside the solid (a label standing on a top, its lower edge sunk in) neither hides nor shows
             let inside = |q: &[f64; 3]| (0..3).all(|k| lo[k] < q[k] && q[k] < hi[k]);
             let hidden = samples.iter().any(|(a, q)| over(a) && !inside(q) && ray_enters_box(*q, dir, *lo, *hi)) || ray_enters_box(*p, dir, *lo, *hi);
             if hidden {
-                behind = Some(behind.map_or(k, |b: usize| b.min(k)));
+                behind = Some(behind.map_or(k0, |b: usize| b.min(k0)));
             } else {
-                front = Some(front.map_or(k, |f: usize| f.max(k)));
+                front = Some(front.map_or(k1, |f: usize| f.max(k1)));
             }
         }
         // hiding wins (it can't disagree for boxes standing on one floor)
@@ -2521,6 +2524,30 @@ mod tests {
         let mut n = Node::path(NodeId(7), path, Appearance::basic(Paint::solid(Color::rgb(0.2, 0.4, 0.9)), Paint::None, 0.0));
         n.appearance.effects.push(Effect { id: effect.into(), params, visible: true });
         n
+    }
+
+    #[test]
+    fn an_upright_member_in_front_of_a_glass_case_goes_after_its_front_faces() {
+        // a glass case drawn as two layers (its back faces before what it holds, its front faces after) and an eye 5 pt
+        // in front of its front face, put between the two by an earlier pass (the planes' order can do that): the eye
+        // must end up after the front faces, not after the back ones
+        let p = json!({"depth": 100, "rotateX": 0, "rotateY": 0, "rotateZ": 0});
+        let case = square_with(EXTRUDE, p.clone());
+        let built = build(&case, &case.appearance.effects[0], false);
+        let path = PathData::single(SubPath::polyline(&[Point::new(45.0, 45.0), Point::new(55.0, 45.0), Point::new(55.0, 55.0)], true));
+        let mut eye = Node::path(NodeId(8), path, Appearance::basic(Paint::solid(Color::WHITE), Paint::None, 0.0));
+        eye.place3d = Some(splinx_doc::Place3d { z: 5.0, face: true });
+        let members = vec![Member::Solid(&case, Box::new(built)), Member::Flat(&eye)];
+        let pr = view(&p).0.projector([50.0, 50.0, -50.0], 150.0);
+        let mut layers: Vec<SceneLayer> = vec![(-100.0, vec![], Some(0)), (5.0, vec![], Some(1)), (0.0, vec![], Some(0))];
+        order_billboards(&mut layers, &[(1, [50.0, 50.0, 5.0], [5.0, 5.0])], &members, &pr);
+        assert_eq!(layers.iter().map(|l| l.2).collect::<Vec<_>>(), vec![Some(0), Some(0), Some(1)]);
+        // and one behind the case goes before its back faces
+        eye.place3d = Some(splinx_doc::Place3d { z: -130.0, face: true });
+        let members = vec![Member::Solid(&case, Box::new(build(&case, &case.appearance.effects[0], false))), Member::Flat(&eye)];
+        let mut layers: Vec<SceneLayer> = vec![(-100.0, vec![], Some(0)), (-130.0, vec![], Some(1)), (0.0, vec![], Some(0))];
+        order_billboards(&mut layers, &[(1, [50.0, 50.0, -130.0], [5.0, 5.0])], &members, &pr);
+        assert_eq!(layers.iter().map(|l| l.2).collect::<Vec<_>>(), vec![Some(1), Some(0), Some(0)]);
     }
 
     #[test]

@@ -78,7 +78,9 @@ fn add_line(s: &mut Session, p: &Value) -> Result<Value> {
     });
     let scene = match p.get("scene") {
         None | Some(Value::Null) => match first_member {
-            Some(id) => Some(super::camera::scene_of(&doc, id).ok_or_else(|| bad(C, format!("{} isn't in a 3D scene (a group with threeD.scene)", id.0)))?),
+            Some(id) => {
+                Some(super::camera::scene_of(&doc, id).ok_or_else(|| bad(C, format!("{} isn't in a 3D scene (a group with threeD.scene)", id.0)))?)
+            }
             None => None,
         },
         Some(v) => {
@@ -199,7 +201,9 @@ mod tests {
         assert!(d.animation.as_deref().unwrap().tracks.iter().all(|t| t.node != line), "not following");
         let r = s.execute("threeD.addLine", &json!({"points": [[10, 10, 0], [20, 20, 30]], "scene": g})).unwrap();
         assert_eq!(s.doc().unwrap().doc.parent_of(NodeId(r["id"].as_u64().unwrap())), Some(NodeId(g)));
-        for bad in [json!({"points": [[1, 2, 3]]}), json!({"points": [[1, 2], [3, 4, 5]]}), json!({"points": [[1, 2, 3], 999]}), json!({"points": "x"})] {
+        for bad in
+            [json!({"points": [[1, 2, 3]]}), json!({"points": [[1, 2], [3, 4, 5]]}), json!({"points": [[1, 2, 3], 999]}), json!({"points": "x"})]
+        {
             assert!(s.execute("threeD.addLine", &bad).is_err(), "{bad}");
         }
         // outside a scene: the flat polyline through x and y
