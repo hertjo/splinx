@@ -298,20 +298,32 @@ impl Speech {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
+    fn start_worker(&mut self) {
+        let (tx, rx) = channel::<(PythonCommand, Vec<Job>)>();
+        let (rtx, rrx) = channel();
+        let spawned = std::thread::Builder::new().name("splinx-narration".into()).spawn(move || worker(rx, rtx));
+        if spawned.is_ok() {
+            self.worker = Some(tx);
+            self.results = Some(rrx);
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     fn send(&mut self, py: PythonCommand, jobs: Vec<Job>) {
         if self.worker.is_none() {
-            let (tx, rx) = channel::<(PythonCommand, Vec<Job>)>();
-            let (rtx, rrx) = channel();
-            let spawned = std::thread::Builder::new().name("splinx-narration".into()).spawn(move || worker(rx, rtx));
-            if spawned.is_ok() {
-                self.worker = Some(tx);
-                self.results = Some(rrx);
-            }
+            self.start_worker();
         }
-        let failed = match &self.worker {
-            Some(tx) => tx.send((py, jobs.clone())).is_err(),
+        let mut failed = match &self.worker {
+            Some(tx) => tx.send((py.clone(), jobs.clone())).is_err(),
             None => true,
         };
+        if failed {
+            // the worker ended (it never should): a new one, at once
+            self.worker = None;
+            self.results = None;
+            self.start_worker();
+            failed = self.worker.as_ref().is_none_or(|tx| tx.send((py, jobs.clone())).is_err());
+        }
         if failed {
             self.worker = None;
             for j in jobs {
@@ -382,77 +394,146 @@ impl Speech {
     }
 }
 
-/// The worker: one Python process per batch, its answers passed on as they come.
+/// The worker: one Python process per batch, its answers passed on as they come. Lines that fail because that
+/// Python lacks the neural voice's package are tried again with Splinx's own environment
+/// ([`super::fallback_python`]) when it is there; still failing, the error says which Python it was.
 #[cfg(not(target_arch = "wasm32"))]
 fn worker(rx: Receiver<(PythonCommand, Vec<Job>)>, tx: Sender<Answer>) {
-    use std::io::{BufRead, BufReader, Write};
-    use std::process::{Command, Stdio};
     while let Ok((py, mut jobs)) = rx.recv() {
         // everything queued meanwhile goes into the same process
         while let Ok((_, more)) = rx.try_recv() {
             jobs.extend(more);
         }
-        let mut cmd = Command::new(&py.program);
-        cmd.args(&py.args).arg("-c").arg(SPEAK_CODE).envs(py.env.iter().map(|(k, v)| (k, v)));
-        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        let fail_all = |jobs: &[Job], why: &str| {
-            for j in jobs {
-                let _ = tx.send((j.key.clone(), Err(why.to_string())));
-            }
-        };
-        let mut child = match cmd.spawn() {
-            Ok(c) => c,
-            Err(e) => {
-                fail_all(&jobs, &format!("couldn't run Python ({}): {e}", py.program));
-                continue;
-            }
-        };
-        if let Some(mut stdin) = child.stdin.take() {
-            let mut body = String::new();
-            for j in &jobs {
-                body.push_str(
-                    &json!({"key": j.key, "text": j.text, "voice": j.voice, "rate": j.rate, "lexicon": j.lexicon, "align": j.align, "start": j.range.map(|r| r.0), "end": j.range.map(|r| r.1)}).to_string(),
-                );
-                body.push('\n');
-            }
-            // a failure to write shows as answers missing below
-            let _ = stdin.write_all(body.as_bytes());
-        }
-        let mut answered: HashSet<String> = HashSet::new();
-        if let Some(out) = child.stdout.take() {
-            for line in BufReader::new(out).lines().map_while(Result::ok) {
-                let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
-                let Some(key) = v.get("key").and_then(Value::as_str) else { continue };
-                let r = match (v.get("path").and_then(Value::as_str), v.get("error").and_then(Value::as_str)) {
-                    (Some(p), _) => Ok((p.to_string(), v.get("words").and_then(Words::parse))),
-                    (None, Some(e)) => Err(e.to_string()),
-                    _ => Err("no answer".to_string()),
-                };
-                answered.insert(key.to_string());
-                if tx.send((key.to_string(), r)).is_err() {
-                    return;
-                }
-            }
-        }
-        let err = child.stderr.take().map(|mut e| {
-            let mut s = String::new();
-            let _ = std::io::Read::read_to_string(&mut e, &mut s);
-            s
-        });
-        let _ = child.wait();
-        let missing: Vec<Job> = jobs.into_iter().filter(|j| !answered.contains(&j.key)).collect();
+        let mut answers = run_batch(&py, &jobs);
+        let missing: Vec<Job> = jobs
+            .iter()
+            .filter(|j| answers.iter().any(|(k, r)| k == &j.key && matches!(r, Err(e) if super::lacks_voice_package(e))))
+            .cloned()
+            .collect();
         if !missing.is_empty() {
-            let why =
-                err.as_deref().and_then(|e| e.lines().rev().find(|l| !l.trim().is_empty())).unwrap_or("Python ended without an answer").to_string();
-            fail_all(&missing, &why);
+            let again = super::fallback_python(&py).map(|fb| run_batch(&fb, &missing)).unwrap_or_default();
+            for (key, r) in answers.iter_mut() {
+                if !matches!(r, Err(e) if super::lacks_voice_package(e)) {
+                    continue;
+                }
+                *r = match again.iter().find(|(k, _)| k == key) {
+                    Some((_, ok @ Ok(_))) => ok.clone(),
+                    _ => Err(super::explain_missing_voice(&py)),
+                };
+            }
+        }
+        for a in answers {
+            if tx.send(a).is_err() {
+                return;
+            }
         }
     }
+}
+
+/// Run `jobs` in one process of `py`: an answer for each job (a job without one fails with Python's last words).
+#[cfg(not(target_arch = "wasm32"))]
+fn run_batch(py: &PythonCommand, jobs: &[Job]) -> Vec<Answer> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::{Command, Stdio};
+    let mut cmd = Command::new(&py.program);
+    cmd.args(&py.args).arg("-c").arg(SPEAK_CODE).envs(py.env.iter().map(|(k, v)| (k, v)));
+    cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let fail_all = |why: &str| jobs.iter().map(|j| (j.key.clone(), Err(why.to_string()))).collect::<Vec<Answer>>();
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => return fail_all(&format!("couldn't run Python ({}): {e}", py.program)),
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let mut body = String::new();
+        for j in jobs {
+            body.push_str(
+                &json!({"key": j.key, "text": j.text, "voice": j.voice, "rate": j.rate, "lexicon": j.lexicon, "align": j.align, "start": j.range.map(|r| r.0), "end": j.range.map(|r| r.1)}).to_string(),
+            );
+            body.push('\n');
+        }
+        // a failure to write shows as answers missing below
+        let _ = stdin.write_all(body.as_bytes());
+    }
+    let mut answers: Vec<Answer> = Vec::new();
+    if let Some(out) = child.stdout.take() {
+        for line in BufReader::new(out).lines().map_while(Result::ok) {
+            let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
+            let Some(key) = v.get("key").and_then(Value::as_str) else { continue };
+            let r = match (v.get("path").and_then(Value::as_str), v.get("error").and_then(Value::as_str)) {
+                (Some(p), _) => Ok((p.to_string(), v.get("words").and_then(Words::parse))),
+                (None, Some(e)) => Err(e.to_string()),
+                _ => Err("no answer".to_string()),
+            };
+            answers.push((key.to_string(), r));
+        }
+    }
+    let err = child.stderr.take().map(|mut e| {
+        let mut s = String::new();
+        let _ = std::io::Read::read_to_string(&mut e, &mut s);
+        s
+    });
+    let _ = child.wait();
+    let why = err.as_deref().and_then(|e| e.lines().rev().find(|l| !l.trim().is_empty())).unwrap_or("Python ended without an answer").to_string();
+    for j in jobs {
+        if !answers.iter().any(|(k, _)| k == &j.key) {
+            answers.push((j.key.clone(), Err(why.clone())));
+        }
+    }
+    answers
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::narration::assemble::Status;
+
+    #[test]
+    fn uv_gets_the_voice_packages_and_a_missing_package_says_which_python() {
+        let uv = PythonCommand {
+            program: "/opt/homebrew/bin/uv".into(),
+            args: ["run", "--no-project", "--with", "numpy", "--with", "pillow", "python"].map(String::from).to_vec(),
+            env: vec![],
+        };
+        let v = super::super::with_voice_packages(uv.clone());
+        let at = |a: &str| v.args.iter().position(|x| x == a).unwrap();
+        assert!(at("kokoro-onnx>=0.6.1") < at("python") && v.args[at("kokoro-onnx>=0.6.1") - 1] == "--with", "{:?}", v.args);
+        assert_eq!(v.args.last().map(String::as_str), Some("python"));
+        let plain = PythonCommand { program: "/usr/bin/python3".into(), args: vec![], env: vec![] };
+        assert_eq!(super::super::with_voice_packages(plain.clone()), plain, "a Python of its own is left as it is");
+        assert!(super::super::lacks_voice_package("RuntimeError: the neural voice needs its package: pip install \"splinx[voice]\""));
+        assert!(super::super::lacks_voice_package("ModuleNotFoundError: No module named 'onnxruntime'"));
+        assert!(!super::super::lacks_voice_package("ModuleNotFoundError: No module named 'splinx'"));
+        let why = super::super::explain_missing_voice(&plain);
+        assert!(why.contains("/usr/bin/python3") && why.contains("-m pip install \"splinx[voice]\""), "{why}");
+        assert!(super::super::explain_missing_voice(&uv).contains("uv (/opt/homebrew/bin/uv)"));
+    }
+
+    /// A Python without the voice's package (a shell answering as Python would) fails each line with an error that
+    /// names it; asked again, a worker is there to do it.
+    #[cfg(unix)]
+    #[test]
+    fn a_line_without_the_voice_package_names_the_python_and_can_be_tried_again() {
+        let answer = r#"cat >/dev/null; echo '{"key": "k1", "error": "RuntimeError: the neural voice needs its package: pip install x"}'"#;
+        let py = PythonCommand { program: "/bin/sh".into(), args: vec!["-c".into(), answer.into(), "sh".into()], env: vec![] };
+        let mut s = Speech::default();
+        let job = Job::speak("k1".into(), "Hello.".into(), Some("af_heart".into()), None, Value::Null);
+        let settle = |s: &mut Speech| {
+            let t0 = std::time::Instant::now();
+            while s.pending.contains("k1") && t0.elapsed().as_secs() < 20 {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                s.poll();
+            }
+        };
+        assert_eq!(s.request(vec![job.clone()], Some(py.clone()), false), 1);
+        settle(&mut s);
+        let Status::Failed(e) = s.status("k1").0 else { panic!("{:?}", s.status("k1")) };
+        assert!(e.contains("/bin/sh") && e.contains("pip install"), "{e}");
+        // Try again: the worker takes it, even after the old one was dropped
+        s.worker = None;
+        assert_eq!(s.request(vec![job], Some(py), true), 1);
+        settle(&mut s);
+        assert!(matches!(s.status("k1").0, Status::Failed(_)));
+    }
 
     #[test]
     fn sounds_are_known_by_signature_and_failures_are_kept() {

@@ -192,7 +192,7 @@ pub fn preview_voice(app: &mut SplinxApp, voice: Option<String>) {
     let text = tl!("Here is how this voice reads a line of narration.").to_string();
     let key = format!("preview|{}|{text}", voice.clone().unwrap_or_default());
     app.narration.preview_want = Some(key.clone());
-    let py = super::python(app);
+    let py = super::voice_python(app);
     app.narration.speech.request(vec![speech::Job::speak(key, text, voice, None, serde_json::Value::Null)], py, true);
 }
 
