@@ -7,10 +7,10 @@ use std::sync::{Arc, Mutex};
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::schema::v1::{
     AuthCapabilities, CancelNotification, ClientCapabilities, ContentBlock, CreateElicitationRequest, CreateElicitationResponse,
-    ElicitationCapabilities, ElicitationFormCapabilities, EmbeddedResource, EmbeddedResourceResource, EnvVariable, Implementation, InitializeRequest,
-    InitializeResponse, McpServer as AcpMcpServer, McpServerStdio, NewSessionRequest, PromptRequest, RequestPermissionOutcome,
-    RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigOptionValue, SessionId, SessionNotification,
-    SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, TextResourceContents, ImageContent, ResourceLink,
+    ElicitationCapabilities, ElicitationFormCapabilities, EmbeddedResource, EmbeddedResourceResource, EnvVariable, ImageContent, Implementation,
+    InitializeRequest, InitializeResponse, McpServer as AcpMcpServer, McpServerStdio, NewSessionRequest, PromptRequest, RequestPermissionOutcome,
+    RequestPermissionRequest, RequestPermissionResponse, ResourceLink, SelectedPermissionOutcome, SessionConfigOptionValue, SessionId,
+    SessionNotification, SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, TextResourceContents,
 };
 use agent_client_protocol::{AcpAgent, AcpAgentConfig, Agent, Client, ConnectTo, ConnectionTo, Responder, UntypedMessage};
 use futures::StreamExt;
@@ -303,8 +303,12 @@ mod tests {
         let image = json(prompt_block(pic(), true));
         assert_eq!((image["type"].as_str(), image["mimeType"].as_str(), image["data"].as_str()), (Some("image"), Some("image/png"), Some("iVBO")));
         let link = json(prompt_block(pic(), false));
-        assert_eq!((link["type"].as_str(), link["uri"].as_str(), link["name"].as_str()), (Some("resource_link"), Some("file:///tmp/shot.png"), Some("shot.png")));
-        let file = json(prompt_block(PromptPart::Link { name: "data.csv".into(), uri: "file:///tmp/data.csv".into(), mime: Some("text/csv".into()) }, true));
+        assert_eq!(
+            (link["type"].as_str(), link["uri"].as_str(), link["name"].as_str()),
+            (Some("resource_link"), Some("file:///tmp/shot.png"), Some("shot.png"))
+        );
+        let file =
+            json(prompt_block(PromptPart::Link { name: "data.csv".into(), uri: "file:///tmp/data.csv".into(), mime: Some("text/csv".into()) }, true));
         assert_eq!((file["type"].as_str(), file["name"].as_str()), (Some("resource_link"), Some("data.csv")));
     }
 

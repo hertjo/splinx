@@ -366,9 +366,6 @@ impl T<'_> {
         self.fx(id, "stylize.outerGlow", json!({ "mode": mode, "opacity": opacity, "blur": blur, "color": color }))
     }
 
-
-
-
     /// A lit sphere: a disc of `color` with a highlight up and to the left and a darker rim.
     fn sphere(&mut self, c: Point, r: f64, color: &str) -> Result<NodeId> {
         let id = self.b.circle(c, r, Some(color), None)?;
@@ -468,12 +465,6 @@ fn noise(k: usize) -> f64 {
 }
 
 // ---------- helpers for publication figures ----------
-
-
-
-
-
-
 
 fn rotate(t: &mut T, id: NodeId, deg: f64) -> Result<()> {
     t.b.run("select.set", json!({ "ids": [id.0] }))?;

@@ -78,7 +78,10 @@ fn faulty(w: &mut Window) -> (u64, u64) {
     let gamma = id(w.app.run("text.create", json!({"x": 200, "y": 180, "text": "Gamma", "size": 14})).unwrap());
     let line = id(w
         .app
-        .run("path.create", json!({"anchors": [{"x": 180, "y": 175}, {"x": 300, "y": 175}], "appearance": {"fill": null, "stroke": "#000000", "width": 1}}))
+        .run(
+            "path.create",
+            json!({"anchors": [{"x": 180, "y": 175}, {"x": 300, "y": 175}], "appearance": {"fill": null, "stroke": "#000000", "width": 1}}),
+        )
         .unwrap());
     w.app.run("select.set", json!({"ids": []})).unwrap();
     w.settle();

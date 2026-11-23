@@ -332,7 +332,9 @@ fn main() -> eframe::Result {
             };
             load_prefs(&mut app, saved);
             if let Some(name) = crashed {
-                app.status(format!("Splinx stopped while loading the plug-in {name}: plug-ins are off (Safe Mode). Object › Plug-ins › Turn Plug-ins On loads them."));
+                app.status(format!(
+                    "Splinx stopped while loading the plug-in {name}: plug-ins are off (Safe Mode). Object › Plug-ins › Turn Plug-ins On loads them."
+                ));
             }
             // Fit the window to its monitor, or put it back where it was (still hidden).
             if let Some(w) = cc.winit_window() {

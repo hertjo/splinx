@@ -435,8 +435,7 @@ mod tests {
         assert_eq!(xs_on_line(90.0, 4, Some(60.0), 0.0), [0.0, 30.0, 60.0, 90.0], "kept to the room the path has");
         assert_eq!(xs_on_line(300.0, 4, Some(f64::NAN), f64::INFINITY), [0.0, 100.0, 200.0, 300.0]);
         let closed = shapes::rectangle(Rect::new(0.0, 0.0, 100.0, 100.0));
-        let mut pts: Vec<(i64, i64)> =
-            stops(&closed, 4, None, 0.0).unwrap().iter().map(|(p, _)| (p.x.round() as i64, p.y.round() as i64)).collect();
+        let mut pts: Vec<(i64, i64)> = stops(&closed, 4, None, 0.0).unwrap().iter().map(|(p, _)| (p.x.round() as i64, p.y.round() as i64)).collect();
         pts.sort();
         assert_eq!(pts, [(0, 0), (0, 100), (100, 0), (100, 100)]);
         assert!(stops(&shapes::line(Point::ZERO, Point::ZERO), 2, None, 0.0).is_none());

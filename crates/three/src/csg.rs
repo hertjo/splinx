@@ -541,7 +541,13 @@ mod tests {
             let a = cube(0.0, 0.0, 0.0, 10.0);
             let b = cube(4.0, 4.0, 4.0, 10.0);
             let m = subtract(&a, &b).unwrap();
-            format!("{:?}", m.faces.iter().map(|f| f.contours.iter().flatten().map(|p| p.map(|x| (x * 1e6).round() as i64)).collect::<Vec<_>>()).collect::<Vec<_>>())
+            format!(
+                "{:?}",
+                m.faces
+                    .iter()
+                    .map(|f| f.contours.iter().flatten().map(|p| p.map(|x| (x * 1e6).round() as i64)).collect::<Vec<_>>())
+                    .collect::<Vec<_>>()
+            )
         };
         let first = fingerprint();
         for _ in 0..8 {

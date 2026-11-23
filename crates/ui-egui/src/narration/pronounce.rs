@@ -409,7 +409,12 @@ pub fn respell(app: &mut SplinxApp, text: &str) -> Result<(), String> {
                 if let Some(e) = v.get("error").and_then(Value::as_str) {
                     return Err(e.to_string());
                 }
-                v.get("ipa").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).ok_or_else(|| "no phonemes for that spelling".to_string())
+                v.get("ipa")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .ok_or_else(|| "no phonemes for that spelling".to_string())
             });
             let _ = tx.send(answer);
         });
@@ -457,7 +462,8 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
             let heard = input.since(*from);
             if !heard.is_empty() && heard.iter().all(|v| *v == 0.0) {
                 end = Some(Err(if cfg!(target_os = "macos") {
-                    tl!("Splinx can't hear the microphone. Allow it in System Settings › Privacy & Security › Microphone, then try again.").to_string()
+                    tl!("Splinx can't hear the microphone. Allow it in System Settings › Privacy & Security › Microphone, then try again.")
+                        .to_string()
                 } else {
                     tl!("The microphone gives only silence: check that it is connected, not muted, and that Splinx may use it.").to_string()
                 }));
@@ -531,7 +537,8 @@ fn reviewing(app: &SplinxApp) -> Option<&Learn> {
 pub fn review(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     if let Some(n) = p.get("choose").and_then(Value::as_u64) {
         let l = reviewing(app).ok_or("nothing to review: record a word first")?;
-        let ipa = l.choices().get(n as usize).map(|c| c.ipa.clone()).ok_or_else(|| format!("choose: 0 to {}", l.choices().len().saturating_sub(1)))?;
+        let ipa =
+            l.choices().get(n as usize).map(|c| c.ipa.clone()).ok_or_else(|| format!("choose: 0 to {}", l.choices().len().saturating_sub(1)))?;
         if let Some(l) = app.narration.learn.learn.as_mut() {
             l.ipa = ipa;
         }
@@ -595,7 +602,8 @@ pub fn keep(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     if l.ipa.is_empty() {
         return Err("no phonemes to keep".into());
     }
-    let mut entry = json!({"written": l.written, "ipa": l.ipa, "source": "recording", "file": l.stored, "scope": if l.global { "global" } else { "document" }});
+    let mut entry =
+        json!({"written": l.written, "ipa": l.ipa, "source": "recording", "file": l.stored, "scope": if l.global { "global" } else { "document" }});
     if h.seconds > 0.0 {
         entry["seconds"] = json!((h.seconds * 1000.0).round() / 1000.0);
     }

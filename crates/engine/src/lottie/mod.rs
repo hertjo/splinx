@@ -313,10 +313,8 @@ impl Comp<'_> {
                 self.layers[i]["parent"] = json!(copy);
             }
         }
-        let tops: Vec<(usize, NodeId)> = (0..self.layers.len())
-            .filter(|i| self.layers[*i].get("parent").is_none())
-            .filter_map(|i| self.layer_nodes[i].map(|n| (i, n)))
-            .collect();
+        let tops: Vec<(usize, NodeId)> =
+            (0..self.layers.len()).filter(|i| self.layers[*i].get("parent").is_none()).filter_map(|i| self.layer_nodes[i].map(|n| (i, n))).collect();
         for (i, node) in tops {
             if let Some(d) = self.cam_depth(node)
                 && let Some(p) = self.cam_null(d)
@@ -431,17 +429,23 @@ impl Comp<'_> {
         if chain.is_empty() {
             return None;
         }
-        let vals: Vec<Vec<f64>> = self
-            .times
-            .iter()
-            .map(|t| {
-                let o: f64 = chain
-                    .iter()
-                    .map(|id| if self.anim.span(*id).is_some_and(|sp| !sp.shows(*t)) { 0.0 } else { self.number(*id, &Prop::Opacity, *t).clamp(0.0, 1.0) })
-                    .product();
-                vec![o * 100.0]
-            })
-            .collect();
+        let vals: Vec<Vec<f64>> =
+            self.times
+                .iter()
+                .map(|t| {
+                    let o: f64 = chain
+                        .iter()
+                        .map(|id| {
+                            if self.anim.span(*id).is_some_and(|sp| !sp.shows(*t)) {
+                                0.0
+                            } else {
+                                self.number(*id, &Prop::Opacity, *t).clamp(0.0, 1.0)
+                            }
+                        })
+                        .product();
+                    vec![o * 100.0]
+                })
+                .collect();
         Some(property(&vals, TOL_PCT, &self.eases, true))
     }
 
@@ -519,7 +523,15 @@ impl Comp<'_> {
         // an emitter: its particles above it, the emitter itself hidden unless shown
         if n.appearance.effects.iter().any(|e| e.visible && e.id == PARTICLES) {
             self.flush(run);
-            let shown = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == PARTICLES).and_then(|e| e.params.get("emitter")).and_then(Value::as_bool) == Some(true);
+            let shown = n
+                .appearance
+                .effects
+                .iter()
+                .rev()
+                .find(|e| e.visible && e.id == PARTICLES)
+                .and_then(|e| e.params.get("emitter"))
+                .and_then(Value::as_bool)
+                == Some(true);
             if shown {
                 let mut bare = (**n).clone();
                 bare.appearance.effects.retain(|e| e.id != PARTICLES);
@@ -719,7 +731,15 @@ impl Comp<'_> {
         let id = format!("echo_{}", self.assets.len() + 1);
         let mut assets = std::mem::take(&mut self.assets);
         let mut summary = std::mem::take(&mut self.summary);
-        let layers = comp_layers(&own, &self.anim, &self.times, (self.origin - Vec2::new(w, h), Vec2::new(3.0 * w, 3.0 * h)), &mut assets, &mut summary, depth + 1);
+        let layers = comp_layers(
+            &own,
+            &self.anim,
+            &self.times,
+            (self.origin - Vec2::new(w, h), Vec2::new(3.0 * w, 3.0 * h)),
+            &mut assets,
+            &mut summary,
+            depth + 1,
+        );
         self.assets = assets;
         self.summary = summary;
         let fps = self.fps();
@@ -783,7 +803,8 @@ impl Comp<'_> {
         let id = format!("clip_{}", self.assets.len() + 1);
         let mut assets = std::mem::take(&mut self.assets);
         let mut summary = std::mem::take(&mut self.summary);
-        let layers = comp_layers(&own, a, &local_times, (Vec2::new(-half, -half), Vec2::new(2.0 * half, 2.0 * half)), &mut assets, &mut summary, depth + 1);
+        let layers =
+            comp_layers(&own, a, &local_times, (Vec2::new(-half, -half), Vec2::new(2.0 * half, 2.0 * half)), &mut assets, &mut summary, depth + 1);
         self.assets = assets;
         self.summary = summary;
         self.assets.push(json!({"id": id, "nm": symbol, "fr": fps, "layers": layers}));

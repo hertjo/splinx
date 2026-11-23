@@ -13,7 +13,6 @@ const TRIM: &str = "path.trimAtCrossings";
 const TANGENT_CIRCLE: &str = "path.tangentCircle";
 const C: &str = "path.commonTangents";
 
-
 fn session() -> Session {
     let mut s = Session::new();
     s.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
@@ -183,7 +182,6 @@ fn a_line_through_points_removes_the_stretches_it_crosses() {
     assert_eq!(path(&s, v1).anchor_count(), 2);
 }
 
-
 #[test]
 fn locked_and_hidden_paths_are_not_trimmed_and_do_not_count_as_crossing() {
     let mut s = session();
@@ -234,7 +232,6 @@ fn refused(s: &mut Session, p: Value) -> String {
     assert_eq!((undo_steps(s), count_objects(s)), (steps, objects), "{p} changed the document");
     e
 }
-
 
 #[test]
 fn two_circles_and_a_radius_draw_every_circle_as_one_step() {
@@ -296,7 +293,6 @@ fn circle(s: &mut Session, cx: f64, cy: f64, r: f64) -> NodeId {
 fn select(s: &mut Session, ids: &[NodeId]) {
     s.execute("select.set", &json!({"ids": ids.iter().map(|i| i.0).collect::<Vec<_>>()})).unwrap();
 }
-
 
 /// The ends of each new line, as `ids` lists them.
 fn lines(s: &Session, r: &Value) -> Vec<(Point, Point)> {

@@ -39,7 +39,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Place in 3D…",
             ["Object"],
             None,
-            "{ids?: [id] (the selection), z?: pt off the page (towards the viewer of an untilted camera; extruded solids run from the page into negative z, so a label beside a block's walls takes a negative z; animate it as prop z), face?: bool (stand upright facing the camera at its projected centre: a label, crisp and unturned), remove?: true} where a flat object sits in a 3D scene (a group with the 3D Scene effect): its depth, and whether it lies in its plane or faces the camera; the scene draws its members back to front, and an upright one exactly among the solids (in front of those it is in front of, behind those that hide it) (one undo step) → {placed}",
+            "{ids?: [id] (the selection), z?: pt off the page (on a stage, every scene made since stages, its height above the floor, where extruded solids stand from 0 up to their depth, so a label beside a block's walls takes a z between; in an older scene (stage: false) towards the viewer of an untilted camera, with solids running from the page into negative z; animate it as prop z), face?: bool (stand upright facing the camera at its projected centre: a label, crisp and unturned), remove?: true} where a flat object sits in a 3D scene (a group with the 3D Scene effect): its depth, and whether it lies in its plane or faces the camera; the scene draws its members back to front, and an upright one exactly among the solids (in front of those it is in front of, behind those that hide it) (one undo step) → {placed}",
             has_doc,
             place3d
         ),
@@ -184,7 +184,9 @@ fn anchor(s: &mut Session, p: &Value) -> Result<Value> {
     let num = |k: &str| -> Result<Option<f64>> {
         match p.get(k) {
             None | Some(Value::Null) => Ok(None),
-            Some(v) => Ok(Some(v.as_f64().filter(|x| x.is_finite() && x.abs() <= 1e7).ok_or_else(|| bad(C, format!("{k} must be a number of points")))?)),
+            Some(v) => {
+                Ok(Some(v.as_f64().filter(|x| x.is_finite() && x.abs() <= 1e7).ok_or_else(|| bad(C, format!("{k} must be a number of points")))?))
+            }
         }
     };
     let (x, y, dx, dy) = (num("x")?, num("y")?, num("dx")?, num("dy")?);
@@ -552,7 +554,8 @@ mod tests {
         s.execute("file.new", &json!({"width": 300, "height": 300})).unwrap();
         let bars: Vec<u64> = (0..2)
             .map(|k| {
-                let id = s.execute("shape.rectangle", &json!({"x": 50 + 120 * k, "y": 100, "width": 20, "height": 100})).unwrap()["id"].as_u64().unwrap();
+                let id =
+                    s.execute("shape.rectangle", &json!({"x": 50 + 120 * k, "y": 100, "width": 20, "height": 100})).unwrap()["id"].as_u64().unwrap();
                 s.execute("anim.setKey", &json!({"ids": [id], "prop": "rotation", "t": 1, "value": 30})).unwrap();
                 s.execute("anim.setKey", &json!({"ids": [id], "prop": "scale", "t": 1, "value": 1.5})).unwrap();
                 id

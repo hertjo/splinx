@@ -157,7 +157,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
         })
         .collect();
     // the speed graph: the rate of change between samples (along the motion path for x and y moving together)
-    let path_speed = matches!(prop, Prop::X | Prop::Y) && splinx_doc::motionpath::keys(anim, node).is_some() && anim.track(node, &Prop::X).is_some() && anim.track(node, &Prop::Y).is_some();
+    let path_speed = matches!(prop, Prop::X | Prop::Y)
+        && splinx_doc::motionpath::keys(anim, node).is_some()
+        && anim.track(node, &Prop::X).is_some()
+        && anim.track(node, &Prop::Y).is_some();
     let speed = if path_speed { !app.timeline.graph.path_values } else { app.timeline.graph.speed };
     let samples: Vec<(f64, f64)> = if speed { speeds(anim, rest, node, &prop, path_speed, duration) } else { samples };
     let mut handles: Vec<((f64, f64), (f64, f64))> = vec![];
@@ -383,7 +386,12 @@ fn velocity_fields(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, node: Nod
     let i = curve.times.iter().position(|t| (t - kt).abs() < 1e-4)?;
     let (a, l) = curve.sides(i);
     let unit = if *prop == Prop::Opacity { 100.0 } else { 1.0 };
-    let now = [a.map_or(0.0, |s| s.speed * unit), a.map_or(0.0, |s| s.influence * 100.0), l.map_or(0.0, |s| s.speed * unit), l.map_or(0.0, |s| s.influence * 100.0)];
+    let now = [
+        a.map_or(0.0, |s| s.speed * unit),
+        a.map_or(0.0, |s| s.influence * 100.0),
+        l.map_or(0.0, |s| s.speed * unit),
+        l.map_or(0.0, |s| s.influence * 100.0),
+    ];
     let mut v = app.timeline.graph.vel.filter(|(t, _)| (t - kt).abs() < 1e-9).map_or(now, |e| e.1);
     ui.add_space(6.0);
     ui.label(egui::RichText::new(if along { "Speed along path" } else { "Speed" }).small().strong());

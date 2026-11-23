@@ -396,3 +396,12 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/splinx-3d-materials.mp4` | Johannes Herter | Screen recording of Splinx (3D and Materials) | MIT |  |
 | `docs/images/agent-panel.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT | Same brand-mark note as the WebP above |
 | `docs/images/readme-docs-button.png` | Johannes Herter | README link to the documentation, drawn with Inter and the Splinx mark | MIT |  |
+
+## Documentation site media (`docs-site/public/media/`)
+
+The pictures, clips and sound examples of the documentation site are generated, not drawn by hand: one row covers
+the whole folder (`cargo xtask assets` accepts a listed folder, a path ending in `/`, for every file below it).
+
+| Asset | Author | Source | Licence | Notes |
+|---|---|---|---|---|
+| `docs-site/public/media/` | Johannes Herter | Made by Splinx itself through the docs-site scripts: `scripts/reference.py` (command reference figures, `ref/`), `scripts/python_reference.py` (Python library examples, `py/`), `scripts/guide_examples.py` (guide, background and tutorial figures from `guide-examples/*.py`, `guide/`), `scripts/scene.sh` + `scripts/film.py` (app clips filmed from `scenes/*.json`, `*.mp4` with `-dark` variants and `.webp` posters), `scripts/audio_examples.py` (sound examples, `audio/`, `voices/`, `pronounce/`); `showcase/` and `agent/` hold re-encodings of Splinx figures and animations (several also in `docs/images/` above) and stills of Agent panel sessions | MIT | Third-party material inside them keeps its own licence and is credited where it is shown: the cluster-fly splat capture by Dany Bittel (CC BY 4.0, `guide/3d-splats-*`, `showcase/splat-specimen-loop.*`); LJ Speech recordings (public domain), Kokoro-82M voice output (Apache 2.0) and the soundfonts of the narration score (Salamander Grand Piano, CC BY 3.0; FluidR3 Mono GM, MIT), listed per file in `docs-site/public/media/audio/SOURCES.md`; the `pronounce/<term>/recording.m4a` takes are a person's own recordings made for these pages (`$SX_PRONOUNCE_SRC` in `scripts/audio_examples.py`). Agent panel clips show the brand marks of `assets/brands/` (see the exception above). |

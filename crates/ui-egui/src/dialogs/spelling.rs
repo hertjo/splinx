@@ -27,10 +27,25 @@ fn close(app: &mut SplinxApp, _: &Dialog) -> Result<Value, String> {
     Ok(Value::Null)
 }
 
-pub(super) const SPEC: DialogSpec = DialogSpec { heading: |_| tl!("Check Spelling").into(), body, confirm: close, ok: None, min_width: 460.0, max_width: Some(460.0), ..DialogSpec::FORM };
+pub(super) const SPEC: DialogSpec = DialogSpec {
+    heading: |_| tl!("Check Spelling").into(),
+    body,
+    confirm: close,
+    ok: None,
+    min_width: 460.0,
+    max_width: Some(460.0),
+    ..DialogSpec::FORM
+};
 
-pub(super) const DICTIONARY_SPEC: DialogSpec =
-    DialogSpec { heading: |_| tl!("Edit Custom Dictionary").into(), body: dictionary_body, confirm: close, ok: None, min_width: 380.0, max_width: Some(420.0), ..DialogSpec::FORM };
+pub(super) const DICTIONARY_SPEC: DialogSpec = DialogSpec {
+    heading: |_| tl!("Edit Custom Dictionary").into(),
+    body: dictionary_body,
+    confirm: close,
+    ok: None,
+    min_width: 380.0,
+    max_width: Some(420.0),
+    ..DialogSpec::FORM
+};
 
 /// Open Check Spelling and check at once: the selected text and equations, else the document.
 pub fn open(app: &mut SplinxApp) {
@@ -121,7 +136,9 @@ fn run_action(app: &mut SplinxApp, d: &mut Dialog) {
         }
         ("ignoreAll", Some(i)) => app.run("spell.ignore", json!({"word": i["word"]})),
         ("change", Some(i)) => app.run("spell.change", json!({"id": i["id"], "start": i["start"], "end": i["end"], "to": to})),
-        ("changeAll", Some(i)) if i["kind"] == "repeated" => app.run("spell.change", json!({"id": i["id"], "start": i["start"], "end": i["end"], "to": ""})),
+        ("changeAll", Some(i)) if i["kind"] == "repeated" => {
+            app.run("spell.change", json!({"id": i["id"], "start": i["start"], "end": i["end"], "to": ""}))
+        }
         ("changeAll", Some(i)) => app.run("spell.changeAll", json!({"word": i["word"], "to": to, "scope": d.str("scope")})),
         ("add", Some(i)) => app.run("spell.dictionary", json!({"add": i["word"]})),
         (a, None) if a != "recheck" => Ok(Value::Null),
@@ -374,7 +391,8 @@ mod tests {
             app.run(cmd, json!({})).unwrap();
             let ctx = egui::Context::default();
             crate::theme::install_fonts(&ctx);
-            let raw = || egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1800.0, 900.0))), ..Default::default() };
+            let raw =
+                || egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1800.0, 900.0))), ..Default::default() };
             for _ in 0..4 {
                 let mut out = ctx.run_ui(raw(), |ui| super::super::show(&mut app, ui.ctx()));
                 out.textures_delta.clear();

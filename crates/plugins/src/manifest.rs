@@ -401,8 +401,10 @@ mod tests {
 
     #[test]
     fn level_two_manifests_ask_for_permissions_and_declare_commands_and_extensions() {
-        let m = Manifest::parse(br#"{"id":"a","name":"x","kind":"filter","api":2,"permissions":["doc.read","progress"],
-            "commands":[{"id":"tidy","name":"Tidy"},{"id":"count","name":"Count Anchors"}]}"#)
+        let m = Manifest::parse(
+            br#"{"id":"a","name":"x","kind":"filter","api":2,"permissions":["doc.read","progress"],
+            "commands":[{"id":"tidy","name":"Tidy"},{"id":"count","name":"Count Anchors"}]}"#,
+        )
         .unwrap();
         assert_eq!(m.requested(), [Permission::DocRead, Permission::Progress]);
         assert_eq!(m.commands.len(), 2);

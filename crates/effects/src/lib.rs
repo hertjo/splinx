@@ -82,6 +82,7 @@ pub use splinx_three::{
 pub use svg_filter::{SVG_FILTER, SvgFilterFx};
 pub use three::export_solids as three_d_export_solids;
 pub use three::lights_replaced as three_d_lights_replaced;
+pub use three::line::{LINE as THREE_D_LINE, MAX_POINTS as THREE_D_LINE_MAX_POINTS};
 pub use three::map_art_shapes;
 pub use three::renders_wireframe as three_d_renders_wireframe;
 pub use three::{
@@ -90,7 +91,6 @@ pub use three::{
     has_splats, has_three_d, is_raytraced, is_splats, is_three_d, model_size, ray_image, ray_job, register_model, register_splats, splat_camera,
     splat_filter, splat_image, splat_job, splat_render_region, splat_reset_view, splats_of, three_d_art, uv_map,
 };
-pub use three::line::{LINE as THREE_D_LINE, MAX_POINTS as THREE_D_LINE_MAX_POINTS};
 pub use three::{Lens as SceneLens, member_bounds as scene_member_bounds, member_depth, member_point as scene_member_point, scene_fit, scene_lens};
 pub use three::{MaterialPreset, material_preset, material_presets, preset_params};
 pub use warp::{WarpStyle, warp_point};

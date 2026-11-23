@@ -109,7 +109,11 @@ fn text_and_images_past_the_artboard_are_off_canvas() {
     let t = text(&mut s, 150.0, 60.0, "Runs past the edge", 12.0);
     let mut png = vec![];
     image::RgbaImage::from_pixel(4, 4, image::Rgba([1, 2, 3, 255])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
-    let im = run(&mut s, "file.place", json!({"name": "a.png", "dataBase64": splinx_format::base64_encode(&png), "rect": [-10, 90, 40, 40], "stretch": true}))["ids"][0]
+    let im = run(
+        &mut s,
+        "file.place",
+        json!({"name": "a.png", "dataBase64": splinx_format::base64_encode(&png), "rect": [-10, 90, 40, 40], "stretch": true}),
+    )["ids"][0]
         .as_u64()
         .unwrap();
     let issues = check(&mut s, json!({}));
@@ -186,7 +190,11 @@ fn a_label_partly_over_a_shape_is_covered_but_one_inside_a_box_is_not() {
 
     // The label wholly inside a box drawn first (with the box's stroke round it): nothing to report.
     let mut s = session();
-    id_of(run(&mut s, "shape.rectangle", json!({"x": 10, "y": 10, "width": 150, "height": 50, "appearance": {"fill": "#dde3f5", "stroke": "#0500b5", "width": 1}})));
+    id_of(run(
+        &mut s,
+        "shape.rectangle",
+        json!({"x": 10, "y": 10, "width": 150, "height": 50, "appearance": {"fill": "#dde3f5", "stroke": "#0500b5", "width": 1}}),
+    ));
     text(&mut s, 20.0, 40.0, "In its box", 12.0);
     assert_eq!(check(&mut s, json!({})), Vec::<Value>::new());
 
@@ -194,7 +202,11 @@ fn a_label_partly_over_a_shape_is_covered_but_one_inside_a_box_is_not() {
     let mut s = session();
     let t = text(&mut s, 20.0, 40.0, "Near", 12.0);
     let g = glyph_boxes(&s, t).into_iter().reduce(|a, b| a.union(b)).unwrap();
-    run(&mut s, "shape.ellipse", json!({"x": g.x1 - 6.0, "y": g.y1 - 6.0, "width": 60, "height": 60, "appearance": {"fill": "#dde3f5", "stroke": null}}));
+    run(
+        &mut s,
+        "shape.ellipse",
+        json!({"x": g.x1 - 6.0, "y": g.y1 - 6.0, "width": 60, "height": 60, "appearance": {"fill": "#dde3f5", "stroke": null}}),
+    );
     assert!(of_kind(&check(&mut s, json!({})), "covered").is_empty(), "measured by the circle, not its box");
 }
 
@@ -272,7 +284,8 @@ fn equations_are_labels_measured_by_their_outlines() {
     let mut s = session();
     // Two glyph-like contours with a gap between them, typeset at 10 pt; placed at 20 pt.
     let outlines = json!({"d": "M0 0 L4 0 L4 7 L0 7 Z M10 0 L14 0 L14 7 L10 7 Z", "width": 14, "height": 7, "baseline": 7});
-    let e = id_of(run(&mut s, "equation.create", json!({"latex": "$a\\quad b$", "x": 40, "y": 60, "size": 20, "valign": "top", "outlines": outlines})));
+    let e =
+        id_of(run(&mut s, "equation.create", json!({"latex": "$a\\quad b$", "x": 40, "y": 60, "size": 20, "valign": "top", "outlines": outlines})));
     // The glyphs: x 40–48 and 60–68, y 60–74. A line down the gap (x 54) crosses the equation's box only.
     line(&mut s, (54.0, 40.0), (54.0, 100.0));
     assert!(check(&mut s, json!({})).is_empty(), "{:?}", check(&mut s, json!({})));

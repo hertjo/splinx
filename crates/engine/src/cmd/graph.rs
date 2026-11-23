@@ -9,7 +9,10 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use splinx_color::{Color, Paint};
-use splinx_doc::{Appearance, CharStyle, ColumnDesign, ColumnStyle, Document, GraphDesign, GraphKind, GraphSpec, Justify, Node, NodeId, NodeKind, SeriesDesign, TextObject};
+use splinx_doc::{
+    Appearance, CharStyle, ColumnDesign, ColumnStyle, Document, GraphDesign, GraphKind, GraphSpec, Justify, Node, NodeId, NodeKind, SeriesDesign,
+    TextObject,
+};
 use splinx_geom::{Affine, BezPath, PathData, Point, Rect, shapes};
 
 use super::typecmd::refresh_bounds;
@@ -214,7 +217,10 @@ fn series_param(s: &Session, p: &Value, id: NodeId, spec: &GraphSpec, cmd: &str)
             return Ok(vec![i]);
         }
         Some(Value::Array(a)) => {
-            return a.iter().map(|v| v.as_u64().map(|i| i as usize).filter(|i| *i < n).ok_or_else(|| bad(cmd, format!("series are 0–{}", n - 1)))).collect();
+            return a
+                .iter()
+                .map(|v| v.as_u64().map(|i| i as usize).filter(|i| *i < n).ok_or_else(|| bad(cmd, format!("series are 0–{}", n - 1))))
+                .collect();
         }
         _ => {}
     }
@@ -444,11 +450,8 @@ impl Gen<'_> {
         let (w, h) = (b.width(), b.height());
         // Column space: x across the column, y along the value from the base.
         let (across, along) = if horizontal { (rect.height(), rect.width()) } else { (rect.width(), rect.height()) };
-        let to_page = if horizontal {
-            Affine::new([0.0, 1.0, 1.0, 0.0, rect.x0, rect.y0])
-        } else {
-            Affine::new([1.0, 0.0, 0.0, -1.0, rect.x0, rect.y1])
-        };
+        let to_page =
+            if horizontal { Affine::new([0.0, 1.0, 1.0, 0.0, rect.x0, rect.y0]) } else { Affine::new([1.0, 0.0, 0.0, -1.0, rect.x0, rect.y1]) };
         // Art (y down) into a box `bw` × `bh` of column space at `y0` up the column.
         let place = |x0: f64, bw: f64, y0: f64, bh: f64| Affine::new([bw / w, 0.0, 0.0, -bh / h, x0 - b.x0 * bw / w, y0 + b.y1 * bh / h]);
         match cd.style {

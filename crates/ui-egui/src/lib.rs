@@ -27,6 +27,8 @@ pub mod dock;
 pub mod equations;
 pub mod find_font;
 pub mod font_menu;
+pub mod frame_cache;
+pub mod graph_editor;
 pub mod home;
 pub mod i18n;
 pub mod icon_data;
@@ -67,8 +69,6 @@ mod three_export;
 pub mod tikz;
 pub mod timeline;
 pub mod timeline_sound;
-pub mod frame_cache;
-pub mod graph_editor;
 pub mod titlebar;
 pub mod toolbar;
 mod ui_fonts;
@@ -94,8 +94,6 @@ mod tests_controlpaint;
 #[cfg(test)]
 mod tests_cut;
 #[cfg(test)]
-mod tests_globaledit;
-#[cfg(test)]
 mod tests_distortkeys;
 #[cfg(test)]
 mod tests_docsetup;
@@ -107,6 +105,8 @@ mod tests_font_menu;
 mod tests_fonts;
 #[cfg(test)]
 mod tests_gallery;
+#[cfg(test)]
+mod tests_globaledit;
 #[cfg(test)]
 mod tests_home;
 #[cfg(test)]

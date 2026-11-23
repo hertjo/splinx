@@ -891,9 +891,7 @@ fn wire_rows(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     if p.get("wireEdges").and_then(Value::as_str) == Some("outline") {
         row(app, ui, index, "Crease", "wireCrease", (num(p, "wireCrease", 30.0), "°", 5.0));
     }
-    if widgets::secondary_button(ui, tl!("Expand as Wireframes"))
-        .on_hover_text(tl!("Replace the selection with its edges as plain paths"))
-        .clicked()
+    if widgets::secondary_button(ui, tl!("Expand as Wireframes")).on_hover_text(tl!("Replace the selection with its edges as plain paths")).clicked()
         && let Err(e) = app.run("threeD.expandWireframes", json!({}))
     {
         app.status(e);

@@ -11,7 +11,7 @@ A `Marks` layer adds the small things a structure picture needs beside its atoms
 contact lines, glowing atoms and particles. It lives in a `World` (`world.add_marks`), can
 follow one of the world's items so that the marks move with it, and is filled anew each frame::
 
-```python
+```text
 m = world.add_marks(follow=item)          # coordinates in the item's own frame (it moves them), or None: world
 m.clear()
 m.lines(A, B, color="#C9C6FF", width=0.15, dash=(0.45, 0.35), opacity=0.8)   # (k, 3) ends, Å

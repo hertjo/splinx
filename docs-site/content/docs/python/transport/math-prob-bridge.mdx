@@ -13,7 +13,7 @@ optimal transport plan and McCann's straight paths as the noise vanishes) and a 
 bridges (I2SB) with an exact posterior. It builds on the Sinkhorn plans of `otviz` and the Gaussian mixtures of
 `measures`, and complements the diffusion and flow-matching modules.
 
-```python
+```text
 X = sp.brownian_bridge(a, b, ts, sigma=0.3, seed=0)    # (len(ts), n, d), pinned at a (t = 0) and b (t = 1)
 sb = sp.SchrodingerBridge(mu, nu, sigma_max=1.0, sigma_min=0.03)   # sb.s: 0 at sigma_max, 1 at sigma_min
 sb.plan()  sb.sigma()  sb.paths(ts)  sb.lines(P)  sb.bridges(P)

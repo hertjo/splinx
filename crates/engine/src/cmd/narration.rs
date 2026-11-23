@@ -829,7 +829,11 @@ pub fn respelling_from(cmd: &str, p: &Value) -> Result<Respelling> {
     }
     let seconds = match p.get("seconds") {
         None | Some(Value::Null) => None,
-        Some(v) => Some(v.as_f64().filter(|s| s.is_finite() && *s > 0.0 && *s < 60.0).ok_or_else(|| bad(cmd, "seconds: the word's length in the recording, 0 to 60"))?),
+        Some(v) => Some(
+            v.as_f64()
+                .filter(|s| s.is_finite() && *s > 0.0 && *s < 60.0)
+                .ok_or_else(|| bad(cmd, "seconds: the word's length in the recording, 0 to 60"))?,
+        ),
     };
     let entry = Respelling {
         written,

@@ -59,7 +59,10 @@ fn wobble(s: &mut Session, p: &Value) -> Result<Value> {
                 let i = match fx.iter().rposition(|e| e.id == effect) {
                     Some(i) => i,
                     None => {
-                        fx.push(splinx_render::effects::new_effect(effect, &json!({})).ok_or_else(|| bad(C, format!("the {effect} effect is missing")))?);
+                        fx.push(
+                            splinx_render::effects::new_effect(effect, &json!({}))
+                                .ok_or_else(|| bad(C, format!("the {effect} effect is missing")))?,
+                        );
                         fx.len() - 1
                     }
                 };

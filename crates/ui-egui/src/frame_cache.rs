@@ -113,7 +113,18 @@ impl FrameCache {
     /// Ask for the frames from `now` to the end of `range` (then from its start) for `source`, as many as the budget
     /// holds; a new source empties the cache first. `doc` is the document at rest, with its animation.
     #[allow(clippy::too_many_arguments)]
-    pub fn fill(&mut self, ctx: &egui::Context, source: Source, doc: Arc<Document>, fps: f64, range: (f64, f64), now: f64, size: (u32, u32), view: Affine, opts: RenderOptions) {
+    pub fn fill(
+        &mut self,
+        ctx: &egui::Context,
+        source: Source,
+        doc: Arc<Document>,
+        fps: f64,
+        range: (f64, f64),
+        now: f64,
+        size: (u32, u32),
+        view: Affine,
+        opts: RenderOptions,
+    ) {
         if !self.on || cfg!(target_arch = "wasm32") {
             return;
         }
@@ -198,8 +209,22 @@ mod tests {
         let doc = s.active().unwrap().doc.clone();
         let ctx = egui::Context::default();
         let key = CacheKey {
-            doc: 1, revision: 0, zoom: 1.0, cx: 60.0, cy: 30.0, w: 120, h: 60, outline: false, trim: false, ppp: 1.0,
-            hidden: vec![], rot: 0.0, compare: false, refine: 0, anim: 0, pixel: None,
+            doc: 1,
+            revision: 0,
+            zoom: 1.0,
+            cx: 60.0,
+            cy: 30.0,
+            w: 120,
+            h: 60,
+            outline: false,
+            trim: false,
+            ppp: 1.0,
+            hidden: vec![],
+            rot: 0.0,
+            compare: false,
+            refine: 0,
+            anim: 0,
+            pixel: None,
         };
         let src = Source { rest: Arc::as_ptr(&doc) as usize, view: key.clone(), fps_bits: 10f64.to_bits() };
         let view = Affine::translate((60.0, 30.0)) * Affine::translate((-60.0, -30.0));
@@ -214,7 +239,8 @@ mod tests {
         assert_eq!(c.cached().collect::<Vec<_>>(), vec![5, 6, 7, 8, 9, 10]);
         let anim = doc.animation.as_deref().unwrap();
         let posed = splinx_doc::posecache::PoseCache::new().pose(anim, &doc, 0.7).doc;
-        let direct = Renderer::new().render(&posed, 120, 60, view, &RenderOptions { progressive: false, progressive_gpu: false, ..Default::default() });
+        let direct =
+            Renderer::new().render(&posed, 120, 60, view, &RenderOptions { progressive: false, progressive_gpu: false, ..Default::default() });
         assert!(c.get(&src, 7).is_some_and(|f| f.pixels == direct.pixels), "frame 7 is the document at 0.7 s");
         let other = Source { rest: 0, ..src.clone() };
         assert!(c.get(&other, 7).is_none());

@@ -146,7 +146,11 @@ pub fn builtin(name: &str, n: &Node, fps: f64) -> std::result::Result<(Preset, O
             if splinx_doc::shapekeys::shape_of(n).is_none() {
                 return Err("drawOn needs a path".into());
             }
-            p.effects.push(Effect { id: "path.trim".into(), params: json!({"start": 0.0, "end": 0.0, "offset": 0.0, "mode": "each"}), visible: true });
+            p.effects.push(Effect {
+                id: "path.trim".into(),
+                params: json!({"start": 0.0, "end": 0.0, "offset": 0.0, "mode": "each"}),
+                visible: true,
+            });
             p.tracks.push(track("effect:path.trim:/end", vec![num(0.0, 0.0, Ease::Smooth), num(1.0, 100.0, Ease::Smooth)]));
         }
         "wipeOn" => {
@@ -304,12 +308,19 @@ fn save(s: &mut Session, p: &Value) -> Result<Value> {
     let doc = st.doc.clone();
     let n = doc.node(id).ok_or_else(|| bad(C, format!("no object {}", id.0)))?;
     let a = doc.animation.as_deref().ok_or_else(|| bad(C, "the document has no animation"))?;
-    let (from, to) = (p.get("from").and_then(Value::as_f64).unwrap_or(f64::NEG_INFINITY), p.get("to").and_then(Value::as_f64).unwrap_or(f64::INFINITY));
+    let (from, to) =
+        (p.get("from").and_then(Value::as_f64).unwrap_or(f64::NEG_INFINITY), p.get("to").and_then(Value::as_f64).unwrap_or(f64::INFINITY));
     let tracks: Vec<&Track> = a.tracks.iter().filter(|tr| tr.node == id && !matches!(tr.prop, Prop::Path | Prop::MaskPath)).collect();
     let t0 = tracks.iter().flat_map(|tr| tr.keys.iter().map(|k| k.t)).filter(|t| *t >= from && *t <= to).fold(f64::INFINITY, f64::min);
-    let mut preset = Preset { name: name.clone(), about: p.get("about").and_then(Value::as_str).unwrap_or_default().to_string(), ..Default::default() };
+    let mut preset =
+        Preset { name: name.clone(), about: p.get("about").and_then(Value::as_str).unwrap_or_default().to_string(), ..Default::default() };
     for tr in tracks {
-        let keys: Vec<Key> = tr.keys.iter().filter(|k| k.t >= from && k.t <= to).map(|k| Key { t: k.t - if t0.is_finite() { t0 } else { 0.0 }, ..k.clone() }).collect();
+        let keys: Vec<Key> = tr
+            .keys
+            .iter()
+            .filter(|k| k.t >= from && k.t <= to)
+            .map(|k| Key { t: k.t - if t0.is_finite() { t0 } else { 0.0 }, ..k.clone() })
+            .collect();
         if keys.is_empty() && tr.expr.is_none() {
             continue;
         }
@@ -392,7 +403,12 @@ mod tests {
         let v = |s: &mut Session, prop: &str, t: f64| s.execute("anim.valueAt", &json!({"id": b, "prop": prop, "t": t})).unwrap().as_f64().unwrap();
         assert_eq!((v(&mut s, "y", 2.0), v(&mut s, "y", 3.0)), (-30.0, 0.0), "from 2 s, stretched to 1 s");
         assert!((v(&mut s, "rotation", 0.25) - 5.0).abs() < 1e-6, "the expression came too");
-        let names: Vec<String> = s.execute("anim.preset.list", &json!({})).unwrap()["presets"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect();
+        let names: Vec<String> = s.execute("anim.preset.list", &json!({})).unwrap()["presets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["name"].as_str().unwrap().to_string())
+            .collect();
         assert!(names.contains(&"Hop".to_string()) && names.contains(&"countUp".to_string()));
         s.execute("anim.preset.remove", &json!({"name": "Hop"})).unwrap();
         assert!(s.execute("anim.preset.apply", &json!({"ids": [b], "name": "Hop"})).is_err());

@@ -500,9 +500,12 @@ fn image_trace_object_remembers_its_settings() {
 /// Three lines that almost enclose a triangle: each end stops 3 pt short of the next line.
 fn open_triangle(s: &mut Session) -> Vec<u64> {
     let line = |s: &mut Session, a: (f64, f64), b: (f64, f64)| {
-        s.execute("path.create", &json!({"anchors": [{"x": a.0, "y": a.1}, {"x": b.0, "y": b.1}],
-                                          "appearance": {"fill": null, "stroke": "#000000", "width": 1}}))
-            .unwrap()["id"]
+        s.execute(
+            "path.create",
+            &json!({"anchors": [{"x": a.0, "y": a.1}, {"x": b.0, "y": b.1}],
+                                          "appearance": {"fill": null, "stroke": "#000000", "width": 1}}),
+        )
+        .unwrap()["id"]
             .as_u64()
             .unwrap()
     };
@@ -537,7 +540,11 @@ fn gap_options_close_small_gaps_so_the_area_fills() {
     // The gap preview: dashed red lines for a selected group with detection on.
     s.execute("livePaint.gapOptions", &json!({"id": g, "gapDetection": "large"})).unwrap();
     s.execute("select.set", &json!({"ids": [g]})).unwrap();
-    let dashed = s.overlays(crate::ViewInfo::default()).iter().filter(|o| matches!(o, splinx_tools::Overlay::Line { dashed: true, color, .. } if *color == splinx_tools::builder::HIGHLIGHT_RED)).count();
+    let dashed = s
+        .overlays(crate::ViewInfo::default())
+        .iter()
+        .filter(|o| matches!(o, splinx_tools::Overlay::Line { dashed: true, color, .. } if *color == splinx_tools::builder::HIGHLIGHT_RED))
+        .count();
     assert_eq!(dashed, 3);
     // Close Gaps with Paths: real paths among the sources, detection off, still one face.
     let r = s.execute("livePaint.gapOptions", &json!({"id": g, "closeGaps": true})).unwrap();

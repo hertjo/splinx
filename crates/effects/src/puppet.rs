@@ -163,9 +163,7 @@ fn tight(p: &PathData) -> Option<Rect> {
 pub fn box_of(n: &Node) -> Option<Rect> {
     match &n.kind {
         splinx_doc::NodeKind::Path { path, .. } => tight(path),
-        splinx_doc::NodeKind::Compound { children, .. } => {
-            children.iter().filter_map(|c| c.path_data()).filter_map(tight).reduce(|a, b| a.union(b))
-        }
+        splinx_doc::NodeKind::Compound { children, .. } => children.iter().filter_map(|c| c.path_data()).filter_map(tight).reduce(|a, b| a.union(b)),
         _ => n.geometric_bounds(),
     }
 }

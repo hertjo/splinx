@@ -53,7 +53,13 @@ fn mix(_s: &mut Session, p: &Value) -> Result<Value> {
     for (i, c) in list.iter().enumerate() {
         let source = match (c.get("path").and_then(Value::as_str), c.get("sound").and_then(Value::as_str)) {
             (Some(f), _) => f.to_string(),
-            (None, Some(s)) => if s.starts_with("builtin:") { s.to_string() } else { format!("builtin:{s}") },
+            (None, Some(s)) => {
+                if s.starts_with("builtin:") {
+                    s.to_string()
+                } else {
+                    format!("builtin:{s}")
+                }
+            }
             _ => return Err(bad(C, format!("clips[{i}]: a path or a sound"))),
         };
         if !source.starts_with("builtin:") && !Path::new(&source).is_file() {
@@ -179,11 +185,15 @@ mod tests {
         tone(&music_f, 110.0, 4.0, 0.3);
         let mut s = Session::new();
         let mixed = |s: &mut Session, duck: bool| {
-            s.execute("anim.mixSounds", &json!({"path": out, "seconds": 4.0, "duck": duck, "target": null, "normalize": false, "clips": [
-                {"path": music_f, "start": 0.0, "track": "music"},
-                {"path": voice, "start": 1.5, "track": "narration"},
-                {"sound": "chime", "start": 3.0, "volume": 0.5},
-            ]})).unwrap();
+            s.execute(
+                "anim.mixSounds",
+                &json!({"path": out, "seconds": 4.0, "duck": duck, "target": null, "normalize": false, "clips": [
+                    {"path": music_f, "start": 0.0, "track": "music"},
+                    {"path": voice, "start": 1.5, "track": "narration"},
+                    {"sound": "chime", "start": 3.0, "volume": 0.5},
+                ]}),
+            )
+            .unwrap();
             splinx_audio::decode::decode_file(&out, None).unwrap()
         };
         let plain = mixed(&mut s, false);
@@ -199,8 +209,13 @@ mod tests {
         let down = 1.0 - diff(1.8, 2.4) / music;
         assert!((down - 10f32.powf(-8.0 / 20.0)).abs() < 0.05, "music at {down} under the voice");
         assert!(diff(3.6, 3.9) < diff(1.8, 2.4) * 0.5, "back up after the voice");
-        let r = s.execute("anim.mixSounds", &json!({"path": out, "seconds": 4.0, "clips": [
-            {"path": music_f, "start": 0.0, "track": "music"}, {"path": voice, "start": 1.5, "track": "narration"}]})).unwrap();
+        let r = s
+            .execute(
+                "anim.mixSounds",
+                &json!({"path": out, "seconds": 4.0, "clips": [
+            {"path": music_f, "start": 0.0, "track": "music"}, {"path": voice, "start": 1.5, "track": "narration"}]}),
+            )
+            .unwrap();
         assert_eq!(r["ducked"], true);
         assert!((r["loudness"].as_f64().unwrap() + 16.0).abs() < 1.0, "{r}");
         assert!(r["peak"].as_f64().unwrap() <= -0.9, "{r}");

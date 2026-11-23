@@ -86,8 +86,10 @@ Prints:
 Write the document's animation as Lottie JSON at `path` (`anim.exportLottie`), for lottie-web, the
 LottieFiles players and the iOS and Android Lottie libraries: motion, opacity, colours, stroke widths, Trim Path
 and step and radial repeats as Lottie keys (expressions, parents and followed paths baked, checked frame by
-frame), clips as precompositions, type as outlines; whatever else changes shape is written frame by frame.
-Returns `{path, bytes, layers, keyed, frameByFrame, precomps, frames}`.
+frame), clips as precompositions, type as outlines, the document camera as null layers, echo trails as delayed
+copies, particles frame by frame (left out with a warning when too many); whatever else changes shape is written
+frame by frame. Returns `{path, bytes, layers, keyed, frameByFrame, precomps, echoes, particles, warnings,
+frames}`.
 
 ```python
 splinx.anim.frames.lottie(path: str, start: float | None = None, end: float | None = None, fps: float | None = None, artboard: int | None = None) -> dict

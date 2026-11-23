@@ -435,8 +435,8 @@ def exponential_scale(obj, prop: str | None = None, start: float | None = None, 
 def span(obj, start: float | dict | None = None, end: float | dict | None = None, remove: bool = False) -> dict:
     """When ``obj`` (an object or a list of them) exists (``anim.span``): drawn from ``start`` (its in point) up to
     ``end`` (its out point), seconds, and not at all outside them; left out, each keeps its current one (else 0 and
-    the timeline's end). Either may be :func:`splinx.anim.markers.at` instead of seconds: tied to a marker (a spoken word),
-it moves with it. ``remove=True``: always there again. Returns ``{spans: [{id, in, out}]}``."""
+    the timeline's end). Either may be :func:`splinx.anim.markers.at` instead of seconds: tied to a marker (a spoken
+    word), it moves with it. ``remove=True``: always there again. Returns ``{spans: [{id, in, out}]}``."""
     s = _session()
     _flush(s)
     p = {"ids": _ids(obj)}

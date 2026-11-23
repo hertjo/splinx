@@ -150,7 +150,8 @@ fn key(s: &mut Session, p: &Value) -> Result<Value> {
     let rig = ensure(s, 0)?;
     let doc = s.doc()?.doc.clone();
     let a = doc.animation.as_deref().cloned().unwrap_or_default();
-    let (c, z, turn) = a.camera_at(&doc, t).unwrap_or((splinx_geom::Point::new((rig.rest[0] + rig.rest[2]) / 2.0, (rig.rest[1] + rig.rest[3]) / 2.0), 1.0, 0.0));
+    let (c, z, turn) =
+        a.camera_at(&doc, t).unwrap_or((splinx_geom::Point::new((rig.rest[0] + rig.rest[2]) / 2.0, (rig.rest[1] + rig.rest[3]) / 2.0), 1.0, 0.0));
     let num = |k: &str| p.get(k).and_then(Value::as_f64);
     let z = num("zoom").unwrap_or(z);
     if !(z.is_finite() && (0.05..=20.0).contains(&z)) {

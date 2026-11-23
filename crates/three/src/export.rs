@@ -365,7 +365,8 @@ fn gltf_parts(solids: &[ExportSolid], o: &ExportOptions, inline: bool) -> (Strin
     }
     used.sort_unstable();
     used.dedup();
-    let used = if used.is_empty() { String::new() } else { format!(",\"extensionsUsed\":[{}]", used.iter().map(|u| js(u)).collect::<Vec<_>>().join(",")) };
+    let used =
+        if used.is_empty() { String::new() } else { format!(",\"extensionsUsed\":[{}]", used.iter().map(|u| js(u)).collect::<Vec<_>>().join(",")) };
     let buffer = if bin.is_empty() {
         String::new()
     } else if inline {
@@ -481,7 +482,9 @@ mod tests {
         assert_eq!(doc["asset"]["version"], "2.0");
         assert_eq!(doc["meshes"].as_array().unwrap().len(), 2);
         let used: Vec<&str> = doc["extensionsUsed"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
-        assert!(used.contains(&"KHR_materials_transmission") && used.contains(&"KHR_materials_ior") && used.contains(&"KHR_materials_emissive_strength"));
+        assert!(
+            used.contains(&"KHR_materials_transmission") && used.contains(&"KHR_materials_ior") && used.contains(&"KHR_materials_emissive_strength")
+        );
         let glass = &doc["materials"][0];
         assert!((glass["extensions"]["KHR_materials_transmission"]["transmissionFactor"].as_f64().unwrap() - 0.86).abs() < 1e-6);
         // the inline buffer decodes to its stated length, and every view and accessor fits in it

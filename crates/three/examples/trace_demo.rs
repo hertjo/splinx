@@ -62,7 +62,13 @@ fn main() {
 
     let camera = Camera { x: -16.0, y: 24.0, z: 0.0, perspective: 0.0 };
     let (center, size) = {
-        let all = splinx_three::Mesh { faces: solids.iter().flat_map(|s| s.mesh.faces.clone()).collect(), closed: true, vertex_normals: vec![], vertex_colors: vec![], concave: false };
+        let all = splinx_three::Mesh {
+            faces: solids.iter().flat_map(|s| s.mesh.faces.clone()).collect(),
+            closed: true,
+            vertex_normals: vec![],
+            vertex_colors: vec![],
+            concave: false,
+        };
         (all.center(), all.size())
     };
     let pr = camera.projector(center, size);

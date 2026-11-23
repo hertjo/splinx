@@ -144,17 +144,29 @@ fn arrows() -> Vec<Brush> {
     vec![
         art("Arrow, Solid Head", group(vec![shaft(0.0, 88.0, 0.6), solid_head(100.0, 14.0, 4.5)]), ends(0.0, 0.86)),
         art("Arrow, Open Head", group(vec![shaft(0.0, 99.0, 0.6), open_head(100.0)]), ends(0.0, 0.89)),
-        art("Arrow, Both Ends", group(vec![shaft(12.0, 88.0, 0.6), solid_head(100.0, 14.0, 4.5), path(poly(&[(14.0, -4.5), (0.0, 0.0), (14.0, 4.5)]))]), ends(0.14, 0.86)),
+        art(
+            "Arrow, Both Ends",
+            group(vec![shaft(12.0, 88.0, 0.6), solid_head(100.0, 14.0, 4.5), path(poly(&[(14.0, -4.5), (0.0, 0.0), (14.0, 4.5)]))]),
+            ends(0.14, 0.86),
+        ),
         art(
             "Arrow, Tapered",
             path(poly(&[(0.0, -0.2), (82.0, -1.6), (82.0, -5.0), (100.0, 0.0), (82.0, 5.0), (82.0, 1.6), (0.0, 0.2)])),
             ends(0.0, 0.8),
         ),
         art("Harpoon", group(vec![shaft(0.0, 99.0, 0.6), path(poly(&[(86.0, -5.5), (100.0, -0.6), (100.0, 0.6), (86.0, 0.6)]))]), ends(0.0, 0.85)),
-        art("Arrow, Dashed", group((0..8).map(|i| shaft(i as f64 * 11.0, i as f64 * 11.0 + 7.0, 0.6)).chain([solid_head(100.0, 14.0, 4.5)]).collect()), ArtScale::Stretch),
+        art(
+            "Arrow, Dashed",
+            group((0..8).map(|i| shaft(i as f64 * 11.0, i as f64 * 11.0 + 7.0, 0.6)).chain([solid_head(100.0, 14.0, 4.5)]).collect()),
+            ArtScale::Stretch,
+        ),
         art(
             "Arrow, Bar Ends",
-            group(vec![shaft(0.0, 100.0, 0.6), path(shapes::rectangle(Rect::new(0.0, -4.0, 1.2, 4.0))), path(shapes::rectangle(Rect::new(98.8, -4.0, 100.0, 4.0)))]),
+            group(vec![
+                shaft(0.0, 100.0, 0.6),
+                path(shapes::rectangle(Rect::new(0.0, -4.0, 1.2, 4.0))),
+                path(shapes::rectangle(Rect::new(98.8, -4.0, 100.0, 4.0))),
+            ]),
             ends(0.02, 0.98),
         ),
     ]
@@ -165,33 +177,39 @@ fn arrows() -> Vec<Brush> {
 fn science_lines() -> Vec<Brush> {
     // One turn of a spring (a coil seen from the side), 8 pt long, 8 pt tall.
     let spring = {
-        let pts: Vec<(f64, f64)> = (0..=24).map(|i| {
-            let t = i as f64 / 24.0;
-            (8.0 * t + 1.6 * (2.0 * PI * t).sin(), -4.0 * (2.0 * PI * t).cos())
-        }).collect();
+        let pts: Vec<(f64, f64)> = (0..=24)
+            .map(|i| {
+                let t = i as f64 / 24.0;
+                (8.0 * t + 1.6 * (2.0 * PI * t).sin(), -4.0 * (2.0 * PI * t).cos())
+            })
+            .collect();
         group(vec![spacer(8.0, 8.0), path(band(&pts, 0.45))])
     };
     // One period of a sine wave, 12 × 6 pt.
     let wave = |amp: f64, w: f64| {
-        let pts: Vec<(f64, f64)> = (0..=24).map(|i| {
-            let t = i as f64 / 24.0;
-            (12.0 * t, -amp * (2.0 * PI * t).sin())
-        }).collect();
+        let pts: Vec<(f64, f64)> = (0..=24)
+            .map(|i| {
+                let t = i as f64 / 24.0;
+                (12.0 * t, -amp * (2.0 * PI * t).sin())
+            })
+            .collect();
         group(vec![spacer(12.0, 2.0 * amp + 2.0 * w), path(band(&pts, w))])
     };
     let zigzag = group(vec![spacer(8.0, 6.0), path(band(&[(0.0, 0.0), (2.0, -2.6), (6.0, 2.6), (8.0, 0.0)], 0.45))]);
-    let double = group(vec![
-        path(shapes::rectangle(Rect::new(0.0, -2.0, 10.0, -1.2))),
-        path(shapes::rectangle(Rect::new(0.0, 1.2, 10.0, 2.0))),
-    ]);
+    let double = group(vec![path(shapes::rectangle(Rect::new(0.0, -2.0, 10.0, -1.2))), path(shapes::rectangle(Rect::new(0.0, 1.2, 10.0, 2.0)))]);
     // A surface: a line with hatching on one side (fixed walls, ground).
-    let hatched = group(vec![spacer(6.0, 12.0), path(shapes::rectangle(Rect::new(0.0, -0.5, 6.0, 0.5))), path(band(&[(1.0, 5.0), (5.0, 0.6)], 0.35))]);
+    let hatched =
+        group(vec![spacer(6.0, 12.0), path(shapes::rectangle(Rect::new(0.0, -0.5, 6.0, 0.5))), path(band(&[(1.0, 5.0), (5.0, 0.6)], 0.35))]);
     let ladder = group(vec![
         path(shapes::rectangle(Rect::new(0.0, -3.4, 8.0, -2.6))),
         path(shapes::rectangle(Rect::new(0.0, 2.6, 8.0, 3.4))),
         path(shapes::rectangle(Rect::new(3.6, -2.6, 4.4, 2.6))),
     ]);
-    let dash_dot = group(vec![spacer(14.0, 1.2), path(shapes::rectangle(Rect::new(0.0, -0.5, 8.0, 0.5))), path(shapes::ellipse(Rect::new(10.4, -0.6, 11.6, 0.6)))]);
+    let dash_dot = group(vec![
+        spacer(14.0, 1.2),
+        path(shapes::rectangle(Rect::new(0.0, -0.5, 8.0, 0.5))),
+        path(shapes::ellipse(Rect::new(10.4, -0.6, 11.6, 0.6))),
+    ]);
     let wedge_dash = group(vec![spacer(4.0, 6.0), path(shapes::rectangle(Rect::new(1.5, -0.5, 2.5, 0.5)))]);
     vec![
         pattern("Spring", spring, PatternFit::Stretch),
@@ -221,16 +239,20 @@ fn pens() -> Vec<Brush> {
         calli("Flat 8 pt, 45°", 45.0, 12.0, 8.0),
         calli("Oval 6 pt", 60.0, 50.0, 6.0),
         calli("Broad Nib 12 pt", 40.0, 8.0, 12.0),
-        art("Tapered Both Ends", {
-            let sp = SubPath::new(
-                vec![
-                    Anchor::with_handles(Point::new(0.0, 0.0), Point::new(25.0, 2.0), Point::new(25.0, -2.0)),
-                    Anchor::with_handles(Point::new(100.0, 0.0), Point::new(75.0, -2.0), Point::new(75.0, 2.0)),
-                ],
-                true,
-            );
-            path(PathData::single(sp))
-        }, ArtScale::Stretch),
+        art(
+            "Tapered Both Ends",
+            {
+                let sp = SubPath::new(
+                    vec![
+                        Anchor::with_handles(Point::new(0.0, 0.0), Point::new(25.0, 2.0), Point::new(25.0, -2.0)),
+                        Anchor::with_handles(Point::new(100.0, 0.0), Point::new(75.0, -2.0), Point::new(75.0, 2.0)),
+                    ],
+                    true,
+                );
+                path(PathData::single(sp))
+            },
+            ArtScale::Stretch,
+        ),
         art("Tapered End", path(poly(&[(0.0, -1.5), (100.0, -0.05), (100.0, 0.05), (0.0, 1.5)])), ArtScale::Stretch),
     ]
 }
@@ -240,14 +262,28 @@ fn pens() -> Vec<Brush> {
 fn scatter_marks() -> Vec<Brush> {
     let scatter = |name: &str, art: Node, size: (f64, f64), spacing: (f64, f64), scatter: (f64, f64), rotation: (f64, f64)| Brush {
         name: name.into(),
-        kind: BrushKind::Scatter(Scatter { art, size, spacing, scatter, rotation, rotation_relative_to_path: true, colorization: Colorization::Tints }),
+        kind: BrushKind::Scatter(Scatter {
+            art,
+            size,
+            spacing,
+            scatter,
+            rotation,
+            rotation_relative_to_path: true,
+            colorization: Colorization::Tints,
+        }),
     };
     let dot = |r: f64| path(shapes::ellipse(Rect::new(-r, -r, r, r)));
     let ring = {
-        let mut n = Node::new(NodeId(0), splinx_doc::NodeKind::Compound {
-            children: vec![Arc::new(path(shapes::ellipse(Rect::new(-2.0, -2.0, 2.0, 2.0)))), Arc::new(path(shapes::ellipse(Rect::new(-1.4, -1.4, 1.4, 1.4))))],
-            rule: splinx_geom::FillRule::EvenOdd,
-        });
+        let mut n = Node::new(
+            NodeId(0),
+            splinx_doc::NodeKind::Compound {
+                children: vec![
+                    Arc::new(path(shapes::ellipse(Rect::new(-2.0, -2.0, 2.0, 2.0)))),
+                    Arc::new(path(shapes::ellipse(Rect::new(-1.4, -1.4, 1.4, 1.4)))),
+                ],
+                rule: splinx_geom::FillRule::EvenOdd,
+            },
+        );
         n.appearance = fill(Color::BLACK);
         n
     };
@@ -267,7 +303,11 @@ fn scatter_marks() -> Vec<Brush> {
 // ---------- Borders ----------
 
 fn borders() -> Vec<Brush> {
-    let ticks = group(vec![spacer(6.0, 8.0), path(shapes::rectangle(Rect::new(0.0, -0.4, 6.0, 0.4))), path(shapes::rectangle(Rect::new(2.6, -4.0, 3.4, 0.0)))]);
+    let ticks = group(vec![
+        spacer(6.0, 8.0),
+        path(shapes::rectangle(Rect::new(0.0, -0.4, 6.0, 0.4))),
+        path(shapes::rectangle(Rect::new(2.6, -4.0, 3.4, 0.0))),
+    ]);
     let ruler = group(vec![
         spacer(20.0, 8.0),
         path(shapes::rectangle(Rect::new(0.0, -0.4, 20.0, 0.4))),

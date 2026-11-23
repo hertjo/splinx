@@ -88,7 +88,13 @@ mod tests {
     fn previews_the_spacing_and_ok_keeps_it_in_one_step() {
         let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 500, "height": 400})).unwrap();
-        let line = app.run("path.create", json!({"anchors": [{"x": 100, "y": 200}, {"x": 400, "y": 200}], "appearance": {"fill": null, "stroke": "#000000", "width": 1}})).unwrap()["id"].clone();
+        let line = app
+            .run(
+                "path.create",
+                json!({"anchors": [{"x": 100, "y": 200}, {"x": 400, "y": 200}], "appearance": {"fill": null, "stroke": "#000000", "width": 1}}),
+            )
+            .unwrap()["id"]
+            .clone();
         let a = app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap()["id"].clone();
         let b = app.run("shape.rectangle", json!({"x": 30, "y": 0, "width": 10, "height": 10})).unwrap()["id"].clone();
         app.run("object.onPath.attach", json!({"path": line, "ids": [a, b.clone()]})).unwrap();

@@ -11,7 +11,7 @@ A deck written by `sx.deck.new` is built here, from Python with `sx.deck.build` 
 `python -m splinx deck build DIR`. Each output is made only when its tools are present, and the slides and videos
 of the web deck are cached by content, so a rebuild redraws only what changed.
 
-```python
+```text
 sx.deck.build("talk")                         # everything deck.json asks for, into talk/build/
 sx.deck.build("talk", only="pdf")             # pdf | handout | notes | web | animated
 python -m splinx deck build talk [--only pdf] [--workers 2] [--animated-pdf] [--max-mb 90]

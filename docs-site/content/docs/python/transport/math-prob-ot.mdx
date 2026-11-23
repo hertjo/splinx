@@ -13,7 +13,7 @@ $\varepsilon$-scaling, Wasserstein distances, the exact one-dimensional formula 
 Gaussians. The drawing classes in `otviz`, the graph version in `graphs` and the Schrödinger bridge in
 `bridge` all start from the plans made here.
 
-```python
+```text
 plan = sp.ot_exact(mu, nu)                  # mu, nu: Clouds or (n, d) points; squared distances by default
 plan.P plan.cost plan.u plan.v plan.support # the plan, its cost, dual potentials, its atoms (i, j, mass)
 plan = sp.sinkhorn(mu, nu, eps=0.05, history=True)   # plan.history: one entry per stage of the annealing

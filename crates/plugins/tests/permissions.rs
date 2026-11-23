@@ -31,7 +31,12 @@ fn a_host_call_the_manifest_does_not_ask_for_is_refused_at_load() {
     // A host call that doesn't exist, and any other module, are refused too.
     let other = build(&tpl::module(&manifest("t.net", r#""progress""#), tpl::ECHO, r#"(import "splinx" "sx_fetch" (func (param i32)))"#, 1));
     assert!(matches!(Plugin::load(&other, Limits::default()), Err(Error::Abi(m)) if m.contains("sx_fetch")));
-    let wasi = build(&tpl::module(&manifest("t.wasi", ""), tpl::ECHO, r#"(import "wasi_snapshot_preview1" "fd_write" (func (param i32 i32 i32 i32) (result i32)))"#, 1));
+    let wasi = build(&tpl::module(
+        &manifest("t.wasi", ""),
+        tpl::ECHO,
+        r#"(import "wasi_snapshot_preview1" "fd_write" (func (param i32 i32 i32 i32) (result i32)))"#,
+        1,
+    ));
     assert!(matches!(Plugin::load(&wasi, Limits::default()), Err(Error::Abi(_))));
     // Host calls need API level 2.
     let v1 = r#"{"id":"t.v1","name":"Test","version":"1","kind":"filter","permissions":["settings"]}"#;

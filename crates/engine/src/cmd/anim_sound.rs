@@ -604,7 +604,8 @@ mod tests {
         assert!(r["peak"].as_f64().unwrap() <= -0.9, "under the ceiling: {r}");
         let mix = splinx_audio::decode::decode(&std::fs::read(&wav).unwrap()).unwrap();
         // where the mix places the lines: by their recordings' lengths
-        let ids: Vec<u64> = s.execute("narration.list", &json!({})).unwrap()["lines"].as_array().unwrap().iter().map(|l| l["id"].as_u64().unwrap()).collect();
+        let ids: Vec<u64> =
+            s.execute("narration.list", &json!({})).unwrap()["lines"].as_array().unwrap().iter().map(|l| l["id"].as_u64().unwrap()).collect();
         let lengths: serde_json::Map<String, serde_json::Value> = ids[..3].iter().map(|id| (id.to_string(), json!(1.5))).collect();
         let lines = s.execute("narration.layout", &json!({"lengths": lengths})).unwrap()["lines"].clone();
         let (a, b) = (lines[0]["start"].as_f64().unwrap(), lines[2]["end"].as_f64().unwrap());

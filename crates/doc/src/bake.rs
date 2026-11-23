@@ -78,10 +78,12 @@ mod tests {
     fn a_straight_run_keeps_its_ends_and_a_curve_stays_within_the_tolerance() {
         let line: Vec<(f64, f64)> = (0..=60).map(|k| (k as f64 / 30.0, 3.0 * k as f64)).collect();
         assert_eq!(reduce(&line, 0.25), vec![0, 60]);
-        let sine: Vec<(f64, f64)> = (0..=300).map(|k| {
-            let t = k as f64 / 30.0;
-            (t, 40.0 * (std::f64::consts::TAU * t / 4.0).sin())
-        }).collect();
+        let sine: Vec<(f64, f64)> = (0..=300)
+            .map(|k| {
+                let t = k as f64 / 30.0;
+                (t, 40.0 * (std::f64::consts::TAU * t / 4.0).sin())
+            })
+            .collect();
         let kept = reduce(&sine, 0.25);
         assert!(kept.len() < 100 && kept.len() > 8, "{} of 301", kept.len());
         assert!(max_error(&sine, &kept) <= 0.25 + 1e-12);

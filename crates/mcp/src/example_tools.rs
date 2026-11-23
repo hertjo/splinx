@@ -226,9 +226,10 @@ pub fn examples_dir(b: &mut dyn Backend) -> Option<PathBuf> {
         }
     }
     // beside the binary: a repository build, then the package the installers bundle (as the app finds it)
-    let beside = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)).map(|d| {
-        ["../../clients/python", "../Resources/python", "../share/splinx/python", "python"].map(|p| d.join(p).join("examples"))
-    });
+    let beside = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf))
+        .map(|d| ["../../clients/python", "../Resources/python", "../share/splinx/python", "python"].map(|p| d.join(p).join("examples")));
     let built = Some(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python/examples")));
     beside.into_iter().flatten().chain(built).find(|p| ok(p))
 }

@@ -13,7 +13,7 @@ Use it to show a real simulation the way the coarse-grained folding model is sho
 contacts, RMSD, secondary structure and hydrogen bonds computed from the atoms. The files themselves are read by
 `splinx.chem.mdfiles`::
 
-```python
+```text
 md = chem.md("protein.pdb", "run.xtc", stride=5)      # reference: the topology's structure (or reference=…)
 md.q, md.rmsd, md.rg, md.ss, md.formed                  # per frame, as a Folding's
 md.hbonds()                                             # the reference's backbone H-bonds, made per frame

@@ -100,14 +100,18 @@ fn color(src: &str, from: usize, to: usize, depth: usize) -> Result<ColorExpr, E
     if s.is_empty() {
         return Err(ExprError::new("a colour is missing: \"#rrggbb\", value, mix(a, b, u) or rgb(r, g, b)", at));
     }
-    let unquoted = s.strip_prefix('"').and_then(|r| r.strip_suffix('"')).or_else(|| s.strip_prefix('\'').and_then(|r| r.strip_suffix('\''))).unwrap_or(s);
+    let unquoted =
+        s.strip_prefix('"').and_then(|r| r.strip_suffix('"')).or_else(|| s.strip_prefix('\'').and_then(|r| r.strip_suffix('\''))).unwrap_or(s);
     if unquoted.starts_with('#') {
-        return Color::from_hex(unquoted).map(ColorExpr::Color).ok_or_else(|| ExprError::new(format!("{unquoted} is not a colour: #rrggbb or #rgb"), at));
+        return Color::from_hex(unquoted)
+            .map(ColorExpr::Color)
+            .ok_or_else(|| ExprError::new(format!("{unquoted} is not a colour: #rrggbb or #rgb"), at));
     }
     if s == "value" {
         return Ok(ColorExpr::Value);
     }
-    let name_end = s.find('(').ok_or_else(|| ExprError::new(format!("`{s}` is not a colour: \"#rrggbb\", value, mix(a, b, u) or rgb(r, g, b)"), at))?;
+    let name_end =
+        s.find('(').ok_or_else(|| ExprError::new(format!("`{s}` is not a colour: \"#rrggbb\", value, mix(a, b, u) or rgb(r, g, b)"), at))?;
     let name = s[..name_end].trim();
     let open = at + name_end;
     let close = closing(src, open).ok_or_else(|| ExprError::new("a `(` is not closed", open))?;
@@ -222,7 +226,10 @@ mod tests {
         assert_eq!(at(src, 3.0).to_hex(), orange.to_hex(), "after it, held");
         assert_eq!(at(src, 2.25).to_hex(), crate::animation::mix(&blue, &orange, 0.5).to_hex(), "halfway, in OKLab");
         assert_eq!(at("value", 0.0).to_hex(), "#00ff00");
-        assert_eq!(at("mix(value, #000, 0.5)", 0.0).to_hex(), crate::animation::mix(&Color::rgb(0.0, 1.0, 0.0), &Color::rgb(0.0, 0.0, 0.0), 0.5).to_hex());
+        assert_eq!(
+            at("mix(value, #000, 0.5)", 0.0).to_hex(),
+            crate::animation::mix(&Color::rgb(0.0, 1.0, 0.0), &Color::rgb(0.0, 0.0, 0.0), 0.5).to_hex()
+        );
         assert_eq!(at("rgb(255, 128 + 0 * t, 0)", 0.0).to_hex(), Color::rgb8(255, 128, 0).to_hex());
         assert_eq!(at("mix(mix(#f00, #00f, 0), #0f0, 1)", 0.0).to_hex(), "#00ff00", "nested");
     }

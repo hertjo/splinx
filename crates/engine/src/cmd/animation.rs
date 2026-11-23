@@ -309,7 +309,8 @@ fn set_control_key(s: &mut Session, p: &Value, ids: &[NodeId], t: f64, name: &st
     let mut values = vec![];
     for id in ids {
         let v = super::anim_clips::control_key_value(s, C, *id, name, p.get("value"), t)?;
-        let hold = matches!(v, AnimValue::Text(_)) || s.doc()?.doc.node(*id).and_then(|n| s.doc().ok()?.doc.clip_of(n)?.control(name)).is_some_and(|c| c.prop.is_none());
+        let hold = matches!(v, AnimValue::Text(_))
+            || s.doc()?.doc.node(*id).and_then(|n| s.doc().ok()?.doc.clip_of(n)?.control(name)).is_some_and(|c| c.prop.is_none());
         values.push((*id, v, if hold { Some(Ease::Hold) } else { ease }));
     }
     let n = values.len();
@@ -1227,7 +1228,8 @@ mod tests {
         }
         // type on a path starts further along
         let curve = s.execute("shape.line", &serde_json::json!({"x1": 20, "y1": 150, "x2": 280, "y2": 150})).unwrap()["id"].as_u64().unwrap();
-        let tx = s.execute("text.createInPath", &serde_json::json!({"path": curve, "mode": "onPath", "text": "along"})).unwrap()["id"].as_u64().unwrap();
+        let tx =
+            s.execute("text.createInPath", &serde_json::json!({"path": curve, "mode": "onPath", "text": "along"})).unwrap()["id"].as_u64().unwrap();
         s.execute("anim.setKey", &serde_json::json!({"ids": [tx], "prop": "pathStart", "t": 0, "value": 0, "ease": "linear"})).unwrap();
         s.execute("anim.setKey", &serde_json::json!({"ids": [tx], "prop": "pathStart", "t": 1, "value": 50})).unwrap();
         let doc = s.doc().unwrap().doc.clone();

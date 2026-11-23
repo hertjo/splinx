@@ -49,7 +49,10 @@ fn path_json(id: NodeId, keys: &[PathKey]) -> Value {
 /// `node`'s motion path in `a`, or why it has none.
 fn path_of(c: &str, a: &Animation, node: NodeId) -> Result<Vec<PathKey>> {
     motionpath::keys(a, node).ok_or_else(|| {
-        bad(c, format!("object {} has no motion path: it needs at least two x/y keys, its x and y keys at the same times with the same eases", node.0))
+        bad(
+            c,
+            format!("object {} has no motion path: it needs at least two x/y keys, its x and y keys at the same times with the same eases", node.0),
+        )
     })
 }
 

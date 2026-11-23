@@ -12,24 +12,24 @@ mod boolean;
 mod crossings;
 mod edit;
 mod fit;
+pub mod gaps;
 mod offset;
 mod pathfinder;
-pub mod gaps;
 mod planar;
 mod spans;
 mod tangent_circle;
 mod tangents;
 
 pub use boolean::{BoolOp, DEFAULT_PRECISION, area, boolean, boolean_n, normalize, try_boolean, try_normalize, unite_all};
+pub use crossings::{MAX_CROSSED_BY_SEGMENTS, MAX_CROSSING_SEGMENTS, Place, Work, crossings, crossings_on, crossings_on_within, insert_at};
 pub use edit::{
     AverageAxis, SimplifyOptions, add_anchor_points, average, join, remove_anchor, remove_redundant_points, simplify, simplify_with, smooth,
     split_into_grid,
 };
+pub use gaps::{GapCloser, gap_closers};
 pub use offset::{Cap, Join, offset_path, outline_stroke, stroke, stroke_region};
 pub use pathfinder::{PathfinderOp, Region, Shape, merge_regions, pathfinder, region_at, regions};
-pub use gaps::{GapCloser, gap_closers};
 pub use planar::{interior_point, live_paint};
-pub use crossings::{MAX_CROSSED_BY_SEGMENTS, MAX_CROSSING_SEGMENTS, Place, Work, crossings, crossings_on, crossings_on_within, insert_at};
 pub use spans::{Span, slice, span_at, spans, without_spans};
 pub use tangent_circle::{Circle, MAX_TANGENT_CIRCLE_SEGMENTS, MAX_TANGENT_CIRCLES, TangentCircleError, tangent_circle_segments, tangent_circles};
 pub use tangents::{Coincide, MAX_TANGENT_SEGMENTS, Outline, OutlineError, Tangent, TangentKind, common_tangents};

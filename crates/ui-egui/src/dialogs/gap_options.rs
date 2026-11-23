@@ -18,7 +18,8 @@ pub const KIND: &str = "gapOptions";
 const CMD: &str = "livePaint.gapOptions";
 const STOPS: [(&str, &str); 4] = [("small", "Small Gaps"), ("medium", "Medium Gaps"), ("large", "Large Gaps"), ("custom", "Custom")];
 
-pub(super) const SPEC: DialogSpec = DialogSpec { heading: |_| tl!("Gap Options").into(), body, confirm, preview: true, min_width: 340.0, ..DialogSpec::FORM };
+pub(super) const SPEC: DialogSpec =
+    DialogSpec { heading: |_| tl!("Gap Options").into(), body, confirm, preview: true, min_width: 340.0, ..DialogSpec::FORM };
 
 /// Open Gap Options on the selected Live Paint group's settings.
 pub fn open(app: &mut SplinxApp) -> Result<Value, String> {
@@ -106,7 +107,10 @@ mod tests {
         let mut ids = vec![];
         for (a, b) in [((100.0, 300.0), (297.0, 300.0)), ((300.0, 297.0), (200.0, 103.0)), ((197.0, 100.0), (100.0, 297.0))] {
             let anchors = json!([{"x": a.0, "y": a.1}, {"x": b.0, "y": b.1}]);
-            ids.push(app.run("path.create", json!({"anchors": anchors, "appearance": {"fill": null, "stroke": "#000000", "width": 1}})).unwrap()["id"].clone());
+            ids.push(
+                app.run("path.create", json!({"anchors": anchors, "appearance": {"fill": null, "stroke": "#000000", "width": 1}})).unwrap()["id"]
+                    .clone(),
+            );
         }
         app.run("select.set", json!({"ids": ids})).unwrap();
         let g = app.run("livePaint.make", json!({})).unwrap()["id"].as_u64().unwrap();

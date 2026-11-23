@@ -204,7 +204,13 @@ impl splinx_tools::MisspelledWords for AutoCheck<'_> {
         let Some(sp) = sp else { return vec![] };
         let known = |w: &str| known_in(&self.state.ignored, self.words, w);
         let ranges: Vec<_> = splinx_spell::check(&sp, text, Options::default(), &known).into_iter().map(|i| i.range).collect();
-        *cache = Some(AutoKey { language: self.language.to_string(), words: self.words.to_vec(), ignored: self.state.ignored.len(), text: text.to_string(), ranges: ranges.clone() });
+        *cache = Some(AutoKey {
+            language: self.language.to_string(),
+            words: self.words.to_vec(),
+            ignored: self.state.ignored.len(),
+            text: text.to_string(),
+            ranges: ranges.clone(),
+        });
         ranges
     }
 }
@@ -279,7 +285,11 @@ fn known_in(ignored: &HashSet<String>, words: &[String], w: &str) -> bool {
 }
 
 pub fn options(p: &Value) -> Options {
-    Options { ignore_uppercase: bool_or(p, "ignoreUppercase", true), ignore_mixed_case: bool_or(p, "ignoreMixedCase", true), repeated: bool_or(p, "repeated", true) }
+    Options {
+        ignore_uppercase: bool_or(p, "ignoreUppercase", true),
+        ignore_mixed_case: bool_or(p, "ignoreMixedCase", true),
+        repeated: bool_or(p, "repeated", true),
+    }
 }
 
 /// What spell checking reads in an object.
@@ -313,7 +323,8 @@ fn source_of(d: &Document, id: NodeId) -> Option<Source> {
 fn scope_ids(s: &Session, p: &Value, equations: bool) -> Result<Vec<NodeId>> {
     let st = s.doc()?;
     let d = &st.doc;
-    let wanted = |n: &splinx_doc::Node| matches!(n.kind, NodeKind::Text(_)) || (equations && n.equation.is_some() && matches!(n.kind, NodeKind::Path { .. }));
+    let wanted =
+        |n: &splinx_doc::Node| matches!(n.kind, NodeKind::Text(_)) || (equations && n.equation.is_some() && matches!(n.kind, NodeKind::Path { .. }));
     let from = |ids: &[NodeId]| {
         let mut out = vec![];
         for id in ids {
@@ -396,7 +407,14 @@ fn check(s: &mut Session, p: &Value) -> Result<Value> {
                 _ if n_sugg == 0 => json!([]),
                 _ => cache
                     .entry(is.word.clone())
-                    .or_insert_with(|| json!(sp.suggest(&is.word, &custom, n_sugg).into_iter().map(|s| json!({"word": s.word, "distance": s.distance})).collect::<Vec<_>>()))
+                    .or_insert_with(|| {
+                        json!(
+                            sp.suggest(&is.word, &custom, n_sugg)
+                                .into_iter()
+                                .map(|s| json!({"word": s.word, "distance": s.distance}))
+                                .collect::<Vec<_>>()
+                        )
+                    })
                     .clone(),
             };
             out.push(json!({

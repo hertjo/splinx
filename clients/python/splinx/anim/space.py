@@ -70,10 +70,10 @@ def frame(obj, t: float | dict | None = None, margin: float | None = None, scene
     """Aim and zoom a 3D scene's camera so that ``obj`` (members of the scene, groups of them, or a list) fills the
     artboard the scene stands on, centred, less ``margin`` (a share on each side, 0.08) (``camera.frame``). With
     ``t`` the camera is keyed there (``ease``, smooth; ``t`` may be :func:`splinx.anim.markers.at`, a time tied to a
-spoken word that moves with it): frame several times to move it from one view to the next;
-    without, it is set. The scene is the one holding the first object unless ``scene`` is given. The camera's
-    numbers are the effect's ``targetX``, ``targetY``, ``targetZ`` (what it looks at and turns about), ``zoom`` (%)
-    and ``viewX``, ``viewY`` (where the target is shown). Returns ``{scene, target, zoom, view, t}``."""
+    spoken word that moves with it): frame several times to move it from one view to the next; without, it is set.
+    The scene is the one holding the first object unless ``scene`` is given. The camera's numbers are the effect's
+    ``targetX``, ``targetY``, ``targetZ`` (what it looks at and turns about), ``zoom`` (%) and ``viewX``, ``viewY``
+    (where the target is shown). Returns ``{scene, target, zoom, view, t}``."""
     p = {k: v for k, v in (("t", t), ("margin", margin), ("scene", scene), ("ease", ease)) if v is not None}
     return _session().ex("camera.frame", ids=_ids(obj), **p)
 

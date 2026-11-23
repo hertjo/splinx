@@ -182,8 +182,10 @@ fn settings_json(rec: &ObjectsOnPath) -> Value {
 /// `ids` in their order along the path: left to right by the centre of their bounds, top to
 /// bottom where they line up.
 fn path_order(d: &Document, ids: &[NodeId]) -> Vec<NodeId> {
-    let mut keyed: Vec<(NodeId, (f64, f64))> =
-        ids.iter().map(|id| (*id, d.node(*id).and_then(|n| n.geometric_bounds()).map_or((f64::MAX, f64::MAX), |b| (b.center().x, b.center().y)))).collect();
+    let mut keyed: Vec<(NodeId, (f64, f64))> = ids
+        .iter()
+        .map(|id| (*id, d.node(*id).and_then(|n| n.geometric_bounds()).map_or((f64::MAX, f64::MAX), |b| (b.center().x, b.center().y))))
+        .collect();
     keyed.sort_by(|a, b| a.1.0.total_cmp(&b.1.0).then(a.1.1.total_cmp(&b.1.1)));
     keyed.into_iter().map(|(id, _)| id).collect()
 }
@@ -434,7 +436,8 @@ fn info(s: &mut Session, p: &Value) -> Result<Value> {
     let d = &s.doc()?.doc;
     let (rec, len, closed) = measured(d, g).ok_or_else(|| bad(C, "the group's path has no length"))?;
     let lengths = rec.lengths(len, closed);
-    let members: Vec<Value> = rec.members.iter().zip(&lengths).map(|(m, a): (&Member, &f64)| json!({"id": m.id.0, "at": a, "own": m.at.is_some()})).collect();
+    let members: Vec<Value> =
+        rec.members.iter().zip(&lengths).map(|(m, a): (&Member, &f64)| json!({"id": m.id.0, "at": a, "own": m.at.is_some()})).collect();
     let mut out = settings_json(&rec);
     out["id"] = json!(g.0);
     out["path"] = json!(rec.path.0);
@@ -457,7 +460,12 @@ mod tests {
     fn setup() -> (Session, NodeId, Vec<NodeId>) {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 600, "height": 400})).unwrap();
-        let line = ids(&s.execute("path.create", &json!({"anchors": [{"x": 100, "y": 200}, {"x": 400, "y": 200}], "appearance": {"fill": null, "stroke": "#000000", "width": 1}})).unwrap());
+        let line = ids(&s
+            .execute(
+                "path.create",
+                &json!({"anchors": [{"x": 100, "y": 200}, {"x": 400, "y": 200}], "appearance": {"fill": null, "stroke": "#000000", "width": 1}}),
+            )
+            .unwrap());
         let mut sq = vec![];
         for x in [0.0, 30.0, 60.0] {
             sq.push(ids(&s.execute("shape.rectangle", &json!({"x": x, "y": 0, "width": 10, "height": 10})).unwrap()));
@@ -496,7 +504,9 @@ mod tests {
     #[test]
     fn one_object_slides_on_its_own_and_move_all_keeps_the_distances() {
         let (mut s, line, sq) = setup();
-        let g = ids(&s.execute("object.onPath.attach", &json!({"path": line.0, "ids": sq.iter().map(|i| i.0).collect::<Vec<_>>(), "spacing": 40})).unwrap());
+        let g = ids(&s
+            .execute("object.onPath.attach", &json!({"path": line.0, "ids": sq.iter().map(|i| i.0).collect::<Vec<_>>(), "spacing": 40}))
+            .unwrap());
         let r = s.execute("object.onPath.moveMember", &json!({"member": sq[2].0, "at": 250})).unwrap();
         assert_eq!(r["at"], 250.0);
         assert_eq!(centre(&s, sq[2]), (350.0, 200.0));

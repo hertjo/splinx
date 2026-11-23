@@ -1306,7 +1306,9 @@ fn beta_pill(ui: &mut Ui, t: &Tokens) {
         .inner_margin(egui::Margin::symmetric(5, 1))
         .show(ui, |ui| ui.label(RichText::new(tl!("Beta")).size(9.5).strong().color(t.accent)))
         .response
-        .on_hover_text(tl!("Beta: the readings offered can be off, above all with a headset microphone; pick by ear, say it again or type how it sounds"));
+        .on_hover_text(tl!(
+            "Beta: the readings offered can be off, above all with a headset microphone; pick by ear, say it again or type how it sounds"
+        ));
 }
 
 /// The word being learned from a recording: the level while listening, a spinner while recognising, then the
@@ -1389,7 +1391,9 @@ fn learn_card(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
                     ui.horizontal(|ui| {
                         let on = c.ipa == current;
                         // the proportional face has the IPA letters and stress marks the mono one lacks
-                        let text = RichText::new(format!("{} /{}/", if on { "◉" } else { "○" }, c.ipa)).font(FontId::proportional(12.5)).color(if on { t.text_strong } else { t.text });
+                        let text = RichText::new(format!("{} /{}/", if on { "◉" } else { "○" }, c.ipa))
+                            .font(FontId::proportional(12.5))
+                            .color(if on { t.text_strong } else { t.text });
                         if ui.selectable_label(on, text).on_hover_text(tl!("Use this reading")).clicked() {
                             act = Some(("narration.lexicon.review", json!({"choose": i})));
                         }
@@ -1402,7 +1406,8 @@ fn learn_card(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(tl!("Phonemes")).size(10.5).color(t.text_dim));
                     let mut ipa = current.clone();
-                    let edit = ui.add(egui::TextEdit::singleline(&mut ipa).desired_width(150.0).font(FontId::proportional(12.5)))
+                    let edit = ui
+                        .add(egui::TextEdit::singleline(&mut ipa).desired_width(150.0).font(FontId::proportional(12.5)))
                         .on_hover_text(tl!("The phonemes to keep; edit them if a sound is off"));
                     if edit.changed()
                         && let Some(l) = app.narration.learn.learn.as_mut()
@@ -1416,7 +1421,8 @@ fn learn_card(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(tl!("Type how it sounds")).size(10.5).color(t.text_dim));
                     let mut text = app.narration.learn.learn.as_ref().map(|l| l.respell.clone()).unwrap_or_default();
-                    let edit = ui.add(egui::TextEdit::singleline(&mut text).desired_width(110.0).hint_text("sequel").font(FontId::proportional(12.0)))
+                    let edit = ui
+                        .add(egui::TextEdit::singleline(&mut text).desired_width(110.0).hint_text("sequel").font(FontId::proportional(12.0)))
                         .on_hover_text(tl!("Spell it the way it sounds, in ordinary words; Enter turns it into phonemes"));
                     if edit.changed()
                         && let Some(l) = app.narration.learn.learn.as_mut()
@@ -1427,7 +1433,9 @@ fn learn_card(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
                     if respelling {
                         let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
                         spinner(ui, r.center(), 5.0, t.text_dim);
-                    } else if (ui.add_enabled(!text.trim().is_empty(), egui::Button::new(RichText::new(tl!("Use")).size(11.0))).clicked() || enter) && !text.trim().is_empty() {
+                    } else if (ui.add_enabled(!text.trim().is_empty(), egui::Button::new(RichText::new(tl!("Use")).size(11.0))).clicked() || enter)
+                        && !text.trim().is_empty()
+                    {
                         act = Some(("narration.lexicon.review", json!({"respell": text})));
                     }
                 });
@@ -1438,7 +1446,11 @@ fn learn_card(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
                     if ui.button(RichText::new(format!("▶ {}", tl!("Recording"))).size(11.5)).on_hover_text(tl!("Your recording")).clicked() {
                         act = Some(("narration.lexicon.review", json!({"play": "recording"})));
                     }
-                    if ui.button(RichText::new(tl!("Say it again")).size(11.5)).on_hover_text(tl!("Record another take; the readings are ranked on all takes together")).clicked() {
+                    if ui
+                        .button(RichText::new(tl!("Say it again")).size(11.5))
+                        .on_hover_text(tl!("Record another take; the readings are ranked on all takes together"))
+                        .clicked()
+                    {
                         let scope = if app.narration.learn.learn.as_ref().is_some_and(|l| l.global) { "global" } else { "document" };
                         act = Some(("narration.lexicon.record", json!({"written": written, "scope": scope, "again": true})));
                     }

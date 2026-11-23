@@ -308,7 +308,9 @@ mod tests {
         let id = ramp(&mut s);
         let r = s.execute("anim.velocity", &json!({"ids": [id], "prop": "rotation", "t": 1})).unwrap();
         assert_eq!(r["keys"][0]["in"], json!({"speed": 0.0, "influence": 33.3333}), "smooth arrives flat: {r}");
-        let r = s.execute("anim.velocity", &json!({"ids": [id], "prop": "rotation", "t": 1, "speedOut": 60, "influenceOut": 50, "continuous": true})).unwrap();
+        let r = s
+            .execute("anim.velocity", &json!({"ids": [id], "prop": "rotation", "t": 1, "speedOut": 60, "influenceOut": 50, "continuous": true}))
+            .unwrap();
         assert_eq!(r["keys"][0]["out"], json!({"speed": 60.0, "influence": 50.0}), "{r}");
         assert_eq!(r["keys"][0]["in"]["speed"], 60.0, "continuous: the same speed arriving");
         // the measured speed either side of the key

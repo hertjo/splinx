@@ -153,7 +153,8 @@ impl Session {
     {
         let Some(st) = self.active.and_then(|i| self.docs.get(i)) else { return R::default() };
         let (unit, stroke_unit) = (self.general_unit(), self.stroke_unit());
-        let auto_spell = crate::cmd::spell::AutoCheck { state: &self.spell, words: &self.prefs.custom_words, language: &self.prefs.spelling_language };
+        let auto_spell =
+            crate::cmd::spell::AutoCheck { state: &self.spell, words: &self.prefs.custom_words, language: &self.prefs.spelling_language };
         let cx = ToolContext {
             doc: &st.doc,
             revision: st.revision,

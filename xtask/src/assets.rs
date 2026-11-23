@@ -2,7 +2,8 @@
 //!
 //! Scans all git-tracked (and untracked, not ignored) files with an asset extension, plus
 //! everything under `assets/`, `docs/images/` and `examples/`, and fails if a path is not listed
-//! as `` `path` `` in ASSETS.md. See the asset policy in AGENTS.md.
+//! as `` `path` `` in ASSETS.md, itself or as a folder above it (`` `dir/` ``, a row for generated media such as
+//! the docs site's). See the asset policy in AGENTS.md.
 
 use std::path::Path;
 
@@ -17,9 +18,15 @@ pub fn is_asset(path: &str) -> bool {
     ASSET_DIRS.iter().any(|d| path.starts_with(d)) || ASSET_EXT.contains(&ext.as_str())
 }
 
+/// Is `path` listed in ASSETS.md: itself, or a folder holding it (a row for a folder ends in `/`)?
+fn listed(path: &str, assets_md: &str) -> bool {
+    assets_md.contains(&format!("`{path}`"))
+        || path.match_indices('/').any(|(i, _)| path.get(..=i).is_some_and(|dir| assets_md.contains(&format!("`{dir}`"))))
+}
+
 /// Paths that need an ASSETS.md entry but lack one.
 pub fn missing(files: &[String], assets_md: &str) -> Vec<String> {
-    files.iter().filter(|f| is_asset(f) && !assets_md.contains(&format!("`{f}`"))).cloned().collect()
+    files.iter().filter(|f| is_asset(f) && !listed(f, assets_md)).cloned().collect()
 }
 
 pub fn run(root: &Path) -> Result<(), String> {
@@ -45,5 +52,12 @@ mod tests {
         assert_eq!(missing(&files, md), vec!["docs/images/b.png".to_string(), "tests/fixture.png".into()]);
         assert!(!is_asset("crates/x/src/lib.rs"));
         assert!(is_asset("assets/fonts/OFL.txt"));
+    }
+
+    #[test]
+    fn a_listed_folder_covers_the_files_below_it() {
+        let files = vec!["docs-site/public/media/py/a.webp".to_string(), "docs-site/public/mediax/b.webp".into(), "docs-site/public/c.png".into()];
+        let md = "| `docs-site/public/media/` | me | generated | MIT |";
+        assert_eq!(missing(&files, md), vec!["docs-site/public/mediax/b.webp".to_string(), "docs-site/public/c.png".into()]);
     }
 }

@@ -70,11 +70,8 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let center = [0, 1, 2].map(|k| if lo[k].is_finite() { (lo[k] + hi[k]) / 2.0 } else { 0.0 });
     let o = effects::ThreeDExportOptions { center, unit };
-    let triangles: usize = solids
-        .iter()
-        .flat_map(|x| x.mesh.faces.iter())
-        .map(|f| f.contours.iter().map(|c| c.len().saturating_sub(2)).sum::<usize>())
-        .sum();
+    let triangles: usize =
+        solids.iter().flat_map(|x| x.mesh.faces.iter()).map(|f| f.contours.iter().map(|c| c.len().saturating_sub(2)).sum::<usize>()).sum();
     let count = solids.len();
     match (format.as_str(), path) {
         ("obj", Some(path)) => {
@@ -88,7 +85,9 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         }
         ("obj", None) => {
             let (obj, mtl) = effects::three_d_to_obj(&solids, &o, "model.mtl");
-            Ok(json!({"format": "obj", "dataBase64": splinx_format::base64_encode(obj.as_bytes()), "mtl": mtl, "solids": count, "triangles": triangles}))
+            Ok(
+                json!({"format": "obj", "dataBase64": splinx_format::base64_encode(obj.as_bytes()), "mtl": mtl, "solids": count, "triangles": triangles}),
+            )
         }
         (f, path) => {
             let bytes = if f == "gltf" { effects::three_d_to_gltf(&solids, &o).into_bytes() } else { effects::three_d_to_glb(&solids, &o) };

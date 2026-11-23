@@ -1404,10 +1404,11 @@ Prints:
 
 When `obj` (an object or a list of them) exists (`anim.span`): drawn from `start` (its in point) up to
 `end` (its out point), seconds, and not at all outside them; left out, each keeps its current one (else 0 and
-the timeline's end). `remove=True`: always there again. Returns `{spans: [{id, in, out}]}`.
+the timeline's end). Either may be `at` instead of seconds: tied to a marker (a spoken
+word), it moves with it. `remove=True`: always there again. Returns `{spans: [{id, in, out}]}`.
 
 ```python
-splinx.anim.keys.span(obj, start: float | None = None, end: float | None = None, remove: bool = False) -> dict
+splinx.anim.keys.span(obj, start: float | dict | None = None, end: float | dict | None = None, remove: bool = False) -> dict
 ```
 
 <Example title="span">
@@ -1453,7 +1454,7 @@ canvas shows only soloed objects; frames and exports show all), `shy` (its row i
 object with a switch on). Returns `{objects: [{id, name, visible, locked, solo, shy, label}], hideShy}`.
 
 ```python
-splinx.anim.keys.switches(obj=None, visible: bool | None = None, locked: bool | None = None, solo: bool | None = None, shy: bool | None = None, label=object object) -> dict
+splinx.anim.keys.switches(obj=None, visible: bool | None = None, locked: bool | None = None, solo: bool | None = None, shy: bool | None = None, label=...) -> dict
 ```
 
 <Example title="switches">

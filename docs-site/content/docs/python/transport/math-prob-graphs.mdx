@@ -12,7 +12,7 @@ a graph with edge lengths its optimal cost equals the Wasserstein-1 distance for
 module builds graphs (grids, complete graphs, paths, nearest-neighbour networks), solves the problem exactly or
 entropically with the solvers of `ot`, and returns a result that `fluxes` draws.
 
-```python
+```text
 G = sp.grid_graph(12, 7)                    # also complete_graph, path_graph, knn_graph
 res = sp.beckmann(G, mu, nu)                # mu, nu: masses on the nodes (same total)
 res.J res.cost res.W1 res.plan res.phi      # flux per edge (along its direction), its cost, the distance,

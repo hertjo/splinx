@@ -151,8 +151,7 @@ fn ranked<'a>(entries: &'a [Entry], q: &str, recent: &[String]) -> Vec<&'a Entry
         return m;
     }
     let age = |e: &Entry| recent.iter().position(|r| *r == e.id).unwrap_or(usize::MAX);
-    let mut m: Vec<(u8, usize, usize, &Entry)> =
-        entries.iter().filter_map(|e| rank(e, q).map(|r| (r, age(e), e.shown.chars().count(), e))).collect();
+    let mut m: Vec<(u8, usize, usize, &Entry)> = entries.iter().filter_map(|e| rank(e, q).map(|r| (r, age(e), e.shown.chars().count(), e))).collect();
     // Stable: equal keys keep the catalogue order.
     m.sort_by_key(|(r, a, n, _)| (*r, *a, *n));
     m.into_iter().take(14).map(|(.., e)| e).collect()

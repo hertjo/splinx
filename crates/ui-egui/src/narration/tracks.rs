@@ -1148,11 +1148,7 @@ fn spans_lane(app: &mut SplinxApp, ui: &mut Ui, r: Rect, asm: &Assembly, t: &Tok
             let color = if current == Some(i) || pinned { t.text_strong } else { t.text };
             // Cut with "…" when the span is narrower than the label (the tooltip has it whole).
             let galley = crate::widgets::elided(&p, &s.label, FontId::proportional(11.0), color, sr.width() - 12.0);
-            p.with_clip_rect(sr.intersect(r)).galley(
-                pos2(sr.left() + 6.0, sr.center().y - galley.size().y / 2.0),
-                galley,
-                color,
-            );
+            p.with_clip_rect(sr.intersect(r)).galley(pos2(sr.left() + 6.0, sr.center().y - galley.size().y / 2.0), galley, color);
         }
         let hold = if s.held > 0.0 { format!("\n{} {:.2} s", tl!("held"), s.held) } else { String::new() };
         if resp.on_hover_text(format!("{} · {} – {}{hold}", s.label, clock(s.start), clock(s.end))).clicked() {
@@ -1608,7 +1604,18 @@ fn dashed_rect(p: &egui::Painter, r: Rect, stroke: Stroke) {
 /// The waveform of `c` in `wave`, one physical pixel column at a time: the peak envelope mirrored about the middle
 /// (lighter) and the RMS inside it (stronger), heights by [`wave_height`] against the clip's peak.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn waveform(ui: &Ui, p: &egui::Painter, clip: &Rect, wave: Rect, r: Rect, c: &Clip, l: &super::audio::Loaded, tint: Color32, zoom: f64, t: &Tokens) {
+pub(crate) fn waveform(
+    ui: &Ui,
+    p: &egui::Painter,
+    clip: &Rect,
+    wave: Rect,
+    r: Rect,
+    c: &Clip,
+    l: &super::audio::Loaded,
+    tint: Color32,
+    zoom: f64,
+    t: &Tokens,
+) {
     let ppp = ui.ctx().pixels_per_point();
     let col = 1.0 / ppp;
     let visible = wave.intersect(*clip);

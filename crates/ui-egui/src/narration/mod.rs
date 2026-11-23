@@ -371,7 +371,12 @@ pub fn explain_missing_voice(py: &crate::script::PythonCommand) -> String {
     let fix = if uv {
         tl!("uv couldn't add it (check the network once); or choose a Python that has it in Preferences › Script Panel").to_string()
     } else {
-        format!("{} `{} -m pip install \"splinx[voice]\"`, {}", tl!("install it with"), py.program, tl!("or choose a Python that has it in Preferences › Script Panel"))
+        format!(
+            "{} `{} -m pip install \"splinx[voice]\"`, {}",
+            tl!("install it with"),
+            py.program,
+            tl!("or choose a Python that has it in Preferences › Script Panel")
+        )
     };
     format!("{} {who}: {fix}", tl!("The neural voice's package (kokoro-onnx) isn't installed for"))
 }
@@ -675,7 +680,8 @@ fn export_sound(app: &SplinxApp, params: &mut Value) {
     if p.get("audio").is_some_and(|a| a != &Value::Bool(true)) || !crate::timeline_sound::audible(app) {
         return;
     }
-    let ext = p.get("path").and_then(Value::as_str).and_then(|s| std::path::Path::new(s).extension()).map(|e| e.to_string_lossy().to_ascii_lowercase());
+    let ext =
+        p.get("path").and_then(Value::as_str).and_then(|s| std::path::Path::new(s).extension()).map(|e| e.to_string_lossy().to_ascii_lowercase());
     if matches!(ext.as_deref(), Some("gif" | "json") | None) {
         return;
     }

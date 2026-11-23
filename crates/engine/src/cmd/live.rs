@@ -10,8 +10,8 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use splinx_color::{Color, Paint};
 use splinx_doc::live::{
-    self, BlendDefaults, BlendEaseType, BlendOrientation, BlendSpacing, BlendSpec, EnvelopeKind, EnvelopeMap, EnvelopeOptions, GradientMesh, MeshAppearance,
-    PreserveShape, Spine,
+    self, BlendDefaults, BlendEaseType, BlendOrientation, BlendSpacing, BlendSpec, EnvelopeKind, EnvelopeMap, EnvelopeOptions, GradientMesh,
+    MeshAppearance, PreserveShape, Spine,
 };
 use splinx_doc::{Appearance, Document, Node, NodeId, NodeKind, Selection};
 use splinx_geom::{Affine, PathData, Point};
@@ -729,11 +729,7 @@ fn blend_options(s: &mut Session, p: &Value) -> Result<Value> {
 fn easing_params(p: &Value, c: &str) -> Result<(Option<BlendEaseType>, Option<f64>, Option<f64>)> {
     let kind = match p.get("ease").filter(|v| !v.is_null()) {
         None => None,
-        Some(v) => Some(
-            v.as_str()
-                .and_then(BlendEaseType::from_id)
-                .ok_or_else(|| bad(c, "`ease` must be easeIn, easeOut, easeInOut or easeOutIn"))?,
-        ),
+        Some(v) => Some(v.as_str().and_then(BlendEaseType::from_id).ok_or_else(|| bad(c, "`ease` must be easeIn, easeOut, easeInOut or easeOutIn"))?),
     };
     let num = |k: &str, lo: f64, hi: f64| -> Result<Option<f64>> {
         match p.get(k).filter(|v| !v.is_null()) {

@@ -227,7 +227,8 @@ fn without_doc_write_a_filter_cannot_change_the_document() {
     let mut s = session();
     let a = rect(&mut s, 10.0, "#ff0000");
     run(&mut s, "select.all", json!({}));
-    let paints = format!(r#"{{"objects":[{{"id":{},"name":"renamed"}},{{"type":"path","path":{}}}]}}"#, a.0, serde_json::to_string(&triangle()).unwrap());
+    let paints =
+        format!(r#"{{"objects":[{{"id":{},"name":"renamed"}},{{"type":"path","path":{}}}]}}"#, a.0, serde_json::to_string(&triangle()).unwrap());
     let wasm = level_two("t.writer", r#""doc.read","doc.write""#, "", &paints);
     // Installed without doc.write: the run is refused and the document stays as it was.
     let info = install_granted(&mut s, &wasm, json!(["doc.read"])).unwrap();

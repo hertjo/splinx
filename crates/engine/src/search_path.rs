@@ -491,7 +491,8 @@ mod tests {
         let text = std::fs::read_to_string(&pids).expect("the shell never started");
         let pids: Vec<&str> = text.split_whitespace().collect();
         assert_eq!(pids.len(), 2, "{text:?}");
-        let alive = |pid: &str| Command::new("/bin/sh").args(["-c", "kill -0 \"$1\"", "sh", pid]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+        let alive =
+            |pid: &str| Command::new("/bin/sh").args(["-c", "kill -0 \"$1\"", "sh", pid]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
         // The watchdog ends them one second after the timeout; a little slack for a busy machine.
         let end = std::time::Instant::now() + LOGIN_SHELL_TIMEOUT + Duration::from_secs(5);
         while pids.iter().any(|p| alive(p)) {

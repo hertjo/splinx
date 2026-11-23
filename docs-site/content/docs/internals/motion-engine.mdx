@@ -197,8 +197,10 @@ allocates both once.
 `2 * pi / 3` becomes one number, and `sin(tau * 0.25)` becomes `1.0`. Only `t`, `value`, property reads and the
 seeded noise functions survive.
 
-**Limits.** 4096 bytes of source, 64 levels of nesting and 64 names, so a pasted expression can never make a frame
-slow or the parser recurse deeply.
+**Limits.** 64 KiB of source, 64 levels of nesting and 64 names, so a pasted expression can never make the parser
+recurse deeply. Lexing, parsing and folding are linear in the length, and a chain `a if c else b if d else e` is read
+in a loop, so a piecewise expression with hundreds of cases (a camera's moves) is one level deep. A frame pays for the
+operations left after folding: a few nanoseconds each.
 
 ### Evaluating every frame
 

@@ -259,10 +259,7 @@ fn attrs_param(p: &Value, kind: Kind, verb: &str) -> Result<Option<Map<String, V
                 Kind::Char => to_attrs(&CharStyle::default()),
                 Kind::Para => to_attrs(&ParaStyle::default()),
             };
-            let m: Map<String, Value> = given
-                .iter()
-                .map(|(k, v)| (if known.contains_key(k) { k.clone() } else { snake(k) }, v.clone()))
-                .collect();
+            let m: Map<String, Value> = given.iter().map(|(k, v)| (if known.contains_key(k) { k.clone() } else { snake(k) }, v.clone())).collect();
             let m = &m;
             // Validate against the attribute set, and store values in their canonical serialized
             // form (so comparing a style with its text's attributes is exact).
@@ -551,7 +548,8 @@ mod tests {
         // the API's camelCase names work too, stored under the style's own
         s.execute("paraStyle.new", &json!({"name": "Spaced", "attrs": {"spaceAfter": 12.0}})).unwrap();
         s.execute("charStyle.new", &json!({"name": "Caps", "attrs": {"allCaps": true}})).unwrap();
-        let caps = s.execute("charStyle.list", &json!({})).unwrap()["styles"].as_array().unwrap().iter().find(|x| x["name"] == "Caps").cloned().unwrap();
+        let caps =
+            s.execute("charStyle.list", &json!({})).unwrap()["styles"].as_array().unwrap().iter().find(|x| x["name"] == "Caps").cloned().unwrap();
         assert_eq!(caps["attrs"]["all_caps"], true);
         // a range only means something for characters
         assert!(s.execute("paraStyle.apply", &json!({"name": "Centered", "start": 0, "end": 3})).is_err());

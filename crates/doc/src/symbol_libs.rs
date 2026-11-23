@@ -151,13 +151,7 @@ fn line(a: (f64, f64), b: (f64, f64)) -> PathData {
 fn smooth(pts: &[(f64, f64)], closed: bool) -> PathData {
     let p: Vec<Point> = pts.iter().map(|&(x, y)| pt(x, y)).collect();
     let n = p.len();
-    let at = |i: isize| -> Point {
-        if closed {
-            p[i.rem_euclid(n as isize) as usize]
-        } else {
-            p[i.clamp(0, n as isize - 1) as usize]
-        }
-    };
+    let at = |i: isize| -> Point { if closed { p[i.rem_euclid(n as isize) as usize] } else { p[i.clamp(0, n as isize - 1) as usize] } };
     let anchors = (0..n as isize)
         .map(|i| {
             let t = (at(i + 1) - at(i - 1)) / 6.0;
@@ -209,10 +203,12 @@ fn pointers() -> Vec<LibrarySymbol> {
         // A quarter-circle arrow: a band along the arc with a head at its end.
         let (r0, r1) = (9.0, 13.0);
         let arc = |r: f64, rev: bool| -> Vec<(f64, f64)> {
-            let mut v: Vec<(f64, f64)> = (0..=16).map(|i| {
-                let t = PI * (1.0 + 0.5 * i as f64 / 16.0);
-                (r * t.cos(), r * t.sin())
-            }).collect();
+            let mut v: Vec<(f64, f64)> = (0..=16)
+                .map(|i| {
+                    let t = PI * (1.0 + 0.5 * i as f64 / 16.0);
+                    (r * t.cos(), r * t.sin())
+                })
+                .collect();
             if rev {
                 v.reverse();
             }
@@ -225,15 +221,47 @@ fn pointers() -> Vec<LibrarySymbol> {
     };
     vec![
         sym("Block Arrow", node(poly(&[(-14.0, -3.5), (4.0, -3.5), (4.0, -8.0), (14.0, 0.0), (4.0, 8.0), (4.0, 3.5), (-14.0, 3.5)], true), f())),
-        sym("Double Block Arrow", node(poly(&[(-14.0, 0.0), (-5.0, -8.0), (-5.0, -3.5), (5.0, -3.5), (5.0, -8.0), (14.0, 0.0), (5.0, 8.0), (5.0, 3.5), (-5.0, 3.5), (-5.0, 8.0)], true), f())),
+        sym(
+            "Double Block Arrow",
+            node(
+                poly(
+                    &[
+                        (-14.0, 0.0),
+                        (-5.0, -8.0),
+                        (-5.0, -3.5),
+                        (5.0, -3.5),
+                        (5.0, -8.0),
+                        (14.0, 0.0),
+                        (5.0, 8.0),
+                        (5.0, 3.5),
+                        (-5.0, 3.5),
+                        (-5.0, 8.0),
+                    ],
+                    true,
+                ),
+                f(),
+            ),
+        ),
         sym("Chevron", node(poly(&[(-8.0, -8.0), (0.0, -8.0), (8.0, 0.0), (0.0, 8.0), (-8.0, 8.0), (0.0, 0.0)], true), f())),
         sym("Curved Arrow", curved),
-        sym("Pointer", node(poly(&[(0.0, 0.0), (0.0, 16.0), (4.0, 12.2), (7.0, 18.6), (9.4, 17.4), (6.5, 11.2), (11.6, 11.2)], true), both(Color::WHITE, 1.0))),
-        sym("Callout", node(poly(&[(-16.0, -10.0), (16.0, -10.0), (16.0, 6.0), (-2.0, 6.0), (-8.0, 12.0), (-8.0, 6.0), (-16.0, 6.0)], true), both(Color::WHITE, 1.0))),
-        sym("Equilibrium Arrows", group(vec![
-            node(poly(&[(-14.0, -2.6), (14.0, -2.6), (8.0, -6.6)], false), stroked(1.0)),
-            node(poly(&[(14.0, 2.6), (-14.0, 2.6), (-8.0, 6.6)], false), stroked(1.0)),
-        ])),
+        sym(
+            "Pointer",
+            node(poly(&[(0.0, 0.0), (0.0, 16.0), (4.0, 12.2), (7.0, 18.6), (9.4, 17.4), (6.5, 11.2), (11.6, 11.2)], true), both(Color::WHITE, 1.0)),
+        ),
+        sym(
+            "Callout",
+            node(
+                poly(&[(-16.0, -10.0), (16.0, -10.0), (16.0, 6.0), (-2.0, 6.0), (-8.0, 12.0), (-8.0, 6.0), (-16.0, 6.0)], true),
+                both(Color::WHITE, 1.0),
+            ),
+        ),
+        sym(
+            "Equilibrium Arrows",
+            group(vec![
+                node(poly(&[(-14.0, -2.6), (14.0, -2.6), (8.0, -6.6)], false), stroked(1.0)),
+                node(poly(&[(14.0, 2.6), (-14.0, 2.6), (-8.0, 6.6)], false), stroked(1.0)),
+            ]),
+        ),
     ]
 }
 
@@ -258,53 +286,74 @@ fn circuits() -> Vec<LibrarySymbol> {
     };
     vec![
         sym("Resistor", node(poly(&zig, false), s())),
-        sym("Capacitor", group(vec![
-            node(line((-20.0, 0.0), (-2.0, 0.0)), s()),
-            node(line((2.0, 0.0), (20.0, 0.0)), s()),
-            node(line((-2.0, -8.0), (-2.0, 8.0)), stroked(1.4)),
-            node(line((2.0, -8.0), (2.0, 8.0)), stroked(1.4)),
-        ])),
+        sym(
+            "Capacitor",
+            group(vec![
+                node(line((-20.0, 0.0), (-2.0, 0.0)), s()),
+                node(line((2.0, 0.0), (20.0, 0.0)), s()),
+                node(line((-2.0, -8.0), (-2.0, 8.0)), stroked(1.4)),
+                node(line((2.0, -8.0), (2.0, 8.0)), stroked(1.4)),
+            ]),
+        ),
         sym("Inductor", node(poly(&coil, false), s())),
-        sym("Battery", group(vec![
-            node(line((-20.0, 0.0), (-3.0, 0.0)), s()),
-            node(line((3.0, 0.0), (20.0, 0.0)), s()),
-            node(line((-3.0, -9.0), (-3.0, 9.0)), s()),
-            node(line((3.0, -4.5), (3.0, 4.5)), stroked(2.2)),
-        ])),
-        sym("Voltage Source", group(vec![
-            node(line((-20.0, 0.0), (-8.0, 0.0)), s()),
-            node(line((8.0, 0.0), (20.0, 0.0)), s()),
-            node(circle(0.0, 0.0, 8.0), s()),
-            node(line((-5.0, 0.0), (-1.4, 0.0)), stroked(0.8)),
-            node(line((-3.2, -1.8), (-3.2, 1.8)), stroked(0.8)),
-            node(line((1.6, 0.0), (5.0, 0.0)), stroked(0.8)),
-        ])),
-        sym("Diode", group(vec![
-            node(line((-20.0, 0.0), (-5.0, 0.0)), s()),
-            node(line((5.0, 0.0), (20.0, 0.0)), s()),
-            node(poly(&[(-5.0, -6.0), (5.0, 0.0), (-5.0, 6.0)], true), both(INK, 1.0)),
-            node(line((5.0, -6.0), (5.0, 6.0)), s()),
-        ])),
-        sym("Switch", group(vec![
-            node(line((-20.0, 0.0), (-8.0, 0.0)), s()),
-            node(line((8.0, 0.0), (20.0, 0.0)), s()),
-            node(line((-8.0, 0.0), (7.0, -7.0)), s()),
-            node(circle(-8.0, 0.0, 1.3), filled(INK)),
-            node(circle(8.0, 0.0, 1.3), filled(INK)),
-        ])),
-        sym("Ground", group(vec![
-            node(line((0.0, -10.0), (0.0, 0.0)), s()),
-            node(line((-8.0, 0.0), (8.0, 0.0)), s()),
-            node(line((-5.0, 3.0), (5.0, 3.0)), s()),
-            node(line((-2.0, 6.0), (2.0, 6.0)), s()),
-        ])),
-        sym("Lamp", group(vec![
-            node(line((-20.0, 0.0), (-8.0, 0.0)), s()),
-            node(line((8.0, 0.0), (20.0, 0.0)), s()),
-            node(circle(0.0, 0.0, 8.0), s()),
-            node(line((-5.66, -5.66), (5.66, 5.66)), s()),
-            node(line((-5.66, 5.66), (5.66, -5.66)), s()),
-        ])),
+        sym(
+            "Battery",
+            group(vec![
+                node(line((-20.0, 0.0), (-3.0, 0.0)), s()),
+                node(line((3.0, 0.0), (20.0, 0.0)), s()),
+                node(line((-3.0, -9.0), (-3.0, 9.0)), s()),
+                node(line((3.0, -4.5), (3.0, 4.5)), stroked(2.2)),
+            ]),
+        ),
+        sym(
+            "Voltage Source",
+            group(vec![
+                node(line((-20.0, 0.0), (-8.0, 0.0)), s()),
+                node(line((8.0, 0.0), (20.0, 0.0)), s()),
+                node(circle(0.0, 0.0, 8.0), s()),
+                node(line((-5.0, 0.0), (-1.4, 0.0)), stroked(0.8)),
+                node(line((-3.2, -1.8), (-3.2, 1.8)), stroked(0.8)),
+                node(line((1.6, 0.0), (5.0, 0.0)), stroked(0.8)),
+            ]),
+        ),
+        sym(
+            "Diode",
+            group(vec![
+                node(line((-20.0, 0.0), (-5.0, 0.0)), s()),
+                node(line((5.0, 0.0), (20.0, 0.0)), s()),
+                node(poly(&[(-5.0, -6.0), (5.0, 0.0), (-5.0, 6.0)], true), both(INK, 1.0)),
+                node(line((5.0, -6.0), (5.0, 6.0)), s()),
+            ]),
+        ),
+        sym(
+            "Switch",
+            group(vec![
+                node(line((-20.0, 0.0), (-8.0, 0.0)), s()),
+                node(line((8.0, 0.0), (20.0, 0.0)), s()),
+                node(line((-8.0, 0.0), (7.0, -7.0)), s()),
+                node(circle(-8.0, 0.0, 1.3), filled(INK)),
+                node(circle(8.0, 0.0, 1.3), filled(INK)),
+            ]),
+        ),
+        sym(
+            "Ground",
+            group(vec![
+                node(line((0.0, -10.0), (0.0, 0.0)), s()),
+                node(line((-8.0, 0.0), (8.0, 0.0)), s()),
+                node(line((-5.0, 3.0), (5.0, 3.0)), s()),
+                node(line((-2.0, 6.0), (2.0, 6.0)), s()),
+            ]),
+        ),
+        sym(
+            "Lamp",
+            group(vec![
+                node(line((-20.0, 0.0), (-8.0, 0.0)), s()),
+                node(line((8.0, 0.0), (20.0, 0.0)), s()),
+                node(circle(0.0, 0.0, 8.0), s()),
+                node(line((-5.66, -5.66), (5.66, 5.66)), s()),
+                node(line((-5.66, 5.66), (5.66, -5.66)), s()),
+            ]),
+        ),
         sym("Junction", node(circle(0.0, 0.0, 1.8), filled(INK))),
     ]
 }
@@ -330,39 +379,57 @@ fn lab() -> Vec<LibrarySymbol> {
         v.iter().map(|&(x, y)| (x, y)).collect::<Vec<_>>()
     };
     vec![
-        sym("Beaker", group(vec![
-            node(poly(&[(-11.0, 2.0), (11.0, 2.0), (11.0, 16.0), (-11.0, 16.0)], true), liquid()),
-            node(beaker_out, s()),
-            node(line((-11.0, -6.0), (-6.0, -6.0)), stroked(0.6)),
-            node(line((-11.0, 2.0), (-6.0, 2.0)), stroked(0.6)),
-            node(line((-11.0, 10.0), (-6.0, 10.0)), stroked(0.6)),
-        ])),
-        sym("Erlenmeyer Flask", group(vec![
-            node(poly(&[(-8.6, 5.0), (8.6, 5.0), (13.0, 14.0), (13.0, 16.0), (-13.0, 16.0), (-13.0, 14.0)], true), liquid()),
-            node(flask, s()),
-        ])),
-        sym("Round-Bottom Flask", group(vec![
-            node(smooth(&[(-11.0, 7.0), (0.0, 16.0), (11.0, 7.0)], false), Appearance::default()),
-            node(poly(&rb, false), s()),
-        ])),
-        sym("Test Tube", group(vec![
-            node(poly(&[(-4.0, -20.0), (-4.0, 14.0), (0.0, 18.0), (4.0, 14.0), (4.0, -20.0)], false), s()),
-            node(poly(&[(-4.0, 4.0), (4.0, 4.0), (4.0, 14.0), (0.0, 18.0), (-4.0, 14.0)], true), liquid()),
-        ])),
-        sym("Petri Dish", group(vec![
-            node(shapes::ellipse(Rect::new(-16.0, -5.0, 16.0, 5.0)), glass()),
-            node(shapes::ellipse(Rect::new(-13.0, -3.4, 13.0, 3.4)), liquid()),
-        ])),
-        sym("Graduated Cylinder", group(vec![
-            node(poly(&[(-5.0, -2.0), (5.0, -2.0), (5.0, 16.0), (-5.0, 16.0)], true), liquid()),
-            node(poly(&[(-6.5, -20.0), (-5.0, -18.5), (-5.0, 16.0), (5.0, 16.0), (5.0, -20.0)], false), s()),
-            node(line((-9.0, 16.0), (9.0, 16.0)), stroked(1.4)),
-            group((0..6).map(|k| node(line((-5.0, -14.0 + 5.0 * k as f64), (-2.0, -14.0 + 5.0 * k as f64)), stroked(0.5))).collect()),
-        ])),
-        sym("Pipette", group(vec![
-            node(shapes::rounded_rectangle(Rect::new(-2.5, -20.0, 2.5, -10.0), 2.5), glass()),
-            node(poly(&[(-1.6, -10.0), (-1.6, 12.0), (0.0, 20.0), (1.6, 12.0), (1.6, -10.0)], false), s()),
-        ])),
+        sym(
+            "Beaker",
+            group(vec![
+                node(poly(&[(-11.0, 2.0), (11.0, 2.0), (11.0, 16.0), (-11.0, 16.0)], true), liquid()),
+                node(beaker_out, s()),
+                node(line((-11.0, -6.0), (-6.0, -6.0)), stroked(0.6)),
+                node(line((-11.0, 2.0), (-6.0, 2.0)), stroked(0.6)),
+                node(line((-11.0, 10.0), (-6.0, 10.0)), stroked(0.6)),
+            ]),
+        ),
+        sym(
+            "Erlenmeyer Flask",
+            group(vec![
+                node(poly(&[(-8.6, 5.0), (8.6, 5.0), (13.0, 14.0), (13.0, 16.0), (-13.0, 16.0), (-13.0, 14.0)], true), liquid()),
+                node(flask, s()),
+            ]),
+        ),
+        sym(
+            "Round-Bottom Flask",
+            group(vec![node(smooth(&[(-11.0, 7.0), (0.0, 16.0), (11.0, 7.0)], false), Appearance::default()), node(poly(&rb, false), s())]),
+        ),
+        sym(
+            "Test Tube",
+            group(vec![
+                node(poly(&[(-4.0, -20.0), (-4.0, 14.0), (0.0, 18.0), (4.0, 14.0), (4.0, -20.0)], false), s()),
+                node(poly(&[(-4.0, 4.0), (4.0, 4.0), (4.0, 14.0), (0.0, 18.0), (-4.0, 14.0)], true), liquid()),
+            ]),
+        ),
+        sym(
+            "Petri Dish",
+            group(vec![
+                node(shapes::ellipse(Rect::new(-16.0, -5.0, 16.0, 5.0)), glass()),
+                node(shapes::ellipse(Rect::new(-13.0, -3.4, 13.0, 3.4)), liquid()),
+            ]),
+        ),
+        sym(
+            "Graduated Cylinder",
+            group(vec![
+                node(poly(&[(-5.0, -2.0), (5.0, -2.0), (5.0, 16.0), (-5.0, 16.0)], true), liquid()),
+                node(poly(&[(-6.5, -20.0), (-5.0, -18.5), (-5.0, 16.0), (5.0, 16.0), (5.0, -20.0)], false), s()),
+                node(line((-9.0, 16.0), (9.0, 16.0)), stroked(1.4)),
+                group((0..6).map(|k| node(line((-5.0, -14.0 + 5.0 * k as f64), (-2.0, -14.0 + 5.0 * k as f64)), stroked(0.5))).collect()),
+            ]),
+        ),
+        sym(
+            "Pipette",
+            group(vec![
+                node(shapes::rounded_rectangle(Rect::new(-2.5, -20.0, 2.5, -10.0), 2.5), glass()),
+                node(poly(&[(-1.6, -10.0), (-1.6, 12.0), (0.0, 20.0), (1.6, 12.0), (1.6, -10.0)], false), s()),
+            ]),
+        ),
     ]
 }
 
@@ -393,7 +460,14 @@ fn biology() -> Vec<LibrarySymbol> {
         group(parts)
     };
     let dna = {
-        let strand = |ph: f64| -> Vec<(f64, f64)> { (0..=32).map(|i| { let x = -18.0 + 36.0 * i as f64 / 32.0; (x, 6.0 * (2.0 * PI * x / 18.0 + ph).sin()) }).collect() };
+        let strand = |ph: f64| -> Vec<(f64, f64)> {
+            (0..=32)
+                .map(|i| {
+                    let x = -18.0 + 36.0 * i as f64 / 32.0;
+                    (x, 6.0 * (2.0 * PI * x / 18.0 + ph).sin())
+                })
+                .collect()
+        };
         let mut parts: Vec<Node> = (0..10)
             .map(|k| {
                 let x = -16.2 + 3.6 * k as f64;
@@ -427,7 +501,10 @@ fn biology() -> Vec<LibrarySymbol> {
     };
     let mito = group(vec![
         node(shapes::ellipse(Rect::new(-18.0, -8.0, 18.0, 8.0)), both(Color::rgb8(0xff, 0xe3, 0xc4), 1.0)),
-        node(poly(&[(-13.0, 0.0), (-10.0, -5.0), (-7.0, 4.0), (-3.0, -5.0), (0.0, 4.0), (4.0, -5.0), (7.0, 4.0), (10.0, -5.0), (13.0, 0.0)], false), stroked(0.7)),
+        node(
+            poly(&[(-13.0, 0.0), (-10.0, -5.0), (-7.0, 4.0), (-3.0, -5.0), (0.0, 4.0), (4.0, -5.0), (7.0, 4.0), (10.0, -5.0), (13.0, 0.0)], false),
+            stroked(0.7),
+        ),
     ]);
     vec![
         sym("Animal Cell", cell),
@@ -445,29 +522,41 @@ fn biology() -> Vec<LibrarySymbol> {
 fn annotations() -> Vec<LibrarySymbol> {
     let f = || filled(INK);
     vec![
-        sym("Scale Bar", group(vec![
-            node(shapes::rectangle(Rect::new(-20.0, -1.5, 0.0, 1.5)), f()),
-            node(shapes::rectangle(Rect::new(0.0, -1.5, 20.0, 1.5)), both(Color::WHITE, 0.8)),
-            node(line((-20.0, -4.0), (-20.0, 4.0)), stroked(0.8)),
-            node(line((20.0, -4.0), (20.0, 4.0)), stroked(0.8)),
-        ])),
-        sym("North Arrow", group(vec![
-            node(poly(&[(0.0, -16.0), (6.0, 10.0), (0.0, 5.0)], true), f()),
-            node(poly(&[(0.0, -16.0), (-6.0, 10.0), (0.0, 5.0)], true), both(Color::WHITE, 0.8)),
-        ])),
+        sym(
+            "Scale Bar",
+            group(vec![
+                node(shapes::rectangle(Rect::new(-20.0, -1.5, 0.0, 1.5)), f()),
+                node(shapes::rectangle(Rect::new(0.0, -1.5, 20.0, 1.5)), both(Color::WHITE, 0.8)),
+                node(line((-20.0, -4.0), (-20.0, 4.0)), stroked(0.8)),
+                node(line((20.0, -4.0), (20.0, 4.0)), stroked(0.8)),
+            ]),
+        ),
+        sym(
+            "North Arrow",
+            group(vec![
+                node(poly(&[(0.0, -16.0), (6.0, 10.0), (0.0, 5.0)], true), f()),
+                node(poly(&[(0.0, -16.0), (-6.0, 10.0), (0.0, 5.0)], true), both(Color::WHITE, 0.8)),
+            ]),
+        ),
         sym("Check Mark", node(poly(&[(-8.0, 0.0), (-3.0, 6.0), (8.0, -7.0)], false), stroked(2.4))),
         sym("Cross Mark", group(vec![node(line((-6.0, -6.0), (6.0, 6.0)), stroked(2.4)), node(line((-6.0, 6.0), (6.0, -6.0)), stroked(2.4))])),
-        sym("Warning", group(vec![
-            node(poly(&[(0.0, -11.0), (12.0, 9.0), (-12.0, 9.0)], true), both(Color::rgb8(0xff, 0xd4, 0x3b), 1.2)),
-            node(line((0.0, -4.0), (0.0, 2.5)), stroked(1.8)),
-            node(circle(0.0, 5.6, 1.1), f()),
-        ])),
+        sym(
+            "Warning",
+            group(vec![
+                node(poly(&[(0.0, -11.0), (12.0, 9.0), (-12.0, 9.0)], true), both(Color::rgb8(0xff, 0xd4, 0x3b), 1.2)),
+                node(line((0.0, -4.0), (0.0, 2.5)), stroked(1.8)),
+                node(circle(0.0, 5.6, 1.1), f()),
+            ]),
+        ),
         sym("Magnifier", group(vec![node(circle(-2.0, -2.0, 8.0), both(Color::WHITE, 1.6)), node(line((3.8, 3.8), (11.0, 11.0)), stroked(3.0))])),
-        sym("Info", group(vec![
-            node(circle(0.0, 0.0, 10.0), both(Color::WHITE, 1.2)),
-            node(circle(0.0, -5.0, 1.4), f()),
-            node(line((0.0, -1.0), (0.0, 6.0)), stroked(2.0)),
-        ])),
+        sym(
+            "Info",
+            group(vec![
+                node(circle(0.0, 0.0, 10.0), both(Color::WHITE, 1.2)),
+                node(circle(0.0, -5.0, 1.4), f()),
+                node(line((0.0, -1.0), (0.0, 6.0)), stroked(2.0)),
+            ]),
+        ),
         sym("Bracket", node(poly(&[(-4.0, -14.0), (0.0, -14.0), (0.0, 14.0), (-4.0, 14.0)], false), stroked(1.0))),
         sym("Ring", compound(vec![circle(0.0, 0.0, 10.0), circle(0.0, 0.0, 8.0)], filled(INK))),
     ]

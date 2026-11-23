@@ -246,14 +246,20 @@ pub fn shade_material(base: [f64; 3], n: V3, view: V3, lighting: &Lighting, mate
             let w = material.translucent();
             let (d, s) = lit(0.6 * w, shin, strength * k);
             let deep = base.map(|b| b * b.sqrt());
-            (out([0usize, 1, 2].map(|k| base[k] * (amb + (1.0 - amb) * d[k].min(1.0)) + w * 0.3 * deep[k] * (1.0 - d[k].min(1.0)) + s[k])), material.faded())
+            (
+                out([0usize, 1, 2].map(|k| base[k] * (amb + (1.0 - amb) * d[k].min(1.0)) + w * 0.3 * deep[k] * (1.0 - d[k].min(1.0)) + s[k])),
+                material.faded(),
+            )
         }
         MaterialKind::Metal => {
             let (shin, k) = shine(120.0);
             let (d, s) = lit(0.0, shin, 1.2 * k);
             let env = environment(r);
             let f = fresnel(0.6);
-            (out([0usize, 1, 2].map(|k| base[k] * env[k] * (0.55 + 0.45 * d[k].min(1.0)) * (1.0 - 0.3 * f) + 0.3 * f * env[k] + s[k])), material.faded())
+            (
+                out([0usize, 1, 2].map(|k| base[k] * env[k] * (0.55 + 0.45 * d[k].min(1.0)) * (1.0 - 0.3 * f) + 0.3 * f * env[k] + s[k])),
+                material.faded(),
+            )
         }
         MaterialKind::Water => {
             let (shin, k) = shine(260.0);

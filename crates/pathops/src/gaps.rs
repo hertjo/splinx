@@ -75,7 +75,9 @@ pub fn gap_closers(paths: &[PathData], size: f64) -> Vec<GapCloser> {
                 segs.push(Seg { a: w[0], b: w[1], sub, s0: s, s1: s + l });
                 s += l;
             }
-            if !sp.closed && let (Some(&first), Some(&last)) = (pts.first(), pts.last()) {
+            if !sp.closed
+                && let (Some(&first), Some(&last)) = (pts.first(), pts.last())
+            {
                 ends.push((first, sub, 0.0));
                 ends.push((last, sub, s));
             }
@@ -147,7 +149,12 @@ mod tests {
     #[test]
     fn neighbouring_corners_each_get_their_closer() {
         // A box of four lines, each stopping 4 short of the next: four gaps, four closers.
-        let lines = [open(&[(0.0, 0.0), (96.0, 0.0)]), open(&[(100.0, 4.0), (100.0, 96.0)]), open(&[(96.0, 100.0), (4.0, 100.0)]), open(&[(0.0, 96.0), (0.0, 4.0)])];
+        let lines = [
+            open(&[(0.0, 0.0), (96.0, 0.0)]),
+            open(&[(100.0, 4.0), (100.0, 96.0)]),
+            open(&[(96.0, 100.0), (4.0, 100.0)]),
+            open(&[(0.0, 96.0), (0.0, 4.0)]),
+        ];
         assert_eq!(gap_closers(&lines, 6.0).len(), 4);
     }
 

@@ -157,7 +157,10 @@ mod tests {
         assert!(art.iter().any(|l| l["parent"] == page["ind"]), "art on the page");
         assert!(art.iter().any(|l| l["parent"] == deep["ind"]), "art at depth");
         assert!(art.iter().any(|l| l.get("parent").is_none()), "the attached title");
-        assert!(!v.to_string().contains("Camera Frame") || art.iter().all(|l| !l["nm"].as_str().unwrap().contains("Camera")), "the frame isn't drawn");
+        assert!(
+            !v.to_string().contains("Camera Frame") || art.iter().all(|l| !l["nm"].as_str().unwrap().contains("Camera")),
+            "the frame isn't drawn"
+        );
     }
 
     /// An echo trail: the object in a precomposition, one layer per copy under it, each its delay behind at its
@@ -173,7 +176,8 @@ mod tests {
         s.execute("anim.echo", &json!({"ids": [id], "copies": 3, "interval": 0.1})).unwrap();
         let (v, r) = export(&mut s, "echo");
         assert_eq!(r["echoes"], 1, "{r}");
-        let asset = v["assets"].as_array().unwrap().iter().find(|a| a["id"].as_str().unwrap().starts_with("echo_")).expect("the echo's precomposition");
+        let asset =
+            v["assets"].as_array().unwrap().iter().find(|a| a["id"].as_str().unwrap().starts_with("echo_")).expect("the echo's precomposition");
         assert!(!asset["layers"].as_array().unwrap().is_empty());
         let layers = v["layers"].as_array().unwrap();
         let copies: Vec<(usize, &Value)> = layers.iter().enumerate().filter(|(_, l)| l["ty"] == 0 && l["refId"] == asset["id"]).collect();
@@ -274,7 +278,11 @@ mod tests {
     fn particles_are_sampled_per_frame_or_left_out_with_a_warning() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
-        let id = s.execute("shape.ellipse", &json!({"x": 95, "y": 80, "width": 10, "height": 10, "appearance": {"fill": "#3B5BDB", "stroke": null}})).unwrap()["id"].as_u64().unwrap();
+        let id = s
+            .execute("shape.ellipse", &json!({"x": 95, "y": 80, "width": 10, "height": 10, "appearance": {"fill": "#3B5BDB", "stroke": null}}))
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
         s.execute("anim.settings", &json!({"duration": 1, "fps": 30})).unwrap();
         s.execute("anim.particles", &json!({"ids": [id], "rate": 10, "life": 0.5, "lifeVar": 0})).unwrap();
         let (v, r) = export(&mut s, "particles");

@@ -386,7 +386,8 @@ mod tests {
         let mut s = Session::new();
         let (a, _) = two_boxes(&mut s);
         s.execute("anim.setEase", &json!({"ids": [a], "prop": "x", "t": 0, "ease": "cubic-bezier(0.1, 0.2, 0.3, 0.9)"})).unwrap();
-        let before: Vec<f64> = (0..=20).map(|i| s.execute("anim.valueAt", &json!({"id": a, "prop": "x", "t": i as f64 * 0.1})).unwrap().as_f64().unwrap()).collect();
+        let before: Vec<f64> =
+            (0..=20).map(|i| s.execute("anim.valueAt", &json!({"id": a, "prop": "x", "t": i as f64 * 0.1})).unwrap().as_f64().unwrap()).collect();
         let keys = json!([{"id": a, "prop": "x", "t": 0}, {"id": a, "prop": "x", "t": 1}, {"id": a, "prop": "x", "t": 2}]);
         s.execute("anim.timeReverse", &json!({"keys": keys})).unwrap();
         for i in 0..=20 {

@@ -134,7 +134,15 @@ pub fn specs() -> Vec<CommandSpec> {
             has_selection,
             simplify
         ),
-        cmd!("object.path.addAnchorPoints", "Add Anchor Points", ["Object", "Path"], None, "{ids?: [id] (the selection), } → {ids}", has_selection, add_anchor_points),
+        cmd!(
+            "object.path.addAnchorPoints",
+            "Add Anchor Points",
+            ["Object", "Path"],
+            None,
+            "{ids?: [id] (the selection), } → {ids}",
+            has_selection,
+            add_anchor_points
+        ),
         cmd!(
             "object.path.divideObjectsBelow",
             "Divide Objects Below",

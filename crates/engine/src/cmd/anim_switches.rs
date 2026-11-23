@@ -55,7 +55,9 @@ fn switches(s: &mut Session, p: &Value) -> Result<Value> {
     let label: Option<Option<Label>> = match p.get("label") {
         None => None,
         Some(Value::Null) => Some(None),
-        Some(Value::String(l)) => Some(Some(Label::parse(l).ok_or_else(|| bad(C, format!("unknown label {l:?}: red, orange, yellow, green, teal, blue, purple, pink or null")))?)),
+        Some(Value::String(l)) => Some(Some(
+            Label::parse(l).ok_or_else(|| bad(C, format!("unknown label {l:?}: red, orange, yellow, green, teal, blue, purple, pink or null")))?,
+        )),
         Some(_) => return Err(bad(C, "label: a colour name or null")),
     };
     let setting = visible.is_some() || locked.is_some() || solo.is_some() || shy.is_some() || label.is_some();

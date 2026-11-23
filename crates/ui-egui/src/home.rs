@@ -767,9 +767,17 @@ fn confirm_delete(app: &mut SplinxApp, ui: &Ui, t: &Tokens, st: &mut State, now:
     let mut close = false;
     let modal = egui::Modal::new(egui::Id::new("home-delete-template")).show(ui.ctx(), |ui| {
         ui.set_width(340.0);
-        ui.label(egui::RichText::new(crate::i18n::fmt(tl!("Delete the template “{name}”?"), &[("name", &name)])).font(theme::semibold(14.0)).color(t.text_strong));
+        ui.label(
+            egui::RichText::new(crate::i18n::fmt(tl!("Delete the template “{name}”?"), &[("name", &name)]))
+                .font(theme::semibold(14.0))
+                .color(t.text_strong),
+        );
         ui.add_space(6.0);
-        ui.label(egui::RichText::new(tl!("It leaves Home and your templates. You can undo this for a few seconds afterwards.")).size(12.5).color(t.text_dim));
+        ui.label(
+            egui::RichText::new(tl!("It leaves Home and your templates. You can undo this for a few seconds afterwards."))
+                .size(12.5)
+                .color(t.text_dim),
+        );
         ui.add_space(14.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if crate::widgets::primary_button(ui, tl!("Delete")).clicked() {
@@ -801,7 +809,8 @@ fn undo_note(app: &mut SplinxApp, ui: &mut Ui, main: Rect, st: &mut State, now: 
         st.deleted = None;
         return;
     }
-    let text = ui.painter().layout_no_wrap(crate::i18n::fmt(tl!("Deleted “{name}”."), &[("name", &name)]), egui::FontId::proportional(13.0), Color32::WHITE);
+    let text =
+        ui.painter().layout_no_wrap(crate::i18n::fmt(tl!("Deleted “{name}”."), &[("name", &name)]), egui::FontId::proportional(13.0), Color32::WHITE);
     let undo = ui.painter().layout_no_wrap(tl!("Undo").to_string(), theme::semibold(13.0), Color32::WHITE);
     let w = (text.size().x + undo.size().x + 52.0).min(main.width() - 24.0);
     let note = Rect::from_center_size(pos2(main.center().x, main.bottom() - 34.0), vec2(w, 36.0));
@@ -923,7 +932,12 @@ fn drop_zone_text(ui: &Ui, t: &Tokens, inner: Rect, lit: bool) {
     let h = if show_icon { icon + gap } else { 0.0 } + title.size().y + if show_formats { 4.0 + formats.size().y } else { 0.0 };
     let mut y = inner.center().y - h / 2.0;
     if show_icon {
-        crate::icons::paint(ui, "file-plus", Rect::from_center_size(pos2(inner.center().x, y + icon / 2.0), vec2(icon, icon)), if lit { t.accent_strong } else { t.icon });
+        crate::icons::paint(
+            ui,
+            "file-plus",
+            Rect::from_center_size(pos2(inner.center().x, y + icon / 2.0), vec2(icon, icon)),
+            if lit { t.accent_strong } else { t.icon },
+        );
         y += icon + gap;
     }
     let th = title.size().y;
@@ -949,7 +963,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     ui.painter().rect_filled(side, 0.0, t.panel);
     ui.painter().line_segment([side.right_top(), side.right_bottom()], Stroke::new(1.0, t.divider));
     let mut nav: Option<&'static str> = None;
-    let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(side.shrink2(vec2(if compact_side { 8.0 } else { 12.0 }, 0.0))).layout(egui::Layout::top_down(egui::Align::Min)));
+    let mut sui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(side.shrink2(vec2(if compact_side { 8.0 } else { 12.0 }, 0.0)))
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
     sidebar(app, &mut sui, &t, st.gallery, compact_side, &mut nav);
     if nav == Some("templates") {
         st.gallery = true;
@@ -1110,8 +1128,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         let ly = by + head;
         // up to four recent files, each at least 110 points wide
         let nrecent = (((left_w + gap) / (110.0 + gap)).floor() as usize).clamp(1, 4);
-        let recent: Vec<String> =
-            crate::io::recent_files(app).iter().filter(|p| std::path::Path::new(p).exists()).take(nrecent).cloned().collect();
+        let recent: Vec<String> = crate::io::recent_files(app).iter().filter(|p| std::path::Path::new(p).exists()).take(nrecent).cloned().collect();
         let rw = (left_w - gap * (nrecent as f32 - 1.0)) / nrecent as f32;
         let rh = (main.bottom() - 28.0 - ly).min(rw * 0.72 + META).max(60.0);
         if recent.is_empty() {
@@ -1306,7 +1323,10 @@ mod tests {
             let mut rows = frame(vec![], 0.1);
             assert_eq!(rows.len(), BLANK.len(), "{size:?}: {rows:?}");
             for (s, r, clip) in &rows {
-                assert!(!clip.intersects(*r) || rect.contains_rect(clip.intersect(*r)), "{size:?}: {s:?} at {r:?} (shown in {clip:?}) runs out of Home");
+                assert!(
+                    !clip.intersects(*r) || rect.contains_rect(clip.intersect(*r)),
+                    "{size:?}: {s:?} at {r:?} (shown in {clip:?}) runs out of Home"
+                );
             }
             let (_, first, _) = &rows[0];
             let last = |rows: &[(String, Rect, Rect)]| rows.iter().find(|x| x.0 == BLANK[BLANK.len() - 1].1).map(|x| (x.1, x.2)).unwrap();

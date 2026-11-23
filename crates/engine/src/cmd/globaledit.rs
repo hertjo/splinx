@@ -318,7 +318,11 @@ pub fn find(d: &Document, src: NodeId, o: &MatchOptions, artboard_only: bool) ->
 }
 
 fn matches_json(m: &[(NodeId, Fit)]) -> Value {
-    json!(m.iter().map(|(id, f)| json!({"id": id.0, "scale": f.scale, "rotation": f.rotation, "reflected": f.reflected, "misfit": f.misfit})).collect::<Vec<_>>())
+    json!(
+        m.iter()
+            .map(|(id, f)| json!({"id": id.0, "scale": f.scale, "rotation": f.rotation, "reflected": f.reflected, "misfit": f.misfit}))
+            .collect::<Vec<_>>()
+    )
 }
 
 fn toggle(s: &mut Session, p: &Value) -> Result<Value> {
@@ -346,7 +350,9 @@ fn toggle(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn status(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(match s.active().and_then(|d| d.global_edit.as_ref()) {
-        Some(g) => json!({"on": true, "source": g.source.0, "matches": g.matches.iter().map(|i| i.0).collect::<Vec<_>>(), "appearance": g.appearance}),
+        Some(g) => {
+            json!({"on": true, "source": g.source.0, "matches": g.matches.iter().map(|i| i.0).collect::<Vec<_>>(), "appearance": g.appearance})
+        }
         None => json!({"on": false, "matches": []}),
     })
 }
