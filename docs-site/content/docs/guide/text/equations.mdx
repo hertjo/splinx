@@ -61,6 +61,16 @@ Size, anchor and colour do not typeset again: the outlines are only scaled and m
 **Label Size** in the task bar sets the equation to the document's label size, the same size the Insert gallery
 uses for labels, so equations and text labels match.
 
+### Colour-coding terms
+
+Colour single terms in the source with xcolor, which every equation preamble loads:
+`$a + {\color[HTML]{C8643F}b} + c$`, `$\textcolor{teal}{\omega_d}\,t$` or `{\color{red}…}` around any part. Those
+glyphs keep their colour; the rest take the equation's **Color:**, so changing it recolours everything except the
+coded terms. Black in the source counts as uncoloured (it takes the equation's colour too); write a near-black such
+as `\color[HTML]{111111}` to keep a term black under a coloured equation. `equation.inspect` lists the colours under
+`colors`. If you edit the equation's path by hand (add or delete points), it draws in its one colour again until the
+source is typeset anew.
+
 ## Match the equation font to the figure
 
 LaTeX's default Latin Modern looks out of place next to labels in a sans-serif or a Times-like font. The equation
@@ -131,6 +141,14 @@ fraction bar and other path of the page becomes one entry of a glyph table, in p
 
 The table is what equation steps are built on: they pair glyphs of one equation with glyphs of the next.
 `equation.glyphs` lists it for an equation or any source.
+
+The fills also colour the drawing. Splinx converts each glyph's run of path elements to its run of subpaths and joins
+neighbouring glyphs of one colour, so a coloured equation stores a short list of (first subpath, end subpath, colour)
+runs beside the path and the subpath count they were read from. When it draws (on the canvas, in renders and in the
+SVG, PDF, EPS, CAD and metafile exports), the path is shown as a group carrying the equation's opacity, blend mode, mask
+and effects, with one path for the uncoloured glyphs in the equation's fill and one per run with that fill swapped for
+the run's colour. A path whose subpath count no longer matches draws in its fill alone. The colour-coded second
+typeset described next is separate: it never changes the colours you wrote.
 
 ### Tracing glyphs back to the source
 

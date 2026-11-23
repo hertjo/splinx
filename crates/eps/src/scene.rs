@@ -246,6 +246,12 @@ impl<'a> Scene<'a> {
     // ---------- objects ----------
 
     fn node(&mut self, n: &Node, force: bool) {
+        // an equation with coloured glyphs: a group of one path per colour
+        if n.equation.is_some()
+            && let Some(g) = splinx_doc::equation::coloured_parts(n)
+        {
+            return self.node(&g, force);
+        }
         if !force && !n.visible {
             return;
         }

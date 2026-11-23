@@ -699,7 +699,18 @@ pub(crate) mod tests {
             let adv = if key.head.contains("stix2") { 10.0 } else { 5.0 };
             let n = key.latex.chars().count().max(1);
             let w = adv * n as f64;
-            let uses: String = (0..n).map(|i| format!("<use xlink:href=\"#glyph-0-0\" x=\"{}\" y=\"7\"/>", i as f64 * adv)).collect();
+            // `§` is a glyph the source colours red (`{\\color{red}…}`)
+            let uses: String = key
+                .latex
+                .chars()
+                .chain(std::iter::repeat(' '))
+                .take(n)
+                .enumerate()
+                .map(|(i, c)| {
+                    let u = format!("<use xlink:href=\"#glyph-0-0\" x=\"{}\" y=\"7\"/>", i as f64 * adv);
+                    if c == '§' { format!("<g fill=\"rgb(100%, 0%, 0%)\">{u}</g>") } else { u }
+                })
+                .collect();
             Ok(format!(
                 "<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 {w} 9\">\
                  <defs><g><g id=\"glyph-0-0\"><path d=\"M 0 0 L 4 0 L 4 -6 L 0 -6 Z\"/></g></g></defs>\

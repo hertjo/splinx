@@ -83,7 +83,7 @@ pub use appearance::{
 };
 pub use assets::ExportAsset;
 pub use bib::{Bibliography, CiteNumbering, NoteFormat};
-pub use equation::{EqAnchor, EqBox, EqVAlign, Equation, TexSettings};
+pub use equation::{EqAnchor, EqBox, EqColour, EqVAlign, Equation, TexSettings};
 pub use graph::{ColumnDesign, ColumnStyle, GraphDesign, GraphKind, GraphSpec, SeriesDesign};
 pub use hit::{Hit, HitKind};
 pub use links::{LinkInfo, PlacementOptions};
