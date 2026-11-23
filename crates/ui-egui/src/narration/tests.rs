@@ -1194,16 +1194,26 @@ fn chapters_tied_to_scenes_start_exactly_with_them_and_follow_holds() {
     assert!(run(&mut app, "narration.chapter.add", json!({"scene": 2})).is_err(), "a scene by number is refused");
 }
 
-/// A recogniser that answers like `splinx.anim.phonemes.recognise`, and remembers what it was asked.
-fn stub_recogniser(app: &mut SplinxApp) -> std::sync::Arc<std::sync::Mutex<Vec<(String, String)>>> {
+/// What a stub recogniser was asked: the takes and the written word, each time.
+type Asked = std::sync::Arc<std::sync::Mutex<Vec<(Vec<String>, String)>>>;
+
+/// A recogniser that answers like `splinx.anim.phonemes.recognise` (and reads respellings), and remembers what it
+/// was asked: the takes and the written word.
+fn stub_recogniser(app: &mut SplinxApp) -> Asked {
     let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let a = asked.clone();
-    app.narration.learn.recognise = Some(std::sync::Arc::new(move |path: &str, written: &str| {
-        a.lock().unwrap().push((path.to_string(), written.to_string()));
-        if !std::path::Path::new(path).is_file() {
-            return Err(format!("no file {path}"));
+    app.narration.learn.recognise = Some(std::sync::Arc::new(move |q: &serde_json::Value| {
+        if let Some(r) = q["respell"].as_str() {
+            return Ok(json!({"ipa": if r == "lah muh" { "lˈɑː mˈʌ" } else { "" }}));
         }
-        Ok(json!({"ipa": "lˈɑːmə", "heard": "lɑːmɛ", "default": "ˈɛl lˌæ mˈɑː", "seconds": 0.48, "phonemes": []}))
+        let paths: Vec<String> = q["paths"].as_array().unwrap().iter().map(|p| p.as_str().unwrap().to_string()).collect();
+        a.lock().unwrap().push((paths.clone(), q["written"].as_str().unwrap().to_string()));
+        if let Some(p) = paths.iter().find(|p| !std::path::Path::new(p).is_file()) {
+            return Err(format!("no file {p}"));
+        }
+        Ok(json!({"ipa": "lˈɑːmə", "heard": "lɑːmɛ", "default": "ˈɛl lˌæ mˈɑː", "seconds": 0.48, "phonemes": [],
+                  "choices": [{"ipa": "lˈɑːmə", "source": "default", "fit": -1.5}, {"ipa": "lˈɑːmɛ", "source": "heard", "fit": 0.0},
+                              {"ipa": "ˈɛl lˌæ mˈɑː", "source": "default", "fit": -14.0}]}))
     }));
     asked
 }
@@ -1246,19 +1256,53 @@ fn a_word_is_learned_from_a_recording_reviewed_and_kept() {
     assert_eq!((st["stage"].as_str(), st["ipa"].as_str(), st["default"].as_str()), (Some("review"), Some("lˈɑːmə"), Some("ˈɛl lˌæ mˈɑː")));
     let file = st["file"].as_str().unwrap().to_string();
     assert!(file.starts_with("talk takes/pronounce-llama-") && file.ends_with(".wav"), "{file}");
-    let (path, written) = asked.lock().unwrap()[0].clone();
-    assert_eq!(written, "LLaMA");
+    let (paths, written) = asked.lock().unwrap()[0].clone();
+    assert_eq!((paths.len(), written.as_str()), (1, "LLaMA"));
+    let path = paths[0].clone();
     let a = splinx_audio::decode::decode(&std::fs::read(&path).unwrap()).unwrap();
     assert!((a.seconds() - 0.6).abs() < 0.01, "the recording is written as a WAV");
-    // the review card: phonemes to edit, the two to compare, Keep
+    // the review card: the readings to choose from, each to hear, the phonemes to edit, a respelling, Keep
+    assert_eq!(st["choices"].as_array().unwrap().len(), 3);
+    assert_eq!((st["choices"][1]["ipa"].as_str(), st["choices"][1]["source"].as_str()), (Some("lˈɑːmɛ"), Some("heard")));
     {
         let a = std::mem::replace(&mut app, SplinxApp::new(splinx_engine::Session::new(), Default::default()));
         let mut h = harness(a, 520.0, 900.0, panel::show);
         h.run_steps(2);
         h.get_by_label("Keep");
-        h.get_by_label_contains("the voice by default");
+        h.get_by_label("Say it again");
+        h.get_by_label_contains("/ˈɛl lˌæ mˈɑː/");
+        h.get_by_label_contains("◉ /lˈɑːmə/");
+        // a choice picked by ear
+        h.get_by_label_contains("○ /lˈɑːmɛ/").click();
+        h.run_steps(2);
+        assert_eq!(h.state().narration.learn.learn.as_ref().unwrap().ipa, "lˈɑːmɛ");
         app = h.into_state();
     }
+    assert_eq!(app.run("narration.lexicon.review", json!({"choose": 0})).unwrap()["ipa"], "lˈɑːmə");
+    assert!(app.run("narration.lexicon.review", json!({"choose": 7})).is_err());
+    assert!(app.run("narration.lexicon.review", json!({"play": "voice", "choice": 9})).is_err());
+    // typed the way it sounds: its phonemes become the first choice, chosen
+    app.run("narration.lexicon.review", json!({"respell": "lah muh"})).unwrap();
+    let t0 = std::time::Instant::now();
+    while app.run("narration.lexicon.review", json!({})).unwrap()["respelling"] == true && t0.elapsed().as_secs() < 10 {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        tick(&mut app);
+    }
+    let st = app.run("narration.lexicon.review", json!({})).unwrap();
+    assert_eq!((st["ipa"].as_str(), st["choices"][0]["source"].as_str(), st["respell"].as_str()), (Some("lˈɑː mˈʌ"), Some("typed"), Some("lah muh")));
+    assert!(app.run("narration.lexicon.review", json!({"respell": " "})).is_err());
+    // said again: a second take, judged with the first
+    assert_eq!(app.run("narration.lexicon.record", json!({"written": "LLaMA", "again": true})).unwrap()["take"], 2);
+    mic.push(&voice(44_100, 0.5));
+    app.run("narration.lexicon.stop", json!({})).unwrap();
+    until_reviewed(&mut app);
+    let (paths, _) = asked.lock().unwrap()[1].clone();
+    assert_eq!(paths.len(), 2, "the new take and the first");
+    assert_eq!(paths[1], path);
+    let st = app.run("narration.lexicon.review", json!({})).unwrap();
+    assert_eq!((st["takes"].as_u64(), st["ipa"].as_str()), (Some(2), Some("lˈɑːmə")));
+    let file = st["file"].as_str().unwrap().to_string();
+    assert!(file.starts_with("talk takes/pronounce-llama-"), "the newest take is kept: {file}");
     // edited, then kept: an entry from a recording, saved with the document
     app.run("narration.lexicon.review", json!({"ipa": "lˈɑːmɐ"})).unwrap();
     app.run("narration.lexicon.keep", json!({})).unwrap();

@@ -4,10 +4,11 @@
 //! stops by itself once the word has been said and a moment of silence follows (or on **Stop**). The recording is
 //! written as a WAV next to the document's takes (an unsaved document's, and global entries', in the support
 //! folder) and handed to the Python package's phoneme recogniser (`splinx.anim.phonemes.recognise`, run in the
-//! Script panel's Python), which answers with the word's phonemes for the neural voice. The review shows them,
-//! editable, with the voice's default reading beside them; **▶ Recording** and **▶ Voice** play the two to compare,
-//! **Record again** starts over, **Keep** adds the entry (`source: "recording"`, the file and the word's length).
-//! Nothing is written or recognised on the user interface's thread.
+//! Script panel's Python), which answers with the readings that best explain the sound. The review offers the
+//! best three as choices, each with **▶** to hear the voice say it; the phonemes stay editable, and **Sounds like**
+//! turns a respelling ("sequel") into phonemes. **▶ Recording** plays the recording, **Say it again** records
+//! another take and ranks the readings on all takes together, **Keep** adds the entry (`source: "recording"`, the
+//! newest take's file and the word's length). Nothing is written or recognised on the user interface's thread.
 
 use std::sync::Arc;
 #[cfg(not(target_arch = "wasm32"))]
@@ -28,11 +29,40 @@ pub const TAIL_MS: f64 = 700.0;
 pub const LONGEST_MS: f64 = 8000.0;
 pub const WAIT_MS: f64 = 5000.0;
 
+/// A reading offered in the review.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Choice {
+    pub ipa: String,
+    /// Where it comes from: `default` (the voice's reading), `letters`, `fr-fr`/`de`/`es`/`it` (as in that
+    /// language), `heard`/`guided` (the recording), `typed` (a respelling).
+    pub source: String,
+    /// How much worse it explains the recording than the best fitting reading (nats, 0 or less).
+    pub fit: f64,
+}
+
+impl Choice {
+    /// Where the reading comes from, as the review says it.
+    pub fn label(&self) -> &'static str {
+        match self.source.as_str() {
+            "default" => "the voice's reading",
+            "letters" => "spelled",
+            "fr-fr" => "as in French",
+            "de" => "as in German",
+            "es" => "as in Spanish",
+            "it" => "as in Italian",
+            "typed" => "typed",
+            _ => "heard",
+        }
+    }
+}
+
 /// What the recogniser heard (`splinx.anim.phonemes.recognise`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Heard {
-    /// The phonemes to store.
+    /// The phonemes to store (the best reading).
     pub ipa: String,
+    /// The readings offered, the best first.
+    pub choices: Vec<Choice>,
     /// The recogniser's own reading, without the default as a guide.
     pub heard: String,
     /// The voice's reading of the written word.
@@ -47,8 +77,28 @@ impl Heard {
             return Err(e.to_string());
         }
         let ipa = v.get("ipa").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).ok_or("no phonemes were heard")?;
+        let mut choices: Vec<Choice> = v
+            .get("choices")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|c| {
+                        let ipa = c.get("ipa").and_then(Value::as_str)?.trim();
+                        (!ipa.is_empty()).then(|| Choice {
+                            ipa: ipa.to_string(),
+                            source: c.get("source").and_then(Value::as_str).unwrap_or("heard").to_string(),
+                            fit: c.get("fit").and_then(Value::as_f64).unwrap_or(0.0),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if choices.is_empty() {
+            choices.push(Choice { ipa: ipa.trim().to_string(), source: "heard".into(), fit: 0.0 });
+        }
         Ok(Heard {
             ipa: ipa.trim().to_string(),
+            choices,
             heard: v.get("heard").and_then(Value::as_str).unwrap_or_default().to_string(),
             default: v.get("default").and_then(Value::as_str).map(str::to_string),
             seconds: v.get("seconds").and_then(Value::as_f64).unwrap_or(0.0),
@@ -56,8 +106,9 @@ impl Heard {
     }
 }
 
-/// Recognises the word `written` in the sound file at `path` (the answer as `phonemes.recognise` gives it).
-pub type Recognise = Arc<dyn Fn(&str, &str) -> Result<Value, String> + Send + Sync>;
+/// Answers a request to the recogniser: `{written, paths}` (the takes, newest first) is answered as
+/// `phonemes.recognise` answers; `{respell}` with `{ipa}`, the voice's reading of that respelling.
+pub type Recognise = Arc<dyn Fn(&Value) -> Result<Value, String> + Send + Sync>;
 
 /// Where a learning is.
 pub enum Stage {
@@ -80,6 +131,37 @@ pub struct Learn {
     pub stored: String,
     /// The phonemes as edited in the review.
     pub ipa: String,
+    /// The earlier takes of the word (absolute paths, newest first), judged together with this one.
+    pub takes: Vec<String>,
+    /// The respelling typed in the review ("sequel"), and its phonemes on the way.
+    pub respell: String,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub respelling: Option<Receiver<Result<String, String>>>,
+}
+
+impl Learn {
+    fn new(written: String, global: bool, stage: Stage, path: String, takes: Vec<String>) -> Learn {
+        Learn {
+            written,
+            global,
+            stage,
+            stored: path.clone(),
+            path,
+            ipa: String::new(),
+            takes,
+            respell: String::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            respelling: None,
+        }
+    }
+
+    /// The readings offered (none until recognised).
+    pub fn choices(&self) -> &[Choice] {
+        match &self.stage {
+            Stage::Review(h) => &h.choices,
+            _ => &[],
+        }
+    }
 }
 
 /// Learning's state in the app.
@@ -91,12 +173,16 @@ pub struct State {
     pub recognise: Option<Recognise>,
 }
 
-/// The Python run: `argv` = path, written; one JSON line on standard output.
+/// The Python run: `argv[1]` = the request as JSON (see [`Recognise`]); one JSON line on standard output.
 pub const RECOGNISE_CODE: &str = r#"
 import json, sys
 from splinx.anim import phonemes
 try:
-    print(json.dumps(phonemes.recognise(sys.argv[1], sys.argv[2])), flush=True)
+    q = json.loads(sys.argv[1])
+    if "respell" in q:
+        print(json.dumps({"ipa": phonemes.default(q["respell"]) or ""}), flush=True)
+    else:
+        print(json.dumps(phonemes.recognise(q["paths"], q["written"])), flush=True)
 except Exception as e:
     print(json.dumps({"error": f"{type(e).__name__}: {e}"}), flush=True)
 "#;
@@ -109,13 +195,12 @@ fn recogniser(app: &mut SplinxApp) -> Result<Recognise, String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let py = super::voice_python(app).ok_or("Python isn't set up: the Script panel's Python recognises the recording")?;
-        let run = |py: &crate::script::PythonCommand, path: &str, written: &str| -> Result<Value, String> {
+        let run = |py: &crate::script::PythonCommand, q: &Value| -> Result<Value, String> {
             let out = std::process::Command::new(&py.program)
                 .args(&py.args)
                 .arg("-c")
                 .arg(RECOGNISE_CODE)
-                .arg(path)
-                .arg(written)
+                .arg(q.to_string())
                 .envs(py.env.iter().map(|(k, v)| (k, v)))
                 .output()
                 .map_err(|e| format!("couldn't run Python ({}): {e}", py.program))?;
@@ -128,17 +213,17 @@ fn recogniser(app: &mut SplinxApp) -> Result<Recognise, String> {
                 }
             }
         };
-        Ok(Arc::new(move |path: &str, written: &str| {
+        Ok(Arc::new(move |q: &Value| {
             let missing = |r: &Result<Value, String>| match r {
                 Ok(v) => v.get("error").and_then(Value::as_str).is_some_and(super::lacks_voice_package),
                 Err(e) => super::lacks_voice_package(e),
             };
-            let mut r = run(&py, path, written);
+            let mut r = run(&py, q);
             // the chosen Python lacks the packages: Splinx's own environment, when it has them
             if missing(&r)
                 && let Some(fb) = super::fallback_python(&py)
             {
-                r = run(&fb, path, written);
+                r = run(&fb, q);
                 if missing(&r) {
                     return Err(super::explain_missing_voice(&py));
                 }
@@ -185,7 +270,24 @@ fn expand_home(p: &str) -> String {
     }
 }
 
-/// `narration.lexicon.record`: listen for `written` (or, with `path`, recognise that sound file).
+/// With `again`, the takes of the word under review (it, then its earlier ones), else none.
+fn earlier_takes(app: &SplinxApp, written: &str, p: &Value) -> Vec<String> {
+    if p.get("again").and_then(Value::as_bool) != Some(true) {
+        return Vec::new();
+    }
+    match app.narration.learn.learn.as_ref() {
+        Some(l) if l.written == written && matches!(l.stage, Stage::Review(_)) && !l.path.is_empty() => {
+            std::iter::once(l.path.clone()).chain(l.takes.iter().cloned()).take(MOST_TAKES - 1).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The most takes judged together.
+pub const MOST_TAKES: usize = 5;
+
+/// `narration.lexicon.record`: listen for `written` (or, with `path`, recognise that sound file); `again`: a
+/// further take of the word under review, judged together with the earlier ones.
 pub fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let (written, global) = written_of(p)?;
     if matches!(app.narration.learn.learn.as_ref().map(|l| &l.stage), Some(Stage::Recording { .. })) {
@@ -200,8 +302,8 @@ pub fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         if !std::path::Path::new(&path).is_file() {
             return Err(format!("no sound file at {path}"));
         }
-        let stage = Stage::Review(Heard::default());
-        app.narration.learn.learn = Some(Learn { written: written.clone(), global, stage, path: path.clone(), stored: path, ipa: String::new() });
+        let takes = earlier_takes(app, &written, p);
+        app.narration.learn.learn = Some(Learn::new(written.clone(), global, Stage::Review(Heard::default()), path, takes));
         recognise(app, None)?;
         return Ok(json!({"recognising": written}));
     }
@@ -214,9 +316,11 @@ pub fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         None => super::record::open_mic(device.as_deref()),
     };
     let input = input.inspect_err(|e| app.narration.learn.error = Some(e.clone()))?;
+    let takes = earlier_takes(app, &written, p);
     let stage = Stage::Recording { from: input.len(), input, since: crate::now_ms(), spoke: None, levels: Vec::new() };
-    app.narration.learn.learn = Some(Learn { written: written.clone(), global, stage, path: String::new(), stored: String::new(), ipa: String::new() });
-    Ok(json!({"recording": written}))
+    let n = takes.len() + 1;
+    app.narration.learn.learn = Some(Learn::new(written.clone(), global, stage, String::new(), takes));
+    Ok(json!({"recording": written, "take": n}))
 }
 
 /// Stop listening: write the recording and recognise it (`keep: false` throws it away).
@@ -263,6 +367,7 @@ fn recognise(app: &mut SplinxApp, samples: Option<(u32, Vec<f32>)>) -> Result<()
     };
     let Some(l) = app.narration.learn.learn.as_mut() else { return Err("nothing to recognise".into()) };
     let (path, written) = (l.path.clone(), l.written.clone());
+    let paths: Vec<String> = std::iter::once(path.clone()).chain(l.takes.iter().cloned()).collect();
     #[cfg(not(target_arch = "wasm32"))]
     {
         let (tx, rx) = channel();
@@ -271,7 +376,8 @@ fn recognise(app: &mut SplinxApp, samples: Option<(u32, Vec<f32>)>) -> Result<()
                 Some((rate, s)) => super::record::write_take(std::path::Path::new(&path), rate, s),
                 None => Ok(()),
             };
-            let _ = tx.send(saved.and_then(|_| r(&path, &written)).and_then(|v| Heard::parse(&v)));
+            let q = json!({"written": written, "paths": paths});
+            let _ = tx.send(saved.and_then(|_| r(&q)).and_then(|v| Heard::parse(&v)));
         });
         if spawned.is_err() {
             return Err("couldn't start recognising".into());
@@ -279,8 +385,51 @@ fn recognise(app: &mut SplinxApp, samples: Option<(u32, Vec<f32>)>) -> Result<()
         l.stage = Stage::Recognising { rx };
     }
     #[cfg(target_arch = "wasm32")]
-    let _ = (r, path, written, samples);
+    let _ = (r, path, written, samples, paths);
     Ok(())
+}
+
+/// Turn the respelling `text` into phonemes in the background; they become a choice, chosen, when they come.
+pub fn respell(app: &mut SplinxApp, text: &str) -> Result<(), String> {
+    let text: String = text.trim().chars().take(200).collect();
+    if text.is_empty() {
+        return Err("respell: how the word sounds, in ordinary letters (\"sequel\")".into());
+    }
+    if reviewing(app).is_none() {
+        return Err("nothing to review: record a word first".into());
+    }
+    let r = recogniser(app)?;
+    let Some(l) = app.narration.learn.learn.as_mut() else { return Err("nothing to review".into()) };
+    l.respell = text.clone();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let (tx, rx) = channel();
+        let spawned = std::thread::Builder::new().name("splinx-respell".into()).spawn(move || {
+            let answer = r(&json!({"respell": text})).and_then(|v| {
+                if let Some(e) = v.get("error").and_then(Value::as_str) {
+                    return Err(e.to_string());
+                }
+                v.get("ipa").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).ok_or_else(|| "no phonemes for that spelling".to_string())
+            });
+            let _ = tx.send(answer);
+        });
+        if spawned.is_err() {
+            return Err("couldn't start reading the respelling".into());
+        }
+        l.respelling = Some(rx);
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = (r, text);
+    Ok(())
+}
+
+/// Make the reading `ipa` (from `source`) the one under review, offered first among the choices.
+fn offer(l: &mut Learn, ipa: String, source: &str) {
+    if let Stage::Review(h) = &mut l.stage {
+        h.choices.retain(|c| c.ipa != ipa);
+        h.choices.insert(0, Choice { ipa: ipa.clone(), source: source.into(), fit: 0.0 });
+    }
+    l.ipa = ipa;
 }
 
 /// Per frame: the level, stopping after the word, a refused microphone, the recogniser's answer.
@@ -353,6 +502,22 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
             }
             None => {}
         }
+        let respelled = match app.narration.learn.learn.as_ref().and_then(|l| l.respelling.as_ref()) {
+            Some(rx) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                rx.try_recv().ok()
+            }
+            None => None,
+        };
+        if let Some(answer) = respelled
+            && let Some(l) = app.narration.learn.learn.as_mut()
+        {
+            l.respelling = None;
+            match answer {
+                Ok(ipa) => offer(l, ipa, "typed"),
+                Err(e) => app.status(format!("{} {e}", tl!("Couldn't read the respelling:"))),
+            }
+        }
     }
 }
 
@@ -360,9 +525,20 @@ fn reviewing(app: &SplinxApp) -> Option<&Learn> {
     app.narration.learn.learn.as_ref().filter(|l| matches!(l.stage, Stage::Review(_)) && !l.path.is_empty())
 }
 
-/// `narration.lexicon.review`: where the learning is; `ipa` edits the phonemes, `play` ("recording" or "voice")
-/// plays one of the two.
+/// `narration.lexicon.review`: where the learning is; `choose` picks one of the choices (by number, from 0), `ipa`
+/// edits the phonemes, `respell` turns a respelling into phonemes (a choice when ready), `play` ("recording" or
+/// "voice"; with `choice`, the voice saying that choice) plays one.
 pub fn review(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    if let Some(n) = p.get("choose").and_then(Value::as_u64) {
+        let l = reviewing(app).ok_or("nothing to review: record a word first")?;
+        let ipa = l.choices().get(n as usize).map(|c| c.ipa.clone()).ok_or_else(|| format!("choose: 0 to {}", l.choices().len().saturating_sub(1)))?;
+        if let Some(l) = app.narration.learn.learn.as_mut() {
+            l.ipa = ipa;
+        }
+    }
+    if let Some(text) = p.get("respell").and_then(Value::as_str) {
+        respell(app, text)?;
+    }
     if let Some(ipa) = p.get("ipa").and_then(Value::as_str) {
         if reviewing(app).is_none() {
             return Err("nothing to review: record a word first".into());
@@ -373,7 +549,13 @@ pub fn review(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     }
     match p.get("play").and_then(Value::as_str) {
         Some("recording") => play_recording(app)?,
-        Some("voice") => hear_candidate(app)?,
+        Some("voice") => match p.get("choice").and_then(Value::as_u64) {
+            Some(n) => {
+                let ipa = reviewing(app).and_then(|l| l.choices().get(n as usize)).map(|c| c.ipa.clone()).ok_or("choice: no such choice")?;
+                hear(app, &ipa)?;
+            }
+            None => hear_candidate(app)?,
+        },
         Some(other) => return Err(format!("play: recording or voice, not {other:?}")),
         None => {}
     }
@@ -389,9 +571,14 @@ pub fn play_recording(app: &mut SplinxApp) -> Result<(), String> {
 
 /// The voice reading the word with the phonemes under review.
 pub fn hear_candidate(app: &mut SplinxApp) -> Result<(), String> {
-    let l = reviewing(app).ok_or("nothing to hear: record a word first")?;
-    let (w, ipa) = (l.written.clone(), l.ipa.clone());
-    if ipa.is_empty() {
+    let ipa = reviewing(app).ok_or("nothing to hear: record a word first")?.ipa.clone();
+    hear(app, &ipa)
+}
+
+/// The voice reading the word under review with the phonemes `ipa`.
+pub fn hear(app: &mut SplinxApp, ipa: &str) -> Result<(), String> {
+    let w = reviewing(app).ok_or("nothing to hear: record a word first")?.written.clone();
+    if ipa.trim().is_empty() {
         return Err("no phonemes to hear".into());
     }
     super::test_speak_with(app, &w, None, Some(json!({"written": w, "ipa": ipa})));
@@ -435,9 +622,17 @@ pub fn status(app: &SplinxApp) -> Value {
         Stage::Recording { input, since, .. } => ("recording", json!({"level": input.level(), "seconds": (crate::now_ms() - since) / 1000.0})),
         #[cfg(not(target_arch = "wasm32"))]
         Stage::Recognising { .. } => ("recognising", json!({})),
-        Stage::Review(h) => ("review", json!({"heard": h.heard, "default": h.default, "suggested": h.ipa, "seconds": h.seconds})),
+        Stage::Review(h) => {
+            let choices: Vec<Value> = h.choices.iter().map(|c| json!({"ipa": c.ipa, "source": c.source, "fit": c.fit})).collect();
+            ("review", json!({"heard": h.heard, "default": h.default, "suggested": h.ipa, "seconds": h.seconds, "choices": choices}))
+        }
     };
-    let mut v = json!({"stage": stage, "written": l.written, "scope": if l.global { "global" } else { "document" }, "ipa": l.ipa, "file": l.stored});
+    #[cfg(not(target_arch = "wasm32"))]
+    let respelling = l.respelling.is_some();
+    #[cfg(target_arch = "wasm32")]
+    let respelling = false;
+    let mut v = json!({"stage": stage, "written": l.written, "scope": if l.global { "global" } else { "document" }, "ipa": l.ipa, "file": l.stored,
+        "takes": l.takes.len() + 1, "respell": l.respell, "respelling": respelling});
     if let (Some(a), Some(b)) = (v.as_object_mut(), extra.as_object()) {
         a.extend(b.clone());
     }
