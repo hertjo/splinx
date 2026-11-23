@@ -4579,7 +4579,7 @@ Returns:
 `object.place3d`
 
 ```text
-{ids?: [id] (the selection), z?: pt off the page (towards the viewer of an untilted camera; extruded solids run from the page into negative z, so a label beside a block's walls takes a negative z; animate it as prop z), face?: bool (stand upright facing the camera at its projected centre: a label, crisp and unturned), remove?: true}
+{ids?: [id] (the selection), z?: pt off the page (on a stage, every scene made since stages, its height above the floor, where extruded solids stand from 0 up to their depth, so a label beside a block's walls takes a z between; in an older scene (stage: false) towards the viewer of an untilted camera, with solids running from the page into negative z; animate it as prop z), face?: bool (stand upright facing the camera at its projected centre: a label, crisp and unturned), remove?: true}
 ```
 
 where a flat object sits in a 3D scene (a group with the 3D Scene effect): its depth, and whether it lies in its plane or faces the camera; the scene draws its members back to front, and an upright one exactly among the solids (in front of those it is in front of, behind those that hide it) (one undo step) → \{placed\}
