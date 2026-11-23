@@ -132,6 +132,38 @@ fraction bar and other path of the page becomes one entry of a glyph table, in p
 The table is what equation steps are built on: they pair glyphs of one equation with glyphs of the next.
 `equation.glyphs` lists it for an equation or any source.
 
+### Tracing glyphs back to the source
+
+The page says nothing about which glyph came from which part of the source. To find out, Splinx reads the source's
+structure and typesets it a second time with every part in a colour of its own:
+
+1. **Atoms.** The source is split into atoms, one per thing that draws glyphs: a letter, digit or symbol, an
+   operator, a relation, a fraction (its bar), a root (its sign), a sized delimiter, a word of text or a font command
+   with its argument. Each atom knows its role (ordinary, binary operator, relation, big operator, opening or closing
+   delimiter, punctuation, fraction, root, word), where it sits (on the line, in a numerator or denominator, in a
+   superscript or subscript, under a root or in its index) and what structure it is inside.
+2. **Terms.** On the line, the atoms between two signs, relations or commas form a term, outside brackets only. Each
+   term records its row (`\\` starts a new one), its side (before the first relation, after it, …), its sign and a
+   normalised text without spacing, sizing commands or braces around a single script, so that `\left( x \right)^{2}`
+   and `(x)^2` compare equal.
+3. **Colours.** The atom numbered $k \ge 1$ is typeset in the colour $(4\,(k \bmod 64),\ 4\,(\lfloor k/64 \rfloor \bmod 64),\
+   4\,\lfloor k/4096 \rfloor + 2)$. Channels move in steps of 4 because the converter writes colours as rounded
+   percentages, and the blue channel is never 0, so nothing coded is black. Reading a glyph's fill back and rounding
+   to the nearest step gives its atom.
+
+The colours are set with the PDF driver's colour stack directly, one replacement just before each atom, never with a
+group around it. A group would change the spacing: in TeX a braced operator `{+}` is an ordinary symbol, and the
+colour reset that LaTeX's `\color` schedules at the end of a group lands between a base and its scripts, which moves
+the limits of a sum or the exponent of a bracket by several points. Colour changes are invisible to TeX's maths
+spacing, with one exception: TeX kerns two letters (or two digits) that follow each other, and a colour change
+between them stops the kern. Such runs, `df` or `12`, share one colour, and their glyphs are given to their atoms in
+order. So the coded page has the same glyphs in the same places. Splinx checks this every time: the coded page must
+have as many glyphs as the plain one, each within $0.02$ pt of its place (the converter's own rounding is $0.01$ pt).
+On a corpus of 206 derivation steps (1,920 glyphs) every glyph is traced, except the brackets a matrix or a case
+distinction draws around its whole environment; a source that fails the check keeps its glyphs untraced,
+and equation steps then pair them by shape alone. The coded page is typeset once per source, in the background, and
+cached like any other. `equation.glyphs {spans: true}` reports atoms, terms and the atom of every glyph.
+
 ### Why the page is ten times larger
 
 The converter places glyphs on its unit grid. At one unit per point, a glyph could move or change size by up to

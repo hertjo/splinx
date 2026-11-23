@@ -683,7 +683,12 @@ in the background, then runs; `ui.inspect` reports `equations: {editor, settings
 - `equation.glyphs {id?, latex?, preamble?}` → `{latex, width, height, baseline, glyphs: [{i, id, kind, fill, bbox}]}`:
   the glyph table of an equation (the selected one by default) or of any source (with the document's preamble unless
   `preamble` is given), in page order and typeset space. `id` is the Python package's glyph identity (12 hex digits of
-  an outline hash; `rule:WxH` for a rule; `path:…` for another path), `kind` is `glyph|rule|path`, `fill` `#RRGGBB`.
+  an outline hash; `rule:WxH` for a rule; `path:…` for another path), `kind` is `glyph|rule|path`, `fill` `#RRGGBB`. With
+  `spans: true` the source is also typeset colour-coded to trace each glyph to its source: glyphs gain `atom`, and the
+  reply adds `display` (the source without `\cancel` and `\morphid`), `coded` (false when the glyphs couldn't be
+  traced; `note` says why), `atoms: [{i, src: [start, end], text, role, place, depth, parent, term, tag, cancel}]`
+  (`role`: ord, bin, rel, op, open, close, punct, frac, root, word; `place`: line, num, den, sup, sub, radicand,
+  index; `tag`: the `\morphid` name's index; `cancel`: which `\cancel{…}` it is in, numbered, or null), `terms: [{i, row, side, sign, signAtom, atoms: [first, end], norm}]` and `tags` (the `\morphid` names).
 - In the app: double-click an equation (or press Enter with it selected) to edit its source in a field next to it
   (`ui.equationEdit {id?, place?: canvas|inspector}`); typing typesets ~0.35 s after it pauses and the canvas shows
   each result (the last good one stays while LaTeX works or fails, the error shows under the field). Enter or a click

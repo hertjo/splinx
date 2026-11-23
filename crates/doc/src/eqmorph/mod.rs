@@ -7,11 +7,50 @@
 //! - [`Glyph`]: one glyph (or rule) of a typeset equation: where its outline sits in the merged path, an identity
 //!   that is the same for the same glyph of the same font at the same size, its fill and its box. The engine's
 //!   typesetter keeps a glyph table next to every result.
+//! - [`parse`]: the structure of a source (atoms, roles, places, terms) and the colour-coded source that traces
+//!   each glyph of the page back to its atom.
+
+pub mod parse;
 
 use std::ops::Range;
 
 use serde::Serialize;
 use splinx_geom::{BezPath, PathEl, Rect, Shape};
+
+use crate::equation::EqBox;
+use parse::Parsed;
+
+/// A source typeset with its structure: the glyphs of what it shows ([`Parsed::display`]), each traced to the atom
+/// of the source that drew it. The engine's typesetter makes these (two pages: the shown one and a colour-coded one).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Spanned {
+    /// The source as written (atoms' spans index into it).
+    pub latex: String,
+    /// The shown page's outlines and box, in typeset space, and its glyph table.
+    pub path: BezPath,
+    pub bx: EqBox,
+    pub glyphs: Vec<Glyph>,
+    pub parsed: Parsed,
+    /// Per glyph, its atom in `parsed.atoms` (none: a glyph no atom drew, such as a matrix's brackets).
+    pub atom_of: Vec<Option<u32>>,
+    /// Whether the glyphs were traced: false when the coded page didn't typeset or its glyphs sat elsewhere (then
+    /// `atom_of` is all none and `note` says why).
+    pub coded: bool,
+    pub note: Option<String>,
+}
+
+impl Spanned {
+    /// The atom glyph `g` was drawn by.
+    pub fn atom(&self, g: usize) -> Option<&parse::Atom> {
+        let i = (*self.atom_of.get(g)?)?;
+        self.parsed.atoms.get(i as usize)
+    }
+
+    /// The source text of an atom.
+    pub fn text(&self, a: &parse::Atom) -> &str {
+        self.latex.get(a.src.start as usize..a.src.end as usize).unwrap_or("")
+    }
+}
 
 /// What a [`Glyph`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]

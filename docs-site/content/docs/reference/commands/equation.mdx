@@ -97,12 +97,12 @@ Returns:
 `equation.glyphs`
 
 ```text
-{id?, latex?, preamble?}
+{id?, latex?, preamble?, spans?: bool}
 ```
 
-the glyph table of an equation (the selected one by default) or of any LaTeX source (typeset with the document's preamble unless one is given): one entry per glyph, rule or path in page order → \{latex, width, height, baseline, glyphs: [\{i, id: the figure package's identity (12 hex digits; rule:WxH; path:…), kind: glyph|rule|path, fill: #RRGGBB, bbox: \{x, y, width, height\}\}]\}, all in typeset space (points at 10 pt, y down, the box's top-left at 0,0)
+the glyph table of an equation (the selected one by default) or of any LaTeX source (typeset with the document's preamble unless one is given): one entry per glyph, rule or path in page order → \{latex, width, height, baseline, glyphs: [\{i, id: the figure package's identity (12 hex digits; rule:WxH; path:…), kind: glyph|rule|path, fill: #RRGGBB, bbox: \{x, y, width, height\}\}]\}, all in typeset space (points at 10 pt, y down, the box's top-left at 0,0). spans: also trace each glyph to the source (a second, colour-coded typeset): glyphs get atom; adds display (the source without \cancel and \morphid), coded (false: glyphs couldn't be traced, note says why), atoms: [\{i, src: [start, end] bytes, text, role: ord|bin|rel|op|open|close|punct|frac|root|word, place: line|num|den|sup|sub|radicand|index, depth, parent, term, tag: the \morphid name's index, cancel: which \cancel\{…\} it is in (numbered) or null\}], terms: [\{i, row, side, sign, signAtom, atoms: [first, end], norm\}], tags
 
-<Example title="The glyph table of an equation">
+<Example title="The glyphs, atoms and terms of a source">
 
 ```python
 from splinx import Session
@@ -119,13 +119,13 @@ eq = s.ex(
     anchor="center",
 )["id"]
 
-s.ex("equation.glyphs", latex="$x^2 + 1 = \\frac{a}{b}$")
+s.ex("equation.glyphs", latex="2x + 3 = 7", spans=True)
 ```
 
 Returns:
 
 ```json
-{"latex": "$x^2 + 1 = \\frac{a}{b}$", "width": 47.317, "height": 11.545, "baseline": 8.1095, "glyphs": [{"i": 0, "id": "eb1df5b8aa0a", "kind": "glyph", "fill": "#000000", "bbox": {"x": 0.3584, "y": 3.6882, "width": 4.9375, "height": 4.4922}}, {"i": 1, "id": "0bffd6a210ce", "kind": "glyph", "fill": "#000000", "bbox": {"x": 6.1753, "y": -0.135, "width": 3.0672, "height": 4.6078}}, {"i": 2, "id": "42b50ff344ce", "kind": "glyph", "fill": "#000000", "bbox": {"x": 12.9439, "y": 2.2898, "width": 6.5938, "height": 6.6047}}, {"i": 3, "id": "ad3ac5d113b2", "kind": "glyph", "fill": "#000000", "bbox": {"x …
+{"latex": "2x + 3 = 7", "display": "2x + 3 = 7", "width": 46.098, "height": 7.101, "baseline": 6.2737, "coded": true, "note": null, "glyphs": [{"i": 0, "id": "4a43c90dd872", "kind": "glyph", "fill": "#000000", "bbox": {"x": 0.8066, "y": -0.3559, "width": 3.9203, "height": 6.5438}, "atom": 0}, {"i": 1, "id": "69bdb9c7f8f2", "kind": "glyph", "fill": "#000000", "bbox": {"x": 5.5131, "y": 1.8456, "width": 4.8937, "height": 4.45}, "atom": 1}, {"i": 2, "id": "4016c4c04be9", "kind": "glyph", "fill": "#000000", "bbox": {"x": 13.5778, "y": 0.4597, "width": 6.5344, "height": 6.5438}, "atom": 2}, {"i": 3 …
 ```
 
 </Example>

@@ -21,8 +21,8 @@ EXAMPLES = {
         ("equation.preamble", {"font": "euler"})]},
     "equation.inspect": {"title": "Read an equation's source and size", "fixture": "equation-one", "picture": False,
                          "calls": [("equation.inspect", {"id": "$eq"})]},
-    "equation.glyphs": {"title": "The glyph table of an equation", "fixture": "equation-one", "picture": False,
-                        "calls": [("equation.glyphs", {"latex": r"$x^2 + 1 = \frac{a}{b}$"})]},
+    "equation.glyphs": {"title": "The glyphs, atoms and terms of a source", "fixture": "equation-one", "picture": False,
+                        "calls": [("equation.glyphs", {"latex": "2x + 3 = 7", "spans": True})]},
     "equation.list": {"title": "Every equation in the document", "fixture": "equation-one", "picture": False,
                       "calls": [
         ("equation.create", {"latex": r"$E = mc^2$", "x": 160, "y": 170, "size": 18, "anchor": "center"}),
