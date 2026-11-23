@@ -1448,7 +1448,10 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 ordered.insert(last_receiver.map_or(0, |k| k + 1), (0.0, shade, None));
                 ordered.extend(front);
                 layers = ordered;
-                // the casters moved to the end: put the upright members among the solids again, so a label over a
+                // the casters moved to the end: the planes lying on them (a sheet on a stacked slab) go after them
+                // again
+                order_planes(&mut layers, &members, &pr);
+                // and put the upright members among the solids again, so a label over a
                 // caster (a lid on a box) stays over it
                 order_billboards(&mut layers, &billboards, &members, &pr);
             }
@@ -2503,6 +2506,9 @@ fn ray_enters_box(p: [f64; 3], dir: [f64; 3], lo: [f64; 3], hi: [f64; 3]) -> boo
     true
 }
 
+/// Most rows (and columns) of pieces an image in a scene under perspective is cut into.
+const IMAGE_CELLS: f64 = 24.0;
+
 fn rotated_art(n: &Node, p: &Value, pivot: Option<([f64; 3], f64)>) -> Option<Node> {
     rotated_art_at(n, p, pivot, 0.0)
 }
@@ -2542,8 +2548,34 @@ fn rotated_art_at(n: &Node, p: &Value, pivot: Option<([f64; 3], f64)>, z: f64) -
                 *children = children.iter().filter_map(|c| map(c, pr, z).map(Arc::new)).collect();
                 Some(out)
             }
-            // type with text animators: its glyphs moved, spaced and set in depth before the turn
-            NodeKind::Text(_) => crate::type_animate::animate(&out).or_else(|| crate::reshape::outline_text(&out)).and_then(|o| map(&o, pr, z)),
+            // a raster image: its pixels cut into triangles, each under the affine map its corners take (one cell
+            // when the view is affine, a mesh under perspective)
+            NodeKind::Image(im) => {
+                let im = im.clone();
+                let f = |q: Point| {
+                    let (r, _) = pr.project([q.x, q.y, z]);
+                    Point::new(r[0], r[1])
+                };
+                let corners =
+                    [Point::new(0.0, 0.0), Point::new(f64::from(im.width), 0.0), Point::new(0.0, f64::from(im.height))].map(|q| f(im.xf * q));
+                let far = f(im.xf * Point::new(f64::from(im.width), f64::from(im.height)));
+                let affine = (corners[1] + (corners[2] - corners[0]) - far).hypot() < 1e-3;
+                let size = corners[0].distance(far).max(1.0);
+                let cells = if affine { 1 } else { (size / 12.0).ceil().clamp(4.0, IMAGE_CELLS) as usize };
+                Some(splinx_doc::live::warp_image_by(&out, &im, &f, cells))
+            }
+            // type with text animators: its glyphs moved, spaced and set in depth before the turn. The outlines
+            // keep the type's transparency (its opacity, keyed or not, fades them).
+            NodeKind::Text(_) => {
+                let o = crate::type_animate::animate(&out).or_else(|| crate::reshape::outline_text(&out))?;
+                let mut g = map(&o, pr, z)?;
+                g.opacity = out.opacity;
+                g.blend = out.blend;
+                g.isolate = out.isolate;
+                g.knockout = out.knockout;
+                g.mask = out.mask.take();
+                Some(g)
+            }
             _ => None,
         }
     }
@@ -2919,6 +2951,26 @@ mod tests {
         assert!(drawn_of(&at(None, 0.0), 2).0.is_empty(), "invisible at opacity 0");
     }
 
+    /// Type lying in a scene (on a solid's top) fades with its opacity: its outlines keep it, as a path would.
+    #[test]
+    fn type_in_a_scene_keeps_its_opacity() {
+        use splinx_doc::{CharStyle, TextObject};
+        let params = json!({"rotateX": 54, "rotateY": 0, "rotateZ": -24, "shadows": false});
+        let at = |opacity: f32| {
+            let style = CharStyle { size: 24.0, ..Default::default() };
+            let mut t = Node::new(NodeId(4), NodeKind::Text(Box::new(TextObject::point(kurbo::Point::new(20.0, 30.0), "f(t)", style))));
+            t.place3d = Some(splinx_doc::Place3d { z: 30.3, face: false });
+            t.opacity = opacity;
+            three_d_art(&scene_of(vec![block(2, 0.0, 0.0, 100.0, 30.0), t], params.clone())).unwrap()
+        };
+        for o in [0.0, 0.35, 1.0] {
+            let art = at(o);
+            let (pos, _) = drawn_of(&art, 4);
+            let drawn: Vec<f32> = pos.iter().map(|i| art.children().unwrap()[*i].opacity).collect();
+            assert!(o == 0.0 && drawn.iter().all(|d| *d == 0.0) || !drawn.is_empty() && drawn.iter().all(|d| (d - o).abs() < 1e-6), "{o}: {drawn:?}");
+        }
+    }
+
     /// A stage: the turn orbits the camera round the floor's vertical, so verticals stay vertical at every turn and
     /// a turn of 90° brings a point on the floor where a quarter turn round the target takes it; solids stand on the
     /// floor (up on the page at a tilt of 55°). Scenes made before keep their turn as a spin of the picture.
@@ -3107,6 +3159,78 @@ mod tests {
             let (floor, back, front, under) = (drawn_of(&art, 4).0, drawn_of(&art, 2).0, drawn_of(&art, 3).0, drawn_of(&art, 5).0);
             assert!(floor[0] < back[0] && floor[0] < front[0], "turn {turn}: floor {floor:?}, blocks {back:?} {front:?}");
             assert!(under[0] < floor[0], "turn {turn}: the plane below first");
+        }
+    }
+
+    /// A placed raster image in a scene is drawn, turned with the scene and at its opacity: one piece without
+    /// perspective, cut into a mesh of pieces with it, each a clip group showing the image.
+    #[test]
+    fn a_raster_image_in_a_scene_is_drawn_turned_and_faded() {
+        use splinx_doc::ImageObject;
+        let image = || {
+            let im = ImageObject {
+                key: "thumb".into(),
+                width: 64,
+                height: 32,
+                xf: kurbo::Affine::translate((20.0, 30.0)),
+                link: None,
+                placement: Default::default(),
+            };
+            let mut n = Node::new(NodeId(6), NodeKind::Image(im));
+            n.place3d = Some(splinx_doc::Place3d { z: 20.5, face: false });
+            n.opacity = 0.6;
+            n
+        };
+        for perspective in [0.0, 40.0] {
+            let params = json!({"rotateX": 54, "rotateY": 0, "rotateZ": -24, "perspective": perspective, "shadows": false});
+            let art = three_d_art(&scene_of(vec![block(2, 0.0, 0.0, 100.0, 20.0), image()], params)).unwrap();
+            let (pos, bounds) = drawn_of(&art, 6);
+            assert_eq!(pos.len(), 1, "perspective {perspective}: drawn once");
+            let g = &art.children().unwrap()[pos[0]];
+            assert!((g.opacity - 0.6).abs() < 1e-6);
+            let pieces = g.children().unwrap();
+            let images = |c: &Arc<Node>| c.children().unwrap().iter().filter(|k| matches!(k.kind, NodeKind::Image(_))).count();
+            assert!(pieces.iter().all(|c| images(c) == 1));
+            if perspective == 0.0 {
+                assert_eq!(pieces.len(), 2, "affine: one cell of two triangles");
+            } else {
+                assert!(pieces.len() >= 32, "perspective: a mesh ({} pieces)", pieces.len());
+            }
+            // turned: no longer the upright 64 x 32 box, and drawn after the block it lies on
+            let b = bounds.unwrap();
+            assert!((b.width() - 64.0).abs() > 1.0 || (b.height() - 32.0).abs() > 1.0, "{b:?}");
+            assert!(pos[0] > *drawn_of(&art, 2).0.iter().max().unwrap());
+        }
+    }
+
+    /// A printed sheet lying on a stack of two slabs (or a few points above it) is drawn after both, at every turn of
+    /// the camera, also when the upper slab casts a shadow on the lower one (the casters drawn last used to cover it).
+    #[test]
+    fn a_sheet_on_a_stack_of_slabs_is_drawn_after_them() {
+        let sheet = |z: f64| {
+            let path = PathData::single(SubPath::polyline(
+                &[Point::new(25.0, 25.0), Point::new(115.0, 25.0), Point::new(115.0, 95.0), Point::new(25.0, 95.0)],
+                true,
+            ));
+            let mut n = Node::path(NodeId(4), path, Appearance::basic(Paint::solid(Color::rgb(0.96, 0.94, 0.9)), Paint::None, 0.0));
+            n.place3d = Some(splinx_doc::Place3d { z, face: false });
+            n
+        };
+        // slab 2: z −20 … 0; slab 3 on it: z 0 … 16
+        let mut upper = block(3, 10.0, 10.0, 120.0, 16.0);
+        upper.place3d = Some(splinx_doc::Place3d { z: 16.0, face: false });
+        for shadows in [true, false] {
+            for z in [16.0, 16.3, 19.0] {
+                for turn in [-60.0, -24.0, 0.0, 30.0, 70.0, 150.0, 210.0] {
+                    let members = vec![block(2, 0.0, 0.0, 140.0, 20.0), upper.clone(), sheet(z)];
+                    let params = json!({"rotateX": 54, "rotateY": 0, "rotateZ": turn, "perspective": 0, "shadows": shadows});
+                    let art = three_d_art(&scene_of(members, params)).unwrap();
+                    let (lower, top, paper) = (drawn_of(&art, 2).0, drawn_of(&art, 3).0, drawn_of(&art, 4).0);
+                    assert!(!paper.is_empty() && !top.is_empty() && !lower.is_empty());
+                    let last = lower.iter().chain(&top).copied().max().unwrap();
+                    assert!(paper[0] > last, "shadows {shadows}, z {z}, turn {turn}: sheet {paper:?}, slabs {lower:?} {top:?}");
+                }
+            }
         }
     }
 

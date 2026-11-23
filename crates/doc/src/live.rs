@@ -1537,14 +1537,21 @@ fn affine_between(s: [Point; 3], d: [Point; 3]) -> Option<Affine> {
 /// that takes the triangle where the warp takes its corners. Each piece reaches a little past its
 /// edges (at most half a point) so neighbours overlap and no seams show.
 fn warp_image(n: &Node, im: &ImageObject, w: &Warper) -> Node {
-    let k = w.cells.max(1);
+    warp_image_by(n, im, w.f, w.cells)
+}
+
+/// Image `n` (`im`) mapped by `f` (document point → point) as a raster mesh warp of `cells`² cells (see
+/// [`warp_image`]): one cell is exact for an affine `f`, more follow a curved or perspective map closer. A group with
+/// `n`'s transparency.
+pub fn warp_image_by(n: &Node, im: &ImageObject, f: &dyn Fn(Point) -> Point, cells: usize) -> Node {
+    let k = cells.clamp(1, 64);
     let (pw, ph) = (im.width as f64, im.height as f64);
     let at = |i: usize, j: usize| Point::new(pw * i as f64 / k as f64, ph * j as f64 / k as f64);
     let mut pieces = Vec::with_capacity(2 * k * k);
     for j in 0..k {
         for i in 0..k {
             let s = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
-            let d = s.map(|p| (w.f)(im.xf * p));
+            let d = s.map(|p| f(im.xf * p));
             for t in [[0, 1, 2], [0, 2, 3]] {
                 let (st, dt) = (t.map(|v| s[v]), t.map(|v| d[v]));
                 let Some(xf) = affine_between(st, dt) else { continue };
