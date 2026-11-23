@@ -766,6 +766,12 @@ impl Renderer {
         if self.skipped(f, a) {
             return;
         }
+        // an equation with coloured glyphs: a group of one path per colour
+        if a.equation.is_some()
+            && let Some(g) = splinx_doc::equation::coloured_parts(a)
+        {
+            return self.draw_arc(ctx, f, &Arc::new(g));
+        }
         if let Some(m) = a.mask.as_deref()
             && !m.disabled
             && !f.opts.outline
@@ -961,6 +967,13 @@ impl Renderer {
                 }
             }
             NodeKind::Path { path, rule, guide, .. } => {
+                // an equation with coloured glyphs (reached here without `draw_arc`, inside symbol art): its paths,
+                // inside the transparency group it already has
+                if n.equation.is_some()
+                    && let Some(NodeKind::Group { children, .. }) = splinx_doc::equation::coloured_parts(n).map(|g| g.kind)
+                {
+                    return self.draw_children(ctx, f, &children, knockout);
+                }
                 let bp = path.to_bezpath();
                 if *guide {
                     self.hairline(ctx, f, &bp, [0x4a, 0xd8, 0xff, 255]);

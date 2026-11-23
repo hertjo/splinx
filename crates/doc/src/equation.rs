@@ -111,6 +111,92 @@ pub struct Equation {
     /// Maps the equation's own frame (points, the anchor point at the origin) into the document:
     /// a move at first, then whatever transforms the object took.
     pub xf: Affine,
+    /// Glyphs the source colours (`{\color{…}…}`, `\textcolor{…}{…}`): runs of subpaths of the path, in order.
+    /// Glyphs left black take the equation's fill (its `color`). Empty: one colour.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colours: Vec<EqColour>,
+    /// How many subpaths the outlines had when [`Equation::colours`] was read: the runs apply while the path has
+    /// as many (an edited path draws in its fill).
+    #[serde(default, skip_serializing_if = "crate::skip::is_default")]
+    pub subpaths: u32,
+}
+
+/// A run of an equation's subpaths `from..to` that its source colours `rgb` (`0xRRGGBB`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EqColour {
+    pub from: u32,
+    pub to: u32,
+    pub rgb: u32,
+}
+
+/// The colour runs of glyphs given as (subpaths, fill) in path order: black glyphs (`0x000000`, the page's own
+/// colour) are the equation's fill and make no run; neighbours of one colour make one.
+pub fn colour_runs(glyphs: impl IntoIterator<Item = (u32, u32)>) -> Vec<EqColour> {
+    let mut out: Vec<EqColour> = vec![];
+    let mut at = 0u32;
+    for (n, rgb) in glyphs {
+        let to = at.saturating_add(n);
+        if rgb != 0 && n > 0 {
+            match out.last_mut() {
+                Some(r) if r.to == at && r.rgb == rgb => r.to = to,
+                _ => out.push(EqColour { from: at, to, rgb }),
+            }
+        }
+        at = to;
+    }
+    out
+}
+
+/// An equation with coloured glyphs as it draws: a group (its opacity, blend, mask, effects and equation) of paths,
+/// the glyphs in the equation's fill and one path per coloured run in its colour (the fill swapped, strokes kept).
+/// `None` for anything else, and for an equation whose path no longer has the subpaths its colours were read from.
+pub fn coloured_parts(n: &crate::Node) -> Option<crate::Node> {
+    use crate::{Node, NodeKind};
+    use splinx_color::{Color, Paint};
+    use splinx_geom::PathData;
+    let e = n.equation.as_deref().filter(|e| !e.colours.is_empty())?;
+    let NodeKind::Path { path, .. } = &n.kind else { return None };
+    let total = path.subpaths.len();
+    if total != e.subpaths as usize || e.colours.iter().any(|r| r.from >= r.to || r.to as usize > total) {
+        return None;
+    }
+    let mut look = n.appearance.clone();
+    look.effects.clear();
+    look.contents_index = None;
+    let piece = |subs: Vec<splinx_geom::SubPath>, rgb: Option<u32>| -> Option<std::sync::Arc<Node>> {
+        if subs.is_empty() {
+            return None;
+        }
+        let mut kind = n.kind.clone();
+        if let NodeKind::Path { path: p, live, .. } = &mut kind {
+            *p = PathData::new(subs);
+            *live = None;
+        }
+        let mut c = Node::new(n.id, kind);
+        c.appearance = look.clone();
+        if let (Some(rgb), Some(f)) = (rgb, c.appearance.fill_mut())
+            && !f.paint.is_none()
+        {
+            let [_, r, g, b] = rgb.to_be_bytes();
+            f.paint = Paint::solid(Color::rgb8(r, g, b));
+        }
+        Some(std::sync::Arc::new(c))
+    };
+    // The plain glyphs (the gaps between the runs) as one path, then the runs.
+    let mut plain = vec![];
+    let mut at = 0usize;
+    for r in &e.colours {
+        plain.extend_from_slice(&path.subpaths[at.min(r.from as usize)..r.from as usize]);
+        at = at.max(r.to as usize);
+    }
+    plain.extend_from_slice(&path.subpaths[at.min(total)..]);
+    let mut children: Vec<_> = piece(plain, None).into_iter().collect();
+    children.extend(e.colours.iter().filter_map(|r| piece(path.subpaths[r.from as usize..r.to as usize].to_vec(), Some(r.rgb))));
+    let mut g = n.clone();
+    g.appearance.items.clear();
+    g.appearance.contents_index = None;
+    g.kind = NodeKind::Group { children, clip: false };
+    Some(g)
 }
 
 impl Equation {
@@ -250,6 +336,8 @@ mod tests {
             preamble: default_head(),
             bx: EqBox { width: 10.0, height: 8.0, baseline: 6.0 },
             xf: Affine::translate((100.0, 50.0)),
+            colours: vec![],
+            subpaths: 0,
         }
     }
 
@@ -298,6 +386,14 @@ mod tests {
         assert_eq!(EqAnchor::parse("CENTER"), Some(EqAnchor::Center));
         assert!(EqVAlign::parse("sideways").is_none());
         assert!(tex_font("LIBERTINUS").is_some());
+    }
+
+    #[test]
+    fn colour_runs_join_neighbours_and_leave_black_out() {
+        // glyphs as (subpaths, fill): a, red b (2 subpaths), red c, black d, blue e, an empty red glyph
+        let runs = colour_runs([(1, 0), (2, 0xFF0000), (1, 0xFF0000), (1, 0), (1, 0x0000FF), (0, 0xFF0000)]);
+        assert_eq!(runs, vec![EqColour { from: 1, to: 4, rgb: 0xFF0000 }, EqColour { from: 5, to: 6, rgb: 0x0000FF }]);
+        assert!(colour_runs([(3, 0), (1, 0)]).is_empty());
     }
 
     #[test]

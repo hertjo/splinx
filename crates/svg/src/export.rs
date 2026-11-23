@@ -1234,6 +1234,12 @@ impl Writer<'_> {
 
     /// An object, inside `<a>` when it links to a URL (Attributes panel).
     fn node(&mut self, n: &Node) {
+        // an equation with coloured glyphs: a group of one path per colour
+        if n.equation.is_some()
+            && let Some(g) = splinx_doc::equation::coloured_parts(n)
+        {
+            return self.node(&g);
+        }
         match n.url().filter(|_| n.visible && !self.anonymous) {
             Some(url) => {
                 self.line(&format!("<a xlink:href=\"{}\">", xml_escape(url)));

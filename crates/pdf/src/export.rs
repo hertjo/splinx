@@ -965,6 +965,12 @@ impl Exporter<'_> {
     }
 
     fn node(&mut self, s: &mut Surface, n: &Node, page: Rect, force: bool) {
+        // an equation with coloured glyphs: a group of one path per colour
+        if n.equation.is_some()
+            && let Some(g) = splinx_doc::equation::coloured_parts(n)
+        {
+            return self.node(s, &g, page, force);
+        }
         if self.layers
             && !self.in_layer
             && let NodeKind::Layer { template: false, printable, .. } = n.kind

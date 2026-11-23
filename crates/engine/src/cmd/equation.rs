@@ -26,7 +26,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Create Equation",
             [],
             None,
-            "{latex: LaTeX in text mode (maths between $…$; bare maths such as x^2 + 1 is typeset as if between them), x, y, size?: pt (12), color?, anchor?: left|center|right (left), valign?: baseline|top|middle|bottom (baseline), preamble?: complete LaTeX preamble (\\documentclass…\\begin{document}; default: the document's), outlines?: {d, width, height, baseline}} a live equation with its anchor point at (x, y), typeset with LaTeX; outlines = the source already typeset at 10 pt (SVG path data, y down, the box's top-left at 0,0) → {id, bounds}",
+            "{latex: LaTeX in text mode (maths between $…$; bare maths such as x^2 + 1 is typeset as if between them), x, y, size?: pt (12), color?: the colour of glyphs the source leaves black (terms in {\\color{…}…} or \\textcolor keep theirs), anchor?: left|center|right (left), valign?: baseline|top|middle|bottom (baseline), preamble?: complete LaTeX preamble (\\documentclass…\\begin{document}; default: the document's), outlines?: {d, width, height, baseline}} a live equation with its anchor point at (x, y), typeset with LaTeX; outlines = the source already typeset at 10 pt (SVG path data, y down, the box's top-left at 0,0) → {id, bounds}",
             has_doc,
             create
         ),
@@ -53,7 +53,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Inspect Equation",
             [],
             None,
-            "{id?} an equation (the selected one by default) → {id, latex, size, shownSize, color, anchor, valign, preamble, usesDocumentPreamble, anchorPoint, bounds}",
+            "{id?} an equation (the selected one by default) → {id, latex, size, shownSize, color, colors: the colours the source gives terms (#RRGGBB), anchor, valign, preamble, usesDocumentPreamble, anchorPoint, bounds}",
             has_doc,
             inspect
         ),
@@ -162,9 +162,35 @@ fn check_head(head: &str, cmd: &str) -> Result<()> {
     Ok(())
 }
 
-/// The outlines of `t` placed for `eq`.
-fn outlines(eq: &Equation, t: &Typeset) -> PathData {
-    PathData::from_bezpath(&t.path).transformed(eq.placement())
+/// The outlines of `t` placed for `eq`, and `eq`'s colour runs read from `t`'s glyph table
+/// ([`Equation::colours`]).
+fn outlines(eq: &mut Equation, t: &Typeset) -> PathData {
+    let path = PathData::from_bezpath(&t.path).transformed(eq.placement());
+    (eq.colours, eq.subpaths) = colours(t, &path);
+    path
+}
+
+/// The colour runs of `t`'s glyphs in subpaths of `path` (its outlines) and how many subpaths that is: none when
+/// no glyph is coloured, or when the glyphs don't add up to the path's subpaths.
+fn colours(t: &Typeset, path: &PathData) -> (Vec<equation::EqColour>, u32) {
+    let total = u32::try_from(path.subpaths.len()).unwrap_or(u32::MAX);
+    if t.glyphs.iter().all(|g| g.fill == 0) {
+        return (vec![], 0);
+    }
+    let els = t.path.elements();
+    let counts: Vec<(u32, u32)> = t
+        .glyphs
+        .iter()
+        .map(|g| {
+            let r = (g.elems.start as usize).min(els.len())..(g.elems.end as usize).min(els.len());
+            let n = PathData::from_bezpath(&BezPath::from_vec(els[r].to_vec())).subpaths.len();
+            (u32::try_from(n).unwrap_or(u32::MAX), g.fill)
+        })
+        .collect();
+    if counts.iter().map(|c| c.0 as u64).sum::<u64>() != u64::from(total) {
+        return (vec![], 0);
+    }
+    (equation::colour_runs(counts), total)
 }
 
 fn create(s: &mut Session, p: &Value) -> Result<Value> {
@@ -186,7 +212,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
         Some(t) => Arc::new(t),
         None => typeset(s, &TexKey::new(head.clone(), latex.clone()), C)?,
     };
-    let eq = Equation {
+    let mut eq = Equation {
         latex,
         size,
         anchor: anchor.unwrap_or_default(),
@@ -194,11 +220,14 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
         preamble: head,
         bx: t.bx,
         xf: Affine::translate((x, y)),
+        colours: vec![],
+        subpaths: 0,
     };
+    let path = outlines(&mut eq, &t);
     let parent = s.doc()?.insertion_parent();
     let id = s.edit("Equation", |d, sel| {
         let id = d.alloc_id();
-        let mut n = Node::path(id, outlines(&eq, &t), Appearance::basic(Paint::solid(color), Paint::None, 0.0));
+        let mut n = Node::path(id, path, Appearance::basic(Paint::solid(color), Paint::None, 0.0));
         n.equation = Some(Box::new(eq));
         d.insert(parent, usize::MAX, n)?;
         sel.set([id]);
@@ -264,7 +293,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
         let n = d.node_mut(id).ok_or(EngineError::NoNode(id))?;
         if let NodeKind::Path { path, .. } = &mut n.kind {
             match &fresh {
-                Some(t) => *path = outlines(&eq, t),
+                Some(t) => *path = outlines(&mut eq, t),
                 None => {
                     let inv = old.placement();
                     if inv.determinant().abs() < 1e-18 {
@@ -351,7 +380,7 @@ fn preamble(s: &mut Session, p: &Value) -> Result<Value> {
         for (id, mut eq, t) in fresh {
             eq.preamble = head.clone();
             eq.bx = t.bx;
-            let path = outlines(&eq, &t);
+            let path = outlines(&mut eq, &t);
             if let Some(n) = d.node_mut(id) {
                 if let NodeKind::Path { path: p, .. } = &mut n.kind {
                     *p = path;
@@ -375,6 +404,7 @@ pub fn equation_json(n: &Node, doc_head: &str) -> Option<Value> {
         "size": e.size,
         "shownSize": e.shown_size(),
         "color": n.appearance.fill_paint().label(),
+        "colors": e.colours.iter().map(|c| format!("#{:06X}", c.rgb)).collect::<Vec<_>>(),
         "anchor": e.anchor.id(),
         "valign": e.valign.id(),
         "preamble": e.preamble,
@@ -903,6 +933,47 @@ mod tests {
         s.execute("equation.edit", &json!({"color": "#00ff00"})).unwrap();
         assert_eq!(fake.runs.lock().unwrap().len(), runs);
         assert_eq!(s.doc().unwrap().history.undo.last().unwrap().label, "Equation Options");
+    }
+
+    /// Terms the source colours keep their colour; the rest take the equation's `color`. The colours survive moves
+    /// and new sizes, and draw as a group of one path per colour.
+    #[test]
+    fn inline_colours_colour_their_glyphs_and_color_the_rest() {
+        let (mut s, _) = session();
+        let r = s.execute("equation.create", &json!({"latex": "a§b§§c", "x": 10, "y": 50, "color": "#1A1714"})).unwrap();
+        let id = r["id"].as_u64().unwrap();
+        assert_eq!(eq(&s, id)["colors"], json!(["#FF0000", "#FF0000"]));
+        let parts = |s: &Session| {
+            let n = s.doc().unwrap().doc.node(NodeId(id)).unwrap().clone();
+            let g = splinx_doc::equation::coloured_parts(&n).expect("drawn as parts");
+            g.children()
+                .unwrap()
+                .iter()
+                .map(|c| {
+                    let NodeKind::Path { path, .. } = &c.kind else { panic!() };
+                    let [r, g, b] = c.appearance.fill_paint().color().unwrap().to_rgb().map(|v| (v * 255.0).round() as u8);
+                    (path.subpaths.len(), format!("#{r:02X}{g:02X}{b:02X}"))
+                })
+                .collect::<Vec<_>>()
+        };
+        // a, b, c in the equation's colour; one glyph, then two, in red
+        assert_eq!(parts(&s), vec![(3, "#1A1714".to_string()), (1, "#FF0000".to_string()), (2, "#FF0000".to_string())]);
+        s.execute("equation.edit", &json!({"id": id, "size": 30, "color": "#336699"})).unwrap();
+        s.execute("object.move", &json!({"ids": [id], "dx": 20, "dy": 5})).unwrap();
+        assert_eq!(parts(&s), vec![(3, "#336699".to_string()), (1, "#FF0000".to_string()), (2, "#FF0000".to_string())]);
+        // a path edited by hand no longer has the subpaths the colours were read from: one colour
+        s.edit("cut", |d, _| {
+            if let Some(NodeKind::Path { path, .. }) = d.node_mut(NodeId(id)).map(|n| &mut n.kind) {
+                path.subpaths.pop();
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert!(splinx_doc::equation::coloured_parts(s.doc().unwrap().doc.node(NodeId(id)).unwrap()).is_none());
+        // a source without colours: nothing stored, drawn as one path
+        let r = s.execute("equation.create", &json!({"latex": "abc", "x": 10, "y": 90})).unwrap();
+        let n = s.doc().unwrap().doc.node(NodeId(r["id"].as_u64().unwrap())).unwrap().clone();
+        assert!(n.equation.as_ref().unwrap().colours.is_empty() && splinx_doc::equation::coloured_parts(&n).is_none());
     }
 
     #[test]

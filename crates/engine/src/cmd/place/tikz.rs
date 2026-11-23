@@ -606,6 +606,8 @@ fn convert_labels(nodes: &mut Vec<Node>, data: &Labels, page: Rect, src: &TikzSo
                     preamble: head.clone(),
                     bx: EqBox { width: l.wd * ts, height: (l.ht + l.dp) * ts, baseline: l.ht * ts },
                     xf: frame,
+                    colours: vec![],
+                    subpaths: 0,
                 };
                 let mut n =
                     Node::path(alloc(), splinx_geom::PathData::new(std::mem::take(&mut glyphs[i])), Appearance::basic(paint, Paint::None, 0.0));
