@@ -21,8 +21,8 @@ t = sm.math_theme()
 with sx.doc("math-domain-domain_rgb", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(20, 35, 200, 200, (-1.5, 1.5), (-1.5, 1.5))
-    rgb = sm.domain_rgb(P, lambda z: z**3 - 1, res=0.5)    # just the pixels: rows top to bottom, uint8
-    sm.domain_color(P, lambda z: z**3 - 1, res=0.5)
+    rgb = sm.domain_rgb(P, lambda z: z**3 - 1)    # just the pixels: rows top to bottom, uint8
+    sm.domain_color(P, lambda z: z**3 - 1)
     # work with the array itself: the mean colour of each column, as a strip chart
     mean = rgb.mean(axis=0)
     Q = sx.Plot(250, 35, 210, 200, (0, mean.shape[0] - 1), (0, 255))

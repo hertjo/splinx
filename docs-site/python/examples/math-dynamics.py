@@ -8,7 +8,7 @@ t = sm.math_theme()
 with sx.doc("math-dynamics-fractal", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(0, 0, 480, 270, *sm.complex_window(-0.6 + 0j, 3.2, 480 / 270))
-    sm.fractal(P, "mandelbrot", res=1.0)   # smooth "glow" colouring towards the set's edge
+    sm.fractal(P, "mandelbrot")   # smooth "glow" colouring towards the set's edge, at the output's pixels
 
 # %% fractal_rgb
 import numpy as np
@@ -20,8 +20,8 @@ with sx.doc("math-dynamics-fractal_rgb", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(0, 0, 240, 270, *sm.complex_window(0j, 3.2, 240 / 270))
     Q = sx.Plot(240, 0, 240, 270, *sm.complex_window(0j, 3.2, 240 / 270))
-    a = sm.fractal_rgb(P, "julia", c=-0.8 + 0.156j, res=1.0)                  # the pixels, uint8
-    b = sm.fractal_rgb(Q, "julia", c=-0.8 + 0.156j, res=1.0, coloring="bands", cycle=12)
+    a = sm.fractal_rgb(P, "julia", c=-0.8 + 0.156j)                  # the pixels, uint8
+    b = sm.fractal_rgb(Q, "julia", c=-0.8 + 0.156j, coloring="bands", cycle=12)
     sx.image(a, 0, 0, 240, 270, "julia-glow")
     sx.image(b, 240, 0, 240, 270, "julia-bands")
     sx.text("glow", 12, 258, 10, t.ink, bg=t.bg); sx.text("bands", 252, 258, 10, t.ink, bg=t.bg)
@@ -34,13 +34,13 @@ t = sm.math_theme()
 with sx.doc("math-dynamics-complex_window", 480, 270):
     sx.background(t.bg)
     big = sm.complex_window(-0.6 + 0j, 3.2, 480 / 270)
-    sm.fractal(sx.Plot(0, 0, 480, 270, *big), res=1.0)
+    sm.fractal(sx.Plot(0, 0, 480, 270, *big))
     c, w = -0.745 + 0.113j, 0.06                               # a window w wide round c, same aspect
     (xa, xb), (ya, yb) = sm.complex_window(c, w, 160 / 90)
     P = sx.Plot(0, 0, 480, 270, *big)
     sx.rect(P.X(xa), P.Y(yb), P.X(xb) - P.X(xa), P.Y(ya) - P.Y(yb), fill=None, stroke=t.ink, width=1)
     sx.rect(10, 10, 160, 90, fill=t.bg, stroke=t.ink, width=1)
-    sm.fractal(sx.Plot(10, 10, 160, 90, (xa, xb), (ya, yb)), name="zoom", res=2.0)
+    sm.fractal(sx.Plot(10, 10, 160, 90, (xa, xb), (ya, yb)), name="zoom")
 
 # %% zoom_width
 import numpy as np
@@ -48,21 +48,21 @@ from splinx import draw as sx
 import splinx.math as sm
 
 t = sm.math_theme()
-W, H = 320, 180
+W, H = 480, 270
 u = sx.Value(0.0)
 c = -0.743643887 + 0.131825904j
 
 
 def frame():
     w = sm.zoom_width(3.0, 0.002, u())    # exponential: every second magnifies by the same factor
-    sm.fractal(sx.Plot(0, 0, W, H, *sm.complex_window(c, w, W / H)), res=1.0)
-    sx.text(f"width {w:.4f}", 10, H - 10, 9, t.ink, bg=t.bg)
+    sm.fractal(sx.Plot(0, 0, W, H, *sm.complex_window(c, w, W / H)))   # at the video's pixels
+    sx.text(f"width {w:.4f}", 14, H - 14, 12, t.ink, bg=t.bg)
 
 
 sx.background(t.bg)
 sx.add(frame)
 sx.play(u.to(1.0), duration=3.0, ease="linear")
-sx.Anim("math-dynamics-zoom_width", W, H, fps=15).mp4()
+sx.Anim("math-dynamics-zoom_width", W, H, fps=15).mp4(scale=4)   # 1920 × 1080
 
 # %% escape_time
 import numpy as np
@@ -120,7 +120,7 @@ t = sm.math_theme()
 with sx.doc("math-dynamics-bifurcation", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(20, 20, 440, 220, (2.8, 4.0), (0, 1))
-    sm.bifurcation(P, res=1.0)    # the logistic map's settled orbits for each r
+    sm.bifurcation(P)    # the logistic map's settled orbits for each r
     sx.text("r = 2.8", 20, 258, 10, t.soft); sx.text("r = 4", 460, 258, 10, t.soft, anchor="right")
 
 # %% bifurcation_rgb
@@ -133,7 +133,7 @@ with sx.doc("math-dynamics-bifurcation_rgb", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(20, 20, 440, 220, (1.0, 3.0), (-1.0, 1.4))
     # any map f(r, x): here the sine map x ↦ r sin(πx)/2 … shifted, as raw pixels
-    rgb = sm.bifurcation_rgb(P, f=lambda r, x: r * np.sin(np.pi * x) / 2.2, res=1.0, gamma=0.4)
+    rgb = sm.bifurcation_rgb(P, f=lambda r, x: r * np.sin(np.pi * x) / 2.2, gamma=0.4)
     sx.image(rgb, P.x0, P.y0, P.w, P.h, "sine-map")
     sx.tex(r"$x \mapsto \frac{r}{2.2}\sin \pi x$", 20, 258, 11, t.ink)
 

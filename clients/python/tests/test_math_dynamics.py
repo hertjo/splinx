@@ -91,3 +91,45 @@ def test_the_pieces_draw_in_a_figure():
         S = sx.Scene3D(160, 90, box=((-25, 25), (-30, 30), (0, 55)), res=0.25)
         sm.attractor_trails(S, sm.trajectories("lorenz", steps=300), length=200)
     sx.single("dyn", 160, 90, fig)
+
+
+def test_flat_rasters_match_the_output_pixels(monkeypatch):
+    from splinx.math import domain
+    P = sx.Plot(0, 0, 480, 270, (-2, 1), (-1, 1))
+    assert domain._raster_res(P.w, P.h) == 1.0, "previewing: 1 pixel per pt"
+    monkeypatch.setattr(sx, "_DOC_SIZE", (480, 270))
+    assert domain._raster_res(P.w, P.h) == domain.FILE_RES == 4.0, "a document for a file: 288 dpi"
+    assert sm.fractal_rgb(P, iters=60).shape == (1080, 1920, 3)
+    big = domain._raster_res(4000, 3000)
+    assert 4000 * 3000 * big ** 2 == pytest.approx(domain.MAX_PIXELS), "a huge box: at most MAX_PIXELS"
+
+
+def test_fractals_are_area_averages_of_their_samples():
+    P = sx.Plot(0, 0, 160, 90, *sm.complex_window(-0.6, 3.2, 16 / 9))
+    fine = sm.fractal_rgb(P, res=2.0, supersample=1, coloring="density").astype(float)
+    aa = sm.fractal_rgb(P, res=1.0, supersample=2, coloring="density").astype(float)
+    assert aa.shape == (90, 160, 3)
+    np.testing.assert_allclose(aa, fine.reshape(90, 2, 160, 2, 3).mean((1, 3)), atol=1.0)
+
+
+def test_domain_lines_keep_their_width_in_pt():
+    P = sx.Plot(0, 0, 120, 120, (-1.5, 1.5), (-1.5, 1.5))
+    f = lambda z: z ** 3 - 1  # noqa: E731
+    lo = sm.domain_rgb(P, f, res=1.0).astype(float)
+    hi = sm.domain_rgb(P, f, res=4.0).astype(float).reshape(120, 4, 120, 4, 3).mean((1, 3))
+    assert np.abs(hi - lo).mean() < 3.0, "the same picture, only sharper"
+
+
+def test_bifurcation_branches_are_thin_and_chaos_is_smooth():
+    P = sx.Plot(0, 0, 300, 150, (2.8, 4.0), (0, 1))
+    rgb = sm.bifurcation_rgb(P, res=4.0).astype(float).sum(-1)    # 1200 × 600 pixels
+    ny, nx = rgb.shape
+    bg = rgb[5, 5]
+    col = lambda r: rgb[:, int((r - 2.8) / 1.2 * nx)]  # noqa: E731
+    for r, n in ((3.2, 2), (3.5, 4), (3.84, 3)):                  # periodic: n thin branches, dark between
+        lit = np.flatnonzero(col(r) > bg + 60)
+        groups = np.split(lit, np.flatnonzero(np.diff(lit) > 1) + 1)
+        assert len(groups) == n, f"r = {r}: {[(g[0], g[-1]) for g in groups]}"
+        assert max(len(g) for g in groups) <= 5, "about half a pt (2 px) wide, with an anti-aliased edge"
+    a, b = col(3.95)[60:540], col(3.95 + 1.2 / nx)[60:540]        # chaos: neighbouring columns agree
+    assert np.abs(a - b).mean() < 0.08 * a.mean()

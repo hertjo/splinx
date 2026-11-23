@@ -98,25 +98,54 @@ def escape_time(z0, c, iters: int = 200, bailout: float = 1e3, interior_check: b
     return out.reshape(shape)
 
 
-def _auto_res() -> float:
-    from .domain import _auto_res as auto
-    return auto()
+def _size(P, res):
+    """The raster's pixels (nx, ny) at ``res`` pixels per pt ("auto": the output's, see ``sm.domain.FILE_RES``)."""
+    from .domain import _raster_res
+    res = _raster_res(P.w, P.h) if res == "auto" else float(res)
+    return max(2, int(round(P.w * res))), max(2, int(round(P.h * res)))
 
 
-def _plane(P, res):
-    nx, ny = max(2, int(round(P.w * res))), max(2, int(round(P.h * res)))
-    x = np.linspace(P.xa, P.xb, nx)
-    y = np.linspace(P.yb, P.ya, ny)  # rows top to bottom
+def _supersample(nx, ny, ss, auto=2):
+    """Samples per pixel along each axis: ``ss``, or ("auto") ``auto`` while the samples stay under 4 × MAX_PIXELS."""
+    if ss != "auto":
+        return max(1, int(ss))
+    from .domain import MAX_PIXELS
+    return max(1, min(int(auto), int(np.sqrt(4 * MAX_PIXELS / (nx * ny)))))
+
+
+def _downsample(a, ss):
+    """Area average of ``ss`` × ``ss`` blocks of a (rows, cols, ...) array."""
+    if ss == 1:
+        return a
+    ny, nx = a.shape[0] // ss, a.shape[1] // ss
+    return a.reshape((ny, ss, nx, ss) + a.shape[2:]).mean(axis=(1, 3))
+
+
+def _box(a, k, axis):
+    """The mean over ``k`` neighbours along ``axis`` (a box filter, the same size; cumulative sums)."""
+    a = np.moveaxis(a, axis, 0)
+    c = np.concatenate([np.zeros((1,) + a.shape[1:]), np.cumsum(a, 0)], 0)
+    n = a.shape[0]
+    i = np.arange(n)
+    lo, hi = np.clip(i - k // 2, 0, n), np.clip(i - k // 2 + k, 0, n)
+    return np.moveaxis((c[hi] - c[lo]) / k, 0, axis)
+
+
+def _plane(P, nx, ny):
+    """Pixel centres of P's window, rows top to bottom."""
+    x = P.xa + (np.arange(nx) + 0.5) / nx * (P.xb - P.xa)
+    y = P.yb - (np.arange(ny) + 0.5) / ny * (P.yb - P.ya)
     return x[None, :] + 1j * y[:, None]
 
 
 def fractal_rgb(P, kind: str = "mandelbrot", c: complex = -0.8 + 0.156j, iters: int | str = "auto",
                 res: float | str = "auto", coloring: str = "glow", cycle: float | None = None, stops=None,
-                inside: str | None = None) -> np.ndarray:
+                inside: str | None = None, supersample: int | str = "auto") -> np.ndarray:
     """Render the Mandelbrot set or a Julia set over a plot's window as an RGB array.
 
-    The result is uint8 (rows top to bottom) at ``res`` pixels per pt ("auto": 1 while previewing, the render's scale
-    for a file). ``kind`` is "mandelbrot" ($c$ = each point, $z_0 = 0$) or "julia" ($z_0$ = each point, this ``c``).
+    The result is uint8 (rows top to bottom) at ``res`` pixels per pt ("auto": the output's device pixels, 1 while
+    previewing, 4 in a document written to a file, a video's render scale). Each pixel is the average of
+    ``supersample`` × ``supersample`` samples ("auto": 2 × 2), so the set's edge is anti-aliased. ``kind`` is "mandelbrot" ($c$ = each point, $z_0 = 0$) or "julia" ($z_0$ = each point, this ``c``).
     ``coloring``:
 
     - "glow": dark far out, brightening towards the set's edge through deep, violet, sky and lilac, measured from the
@@ -129,9 +158,10 @@ def fractal_rgb(P, kind: str = "mandelbrot", c: complex = -0.8 + 0.156j, iters: 
         raise ValueError('kind: "mandelbrot" or "julia"')
     if coloring not in ("glow", "bands", "density"):
         raise ValueError('coloring: "glow", "bands" or "density"')
-    res = _auto_res() if res == "auto" else float(res)
+    nx, ny = _size(P, res)
+    ss = _supersample(nx, ny, supersample)
     n = _auto_iters(abs(P.xb - P.xa)) if iters == "auto" else int(iters)
-    grid = _plane(P, res)
+    grid = _plane(P, nx * ss, ny * ss)
     if kind == "mandelbrot":
         nu = escape_time(0j, grid, n, interior_check=True)
     else:
@@ -154,7 +184,7 @@ def fractal_rgb(P, kind: str = "mandelbrot", c: complex = -0.8 + 0.156j, iters: 
         t = np.log1p(np.maximum(np.nan_to_num(nu) - lo, 0.0)) / np.log1p(max(hi - lo, 1.0))
         out[...] = lut[np.clip((t ** 1.15 * 511).astype(int), 0, 511)]
     out[bounded] = 255.0 * _hex_rgb(inside or math_theme().bg)  # _hex_rgb gives 0–1
-    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+    return np.clip(_downsample(out, ss) + 0.5, 0, 255).astype(np.uint8)
 
 
 def fractal(P, kind: str = "mandelbrot", c: complex = -0.8 + 0.156j, name: str = "fractal", **options):
@@ -171,34 +201,69 @@ def logistic(r):
     return lambda x: r * x * (1 - x)
 
 
-def bifurcation_rgb(P, f=None, seeds: int = 6, transient: int = 400, keep: int = 300, res: float | str = "auto",
-                    gamma: float = 0.5, stops=None) -> np.ndarray:
+def bifurcation_rgb(P, f=None, seeds: int | str = "auto", transient: int = 600, keep: int = 250,
+                    res: float | str = "auto", gamma: float = 0.5, stops=None, supersample: int | str = "auto",
+                    density: float = 24.0, dot: float = 0.5) -> np.ndarray:
     r"""Render the bifurcation diagram of a one-parameter family of maps over a plot's window as an RGB array.
 
-    For each column's parameter $r$ (x axis) it shows where the orbit of $x \mapsto f(r, x)$ settles (y axis), as a
+    For each parameter $r$ (x axis) it shows where the orbit of $x \mapsto f(r, x)$ settles (y axis), as a
     density (background, deep, violet, sky, lilac; ``gamma`` brightens the faint parts). ``f(r, x)`` defaults to the
-    logistic map. Every column is iterated at once, ``seeds`` orbits each, ``transient`` steps dropped and ``keep``
-    steps counted. Returns uint8 RGB."""
+    logistic map. The result is uint8 RGB at ``res`` pixels per pt ("auto": the output's device pixels, as in
+    :func:`fractal_rgb`), each pixel the average of ``supersample`` × ``supersample`` sub-pixels ("auto": 2 × 2),
+    so thin branches are sharp and anti-aliased. Every sub-pixel column is iterated at once, ``seeds`` orbits each
+    at parameters spread over the column's width ("auto": enough for about ``density`` points per sub-pixel over
+    the full height, so a chaotic band is a smooth density), ``transient`` steps dropped and ``keep`` counted. Each
+    point covers a square ``dot`` pt wide, so a periodic orbit's branches are that thick at any resolution."""
+    nx, ny = _size(P, res)
+    ss = _supersample(nx, ny, supersample)
+    key = None
+    if f is None:                                    # the logistic map's picture is the same in every frame
+        key = (P.xa, P.xb, P.ya, P.yb, nx, ny, ss, seeds, transient, keep, gamma, str(stops), density, dot, P.w)
+        if key in _BIFURCATIONS:
+            return _BIFURCATIONS[key].copy()
     f = f or (lambda r, x: r * x * (1 - x))
-    res = _auto_res() if res == "auto" else float(res)
-    nx, ny = max(2, int(round(P.w * res))), max(2, int(round(P.h * res)))
-    r = np.linspace(P.xa, P.xb, nx)[None, :].repeat(seeds, 0)
+    FX, FY = nx * ss, ny * ss
+    keep = max(1, int(keep))
+    m = max(1, int(np.ceil(density * FY / keep))) if seeds == "auto" else max(1, int(seeds))
     rng = np.random.default_rng(1)
-    x = rng.uniform(0.05, 0.95, r.shape)
+    hist = np.zeros(FX * FY)
+    dr = (P.xb - P.xa) / FX
+    span = P.yb - P.ya
+    chunk = max(1, int(4_000_000 // (m * 8)))                                  # columns per pass: bounded memory
     with np.errstate(all="ignore"):
-        for _ in range(transient):
-            x = f(r, x)
-        hist = np.zeros((ny, nx))
-        cols = np.arange(nx)[None, :].repeat(seeds, 0)
-        for _ in range(keep):
-            x = f(r, x)
-            rows = np.floor((P.yb - x) / (P.yb - P.ya) * ny).astype(np.int64)
-            ok = (rows >= 0) & (rows < ny) & np.isfinite(x)
-            np.add.at(hist, (rows[ok], cols[ok]), 1.0)
+        for c0 in range(0, FX, chunk):
+            cols = np.arange(c0, min(FX, c0 + chunk))
+            r = P.xa + (cols[None, :] + rng.random((m, len(cols)))) * dr        # spread over each column's width
+            x = rng.uniform(0.05, 0.95, r.shape)
+            for _ in range(int(transient)):
+                x = f(r, x)
+            base = cols[None, :].repeat(m, 0).ravel()
+            batch = []
+            for k in range(keep):
+                x = f(r, x)
+                row = np.floor((P.yb - x.ravel()) / span * FY)
+                ok = (row >= 0) & (row < FY)                                    # NaN compares False
+                batch.append(row[ok].astype(np.int64) * FX + base[ok])
+                if len(batch) == 16 or k == keep - 1:
+                    hist += np.bincount(np.concatenate(batch), minlength=FX * FY)
+                    batch = []
+    hist = hist.reshape(FY, FX)
+    k = max(1, int(round(float(dot) * FX / max(P.w, 1e-9))))                  # the dot, in sub-pixels
+    if k > 1:
+        hist = _box(_box(hist, k, 0), k, 1)
     hit = hist[hist > 0]
-    hist /= max(1.0, np.percentile(hit, 99) if hit.size else 1.0)  # the densest 1 % saturate, the rest shows
-    lut = density_lut(512, stops)
-    return lut[np.clip((np.minimum(hist, 1.0) ** gamma * 511).astype(int), 0, 511)]
+    hist /= max(1e-12, np.percentile(hit, 99) if hit.size else 1.0)  # the densest 1 % saturate, the rest shows
+    lut = density_lut(512, stops).astype(float)
+    rgb = lut[np.clip((np.minimum(hist, 1.0) ** gamma * 511).astype(int), 0, 511)]
+    out = np.clip(_downsample(rgb, ss) + 0.5, 0, 255).astype(np.uint8)
+    if key is not None:
+        if len(_BIFURCATIONS) > 4:
+            _BIFURCATIONS.clear()
+        _BIFURCATIONS[key] = out
+    return out
+
+
+_BIFURCATIONS: dict = {}
 
 
 def bifurcation(P, f=None, name: str = "bifurcation", **options):
