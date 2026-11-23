@@ -47,7 +47,14 @@ pub fn handles(e: Ease) -> Option<[f64; 4]> {
         Ease::In => [1.0 / 3.0, 0.0, 2.0 / 3.0, 0.0],
         Ease::Out => [1.0 / 3.0, 1.0, 2.0 / 3.0, 1.0],
         Ease::Bezier(h) => h,
-        Ease::Hold | Ease::Back(_) | Ease::Elastic { .. } | Ease::Bounce | Ease::Spring { .. } => return None,
+        Ease::Hold
+        | Ease::Back(_)
+        | Ease::Elastic { .. }
+        | Ease::Bounce
+        | Ease::ExpoIn
+        | Ease::ExpoOut
+        | Ease::ExpoInOut
+        | Ease::Spring { .. } => return None,
     })
 }
 

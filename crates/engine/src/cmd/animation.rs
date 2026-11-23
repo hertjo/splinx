@@ -19,7 +19,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe",
             [],
             None,
-            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"anchorX\"|\"anchorY\" (where it turns and scales: pt from its centre, object.anchor)|\"dashOffset\"|\"dash:<i>\" (a dashed stroke's shift along the path and its i-th length, pt)|\"gradientAngle\" (°)|\"gradientStop:<i>\" (%)|\"gradientColor:<i>\" (#rrggbb) (the fill gradient's direction and its i-th stop)|\"effectColor:<effect id>:<param>\" (an effect's #rrggbb colour)|\"pathStart\" (type on a path: % of the path; Objects on Path: pt to the first object)|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"text\" (a text object's text: hold keys, value the text)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\" (back(overshoot), elastic(amplitude, period), spring(stiffness, damping): past the value and back, a plucked string, a dropped ball, a damped spring) (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
+            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"anchorX\"|\"anchorY\" (where it turns and scales: pt from its centre, object.anchor)|\"dashOffset\"|\"dash:<i>\" (a dashed stroke's shift along the path and its i-th length, pt)|\"gradientAngle\" (°)|\"gradientStop:<i>\" (%)|\"gradientColor:<i>\" (#rrggbb) (the fill gradient's direction and its i-th stop)|\"effectColor:<effect id>:<param>\" (an effect's #rrggbb colour)|\"pathStart\" (type on a path: % of the path; Objects on Path: pt to the first object)|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"text\" (a text object's text: hold keys, value the text)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\"|\"expoIn\"|\"expoOut\"|\"expo\" (back(overshoot), elastic(amplitude, period), spring(stiffness, damping): past the value and back, a plucked string, a dropped ball, a damped spring; expo: exponential, slow then fast, fast then slow, or both) (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
             has_doc,
             set_key
         ),
@@ -46,7 +46,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe Ease",
             [],
             None,
-            "{ids?: [id] (the selection), prop?: name (every property), t: s, ease: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\" (or back(overshoot), elastic(amplitude, period), spring(stiffness, damping))} how the value moves on from the keyframes at t → {changed}",
+            "{ids?: [id] (the selection), prop?: name (every property), t: s, ease: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\"|\"expoIn\"|\"expoOut\"|\"expo\" (or back(overshoot), elastic(amplitude, period), spring(stiffness, damping))} how the value moves on from the keyframes at t → {changed}",
             has_doc,
             set_ease
         ),
@@ -82,7 +82,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Expression",
             [],
             None,
-            "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, z, along (% of a followed path), repeat:<name>, effect:<effect id>:<param path>) or text (a text object's words), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn. On prop text the expression is a template, numbers in braces with an optional format: \"{linear(t, 0, 2, 0, 1250):,.0f} users\" counts up to \"1,250 users\" (`,` thousands, `.N` decimals; {{ }} for braces; value = the number the keyed text starts with); one undo step → {set} or {removed}",
+            "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, z, along (% of a followed path), repeat:<name>, effect:<effect id>:<param path>), text (a text object's words) or a colour (fill, stroke, gradientColor:<i>, effectColor:<effect>:<param>), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn. On prop text the expression is a template, numbers in braces with an optional format: \"{linear(t, 0, 2, 0, 1250):,.0f} users\" counts up to \"1,250 users\" (`,` thousands, `.N` decimals; {{ }} for braces; value = the number the keyed text starts with). On a colour it is a colour: \"#rrggbb\", value (the keyed colour, or as drawn), mix(a, b, u) (a to b a share u of the way in OKLab, u held to 0..1), rgb(r, g, b) (0..255), the numbers being expressions: \"mix('#3B5BDB', '#E8590C', ease(since('wrap'), 0, 0.4, 0, 1))\" turns orange as the word is said; one undo step → {set} or {removed}",
             has_doc,
             set_expression
         ),
@@ -177,7 +177,7 @@ fn time(c: &str, p: &Value, key: &str) -> Result<f64> {
 fn ease_of(c: &str, p: &Value) -> Result<Option<Ease>> {
     match p.get("ease").and_then(Value::as_str) {
         None => Ok(None),
-        Some(e) => Ease::parse(e).map(Some).ok_or_else(|| bad(c, format!("ease `{e}`: linear, smooth, in, out, hold, cubic-bezier(x1,y1,x2,y2), back, elastic, bounce, spring (or back(overshoot), elastic(amplitude, period), spring(stiffness, damping))"))),
+        Some(e) => Ease::parse(e).map(Some).ok_or_else(|| bad(c, format!("ease `{e}`: linear, smooth, in, out, hold, cubic-bezier(x1,y1,x2,y2), back, elastic, bounce, spring, expoIn, expoOut, expo (or back(overshoot), elastic(amplitude, period), spring(stiffness, damping))"))),
     }
 }
 
@@ -556,12 +556,37 @@ fn set_text_expression(s: &mut Session, ids: &[NodeId], src: &str) -> Result<Val
     Ok(json!({"set": n}))
 }
 
+/// A colour expression ([`splinx_doc::colorexpr`]) on a colour property: fill, stroke, a gradient stop or an
+/// effect's colour.
+fn set_color_expression(s: &mut Session, ids: &[NodeId], prop: &Prop, src: &str) -> Result<Value> {
+    const C: &str = "anim.setExpression";
+    let ex = splinx_doc::colorexpr::ColorExpr::compile(src).map_err(|e| bad(C, format!("colour expression, {}", e.describe(src))))?;
+    has_effect(s, C, ids, prop)?;
+    {
+        let st = s.doc()?;
+        for r in ex.programs().into_iter().flat_map(|p| p.refs.iter()) {
+            if let Some(n) = r.node.filter(|n| st.doc.node(NodeId(*n)).is_none()) {
+                return Err(bad(C, format!("the expression reads object {n}, which doesn't exist")));
+            }
+        }
+    }
+    let n = ids.len();
+    s.edit("Set Expression", |d, _| {
+        let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+        for id in ids {
+            a.track_mut(*id, prop).expr = Some(src.to_string());
+        }
+        Ok(())
+    })?;
+    Ok(json!({"set": n}))
+}
+
 fn set_expression(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.setExpression";
     let ids = targets(s, C, p)?;
     let prop = prop_of(C, p)?.ok_or_else(|| bad(C, "prop is required"))?;
-    if prop.is_color() || prop.is_shape() {
-        return Err(bad(C, "expressions compute numbers (and text): colours and shapes take keys only"));
+    if prop.is_shape() {
+        return Err(bad(C, "expressions compute numbers, text and colours: shapes take keys only"));
     }
     let src = match p.get("expr") {
         None => return Err(bad(C, "expr is required (null or \"\" removes the expression)")),
@@ -576,6 +601,9 @@ fn set_expression(s: &mut Session, p: &Value) -> Result<Value> {
     };
     if prop == Prop::Text {
         return set_text_expression(s, &ids, &src);
+    }
+    if prop.is_color() {
+        return set_color_expression(s, &ids, &prop, &src);
     }
     let program = compile(C, &src)?;
     has_effect(s, C, &ids, &prop)?;
@@ -610,10 +638,35 @@ fn check_expression(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.checkExpression";
     let Some(src) = p.get("expr").and_then(Value::as_str) else {
         return Ok(json!({
+            "colour": "a colour property's expression: \"#rrggbb\", value (the keyed colour), mix(a, b, u) (OKLab, u held to 0..1), rgb(r, g, b) (0..255), numbers as below",
             "names": expr::NAMES.iter().map(|(n, a)| json!({"name": n, "about": a})).collect::<Vec<_>>(),
             "functions": expr::FUNCTIONS.iter().map(|(n, lo, hi, a)| json!({"name": n, "args": if lo == hi { format!("{lo}") } else { format!("{lo}–{hi}") }, "about": a})).collect::<Vec<_>>(),
         }));
     };
+    if let Some(prop) = prop_of(C, p)?.filter(|pr| pr.is_color()) {
+        let ex = match splinx_doc::colorexpr::ColorExpr::compile(src) {
+            Ok(e) => e,
+            Err(e) => {
+                let (line, column) = e.line_col(src);
+                return Ok(json!({"ok": false, "error": e.message, "line": line, "column": column}));
+            }
+        };
+        let reads: Vec<Value> = ex.programs().into_iter().flat_map(|p| p.refs.iter()).map(|r| json!({"id": r.node, "prop": r.prop})).collect();
+        let mut out = json!({"ok": true, "reads": reads});
+        if let Some(id) = p.get("id").and_then(Value::as_u64).map(NodeId) {
+            let t = p.get("t").and_then(Value::as_f64).unwrap_or(0.0);
+            let st = s.doc()?;
+            if st.doc.node(id).is_none() {
+                return Err(bad(C, format!("no object {}", id.0)));
+            }
+            let mut probe = st.doc.animation.as_deref().cloned().unwrap_or_default();
+            probe.track_mut(id, &prop).expr = Some(src.to_string());
+            if let Some(v) = probe.value(&st.doc, id, &prop, t) {
+                out["value"] = value_json(&prop, &v);
+            }
+        }
+        return Ok(out);
+    }
     let program = match Program::compile(src) {
         Ok(p) => p,
         Err(e) => {
@@ -625,8 +678,8 @@ fn check_expression(s: &mut Session, p: &Value) -> Result<Value> {
     let mut out = json!({"ok": true, "constant": program.is_constant(), "reads": reads});
     let id = p.get("id").and_then(Value::as_u64).map(NodeId);
     if let (Some(id), Some(prop)) = (id, prop_of(C, p)?) {
-        if prop.is_color() || prop.is_shape() {
-            return Err(bad(C, "expressions compute numbers: colours and shapes take keys only"));
+        if prop.is_shape() {
+            return Err(bad(C, "expressions compute numbers, text and colours: shapes take keys only"));
         }
         let t = p.get("t").and_then(Value::as_f64).unwrap_or(0.0);
         let st = s.doc()?;
@@ -1204,6 +1257,36 @@ mod tests {
         assert!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "text", "expr": "{t"})).is_err());
         let r = s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 5, "height": 5})).unwrap()["id"].as_u64().unwrap();
         assert!(s.execute("anim.setExpression", &json!({"ids": [r], "prop": "text", "expr": "{t}"})).is_err(), "not text");
+    }
+
+    /// A colour expression on a fill: blue to orange as a marker passes, mixed in OKLab; a stroke expression with no
+    /// keys starts from the colour as drawn; checked and refused like number expressions.
+    #[test]
+    fn a_colour_expression_follows_a_marker() {
+        let mut s = Session::new();
+        let id = square(&mut s);
+        s.execute("anim.marker.set", &json!({"name": "wrap", "t": 1})).unwrap();
+        let src = "mix('#3B5BDB', '#E8590C', easeExpoOut(since('wrap'), 0, 0.5, 0, 1))";
+        assert_eq!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "fill", "expr": src})).unwrap()["set"], 1);
+        let at = |s: &mut Session, prop: &str, t: f64| s.execute("anim.valueAt", &json!({"id": id, "prop": prop, "t": t})).unwrap();
+        assert_eq!(at(&mut s, "fill", 0.5), json!("#3b5bdb"));
+        assert_eq!(at(&mut s, "fill", 2.0), json!("#e8590c"));
+        let mid = at(&mut s, "fill", 1.1);
+        assert!(mid != json!("#3b5bdb") && mid != json!("#e8590c"), "{mid}");
+        // value: the colour as drawn when there are no keys
+        s.execute("anim.setExpression", &json!({"ids": [id], "prop": "stroke", "expr": "mix(value, '#ffffff', 1 if t > 1 else 0)"})).unwrap();
+        assert_eq!(at(&mut s, "stroke", 2.0), json!("#ffffff"));
+        let c = s.execute("anim.checkExpression", &json!({"expr": src, "id": id, "prop": "fill", "t": 2})).unwrap();
+        assert_eq!((c["ok"].clone(), c["value"].clone()), (json!(true), json!("#e8590c")), "{c}");
+        let bad = s.execute("anim.checkExpression", &json!({"expr": "mix('#fff', 1)", "id": id, "prop": "fill"})).unwrap();
+        assert_eq!(bad["ok"], false);
+        assert!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "fill", "expr": "t * 2"})).is_err());
+        assert!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "fill", "expr": "mix('#fff', '#000', prop(999, 'x'))"})).is_err());
+        // the expo eases on keys
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 0, "value": 0, "ease": "expoIn"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 1, "value": 1023})).unwrap();
+        let x = at(&mut s, "x", 0.5).as_f64().unwrap();
+        assert!((x - 31.0).abs() < 1e-6, "2^5 - 1: {x}");
     }
 
     fn square(s: &mut Session) -> u64 {

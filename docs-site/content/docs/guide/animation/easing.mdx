@@ -57,6 +57,16 @@ From commands and Python they are names like the others: `anim.setEase {ease: "s
 `easeBounce` and `easeSpring` remap like `ease`. Each ends exactly on the next key, so the timing of the keys is
 kept; Lottie export writes their frames as keys of their own, since no single cubic draws them.
 
+## Exponential eases
+
+**Expo in** starts very slowly and arrives fast, **Expo out** leaves fast and settles slowly, and **Expo** does both:
+the change doubles (or halves) every tenth of the stretch. Expo out suits things that snap into place and then
+settle, such as a popup or a colour change on a word; Expo in suits a count that runs away, such as a bill that
+climbs ever faster. Right-click a key's diamond and choose
+<Click><Ui kind="option">Expo out</Ui></Click> (or Expo in, Expo), or pick it in
+<Click><Ui kind="button">Ease ▾</Ui></Click>. From commands and Python they are `"expoIn"`, `"expoOut"` and `"expo"`;
+in expressions `easeExpoIn(…)`, `easeExpoOut(…)` and `easeExpo(…)` remap like `ease(…)`.
+
 ## The graph editor
 
 <Clip name="guide-animation-graph-editor" caption="A dot keyed across the page at three keys, shown in the Timeline's graph editor as its x over time, then given Easy Ease: the curve flattens at every key, and the dot leaves and arrives gently." />
@@ -273,6 +283,23 @@ next stretch starts from it. Bounce is four parabolas, $7.5625\,x^2$ and copies 
 $x = \frac{1}{2.75}, \frac{2}{2.75}, \frac{2.5}{2.75}$ and 1, each arc a quarter as high as the one before.
 
 <Figure file="bg-physical-eases" caption="The four physical eases as the engine evaluates them on a key from 0 to 1 (share of the change against share of the time). The dashed line is the target; Back and Elastic pass it, Bounce touches it at each landing, and Spring is drawn for damping 10 (rings, blue) and 20 (critically damped, orange)." />
+
+### Exponential eases
+
+Expo in is $2^{10x}$ shifted and scaled so that it starts at exactly 0 and ends at exactly 1:
+
+$$
+f_\text{in}(x) = \frac{2^{10x} - 1}{2^{10} - 1}, \qquad
+f_\text{out}(x) = 1 - f_\text{in}(1 - x), \qquad
+f(x) = \begin{cases} \tfrac12 f_\text{in}(2x) & x < \tfrac12 \\ 1 - \tfrac12 f_\text{in}(2 - 2x) & x \ge \tfrac12. \end{cases}
+$$
+
+Each tenth of the stretch multiplies what is left to go (Expo out) or what has gone (Expo in) by 2, so the speed
+spans a factor of $2^{10} \approx 1000$ from one end to the other: Expo in leaves at $10 \ln 2 / 1023 \approx 0.007$
+of the linear speed and arrives at about 6.9 times it. No single cubic Bézier follows that, so like the physical eases
+they show as their curve in the graph editor and Lottie export writes their frames as keys.
+
+<Figure file="bg-expo-ease" caption="A dot keyed from left to right over one second with Expo in, Expo out and Expo, drawn by the engine every twentieth of a second (rows), and the share of the change against the share of the time (right). Expo in leaves almost at rest and arrives fast; Expo out the reverse; Expo is slow at both ends." />
 
 ### Trade-offs
 

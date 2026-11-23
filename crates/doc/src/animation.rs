@@ -591,6 +591,12 @@ pub enum Ease {
     Elastic { amplitude: f64, period: f64 },
     /// Dropped onto the next value: arrives at full speed and bounces three times, each bounce lower.
     Bounce,
+    /// Starting slowly and arriving fast: exponential, the change doubling every tenth of the stretch.
+    ExpoIn,
+    /// Starting fast and arriving slowly: exponential, the remaining change halving every tenth of the stretch.
+    ExpoOut,
+    /// Exponential at both ends: [`Ease::ExpoIn`] for the first half, [`Ease::ExpoOut`] for the second.
+    ExpoInOut,
     /// A damped spring released towards the next value: `stiffness` (ω² over the stretch taken as one second) and
     /// `damping`; low damping rings, high damping settles without overshooting.
     Spring { stiffness: f64, damping: f64 },
@@ -623,6 +629,15 @@ impl Ease {
             Ease::Back(c) => back(x, c),
             Ease::Elastic { amplitude, period } => elastic(x, amplitude, period),
             Ease::Bounce => bounce(x),
+            Ease::ExpoIn => expo_in(x),
+            Ease::ExpoOut => 1.0 - expo_in(1.0 - x),
+            Ease::ExpoInOut => {
+                if x < 0.5 {
+                    expo_in(2.0 * x) / 2.0
+                } else {
+                    1.0 - expo_in(2.0 - 2.0 * x) / 2.0
+                }
+            }
             Ease::Spring { stiffness, damping } => spring(x, stiffness, damping),
         }
     }
@@ -652,13 +667,17 @@ impl Ease {
             Ease::Elastic { amplitude, period } if (amplitude, period) == ELASTIC => "elastic".into(),
             Ease::Elastic { amplitude, period } => format!("elastic({}, {})", n(amplitude), n(period)),
             Ease::Bounce => "bounce".into(),
+            Ease::ExpoIn => "expoIn".into(),
+            Ease::ExpoOut => "expoOut".into(),
+            Ease::ExpoInOut => "expo".into(),
             Ease::Spring { stiffness, damping } if (stiffness, damping) == SPRING => "spring".into(),
             Ease::Spring { stiffness, damping } => format!("spring({}, {})", n(stiffness), n(damping)),
         }
     }
 
     /// The ease a name gives: `linear`, `smooth`, `in`, `out`, `hold`, `cubic-bezier(x1, y1, x2, y2)`, `back` or
-    /// `back(overshoot)`, `elastic` or `elastic(amplitude, period)`, `bounce`, `spring` or `spring(stiffness, damping)`.
+    /// `back(overshoot)`, `elastic` or `elastic(amplitude, period)`, `bounce`, `expoIn`, `expoOut`, `expo` (in and out),
+    /// `spring` or `spring(stiffness, damping)`.
     pub fn parse(s: &str) -> Option<Ease> {
         Some(match s.trim() {
             "linear" => Ease::Linear,
@@ -669,6 +688,9 @@ impl Ease {
             "back" | "easeOutBack" => Ease::Back(BACK),
             "elastic" | "easeOutElastic" => Ease::Elastic { amplitude: ELASTIC.0, period: ELASTIC.1 },
             "bounce" | "easeOutBounce" => Ease::Bounce,
+            "expoIn" | "easeInExpo" => Ease::ExpoIn,
+            "expoOut" | "easeOutExpo" => Ease::ExpoOut,
+            "expo" | "expoInOut" | "easeInOutExpo" => Ease::ExpoInOut,
             "spring" => Ease::Spring { stiffness: SPRING.0, damping: SPRING.1 },
             b if b.starts_with("back(") || b.starts_with("elastic(") || b.starts_with("spring(") => {
                 let (name, inner) = b.split_once('(')?;
@@ -720,6 +742,12 @@ fn bezier(x: f64, x1: f64, y1: f64, x2: f64, y2: f64) -> f64 {
         t = 0.5 * (lo + hi);
     }
     coord(t, y1, y2)
+}
+
+/// Exponential in: $\frac{2^{10x} - 1}{2^{10} - 1}$, which doubles every tenth of the way and is exactly 0 at the
+/// start and 1 at the end.
+fn expo_in(x: f64) -> f64 {
+    (2f64.powf(10.0 * x) - 1.0) / 1023.0
 }
 
 /// Back: $1 + (c + 1)(x - 1)^3 + c\,(x - 1)^2$, which starts at 0, passes 1 and settles on it with zero speed.
@@ -954,7 +982,9 @@ pub struct Track {
     pub prop: Prop,
     /// In time order.
     pub keys: Vec<Key>,
-    /// An expression computing the value from the keys, the time and other properties (number tracks only).
+    /// An expression computing the value from the keys, the time and other properties: a formula of [`crate::expr`]
+    /// on a number track, a template ([`crate::textexpr`]) on text, a colour expression ([`crate::colorexpr`]) on a
+    /// colour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expr: Option<String>,
     /// How a shape track's outlines are matched and blended (the defaults when none).
@@ -1385,6 +1415,11 @@ impl Animation {
         {
             return Some(AnimValue::Text(s));
         }
+        if prop.is_color()
+            && let Some(c) = Evaluator::new(self, doc).color(node, prop, t)
+        {
+            return Some(AnimValue::Color(c));
+        }
         if prop.is_color() || prop.is_shape() || *prop == Prop::Text {
             return self.track(node, prop).and_then(|tr| tr.at(t)).or_else(|| rest_value(doc, node, prop));
         }
@@ -1490,7 +1525,7 @@ impl Animation {
             n.opacity = num(Prop::Opacity).clamp(0.0, 1.0) as f32;
         }
         for (prop, fill) in [(Prop::Fill, true), (Prop::Stroke, false)] {
-            if let Some(c) = self.track(node, &prop).and_then(|tr| tr.at(t)).and_then(|v| v.color()) {
+            if let Some(c) = ev.color(node, &prop, t) {
                 if fill {
                     if let Some(f) = n.appearance.fill_mut() {
                         f.paint = Paint::solid(c);
@@ -1839,7 +1874,7 @@ fn fill_gradient(n: &crate::Node) -> Option<&splinx_color::GradientPaint> {
 fn apply_paint_props(anim: &Animation, ev: &Evaluator, node: NodeId, n: &mut crate::Node, t: f64) {
     for tr in anim.tracks.iter().filter(|tr| tr.node == node && (!tr.keys.is_empty() || tr.expr.is_some())) {
         let num = || ev.number(node, &tr.prop, t);
-        let col = || tr.at(t).and_then(|v| v.color());
+        let col = || ev.color(node, &tr.prop, t);
         match &tr.prop {
             Prop::DashOffset => {
                 if let Some(d) = n.appearance.stroke_mut().and_then(|s| s.dash.as_mut()) {
@@ -1919,6 +1954,8 @@ struct Evaluator<'a> {
     doc: &'a Document,
     /// Per track: not yet compiled, or the program (none when it doesn't compile).
     programs: RefCell<Vec<Option<Option<Rc<Program>>>>>,
+    /// Per colour track: not yet compiled, or its colour expression (none when it doesn't compile).
+    colors: RefCell<Vec<Option<Option<Rc<crate::colorexpr::ColorExpr>>>>>,
     depth: Cell<u32>,
     /// How many followed paths deep the transform being worked out is.
     follow_depth: Cell<u32>,
@@ -1934,6 +1971,7 @@ impl<'a> Evaluator<'a> {
             anim,
             doc,
             programs: RefCell::new(vec![None; anim.tracks.len()]),
+            colors: RefCell::new((0..anim.tracks.len()).map(|_| None).collect()),
             depth: Cell::new(0),
             follow_depth: Cell::new(0),
             routes: RefCell::new(vec![]),
@@ -1975,6 +2013,30 @@ impl<'a> Evaluator<'a> {
         let src = self.anim.tracks[i].expr.as_deref()?;
         let mut cache = self.programs.borrow_mut();
         cache[i].get_or_insert_with(|| Program::compile(src).ok().map(Rc::new)).clone()
+    }
+
+    /// `node`'s colour `prop` at `t`: its keys, then its colour expression ([`crate::colorexpr`]) when it has one that
+    /// compiles (`value` in it being the keyed colour, or the colour as drawn); `None` with neither.
+    fn color(&self, node: NodeId, prop: &Prop, t: f64) -> Option<Color> {
+        let i = self.anim.tracks.iter().position(|tr| tr.node == node && tr.prop == *prop)?;
+        let track = &self.anim.tracks[i];
+        let keyed = track.at(t).and_then(|v| v.color());
+        let Some(src) = track.expr.as_deref() else { return keyed };
+        let value = keyed.or_else(|| rest_value(self.doc, node, prop).and_then(|v| v.color())).unwrap_or(Color::rgb(0.0, 0.0, 0.0));
+        let program = {
+            let mut cache = self.colors.borrow_mut();
+            cache[i].get_or_insert_with(|| crate::colorexpr::ColorExpr::compile(src).ok().map(Rc::new)).clone()
+        };
+        let Some(program) = program else { return Some(value) };
+        if self.depth.get() >= MAX_EXPR_DEPTH {
+            return Some(value);
+        }
+        self.depth.set(self.depth.get() + 1);
+        let host = Reader { ev: self, node, prop, track: Some(track) };
+        let m = expr::Moment { t, value: 0.0, fps: self.anim.fps, duration: self.anim.duration };
+        let out = program.eval(&m, &host, value);
+        self.depth.set(self.depth.get() - 1);
+        Some(out.unwrap_or(value))
     }
 
     /// `node`'s text at `t` from its text expression ([`crate::textexpr`]), when it has one that compiles.
@@ -2354,6 +2416,47 @@ mod tests {
         a.track_mut(id, &Prop::Y).expr = Some("prop('x') * 2".into());
         let v = a.value(&doc, id, &Prop::X, 0.0).unwrap().number().unwrap();
         assert!(v.is_finite());
+    }
+
+    /// A colour track's expression: the fill turns from its keyed colour to orange on a marker, in OKLab; the stroke
+    /// with an expression and no keys starts from the colour as drawn.
+    #[test]
+    fn colour_expressions_follow_markers_and_start_from_the_keyed_colour() {
+        let (doc, id) = doc_with_square();
+        let mut a = Animation::default();
+        a.set_marker(Marker { t: 1.0, name: "wrap".into(), ..Default::default() });
+        let blue = Color::from_hex("#3B5BDB").unwrap();
+        let orange = Color::from_hex("#E8590C").unwrap();
+        a.track_mut(id, &Prop::Fill).set(0.0, AnimValue::Color(blue), None);
+        a.track_mut(id, &Prop::Fill).expr = Some("mix(value, '#E8590C', linear(since('wrap'), 0, 0.5, 0, 1))".into());
+        let fill = |a: &Animation, t: f64| a.value(&doc, id, &Prop::Fill, t).and_then(|v| v.color()).unwrap().to_hex();
+        assert_eq!(fill(&a, 0.5), blue.to_hex());
+        assert_eq!(fill(&a, 1.25), mix(&blue, &orange, 0.5).to_hex());
+        assert_eq!(fill(&a, 2.0), orange.to_hex());
+        // drawn so in the frame
+        let f = a.frame(&doc, 2.0);
+        let drawn = f.node(id).unwrap().appearance.fill().and_then(|f| f.paint.color()).unwrap();
+        assert_eq!(drawn.to_hex(), orange.to_hex());
+        // moving the marker retimes it
+        a.set_marker(Marker { t: 3.0, name: "wrap".into(), ..Default::default() });
+        assert_eq!(fill(&a, 2.0), blue.to_hex());
+        // an expression that doesn't compile keeps the keyed colour
+        a.track_mut(id, &Prop::Fill).expr = Some("mix(".into());
+        assert_eq!(fill(&a, 2.0), blue.to_hex());
+    }
+
+    #[test]
+    fn exponential_eases_start_and_end_exactly() {
+        for e in [Ease::ExpoIn, Ease::ExpoOut, Ease::ExpoInOut] {
+            assert_eq!((e.at(0.0), e.at(1.0)), (0.0, 1.0), "{e:?}");
+            assert_eq!(Ease::parse(&e.name()), Some(e));
+            assert!(!e.overshoots());
+        }
+        // in: a tenth of the way on, the change has doubled
+        assert!((Ease::ExpoIn.at(0.9) + 1.0 / 1023.0 - 2.0 * (Ease::ExpoIn.at(0.8) + 1.0 / 1023.0)).abs() < 1e-12);
+        assert!((Ease::ExpoOut.at(0.3) - (1.0 - Ease::ExpoIn.at(0.7))).abs() < 1e-12);
+        assert!((Ease::ExpoInOut.at(0.5) - 0.5).abs() < 1e-12);
+        assert_eq!(Ease::parse("easeInOutExpo"), Some(Ease::ExpoInOut));
     }
 
     #[test]
