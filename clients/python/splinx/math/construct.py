@@ -196,6 +196,8 @@ class _Mark(_Obj):
 
     def _draw(self, v):
         from ..geo.shapes import equal_ticks, parallel_marks
+        if self.kind == "ticks":
+            self.G._check_ticks(self, v)
         t = math_theme()
         G, st = self.G, self.style
         a, b = G._px(v[0]), G._px(v[1])
@@ -219,7 +221,30 @@ class Construction:
 
     def __init__(self, P=None, scale: float = 1.0):
         self.P, self.scale = P, float(scale)
+        self._ticks: dict = {}       # ticks count → {id: mark}, to catch one count on unequal segments
+        self._warned: set = set()
         self.reach = 1e4 if P is None else 4 * max(abs(P.xb - P.xa), abs(P.yb - P.ya))
+
+    def _check_ticks(self, mark, v):
+        """Warn (once) when segments with the same number of ticks are not equal: by convention the count names a
+        class of equal lengths, so each class needs its own count."""
+        group = self._ticks.setdefault(mark.n, {})
+        group[id(mark)] = mark
+        if mark.n in self._warned or len(group) < 2:
+            return
+        lengths = []
+        for m in group.values():   # measured now, so a moving figure is compared at one instant
+            w = v if m is mark else m.value()
+            if w is not None:
+                lengths.append(float(np.hypot(*(np.asarray(w[1], float) - np.asarray(w[0], float)))))
+        if not lengths:
+            return
+        lo, hi = min(lengths), max(lengths)
+        if mark.n not in self._warned and hi - lo > 1e-6 * max(hi, 1e-12) + 1e-9:
+            import warnings
+            self._warned.add(mark.n)
+            warnings.warn(f"segments marked with {mark.n} tick(s) have different lengths ({lo:.4g} and {hi:.4g}): "
+                          "give each class of equal segments its own number of ticks", stacklevel=4)
 
     def _ppu(self) -> float:
         """Page points per data unit (along x)."""
@@ -365,7 +390,8 @@ class Construction:
 
     def equal_ticks(self, seg, n: int = 1, B=None, **style) -> _Mark:
         """``n`` short ticks across a segment (or across $AB$: ``G.equal_ticks(A, n, B=B)``), the mark of equal
-        lengths. Style: ``size`` and ``spacing`` in pt, ``at`` (the share of the way along it, 0.5), ``slant``
+        lengths. Each class of equal segments takes its own ``n``: drawing segments of different lengths with the same
+        count warns. Style: ``size`` and ``spacing`` in pt, ``at`` (the share of the way along it, 0.5), ``slant``
         in degrees, ``col``, ``w``."""
         return _Mark(self, self._ends(seg, B), "ticks", n, style)
 
