@@ -15,6 +15,8 @@ trails in a 3D scene.
     cw = sm.Cobweb(P, lambda x: 3.7 * x * (1 - x), 0.2); cw.draw(upto=12.5)
     path = sm.trajectories("lorenz", starts, dt=0.005, steps=4000)  # (steps + 1, particles, 3)
     sm.attractor_trails(S, path, upto=k, length=600)             # glowing trails in a Scene3D
+    fl = sm.ODEParticles(S, "lorenz", n=2000, duration=20)        # thousands of particles, coloured by speed
+    sx.add(fl); sx.play(fl.run(20), duration=20)                 # (on a Plot: f(x, y) → (u, v))
     pts = sm.ifs("fern", 200_000)                                # points to P.dots(...)
 
 The fractals are coloured by their smooth escape count: bands around the theme's loop (sky, lilac, violet, deep
@@ -29,7 +31,7 @@ from .. import draw as _draw
 from .theme import _hex_rgb, density_lut, math_theme, phase_lut
 
 __all__ = ["complex_window", "zoom_width", "escape_time", "fractal_rgb", "fractal", "logistic", "bifurcation_rgb", "bifurcation",
-           "Cobweb", "SYSTEMS", "trajectories", "attractor_trails", "IFS", "ifs"]
+           "Cobweb", "SYSTEMS", "trajectories", "attractor_trails", "ODEParticles", "IFS", "ifs"]
 
 
 # ---------------------------------------------------------------- windows and zooms
@@ -327,6 +329,146 @@ def attractor_trails(S, path, upto: int | None = None, length: int = 400, colors
                            glow=glow if p == pieces - 1 else None)
         if head:
             _draw.circle(pts[-1, 0], pts[-1, 1], head, fill="#FFFFFF", stroke=None, glow={"color": col, "size": 10})
+
+
+# ---------------------------------------------------------------- particles following an ODE
+class ODEParticles:
+    r"""Thousands of particles following an ODE, with fading trails coloured by their speed, as a drawing function.
+
+    On a plot ``P`` the system is planar, ``f(x, y)`` returning ``(u, v)``; in a 3D scene (``sx.Scene3D``) it is
+    $\dot X = F(X)$ in space, a name of :data:`SYSTEMS` or a function of (..., 3) arrays, with ``params`` going to
+    it (Lorenz: ``s``, ``r``, ``b``). ``starts`` (n, 2 or 3) places the particles; without them ``n`` start at random (seeded by
+    ``seed``): over the plot's window, or in a ball of radius ``spread`` round the system's typical start.
+
+    The paths are integrated once, every particle at once, by fourth-order Runge–Kutta with step ``dt`` up to
+    ``duration`` (``fl.paths``, (steps + 1, n, d)). ``fl.time`` is a Value: ``fl.run(T)`` lets $T$ time units pass,
+    and each frame draws the particles where they are then (between steps: interpolated), each with a trail of its
+    last ``trail`` time units fading in ``pieces`` parts towards its tail.
+
+    ``color="speed"`` colours each particle by its speed on a ramp from slow to fast (``ramp``: hex stops; default
+    the theme's violet, sky, lilac and white), split into ``classes`` colours, so the cost of a frame does not grow
+    with the number of particles; the speed scale is fixed for the whole run (its 95th percentile is the top).
+    ``color="seed"`` gives each particle one of ``ramp``'s colours by its index, any other string one colour for
+    all. ``dot`` is the dot radius (0: no dots), ``width`` the trail width, ``glow`` a glow on the newest piece.
+    """
+
+    def __init__(self, P, f, starts=None, n: int = 1000, seed: int = 0, dt: float = 0.01, duration: float = 10.0,
+                 trail: float = 0.5, color: str = "speed", ramp=None, classes: int = 8, dot: float = 1.1,
+                 width: float = 0.8, pieces: int = 4, glow=None, spread: float = 2.0, **params):
+        from ..anim.timeline import Value
+        self.P, self.dim = P, (3 if hasattr(P, "proj") and not hasattr(P, "xa") else 2)
+        rng = np.random.default_rng(seed)
+        steps = max(1, int(np.ceil(float(duration) / float(dt))))
+        if starts is None:
+            if self.dim == 2:
+                starts = np.c_[rng.uniform(P.xa, P.xb, n), rng.uniform(P.ya, P.yb, n)]
+            else:
+                c = np.asarray(SYSTEMS[f][1] if isinstance(f, str) else (0.1, 0.0, 0.0), float)
+                v = rng.normal(size=(n, 3))
+                starts = c + spread * v / np.linalg.norm(v, axis=1, keepdims=True) * rng.random((n, 1)) ** (1 / 3)
+        starts = np.atleast_2d(np.asarray(starts, float))
+        if starts.shape[1] != self.dim:
+            raise ValueError(f"starts: (n, {self.dim}) for {'a plot' if self.dim == 2 else 'a 3D scene'}")
+        if starts.shape[0] * (steps + 1) * self.dim > 60_000_000:
+            raise ValueError("ODEParticles: particles × steps too large (over 20 million positions): fewer "
+                             "particles, a larger dt or a shorter duration")
+        if self.dim == 2:
+            from .multivar import flow_paths
+            self.paths = flow_paths(f, starts, dt=float(dt), steps=steps)
+        else:
+            self.paths = trajectories(f, starts, dt=float(dt), steps=steps, **params)
+        self.dt = float(dt)
+        v = np.linalg.norm(np.diff(self.paths, axis=0), axis=-1) / self.dt          # (steps, n) speeds
+        self._speed = np.concatenate([v, v[-1:]], 0)
+        fin = self._speed[np.isfinite(self._speed)]
+        self.vmax = float(np.percentile(fin, 95)) if fin.size else 1.0
+        self.time = Value(0.0)
+        self._target = 0.0
+        self.trail, self.color, self.classes, self.dot, self.width = float(trail), color, int(classes), dot, width
+        self.pieces, self.glow = max(1, int(pieces)), glow
+        t = math_theme()
+        stops = tuple(ramp or (t.violet, t.sky, t.lilac, "#FFFFFF"))
+        lut = density_lut(max(self.classes, 2), stops=stops)
+        self._ramp = ["#%02X%02X%02X" % tuple(c) for c in lut]
+        self.__name__ = "ODEParticles"
+
+    def run(self, duration: float, ease="linear"):
+        """Let ``duration`` time units pass (linear by default: the particles keep their speed)."""
+        self._target = min(self._target + float(duration), (len(self.paths) - 1) * self.dt)
+        return self.time.to(self._target, ease)
+
+    def _at(self, time):
+        s = float(np.clip((float(self.time()) if time is None else float(time)) / self.dt, 0, len(self.paths) - 1))
+        k = min(int(np.floor(s)), len(self.paths) - 2) if len(self.paths) > 1 else 0
+        return s, k
+
+    def positions(self, time: float | None = None) -> np.ndarray:
+        """(n, d) positions at ``time`` (default now; between steps: interpolated)."""
+        s, k = self._at(time)
+        if len(self.paths) == 1:
+            return self.paths[0]
+        u = s - k
+        return self.paths[k] + u * (self.paths[k + 1] - self.paths[k])
+
+    def speeds(self, time: float | None = None) -> np.ndarray:
+        """(n,) speeds at ``time`` (over the step it is in)."""
+        return self._speed[self._at(time)[1]]
+
+    def _classes(self, time):
+        n = self.paths.shape[1]
+        if self.color == "speed":
+            u = np.clip(np.nan_to_num(self.speeds(time)) / max(self.vmax, 1e-300), 0, 1)
+            return np.minimum((u * self.classes).astype(int), self.classes - 1), self._ramp
+        if self.color == "seed":
+            return np.arange(n) % len(self._ramp), self._ramp
+        return np.zeros(n, int), [self.color]
+
+    def _page(self, X):
+        """Page points (..., 2) of positions (..., d), and a mask of those to draw."""
+        P = self.P
+        if self.dim == 2:
+            q = np.stack([P.X(X[..., 0]), P.Y(X[..., 1])], -1)
+            ok = (X[..., 0] >= P.xa) & (X[..., 0] <= P.xb) & (X[..., 1] >= P.ya) & (X[..., 1] <= P.yb)
+        else:
+            sx_, sy_, _ = P.proj(X[..., 0], X[..., 1], X[..., 2])
+            q = np.stack([np.asarray(sx_, float), np.asarray(sy_, float)], -1)
+            ok = np.ones(q.shape[:-1], bool)
+        return q, ok & np.isfinite(q).all(-1)
+
+    def __call__(self):
+        self.draw()
+
+    def draw(self, time: float | None = None):
+        """Draw the particles and their trails at ``time`` (default now: ``fl.time``), as a still."""
+        now = float(self.time()) if time is None else float(time)
+        s, k = self._at(now)
+        cur = self.positions(now)
+        cls, cols = self._classes(now)
+        if self.trail > 0 and s > 0:
+            j0 = max(0, int(np.floor(s - self.trail / self.dt)))
+            idx = np.unique(np.r_[np.linspace(j0, k, min(k - j0 + 1, 6 * self.pieces)).astype(int), k])
+            seg = np.concatenate([self.paths[idx], cur[None]], 0)          # (m, n, d), oldest first
+            q, ok = self._page(seg)
+            m = len(seg)
+            edges = np.linspace(0, m - 1, self.pieces + 1).round().astype(int)
+            for p in range(self.pieces):                                   # older pieces fainter
+                lo, hi = edges[p], edges[p + 1] + 1
+                if hi - lo < 2:
+                    continue
+                part, keep = q[lo:hi], ok[lo:hi].all(0)
+                op = round(100 * (p + 1) / self.pieces)
+                for c in np.unique(cls):
+                    sel = np.flatnonzero((cls == c) & keep)
+                    if len(sel):
+                        _draw.multi(list(np.swapaxes(part[:, sel], 0, 1)), stroke=cols[c], width=self.width,
+                                    fill=None, opacity=op if op < 100 else None,
+                                    glow=self.glow if p == self.pieces - 1 else None)
+        if self.dot:
+            q, ok = self._page(cur)
+            for c in np.unique(cls):
+                sel = np.flatnonzero((cls == c) & ok)
+                if len(sel):
+                    _draw.dots(q[sel], self.dot, cols[c])
 
 
 # ---------------------------------------------------------------- iterated function systems

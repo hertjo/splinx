@@ -261,7 +261,9 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
     → {points, nullclines, separatrices, paths}
     sm.fixed_points(f, box | P) → [FixedPoint(x, y, J, eigenvalues, kind, stable, name)]   sm.classify(J)
     sm.nullclines(f, box) → (u = 0 lines, v = 0 lines)   sm.separatrices(f, fp, box)
-  examples: math/mandelbrot_zoom.py, julia_morph.py, logistic_map.py, lorenz_attractor.py
+  fl = sm.ODEParticles(P | S, f | "lorenz", n=2000, dt=0.01, duration=10, trail=0.5, color="speed")  thousands of
+    particles with fading trails coloured by speed; sx.add(fl); sx.play(fl.run(10)); fl.draw(t) a still; fl.positions(t)
+  examples: math/mandelbrot_zoom.py, julia_morph.py, logistic_map.py, lorenz_attractor.py, lorenz_particles.py
 """,
     "math-number": r"""NUMBER THEORY  (import splinx.math as sm; every name also sx.<name>)
   sm.primes(n) sieve → array   sm.is_prime(n | array)   sm.gaussian_primes(radius) → (a, b) rows

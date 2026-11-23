@@ -169,6 +169,19 @@ with sx.doc("math-dynamics-attractor_trails", 480, 270):
                    aspect=(1, 1, 1.15), res=0.25)
     sm.attractor_trails(S, path, length=1600, w=1.4)   # each particle's last 1600 steps, fading to the tail
 
+# %% ODEParticles
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+mu = 1.5                                                      # Van der Pol: every start winds onto one cycle
+f = lambda x, y: (y, mu * (1 - x * x) * y - x)
+with sx.doc("math-dynamics-ODEParticles", 560, 300):
+    sx.background(t.bg)
+    P = sx.Plot(20, 15, 520, 270, (-4.2, 4.2), (-4.4, 4.4))
+    fl = sm.ODEParticles(P, f, n=1500, seed=2, dt=0.01, duration=6.0, trail=0.8, pieces=6, width=0.6)
+    fl.draw(2.4)                                              # the cloud 2.4 time units on, coloured by speed
+
 # %% ifs
 from splinx import draw as sx
 import splinx.math as sm

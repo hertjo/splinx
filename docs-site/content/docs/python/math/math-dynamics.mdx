@@ -22,6 +22,8 @@ sm.bifurcation(P)                                            # the logistic map'
 cw = sm.Cobweb(P, lambda x: 3.7 * x * (1 - x), 0.2); cw.draw(upto=12.5)
 path = sm.trajectories("lorenz", starts, dt=0.005, steps=4000)  # (steps + 1, particles, 3)
 sm.attractor_trails(S, path, upto=k, length=600)             # glowing trails in a Scene3D
+fl = sm.ODEParticles(S, "lorenz", n=2000, duration=20)        # thousands of particles, coloured by speed
+sx.add(fl); sx.play(fl.run(20), duration=20)                 # (on a Plot: f(x, y) → (u, v))
 pts = sm.ifs("fern", 200_000)                                # points to P.dots(...)
 ```
 
@@ -62,6 +64,50 @@ with sx.doc("math-dynamics-Cobweb", 480, 270):
 ```
 
 <Shot name="py/math-dynamics-cobweb-c" small alt="The figure the example draws with Cobweb" />
+
+</Example>
+
+### ODEParticles [#odeparticles-c]
+
+Thousands of particles following an ODE, with fading trails coloured by their speed, as a drawing function.
+
+```python
+class sx.ODEParticles(P, f, starts=None, n: int = 1000, seed: int = 0, dt: float = 0.01, duration: float = 10.0, trail: float = 0.5, color: str = 'speed', ramp=None, classes: int = 8, dot: float = 1.1, width: float = 0.8, pieces: int = 4, glow=None, spread: float = 2.0, **params)
+```
+
+On a plot `P` the system is planar, `f(x, y)` returning `(u, v)`; in a 3D scene (`sx.Scene3D`) it is
+$\dot X = F(X)$ in space, a name of `SYSTEMS` or a function of (..., 3) arrays, with `params` going to
+it (Lorenz: `s`, `r`, `b`). `starts` (n, 2 or 3) places the particles; without them `n` start at random (seeded by
+`seed`): over the plot's window, or in a ball of radius `spread` round the system's typical start.
+
+The paths are integrated once, every particle at once, by fourth-order Runge–Kutta with step `dt` up to
+`duration` (`fl.paths`, (steps + 1, n, d)). `fl.time` is a Value: `fl.run(T)` lets $T$ time units pass,
+and each frame draws the particles where they are then (between steps: interpolated), each with a trail of its
+last `trail` time units fading in `pieces` parts towards its tail.
+
+`color="speed"` colours each particle by its speed on a ramp from slow to fast (`ramp`: hex stops; default
+the theme's violet, sky, lilac and white), split into `classes` colours, so the cost of a frame does not grow
+with the number of particles; the speed scale is fixed for the whole run (its 95th percentile is the top).
+`color="seed"` gives each particle one of `ramp`'s colours by its index, any other string one colour for
+all. `dot` is the dot radius (0: no dots), `width` the trail width, `glow` a glow on the newest piece.
+
+<Example title="ODEParticles">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+mu = 1.5                                                      # Van der Pol: every start winds onto one cycle
+f = lambda x, y: (y, mu * (1 - x * x) * y - x)
+with sx.doc("math-dynamics-ODEParticles", 560, 300):
+    sx.background(t.bg)
+    P = sx.Plot(20, 15, 520, 270, (-4.2, 4.2), (-4.4, 4.4))
+    fl = sm.ODEParticles(P, f, n=1500, seed=2, dt=0.01, duration=6.0, trail=0.8, pieces=6, width=0.6)
+    fl.draw(2.4)                                              # the cloud 2.4 time units on, coloured by speed
+```
+
+<Shot name="py/math-dynamics-odeparticles-c" small alt="The figure the example draws with ODEParticles" />
 
 </Example>
 
