@@ -57,9 +57,10 @@ A dynamic construction (`sm.Construction`, see [Construct](/docs/python/math/mat
 objects: `G.equal_ticks(segment, n)`, `G.parallel_marks(segment, n)` and `G.angle(A, V, B, arcs=n)`. They are
 recomputed from the figure whenever it is drawn, so they stay on their segments while its free points move, and a
 construction's angle of $90^\circ$ is marked with a square. Ticks and arrowheads keep their size in points
-whatever the plot's scale.
+whatever the plot's scale. Each class of equal segments needs its own number of ticks, since the count is what
+names the class; a construction warns when segments of different lengths carry the same count.
 
-<PyExample file="science-figures-maths-marks" title="Equal sides, equal angles and parallel sides, marked on two constructions" alt="Panel a: an isosceles triangle ABC with one blue tick on each of the equal sides AB and AC, two violet arcs at each of the equal base angles B and C, the dashed bisector from A to D at the base with a right-angle square, and two orange ticks on each half BD and DC. Panel b: a parallelogram ABCD with one blue arrowhead and one blue tick on the sides AB and DC, two orange arrowheads and two orange ticks on AD and BC, and its dashed diagonals crossing at M, the halves of one marked with three violet ticks and of the other with one" />
+<PyExample file="science-figures-maths-marks" title="Equal sides, equal angles and parallel sides, marked on two constructions" alt="Panel a: an isosceles triangle ABC with one blue tick on each of the equal sides AB and AC, two violet arcs at each of the equal base angles B and C, the dashed bisector from A to D at the base with a right-angle square, and two orange ticks on each half BD and DC. Panel b: a parallelogram ABCD with one blue arrowhead and one blue tick on the sides AB and DC, two orange arrowheads and two orange ticks on AD and BC, and its dashed diagonals crossing at M, the halves of one marked with three violet ticks and of the other with four" />
 
 ## Commutative diagrams
 

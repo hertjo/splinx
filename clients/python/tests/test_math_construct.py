@@ -128,3 +128,25 @@ def test_an_angle_with_two_arcs_and_a_right_angle_square():
     assert right.degrees() == pytest.approx(90, abs=1e-9)
     corner = [it for it in capture(right).items if it.look.get("stroke")]
     assert len(corner) == 1 and len(corner[0].subs[0][0]) == 2, "two sides of a square, not an arc"
+
+
+def test_one_tick_count_on_unequal_segments_warns_once():
+    import warnings
+    from splinx.morph import capture
+    G = sm.Construction()
+    x = sx.Value(0.0)
+    A, B, C = G.point(0.0, 0.0), G.point(lambda: (100.0 + x(), 0.0)), G.point(0.0, 80.0)
+    D = G.point(lambda: (B.value()[0], 80.0))                    # AB = CD while B moves
+    same = [G.equal_ticks(A, 1, B=B), G.equal_ticks(C, 1, B=D)]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for v in (0.0, 40.0):
+            x._now = v
+            for m in same:
+                capture(m)
+    wrong = G.equal_ticks(A, 1, B=C)
+    with pytest.warns(UserWarning, match="1 tick"):
+        capture(wrong)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        capture(wrong)                                          # once only

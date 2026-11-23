@@ -22,7 +22,8 @@ with sx.doc("science-figures-maths-marks", 560, 250):
         G.angle(A, D, C, radius=11, col=DIM, opacity=16),
     ]
 
-    # b: a parallelogram. Opposite sides are parallel and equal, and the diagonals cut each other in half
+    # b: a parallelogram. Opposite sides are parallel and equal, and the diagonals cut each other in half;
+    #    each class of equal segments has its own number of ticks
     H = sm.Construction(scale=0.62)
     P = H.point(320, 206, "A", offset=(-13, 12), **pt)
     Q = H.point(490, 206, "B", offset=(5, 12), **pt)
@@ -37,7 +38,7 @@ with sx.doc("science-figures-maths-marks", 560, 250):
         H.parallel_marks(P, 2, B=S, col=ORANGE, at=0.34), H.parallel_marks(Q, 2, B=R, col=ORANGE, at=0.34),
         H.equal_ticks(P, 2, B=S, col=ORANGE, at=0.7), H.equal_ticks(Q, 2, B=R, col=ORANGE, at=0.7),
         H.equal_ticks(P, 3, B=M, col=PLUM), H.equal_ticks(M, 3, B=R, col=PLUM),
-        H.equal_ticks(Q, 1, B=M, col=PLUM), H.equal_ticks(M, 1, B=S, col=PLUM),
+        H.equal_ticks(Q, 4, B=M, col=PLUM), H.equal_ticks(M, 4, B=S, col=PLUM),
     ]
     for obj in marks_a + [A, B, C, D] + marks_b + [P, Q, R, S, M]:
         obj()
