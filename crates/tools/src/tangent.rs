@@ -579,7 +579,9 @@ mod tests {
     /// The previewed circles: the thin dashed outlines, and the one under the pointer drawn solid.
     fn circles_shown(t: &TangentCircleTool, cx: &ToolContext) -> usize {
         let picks = t.picks.len();
-        t.overlays(cx).iter().filter(|o| matches!(o, Overlay::Path { .. })).count() - picks - usize::from(t.hover.is_some_and(|h| !t.picks.contains(&h)))
+        t.overlays(cx).iter().filter(|o| matches!(o, Overlay::Path { .. })).count()
+            - picks
+            - usize::from(t.hover.is_some_and(|h| !t.picks.contains(&h)))
     }
 
     #[test]
@@ -648,7 +650,10 @@ mod tests {
         t.set_option("tangents", &json!("external"));
         assert_eq!(lines(&t), 2);
         let up = t.pointer(&cx, &ev(PointerKind::Down, 290.0, 100.0));
-        assert_eq!(up, vec![Action::Exec(COMMON_TANGENTS_CMD.into(), json!({"ids": [ids[0].0, ids[1].0], "tangents": "external", "centerline": false}))]);
+        assert_eq!(
+            up,
+            vec![Action::Exec(COMMON_TANGENTS_CMD.into(), json!({"ids": [ids[0].0, ids[1].0], "tangents": "external", "centerline": false}))]
+        );
         assert!(!t.busy());
         // A star is not convex: it can't be picked, and the cursor says so.
         let tip = shapes::star(Point::new(400.0, 400.0), 40.0, 15.0, 5, 0.0).subpaths[0].anchors[0].p;

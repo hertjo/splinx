@@ -159,7 +159,9 @@ fn checks_a_string_without_a_document() {
 fn auto_check_finds_misspelled_ranges_with_the_users_words() {
     use splinx_tools::MisspelledWords;
     let mut s = session();
-    let check = |s: &Session| AutoCheck { state: &s.spell, words: &s.prefs.custom_words, language: &s.prefs.spelling_language }.misspelled("A wrod and Splinx");
+    let check = |s: &Session| {
+        AutoCheck { state: &s.spell, words: &s.prefs.custom_words, language: &s.prefs.spelling_language }.misspelled("A wrod and Splinx")
+    };
     assert_eq!(check(&s), vec![2..6, 11..17]);
     // Cached, and the cache follows the user's words.
     assert_eq!(check(&s), vec![2..6, 11..17]);

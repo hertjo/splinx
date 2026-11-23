@@ -8,10 +8,10 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-pub use splinx_brush::Brush;
-pub use splinx_brush::libraries::{BRUSH_LIBRARIES, BRUSHES_EXT, BrushLibrary};
-use splinx_brush::libraries::{self as blib, builtin_brush_library};
 use splinx_brush as brush;
+pub use splinx_brush::Brush;
+use splinx_brush::libraries::{self as blib, builtin_brush_library};
+pub use splinx_brush::libraries::{BRUSH_LIBRARIES, BRUSHES_EXT, BrushLibrary};
 use splinx_doc::symbol_libs::{self as slib, LibrarySymbol, SYMBOL_LIBRARIES, SYMBOLS_EXT, SymbolLibrary, builtin_symbol_library};
 use splinx_doc::{Document, Node, NodeKind, Symbol};
 use splinx_geom::Point;
@@ -348,7 +348,8 @@ fn symbol_add(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(n) = wanted.iter().find(|n| lib.symbol(n).is_none()) {
         return Err(bad(C, format!("no symbol `{n}` in `{}`", lib.name)));
     }
-    let picked: Vec<&LibrarySymbol> = if wanted.is_empty() { lib.symbols.iter().collect() } else { wanted.iter().filter_map(|n| lib.symbol(n)).collect() };
+    let picked: Vec<&LibrarySymbol> =
+        if wanted.is_empty() { lib.symbols.iter().collect() } else { wanted.iter().filter_map(|n| lib.symbol(n)).collect() };
     // Normalised as symbols are kept; a symbol with the same name and art is there already.
     let mut prepared = vec![];
     for y in &picked {

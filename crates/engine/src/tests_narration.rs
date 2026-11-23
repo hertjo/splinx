@@ -200,7 +200,10 @@ fn anchors_follow_their_word_through_edits() {
 fn a_pronunciation_learned_from_a_recording_keeps_where_it_came_from() {
     let mut s = session();
     let r = s
-        .execute("narration.lexicon.add", &json!({"written": "LLaMA", "ipa": "lˈɑːmə", "source": "recording", "file": "takes/llama.wav", "seconds": 0.42}))
+        .execute(
+            "narration.lexicon.add",
+            &json!({"written": "LLaMA", "ipa": "lˈɑːmə", "source": "recording", "file": "takes/llama.wav", "seconds": 0.42}),
+        )
         .unwrap();
     let e = &r["lexicon"][0];
     assert_eq!((e["source"].as_str(), e["file"].as_str(), e["seconds"].as_f64()), (Some("recording"), Some("takes/llama.wav"), Some(0.42)));

@@ -11,8 +11,15 @@ use crate::theme::Tokens;
 /// The dialog kind of the render queue.
 pub const KIND: &str = "renderQueue";
 
-pub(super) const SPEC: DialogSpec =
-    DialogSpec { heading: |_| tl!("Render Queue").into(), body, confirm, ok: Some("Render"), min_width: 520.0, max_width: Some(620.0), ..DialogSpec::FORM };
+pub(super) const SPEC: DialogSpec = DialogSpec {
+    heading: |_| tl!("Render Queue").into(),
+    body,
+    confirm,
+    ok: Some("Render"),
+    min_width: 520.0,
+    max_width: Some(620.0),
+    ..DialogSpec::FORM
+};
 
 /// The document's name for file names (else "animation").
 fn stem(app: &SplinxApp) -> String {
@@ -86,7 +93,9 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
                 ui.add(egui::ProgressBar::new(share).desired_width(150.0).text(format!("{k} / {n}")));
             } else {
                 let (text, col) = match it["status"].as_str() {
-                    Some("done") => (format!("done · {} frames", it["result"]["frames"].as_u64().unwrap_or(0)), egui::Color32::from_rgb(0x2B, 0x8A, 0x3E)),
+                    Some("done") => {
+                        (format!("done · {} frames", it["result"]["frames"].as_u64().unwrap_or(0)), egui::Color32::from_rgb(0x2B, 0x8A, 0x3E))
+                    }
                     Some("failed") => (tl!("failed").to_string(), t.error),
                     Some("cancelled") => (tl!("cancelled").to_string(), t.text_dim),
                     _ => (tl!("waiting").to_string(), t.text_dim),

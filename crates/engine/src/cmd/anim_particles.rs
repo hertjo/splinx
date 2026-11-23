@@ -82,7 +82,12 @@ fn particles(s: &mut Session, p: &Value) -> Result<Value> {
     if given.get("shape").and_then(Value::as_str) == Some("symbol") && !given.contains_key("symbol") {
         let st = s.doc()?;
         let has = ids.iter().all(|id| {
-            st.doc.node(*id).and_then(|n| n.appearance.effects.iter().find(|e| e.id == PARTICLES)).and_then(|e| e.params.get("symbol")).and_then(Value::as_str).is_some_and(|n| !n.is_empty())
+            st.doc
+                .node(*id)
+                .and_then(|n| n.appearance.effects.iter().find(|e| e.id == PARTICLES))
+                .and_then(|e| e.params.get("symbol"))
+                .and_then(Value::as_str)
+                .is_some_and(|n| !n.is_empty())
         });
         if !has {
             return Err(bad(C, "shape symbol needs symbol: the symbol's name"));
@@ -120,7 +125,9 @@ fn particles(s: &mut Session, p: &Value) -> Result<Value> {
             }
             if remove {
                 if let Some(a) = d.animation.as_deref_mut() {
-                    a.tracks.retain(|tr| !(ids.contains(&tr.node) && matches!(&tr.prop, splinx_doc::animation::Prop::Effect { effect, .. } if effect == PARTICLES)));
+                    a.tracks.retain(|tr| {
+                        !(ids.contains(&tr.node) && matches!(&tr.prop, splinx_doc::animation::Prop::Effect { effect, .. } if effect == PARTICLES))
+                    });
                 }
             } else {
                 // frames are drawn from the document's animation: an emitter needs one
@@ -175,7 +182,15 @@ mod tests {
         assert!(count(&a) > 3);
         assert_eq!(count(&a), count(&b));
         let pts = |d: &splinx_doc::Document| -> Vec<(i64, i64)> {
-            d.layers[0].children().unwrap().iter().filter_map(|n| n.children()).flatten().filter_map(|c| c.geometric_bounds()).map(|r| ((r.center().x * 1e6) as i64, (r.center().y * 1e6) as i64)).collect()
+            d.layers[0]
+                .children()
+                .unwrap()
+                .iter()
+                .filter_map(|n| n.children())
+                .flatten()
+                .filter_map(|c| c.geometric_bounds())
+                .map(|r| ((r.center().x * 1e6) as i64, (r.center().y * 1e6) as i64))
+                .collect()
         };
         assert_eq!(pts(&a), pts(&b), "a frame after another is the frame alone");
         s.execute("anim.particles", &json!({"ids": [id], "remove": true})).unwrap();

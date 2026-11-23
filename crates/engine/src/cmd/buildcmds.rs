@@ -396,7 +396,9 @@ fn build_children(d: &mut Document, sources: Vec<Arc<Node>>, gap: Option<f64>) -
     if !closers.is_empty() {
         let lines: Vec<Arc<Node>> = closers
             .iter()
-            .map(|c| Arc::new(Node::path(d.alloc_id(), PathData::single(splinx_geom::SubPath::polyline(&[c.from, c.to], false)), Appearance::default())))
+            .map(|c| {
+                Arc::new(Node::path(d.alloc_id(), PathData::single(splinx_geom::SubPath::polyline(&[c.from, c.to], false)), Appearance::default()))
+            })
             .collect();
         let mut g = Node::group(d.alloc_id(), lines);
         g.name = Some(GAPS_NAME.into());

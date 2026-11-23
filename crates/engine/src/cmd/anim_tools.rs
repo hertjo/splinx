@@ -118,7 +118,8 @@ fn write_keys(a: &mut Animation, id: NodeId, props: &[Prop], keys: &[(f64, Vec<f
 
 /// A random number in −1..1 from a seed, an object, a dimension and a step: the same every time.
 fn noise(seed: u64, id: NodeId, d: usize, k: u64) -> f64 {
-    let mut x = seed ^ id.0.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (d as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9) ^ k.wrapping_mul(0x94D0_49BB_1331_11EB);
+    let mut x =
+        seed ^ id.0.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (d as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9) ^ k.wrapping_mul(0x94D0_49BB_1331_11EB);
     x ^= x >> 30;
     x = x.wrapping_mul(0xBF58_476D_1CE4_E5B9);
     x ^= x >> 27;
@@ -264,7 +265,12 @@ fn smooth(s: &mut Session, p: &Value) -> Result<Value> {
     let mut plan = vec![];
     for id in &ids {
         let (from, to) = stretch(C, p, &cur, *id, &props)?;
-        let before = props.iter().filter_map(|pr| cur.track(*id, pr)).map(|tr| tr.keys.iter().filter(|k| k.t >= from - 1e-6 && k.t <= to + 1e-6).count()).max().unwrap_or(0);
+        let before = props
+            .iter()
+            .filter_map(|pr| cur.track(*id, pr))
+            .map(|tr| tr.keys.iter().filter(|k| k.t >= from - 1e-6 && k.t <= to + 1e-6).count())
+            .max()
+            .unwrap_or(0);
         let frames = ((to - from) * fps).round().max(1.0) as usize;
         let samples: Vec<(f64, Vec<f64>)> = (0..=frames)
             .map(|k| {
@@ -291,7 +297,11 @@ fn sketch(s: &mut Session, p: &Value) -> Result<Value> {
     let pts: Vec<[f64; 3]> = p
         .get("points")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(|q| q.as_array().filter(|q| q.len() == 3).and_then(|q| Some([q[0].as_f64()?, q[1].as_f64()?, q[2].as_f64()?]))).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|q| q.as_array().filter(|q| q.len() == 3).and_then(|q| Some([q[0].as_f64()?, q[1].as_f64()?, q[2].as_f64()?])))
+                .collect()
+        })
         .unwrap_or_default();
     if pts.len() < 2 || pts.iter().any(|q| q.iter().any(|v| !v.is_finite()) || q[0] < 0.0) || pts.windows(2).any(|w| w[1][0] < w[0][0]) {
         return Err(bad(C, "points: at least two [t, x, y] in time order, t ≥ 0"));

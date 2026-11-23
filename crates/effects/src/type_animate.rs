@@ -196,11 +196,8 @@ fn animated_glyphs(n: &Node, t: &TextObject, anims: &[Animator]) -> Node {
         }
         // depth z_i = sum of s_i * Z: the glyph drawn k = E / (E - z_i) times its size about its own centre, and the
         // glyphs after it moved on by (k - 1) times its advance, so a letter coming forward makes room for itself
-        let depth: f64 = if deep {
-            anims.iter().zip(&per).map(|(a, (u, count, order))| a.selection(u[gi], *count, order.as_deref(), 7) * a.z).sum()
-        } else {
-            0.0
-        };
+        let depth: f64 =
+            if deep { anims.iter().zip(&per).map(|(a, (u, count, order))| a.selection(u[gi], *count, order.as_deref(), 7) * a.z).sum() } else { 0.0 };
         let grow = depth_scale(depth);
         let deep_shift = deep_pushed + (grow - 1.0) * g.advance / 2.0;
         deep_pushed += (grow - 1.0) * g.advance;
@@ -412,5 +409,4 @@ mod tests {
         assert!((depth_scale(-1000.0) - 0.5).abs() < 1e-12);
         assert!(depth_scale(5000.0) <= 5.0 + 1e-9);
     }
-
 }

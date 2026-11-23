@@ -609,7 +609,11 @@ mod tests {
         }
         s.execute("anim.setKey", &json!({"ids": [card], "prop": "x", "t": 0, "value": 0})).unwrap();
         s.execute("anim.setKey", &json!({"ids": [card], "prop": "x", "t": 2, "value": 100})).unwrap();
-        let c = s.execute("connector.create", &json!({"from": card, "to": dot, "toSide": "center", "fromSide": "bottom", "gap": 0, "arrow": "none"})).unwrap()["id"].as_u64().unwrap();
+        let c = s
+            .execute("connector.create", &json!({"from": card, "to": dot, "toSide": "center", "fromSide": "bottom", "gap": 0, "arrow": "none"}))
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
         let ends = |s: &mut Session, t: f64| {
             let doc = s.doc().unwrap().doc.clone();
             let f = splinx_doc::posecache::PoseCache::new().pose(doc.animation.as_deref().unwrap(), &doc, t).doc;

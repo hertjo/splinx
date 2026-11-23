@@ -385,7 +385,9 @@ fn the_default_camera_fits_every_splat_and_reset_returns_to_it() {
 fn reset_to_captured_view_keeps_a_given_distance() {
     let (bytes, _) = grid_with_legs();
     let mut s = session();
-    let r = s.execute("splats.import", &with(data(&bytes), json!({"style": "live", "width": 300, "height": 200, "camera": {"distance": 123.0}}))).unwrap();
+    let r = s
+        .execute("splats.import", &with(data(&bytes), json!({"style": "live", "width": 300, "height": 200, "camera": {"distance": 123.0}})))
+        .unwrap();
     let (node, p) = live(&s, &r);
     assert_eq!(p["captureView"]["keep"], json!(["distance"]));
     let v = splinx_render::effects::splat_reset_view(&node).unwrap();

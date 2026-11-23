@@ -116,7 +116,8 @@ pub fn make(id: &str, rate: u32) -> Option<Audio> {
             let mut s = (0.0, 0.0);
             for i in 0..len {
                 let t = i as f64 / r;
-                let v = (svf(&mut s, noise.next(), 3500.0, 0.4, r) * (-t * 300.0).exp() * 0.6 + (tau * 1800.0 * t).sin() * (-t * 200.0).exp() * 0.3) as f32;
+                let v = (svf(&mut s, noise.next(), 3500.0, 0.4, r) * (-t * 300.0).exp() * 0.6 + (tau * 1800.0 * t).sin() * (-t * 200.0).exp() * 0.3)
+                    as f32;
                 l.push(v);
                 rr.push(v);
             }

@@ -206,7 +206,9 @@ pub fn zig_zag(path: &PathData, b: Rect, p: &Value) -> PathData {
     let phase = if phase.is_finite() { phase.clamp(-1e6, 1e6) } else { 0.0 };
     // where the points sit within a step, and the displacement at u steps from the start
     let within = phase - phase.floor();
-    let lift = |u: f64| if phase == 0.0 { if (u.round() as i64).rem_euclid(2) == 0 { amp } else { -amp } } else { amp * (std::f64::consts::PI * (u - phase)).cos() };
+    let lift = |u: f64| {
+        if phase == 0.0 { if (u.round() as i64).rem_euclid(2) == 0 { amp } else { -amp } } else { amp * (std::f64::consts::PI * (u - phase)).cos() }
+    };
     let steps = (ridges + 1) as f64;
     let mut subs = vec![];
     for sp in &path.subpaths {
@@ -217,8 +219,24 @@ pub fn zig_zag(path: &PathData, b: Rect, p: &Value) -> PathData {
             let s = a + b;
             if s.hypot() > 1e-9 { s / s.hypot() } else { a }
         };
-        let prev = |i: usize| if i > 0 { Some(sp.segment(i - 1)) } else if sp.closed && segs > 0 { Some(sp.segment(segs - 1)) } else { None };
-        let next = |i: usize| if i + 1 < segs { Some(sp.segment(i + 1)) } else if sp.closed && segs > 0 { Some(sp.segment(0)) } else { None };
+        let prev = |i: usize| {
+            if i > 0 {
+                Some(sp.segment(i - 1))
+            } else if sp.closed && segs > 0 {
+                Some(sp.segment(segs - 1))
+            } else {
+                None
+            }
+        };
+        let next = |i: usize| {
+            if i + 1 < segs {
+                Some(sp.segment(i + 1))
+            } else if sp.closed && segs > 0 {
+                Some(sp.segment(0))
+            } else {
+                None
+            }
+        };
         if !sp.closed && segs > 0 && within > 0.0 {
             // an open path keeps its start
             let c = sp.segment(0);
@@ -231,10 +249,14 @@ pub fn zig_zag(path: &PathData, b: Rect, p: &Value) -> PathData {
                 // near a corner the normal turns towards the corner's (the same at both sides of the corner)
                 let mut nrm = normal_at(&c, t);
                 let (w0, w1) = ((1.0 - t * steps).max(0.0), (1.0 - (1.0 - t) * steps).max(0.0));
-                if w0 > 0.0 && let Some(pc) = prev(i) {
+                if w0 > 0.0
+                    && let Some(pc) = prev(i)
+                {
                     nrm = corner(nrm, normal_at(&pc, 1.0) * w0);
                 }
-                if w1 > 0.0 && let Some(nc) = next(i) {
+                if w1 > 0.0
+                    && let Some(nc) = next(i)
+                {
                     nrm = corner(nrm, normal_at(&nc, 0.0) * w1);
                 }
                 pts.push(c.eval(t) + nrm * lift(i as f64 * steps + j as f64 + within));

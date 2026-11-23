@@ -2020,6 +2020,8 @@ mod tests_menucmds;
 #[cfg(test)]
 mod tests_models;
 #[cfg(test)]
+mod tests_narration;
+#[cfg(test)]
 mod tests_nativefile;
 #[cfg(test)]
 mod tests_newart;
@@ -2155,5 +2157,3 @@ mod tests_widthprofiles;
 mod tests_widthtool;
 #[cfg(test)]
 mod tests_xform;
-#[cfg(test)]
-mod tests_narration;

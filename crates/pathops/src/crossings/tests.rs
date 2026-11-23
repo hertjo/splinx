@@ -114,7 +114,6 @@ fn insert_at_keeps_the_shape_and_names_the_new_anchors() {
     assert_eq!((out.anchors.len(), out.anchors[3].p, marks), (4, pt(0.0, 50.0), BTreeSet::from([3])));
 }
 
-
 #[test]
 fn crossings_on_finds_one_paths_places_among_many() {
     // A horizontal line crossed by two uprights, with a self-crossing bow far away.

@@ -413,12 +413,7 @@ impl Walk<'_> {
                     .collect();
                 let k = t.xf.determinant().abs().sqrt();
                 let k = if k.is_finite() && k > 1e-12 { k } else { 1.0 };
-                let size = t
-                    .runs
-                    .iter()
-                    .filter(|r| r.text.chars().any(|c| !c.is_whitespace()))
-                    .map(|r| r.style.size)
-                    .fold(f64::INFINITY, f64::min);
+                let size = t.runs.iter().filter(|r| r.text.chars().any(|c| !c.is_whitespace())).map(|r| r.style.size).fold(f64::INFINITY, f64::min);
                 let size = if size.is_finite() { size * k } else { t.first_style().size * k };
                 self.label(n, glyphs, t.plain_text(), size, clip);
             }
@@ -773,7 +768,12 @@ pub fn check(doc: &Document, opts: &CheckOptions) -> Report {
             let f = share(region, ti.bbox);
             if 0.08 < f && f < 0.92 {
                 let what = if sh.kind == Kind::Image { "an image" } else { "a shape" };
-                out.push(issue("covered", format!("text {} lies partly over {what} ({:.0} % of it)", short(&ti.label), f * 100.0), &[ti, sh], ti.bbox));
+                out.push(issue(
+                    "covered",
+                    format!("text {} lies partly over {what} ({:.0} % of it)", short(&ti.label), f * 100.0),
+                    &[ti, sh],
+                    ti.bbox,
+                ));
                 break;
             }
         }

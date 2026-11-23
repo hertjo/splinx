@@ -96,15 +96,7 @@ pub fn position(app: &mut SplinxApp, now: f64) -> Option<f64> {
 /// The lanes under the rows, from `top`: each track's clips as blocks with their waveforms, on the rows' time axis
 /// (`x_of`); a click on a lane moves the playhead there. Returns the time clicked.
 #[allow(clippy::too_many_arguments)]
-pub fn draw(
-    app: &mut SplinxApp,
-    ui: &mut Ui,
-    full: Rect,
-    area: Rect,
-    top: f32,
-    x_of: &dyn Fn(f64) -> f32,
-    t_of: &dyn Fn(f32) -> f64,
-) -> Option<f64> {
+pub fn draw(app: &mut SplinxApp, ui: &mut Ui, full: Rect, area: Rect, top: f32, x_of: &dyn Fn(f64) -> f32, t_of: &dyn Fn(f32) -> f64) -> Option<f64> {
     let tracks = lanes(app);
     if tracks.is_empty() {
         return None;
@@ -262,10 +254,9 @@ mod tests {
         use egui_kittest::kittest::Queryable;
         let mut app = app();
         app.run("timeline.show", json!({"on": true})).unwrap();
-        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(900.0, 260.0)).build_ui_state(
-            |ui, app: &mut SplinxApp| crate::timeline::show(app, ui),
-            app,
-        );
+        let mut h = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(900.0, 260.0))
+            .build_ui_state(|ui, app: &mut SplinxApp| crate::timeline::show(app, ui), app);
         h.run_steps(3);
         let lane = h.get_by_label("sound lane Sound");
         // a click in the middle of the lane of a 4 s timeline goes to 2 s

@@ -250,7 +250,8 @@ fn crossings(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let ids = given_or_selected(s, p, C)?;
     let d = &s.doc()?.doc;
-    let paths = ids.iter().map(|id| tg::shape_outline(d, *id).ok_or_else(|| bad(C, format!("object {} is not a path", id.0)))).collect::<Result<Vec<_>>>()?;
+    let paths =
+        ids.iter().map(|id| tg::shape_outline(d, *id).ok_or_else(|| bad(C, format!("object {} is not a path", id.0)))).collect::<Result<Vec<_>>>()?;
     let refs: Vec<&PathData> = paths.iter().collect();
     let found = pt::crossings(&refs, own).ok_or_else(|| bad(C, "the paths are too many or too tangled to find where they cross"))?;
     let mut points: Vec<Point> = vec![];

@@ -37,11 +37,7 @@ fn map_art(s: &mut Session, p: &Value) -> Result<Value> {
     let symbol = p.get("symbol").and_then(Value::as_str);
     let (solids, art_ids, shapes) = {
         let d = &s.doc()?.doc;
-        let picked: Vec<NodeId> = if p.get("ids").is_some() {
-            appearance_targets(s, p)?
-        } else {
-            appearance_targets(s, &Value::Null)?
-        };
+        let picked: Vec<NodeId> = if p.get("ids").is_some() { appearance_targets(s, p)? } else { appearance_targets(s, &Value::Null)? };
         let solids: Vec<NodeId> = picked.iter().copied().filter(|id| d.node(*id).is_some_and(|n| mapped_effect(n).is_some())).collect();
         if solids.is_empty() {
             return Err(bad(C, "select a 3D solid or plane (Effect › 3D and Materials) to map art onto"));

@@ -84,7 +84,9 @@ fn envelope(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let doc = s.doc()?.doc.clone();
     let end = doc.animation.as_deref().map_or(5.0, |a| a.duration);
-    let mix = super::anim_sound::mixdown(&doc, 0.0, end).map_err(|e| bad(C, e))?.ok_or_else(|| bad(C, "the document has no sound effects to measure: add some, or pass file"))?;
+    let mix = super::anim_sound::mixdown(&doc, 0.0, end)
+        .map_err(|e| bad(C, e))?
+        .ok_or_else(|| bad(C, "the document has no sound effects to measure: add some, or pass file"))?;
     let sound = measure("sound", &mix);
     let all = SoundLevels { track: "all".into(), ..sound.clone() };
     keep(s, vec![sound, all])
@@ -94,9 +96,11 @@ fn to_keys(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.audioToKeys";
     let ids = super::animation::targets(s, C, p)?;
     let name = p.get("prop").and_then(Value::as_str).ok_or_else(|| bad(C, "prop: the number property to key"))?;
-    let prop = Prop::parse(name).filter(|pr| !pr.is_color() && !pr.is_shape()).ok_or_else(|| bad(C, format!("prop `{name}` is not a number property")))?;
+    let prop =
+        Prop::parse(name).filter(|pr| !pr.is_color() && !pr.is_shape()).ok_or_else(|| bad(C, format!("prop `{name}` is not a number property")))?;
     let track = p.get("track").and_then(Value::as_str).unwrap_or("all").to_string();
-    let has = |s: &Session| s.doc().ok().and_then(|st| st.doc.animation.as_deref().map(|a| a.levels.iter().any(|l| l.track == track))).unwrap_or(false);
+    let has =
+        |s: &Session| s.doc().ok().and_then(|st| st.doc.animation.as_deref().map(|a| a.levels.iter().any(|l| l.track == track))).unwrap_or(false);
     // levels handed in (the app's whole mix) are the sound as it is now
     let given = p.get("levels").filter(|l| !l.is_null());
     if given.is_some() || !has(s) {

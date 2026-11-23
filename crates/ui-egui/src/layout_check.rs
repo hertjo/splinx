@@ -242,7 +242,13 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
                         let row = ui.horizontal(|ui| {
                             let (badge, _) = ui.allocate_exact_size(vec2(20.0, 16.0), Sense::hover());
                             ui.painter().rect_filled(badge, CornerRadius::same(3), col);
-                            ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, format!("{}", i + 1), egui::FontId::proportional(10.0), Color32::WHITE);
+                            ui.painter().text(
+                                badge.center(),
+                                egui::Align2::CENTER_CENTER,
+                                format!("{}", i + 1),
+                                egui::FontId::proportional(10.0),
+                                Color32::WHITE,
+                            );
                             ui.vertical(|ui| {
                                 ui.label(egui::RichText::new(tl!(kind_label(&f.kind))).color(col).size(t.font_size - 1.0));
                                 ui.add(egui::Label::new(egui::RichText::new(&f.message).color(t.text)).wrap());
@@ -283,7 +289,8 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
 /// Select the objects of issue `i` (the list's click).
 pub fn select_issue(app: &mut SplinxApp, i: usize) {
     let Some(f) = app.layout_check.issues.get(i) else { return };
-    let ids: Vec<u64> = f.ids.iter().copied().filter(|id| app.session.active().is_some_and(|d| d.doc.node(splinx_doc::NodeId(*id)).is_some())).collect();
+    let ids: Vec<u64> =
+        f.ids.iter().copied().filter(|id| app.session.active().is_some_and(|d| d.doc.node(splinx_doc::NodeId(*id)).is_some())).collect();
     if !ids.is_empty() {
         let _ = app.run("select.set", json!({ "ids": ids }));
     }

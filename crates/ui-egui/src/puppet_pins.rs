@@ -35,7 +35,12 @@ fn posed(doc: &Document, anim: Option<&Animation>, id: NodeId, time: f64) -> Opt
             for (i, q) in list.iter_mut().enumerate() {
                 for axis in ["dx", "dy"] {
                     let prop = Prop::Effect { effect: puppet::ID.into(), param: format!("/pins/{i}/{axis}") };
-                    if let Some(v) = a.track(id, &prop).filter(|tr| !tr.keys.is_empty() || tr.expr.is_some()).and_then(|_| a.value(doc, id, &prop, time)).and_then(|v| v.number()) {
+                    if let Some(v) = a
+                        .track(id, &prop)
+                        .filter(|tr| !tr.keys.is_empty() || tr.expr.is_some())
+                        .and_then(|_| a.value(doc, id, &prop, time))
+                        .and_then(|v| v.number())
+                    {
                         q[axis] = json!(v);
                     }
                 }
@@ -295,7 +300,9 @@ mod tests {
             match s {
                 egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, chip, chips, white)),
                 egui::Shape::Rect(r) if r.fill == chip => *chips += 1,
-                egui::Shape::Text(t) if t.galley.text().contains("drag to bend") => *white = t.fallback_color == egui::Color32::WHITE || t.galley.job.sections.iter().all(|s| s.format.color == egui::Color32::WHITE),
+                egui::Shape::Text(t) if t.galley.text().contains("drag to bend") => {
+                    *white = t.fallback_color == egui::Color32::WHITE || t.galley.job.sections.iter().all(|s| s.format.color == egui::Color32::WHITE)
+                }
                 _ => {}
             }
         }

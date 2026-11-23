@@ -236,14 +236,13 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let (frames_dir, stop) = (dir.clone(), cancel.clone());
     std::thread::spawn(move || {
         let mut renderer = splinx_render::Renderer::new();
-        let opts =
-            splinx_render::RenderOptions {
-                background: white.then_some([255, 255, 255, 255]),
-                skip_templates: true,
-                gpu,
-                hidden: splinx_engine::cmd::anim_render::guides(&doc),
-                ..Default::default()
-            };
+        let opts = splinx_render::RenderOptions {
+            background: white.then_some([255, 255, 255, 255]),
+            skip_templates: true,
+            gpu,
+            hidden: splinx_engine::cmd::anim_render::guides(&doc),
+            ..Default::default()
+        };
         let t0 = Instant::now();
         let mut poses = splinx_doc::posecache::PoseCache::through_camera();
         let mut last_png: Option<Vec<u8>> = None;

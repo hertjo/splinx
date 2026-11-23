@@ -24,8 +24,8 @@ use std::sync::Arc;
 
 use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
-use splinx_doc::animation::{Animation, Ease, Prop};
 use splinx_doc::animation::Label;
+use splinx_doc::animation::{Animation, Ease, Prop};
 use splinx_doc::{Document, NodeId};
 
 use crate::SplinxApp;
@@ -288,7 +288,7 @@ pub fn keyboard(app: &mut SplinxApp, ctx: &egui::Context) -> bool {
         return true;
     }
     let frame = 1.0 / anim.fps.max(1.0);
-    for (key, dir, text) in [(egui::Key::Comma, -1.0, ["," , "<"]), (egui::Key::Period, 1.0, [".", ">"])] {
+    for (key, dir, text) in [(egui::Key::Comma, -1.0, [",", "<"]), (egui::Key::Period, 1.0, [".", ">"])] {
         for (m, n) in [(none, 1.0), (egui::Modifiers::SHIFT, 10.0)] {
             if take(key, m, &text) {
                 move_selected(app, dir * n * frame);
@@ -320,7 +320,8 @@ fn preset_menu(app: &mut SplinxApp, ui: &mut Ui, ids: &[NodeId], now: f64) {
         }
     }
     ui.separator();
-    let animated = rest_doc(app).and_then(|d| d.animation.as_deref().map(|a| ids.len() == 1 && a.tracks.iter().any(|tr| tr.node == ids[0]))).unwrap_or(false);
+    let animated =
+        rest_doc(app).and_then(|d| d.animation.as_deref().map(|a| ids.len() == 1 && a.tracks.iter().any(|tr| tr.node == ids[0]))).unwrap_or(false);
     if ui
         .add_enabled(animated, egui::Button::new(tl!("Save as Preset…")))
         .on_hover_text(tl!("Keep this object's keys, expressions and the effects they drive as a preset for other objects and documents"))
@@ -345,13 +346,19 @@ fn camera_menu(app: &mut SplinxApp, ui: &mut Ui, ids: &[NodeId], now: f64) {
         crate::menus::invoke(app, "anim.camera.fit", json!({"ids": ids, "t": now}));
         ui.close();
     }
-    if ui.button(tl!("Key Camera at Playhead")).on_hover_text(tl!("Key where the camera is now: move its frame, then key again for a camera move")).clicked() {
+    if ui
+        .button(tl!("Key Camera at Playhead"))
+        .on_hover_text(tl!("Key where the camera is now: move its frame, then key again for a camera move"))
+        .clicked()
+    {
         unpose(app);
         crate::menus::invoke(app, "anim.camera.key", json!({"t": now}));
         ui.close();
     }
     ui.separator();
-    for (label, depth) in [("Selection Behind the Page", 500.0), ("Selection Far Behind", 2000.0), ("Selection in Front", -300.0), ("Selection on the Page", 0.0)] {
+    for (label, depth) in
+        [("Selection Behind the Page", 500.0), ("Selection Far Behind", 2000.0), ("Selection in Front", -300.0), ("Selection on the Page", 0.0)]
+    {
         if ui
             .add_enabled(!ids.is_empty(), egui::Button::new(tl!(label)))
             .on_hover_text(tl!("Behind the page an object moves less as the camera moves (parallax), in front more"))
@@ -396,22 +403,25 @@ fn preset_label(name: &str) -> &str {
 fn preset_window(app: &mut SplinxApp, ctx: &egui::Context) {
     let Some((id, mut name)) = app.timeline.preset_save.take() else { return };
     let (mut open, mut done) = (true, false);
-    egui::Window::new(tl!("Save as Preset")).id(egui::Id::new("timeline-preset-save")).collapsible(false).resizable(false).open(&mut open).show(ctx, |ui| {
-        ui.label(tl!("Name"));
-        let r = ui.add(egui::TextEdit::singleline(&mut name).id_salt("timeline-preset-name").desired_width(220.0));
-        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        ui.horizontal(|ui| {
-            if (ui.button(tl!("Save")).clicked() || enter) && !name.trim().is_empty() {
-                match app.run("anim.preset.save", json!({"id": id.0, "name": name.trim()})) {
-                    Ok(_) => done = true,
-                    Err(e) => app.status(e),
+    egui::Window::new(tl!("Save as Preset")).id(egui::Id::new("timeline-preset-save")).collapsible(false).resizable(false).open(&mut open).show(
+        ctx,
+        |ui| {
+            ui.label(tl!("Name"));
+            let r = ui.add(egui::TextEdit::singleline(&mut name).id_salt("timeline-preset-name").desired_width(220.0));
+            let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            ui.horizontal(|ui| {
+                if (ui.button(tl!("Save")).clicked() || enter) && !name.trim().is_empty() {
+                    match app.run("anim.preset.save", json!({"id": id.0, "name": name.trim()})) {
+                        Ok(_) => done = true,
+                        Err(e) => app.status(e),
+                    }
                 }
-            }
-            if ui.button(tl!("Cancel")).clicked() {
-                done = true;
-            }
-        });
-    });
+                if ui.button(tl!("Cancel")).clicked() {
+                    done = true;
+                }
+            });
+        },
+    );
     if open && !done {
         app.timeline.preset_save = Some((id, name));
     }
@@ -437,11 +447,19 @@ fn span_menu(app: &mut SplinxApp, ui: &mut Ui, node: NodeId) {
     }
     ui.separator();
     let sw = anim.switches(node);
-    if ui.add(egui::Button::new(tl!("Solo")).selected(sw.solo)).on_hover_text(tl!("Show only the soloed objects on the canvas while the Timeline is open")).clicked() {
+    if ui
+        .add(egui::Button::new(tl!("Solo")).selected(sw.solo))
+        .on_hover_text(tl!("Show only the soloed objects on the canvas while the Timeline is open"))
+        .clicked()
+    {
         crate::menus::invoke(app, "anim.switches", json!({"ids": ids, "solo": !sw.solo}));
         ui.close();
     }
-    if ui.add(egui::Button::new(tl!("Shy")).selected(sw.shy)).on_hover_text(tl!("Leave this row out of the Timeline while Hide Shy Objects is on")).clicked() {
+    if ui
+        .add(egui::Button::new(tl!("Shy")).selected(sw.shy))
+        .on_hover_text(tl!("Leave this row out of the Timeline while Hide Shy Objects is on"))
+        .clicked()
+    {
         crate::menus::invoke(app, "anim.switches", json!({"ids": ids, "shy": !sw.shy}));
         ui.close();
     }
@@ -511,7 +529,13 @@ pub fn mattes(app: &mut SplinxApp, shown: Option<Arc<Document>>, posed_by_cache:
         return shown;
     }
     let base = shown.clone().or_else(|| app.session.active().map(|s| s.doc.clone()))?;
-    let Some(anim) = base.animation.as_deref().filter(|a| !a.mattes.is_empty()).cloned().or_else(|| rest_doc(app).and_then(|d| d.animation.as_deref().filter(|a| !a.mattes.is_empty()).cloned())) else {
+    let Some(anim) = base
+        .animation
+        .as_deref()
+        .filter(|a| !a.mattes.is_empty())
+        .cloned()
+        .or_else(|| rest_doc(app).and_then(|d| d.animation.as_deref().filter(|a| !a.mattes.is_empty()).cloned()))
+    else {
         return shown;
     };
     // the layers it was made from are kept with it (compared by address: kept, their addresses can't be taken by
@@ -703,7 +727,14 @@ pub fn cached_frame(app: &mut SplinxApp, key: &crate::CacheKey) -> Option<Arc<sp
 }
 
 /// Keep the frame cache drawing ahead of the playhead over the work area, for the canvas's view.
-pub fn fill_cache(app: &mut SplinxApp, ctx: &egui::Context, key: &crate::CacheKey, view: splinx_geom::Affine, opts: splinx_render::RenderOptions, size: (u32, u32)) {
+pub fn fill_cache(
+    app: &mut SplinxApp,
+    ctx: &egui::Context,
+    key: &crate::CacheKey,
+    view: splinx_geom::Affine,
+    opts: splinx_render::RenderOptions,
+    size: (u32, u32),
+) {
     let Some((src, rest)) = cache_source(app, key) else { return };
     let Some(a) = rest.animation.as_deref() else { return };
     let (range, fps, now) = (a.range(), a.fps, a.time(app.timeline.t));
@@ -766,12 +797,8 @@ pub fn solo(app: &mut SplinxApp, shown: Option<Arc<Document>>) -> Option<Arc<Doc
 
 /// Remove the selected keys (one undo step).
 fn delete_selected(app: &mut SplinxApp) {
-    let cmds: Vec<Value> = app
-        .timeline
-        .keys
-        .iter()
-        .map(|(n, p, t)| json!({"command": "anim.removeKey", "params": {"ids": [n.0], "prop": p.name(), "t": t}}))
-        .collect();
+    let cmds: Vec<Value> =
+        app.timeline.keys.iter().map(|(n, p, t)| json!({"command": "anim.removeKey", "params": {"ids": [n.0], "prop": p.name(), "t": t}})).collect();
     if !cmds.is_empty() {
         crate::menus::invoke(app, "command.batch", json!({"commands": cmds}));
     }
@@ -832,7 +859,10 @@ fn key_menu(app: &mut SplinxApp, ui: &mut Ui) {
     }
     if let [(id, p, t)] = sel.as_slice()
         && numeric(p)
-        && ui.button(tl!("Keyframe Velocity…")).on_hover_text(tl!("Type the speed and influence on each side of the key, in the graph editor")).clicked()
+        && ui
+            .button(tl!("Keyframe Velocity…"))
+            .on_hover_text(tl!("Type the speed and influence on each side of the key, in the graph editor"))
+            .clicked()
     {
         app.timeline.graph.on = true;
         app.timeline.graph.focus = Some((*id, p.clone()));
@@ -936,7 +966,11 @@ fn clip_to_artboard(doc: &mut Document, anim: &Animation) {
         let art = std::mem::take(children);
         // ids no document uses: these two nodes live only in this frame
         let base = u64::MAX - 2 * k as u64;
-        let mut mask = splinx_doc::Node::path(NodeId(base), splinx_geom::shapes::rectangle(r), splinx_doc::Appearance::basic(splinx_color::Paint::None, splinx_color::Paint::None, 0.0));
+        let mut mask = splinx_doc::Node::path(
+            NodeId(base),
+            splinx_geom::shapes::rectangle(r),
+            splinx_doc::Appearance::basic(splinx_color::Paint::None, splinx_color::Paint::None, 0.0),
+        );
         if let splinx_doc::NodeKind::Path { clipping, .. } = &mut mask.kind {
             *clipping = true;
         }
@@ -949,7 +983,8 @@ fn clip_to_artboard(doc: &mut Document, anim: &Animation) {
 /// Each frame: move the playhead while playing.
 pub fn tick(app: &mut SplinxApp, ctx: &egui::Context) {
     let Some((since, from)) = app.timeline.playing else { return };
-    let ((wa, wb), looping) = app.session.active().and_then(|s| s.doc.animation.as_deref().map(|a| (a.range(), a.looping))).unwrap_or(((0.0, 5.0), false));
+    let ((wa, wb), looping) =
+        app.session.active().and_then(|s| s.doc.animation.as_deref().map(|a| (a.range(), a.looping))).unwrap_or(((0.0, 5.0), false));
     let now = crate::now_ms();
     // with sound the audio is the clock (the sample heard); after it, the wall clock from the last place heard
     let t = match crate::timeline_sound::position(app, now) {
@@ -1201,7 +1236,11 @@ fn onion_menu(app: &mut SplinxApp, ui: &mut Ui) {
     changed |= ui.checkbox(&mut o.tint, tl!("Tint: past blue, future green")).changed();
     changed |= ui.checkbox(&mut o.fade, tl!("Fainter with distance")).changed();
     if changed {
-        crate::menus::invoke(app, "timeline.onion", json!({"on": true, "before": o.before, "after": o.after, "step": o.step, "tint": o.tint, "fade": o.fade}));
+        crate::menus::invoke(
+            app,
+            "timeline.onion",
+            json!({"on": true, "before": o.before, "after": o.after, "step": o.step, "tint": o.tint, "fade": o.fade}),
+        );
     }
 }
 
@@ -2077,7 +2116,9 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         let on = app.timeline.frames.on;
         if ui
             .add(egui::Button::new(tl!("Draw Frames Ahead")).selected(on))
-            .on_hover_text(tl!("Render the frames of the work area in the background so they play at full speed; the green line on the ruler shows those ready"))
+            .on_hover_text(tl!(
+                "Render the frames of the work area in the background so they play at full speed; the green line on the ruler shows those ready"
+            ))
             .clicked()
         {
             crate::menus::invoke(app, "timeline.cache", json!({"on": !on}));
@@ -2128,7 +2169,11 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             let name = if end == 0 { "work area start" } else { "work area end" };
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, name));
             let hot = resp.hovered() || resp.dragged();
-            tp.rect_filled(Rect::from_center_size(pos2(x, ruler.top() + 5.0), vec2(if hot { 5.0 } else { 3.0 }, 10.0)), CornerRadius::same(1), t.accent);
+            tp.rect_filled(
+                Rect::from_center_size(pos2(x, ruler.top() + 5.0), vec2(if hot { 5.0 } else { 3.0 }, 10.0)),
+                CornerRadius::same(1),
+                t.accent,
+            );
             if resp.dragged()
                 && let Some(p) = resp.interact_pointer_pos()
             {
@@ -2144,7 +2189,11 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 let (na, nb) = if e == 0 { (to.min(b - 1e-3), b) } else { (a, to.max(a + 1e-3)) };
                 set_work(app, na, nb);
             }
-            let tip = if end == 0 { tl!("Work area start: drag it; B puts it at the playhead") } else { tl!("Work area end: drag it; N puts it at the playhead") };
+            let tip = if end == 0 {
+                tl!("Work area start: drag it; B puts it at the playhead")
+            } else {
+                tl!("Work area end: drag it; N puts it at the playhead")
+            };
             resp.on_hover_text(format!("{tip} · {at:.2} s"));
         }
     }
@@ -2340,7 +2389,13 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         };
         let color = if prop.is_none() { t.text_strong } else { t.text_dim };
         let name_clip = Rect::from_min_max(pos2(full.left() + NAME_X, row.top()), pos2(full.left() + LABELS - SHY_W - 4.0, row.bottom()));
-        let r = painter.with_clip_rect(name_clip).text(pos2(name_clip.left(), row.center().y), Align2::LEFT_CENTER, name, FontId::proportional(11.5), color);
+        let r = painter.with_clip_rect(name_clip).text(
+            pos2(name_clip.left(), row.center().y),
+            Align2::LEFT_CENTER,
+            name,
+            FontId::proportional(11.5),
+            color,
+        );
         // an object's label: its in and out points, switches, label colour, and sequencing the selection
         if prop.is_none() {
             let lr = ui.interact(Rect::from_min_size(row.min, vec2(LABELS, ROW)), ui.id().with(("object-label", node.0)), Sense::click());
@@ -2362,7 +2417,13 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             }
             if !tags.is_empty() {
                 let clip = Rect::from_min_max(pos2(r.right() + 6.0, row.top()), pos2(full.left() + LABELS - SHY_W - 4.0, row.bottom()));
-                painter.with_clip_rect(clip).text(pos2(clip.left(), row.center().y), Align2::LEFT_CENTER, tags.join("  "), FontId::proportional(10.5), t.text_dim);
+                painter.with_clip_rect(clip).text(
+                    pos2(clip.left(), row.center().y),
+                    Align2::LEFT_CENTER,
+                    tags.join("  "),
+                    FontId::proportional(10.5),
+                    t.text_dim,
+                );
             }
         }
         // a number property's label: double-click or right-click for its expression, shown dimmed along its row
@@ -2373,7 +2434,8 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 let text = format!("= {one_line}");
                 let galley = painter.layout_no_wrap(text, FontId::monospace(10.5), t.text_dim);
                 // after the row's last key, so the text never runs under a diamond
-                let after = anim.track(*node, p).and_then(|tr| tr.keys.last()).map_or(area.left() + 6.0, |k| (x_of(k.t) + 12.0).max(area.left() + 6.0));
+                let after =
+                    anim.track(*node, p).and_then(|tr| tr.keys.last()).map_or(area.left() + 6.0, |k| (x_of(k.t) + 12.0).max(area.left() + 6.0));
                 let clip = Rect::from_min_max(pos2(after, row.top()), pos2(area.right(), row.bottom()));
                 painter.with_clip_rect(clip).galley(pos2(clip.left(), row.center().y - galley.size().y / 2.0), galley, t.text_dim);
             }
@@ -2400,7 +2462,9 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                     && !p2.is_shape()
                     && ui
                         .button(tl!("Bake to Keys"))
-                        .on_hover_text(tl!("Sample this property over the timeline and write it as linear keys, as few as stay within 0.25 pt, 0.25° or 0.5 %"))
+                        .on_hover_text(tl!(
+                            "Sample this property over the timeline and write it as linear keys, as few as stay within 0.25 pt, 0.25° or 0.5 %"
+                        ))
                         .clicked()
                 {
                     crate::menus::invoke(app, "anim.bake", json!({"ids": [n.0], "prop": p2.name()}));
@@ -2412,7 +2476,9 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                         for (track, lab) in [("all", "The Whole Mix"), ("voice", "Narration"), ("sound", "Sound Effects"), ("music", "Music")] {
                             if ui
                                 .button(tl!(lab))
-                                .on_hover_text(tl!("Key this property by how loud that sound is at each frame: from its value when silent to more at the loudest"))
+                                .on_hover_text(tl!(
+                                    "Key this property by how loud that sound is at each frame: from its value when silent to more at the loudest"
+                                ))
                                 .clicked()
                             {
                                 crate::menus::invoke(app, "anim.audioToKeys", json!({"ids": [n.0], "prop": p2.name(), "track": track}));
@@ -2479,10 +2545,16 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 let grip = Rect::from_center_size(pos2(x, row.center().y), vec2(8.0, 14.0));
                 let gr = ui.interact(grip, ui.id().with(("bar-end", node.0, end)), Sense::drag());
                 let nm = name.clone();
-                gr.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, format!("{} {nm}", if end == 0 { "in point" } else { "out point" })));
+                gr.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::Other, true, format!("{} {nm}", if end == 0 { "in point" } else { "out point" }))
+                });
                 let hot = gr.hovered() || gr.dragged();
                 if full_span || hot {
-                    tp.rect_filled(Rect::from_center_size(pos2(x, row.center().y), vec2(if hot { 4.0 } else { 3.0 }, 12.0)), CornerRadius::same(1), t.accent);
+                    tp.rect_filled(
+                        Rect::from_center_size(pos2(x, row.center().y), vec2(if hot { 4.0 } else { 3.0 }, 12.0)),
+                        CornerRadius::same(1),
+                        t.accent,
+                    );
                 }
                 if gr.dragged()
                     && let Some(p) = gr.interact_pointer_pos()
@@ -2498,7 +2570,11 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                     let key = if e == 0 { "in" } else { "out" };
                     action = Some(Box::new(move |app: &mut SplinxApp| crate::menus::invoke(app, "anim.span", json!({"ids": [n.0], key: to}))));
                 }
-                gr.on_hover_text(if end == 0 { tl!("In point: drag to trim where the object appears (Alt+[ at the playhead)") } else { tl!("Out point: drag to trim where it goes (Alt+] at the playhead)") });
+                gr.on_hover_text(if end == 0 {
+                    tl!("In point: drag to trim where the object appears (Alt+[ at the playhead)")
+                } else {
+                    tl!("Out point: drag to trim where it goes (Alt+] at the playhead)")
+                });
             }
         }
         // the keys: the object's row shows all its keys' times, a property's row its own
@@ -2522,9 +2598,11 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 Some(_) => in_keys(&moving, *node, &kp, kt),
                 None => {
                     !moving.is_empty()
-                        && anim.tracks.iter().filter(|tr| tr.node == *node).all(|tr| {
-                            tr.keys.iter().all(|k| (k.t - kt).abs() >= 1e-4 || in_keys(&moving, *node, &tr.prop, kt))
-                        })
+                        && anim
+                            .tracks
+                            .iter()
+                            .filter(|tr| tr.node == *node)
+                            .all(|tr| tr.keys.iter().all(|k| (k.t - kt).abs() >= 1e-4 || in_keys(&moving, *node, &tr.prop, kt)))
                 }
             };
             let slid = match app.timeline.bar_drag {
@@ -2655,13 +2733,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         }
     }
     if rows.is_empty() {
-        painter.text(
-            pos2(area.left() + 8.0, rows_rect.center().y),
-            Align2::LEFT_CENTER,
-            empty_hint(doc),
-            FontId::proportional(11.5),
-            t.text_dim,
-        );
+        painter.text(pos2(area.left() + 8.0, rows_rect.center().y), Align2::LEFT_CENTER, empty_hint(doc), FontId::proportional(11.5), t.text_dim);
     }
     // more rows than fit: a scroll bar at the right, dragged or scrolled with the wheel
     if rows.len() > MAX_ROWS {
@@ -2798,7 +2870,10 @@ fn view_controls(app: &mut SplinxApp, ui: &mut Ui, r: Rect, ax: &Axis, hide_shy:
     // the search, while open, takes the whole cell
     if let Some(mut q) = app.timeline.search.clone() {
         let field = Rect::from_min_max(pos2(r.left(), r.center().y - 9.0), pos2(r.right() - 20.0, r.center().y + 9.0));
-        let te = ui.put(field, egui::TextEdit::singleline(&mut q).hint_text(tl!("Search rows")).font(FontId::proportional(11.0)).desired_width(field.width()));
+        let te = ui.put(
+            field,
+            egui::TextEdit::singleline(&mut q).hint_text(tl!("Search rows")).font(FontId::proportional(11.0)).desired_width(field.width()),
+        );
         let opened = ui.memory(|m| m.data.get_temp::<bool>(ui.id().with("search-opened"))).unwrap_or(false);
         if !opened {
             te.request_focus();
@@ -2846,7 +2921,9 @@ fn view_controls(app: &mut SplinxApp, ui: &mut Ui, r: Rect, ax: &Axis, hide_shy:
     for (dx, a) in [(-4.0, 0.35), (0.0, 0.6), (4.0, 1.0)] {
         ui.painter().circle_stroke(or_rect.center() + vec2(dx, 0.0), 3.6, Stroke::new(1.3, col.gamma_multiply(a)));
     }
-    let or = or.on_hover_text(tl!("Onion skin: paused, ghosts of the moving objects before (blue) and after (green) the playhead; right-click for its settings"));
+    let or = or.on_hover_text(tl!(
+        "Onion skin: paused, ghosts of the moving objects before (blue) and after (green) the playhead; right-click for its settings"
+    ));
     if or.clicked() {
         crate::menus::invoke(app, "timeline.onion", json!({"on": !onion_on}));
     }
@@ -2880,7 +2957,13 @@ fn view_controls(app: &mut SplinxApp, ui: &mut Ui, r: Rect, ax: &Axis, hide_shy:
     }
     if app.timeline.view.is_some() {
         let zoom = ax.duration / ax.span;
-        ui.painter().text(pos2(qr_rect.right() + 6.0, r.center().y), Align2::LEFT_CENTER, format!("{zoom:.1}×"), FontId::proportional(10.5), t.text_dim);
+        ui.painter().text(
+            pos2(qr_rect.right() + 6.0, r.center().y),
+            Align2::LEFT_CENTER,
+            format!("{zoom:.1}×"),
+            FontId::proportional(10.5),
+            t.text_dim,
+        );
         let fit = Rect::from_min_max(pos2(r.right() - 30.0, r.center().y - 9.0), pos2(r.right(), r.center().y + 9.0));
         let fr = ui.interact(fit, ui.id().with("timeline-fit"), Sense::click());
         fr.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tl!("Fit")));
@@ -2926,7 +3009,13 @@ fn ruler_step(pps: f64, fps: f64) -> (f64, f64) {
 
 /// A ruler label: as many decimals as the step needs.
 fn seconds_label(s: f64, step: f64) -> String {
-    let d = if step >= 1.0 { 0 } else if step >= 0.1 - 1e-9 && (step * 10.0).fract().abs() < 1e-6 { 1 } else { 2 };
+    let d = if step >= 1.0 {
+        0
+    } else if step >= 0.1 - 1e-9 && (step * 10.0).fract().abs() < 1e-6 {
+        1
+    } else {
+        2
+    };
     format!("{s:.d$}s")
 }
 
@@ -3052,8 +3141,18 @@ pub fn motion_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter,
                 let hp = xf.to_screen(dragged.unwrap_or(key + tan));
                 let kp = xf.to_screen(key);
                 painter.line_segment([kp, hp], Stroke::new(1.0, t.accent.gamma_multiply(0.7)));
-                let resp = ui.interact(Rect::from_center_size(hp, vec2(12.0, 12.0)), ui.id().with(("motion-handle", id.0, (k.t * 1e4) as i64, out)), Sense::drag());
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, format!("path handle {} {} {}", id.0, k.t, if out { "out" } else { "in" })));
+                let resp = ui.interact(
+                    Rect::from_center_size(hp, vec2(12.0, 12.0)),
+                    ui.id().with(("motion-handle", id.0, (k.t * 1e4) as i64, out)),
+                    Sense::drag(),
+                );
+                resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::WidgetType::Other,
+                        true,
+                        format!("path handle {} {} {}", id.0, k.t, if out { "out" } else { "in" }),
+                    )
+                });
                 let r = if resp.hovered() || resp.dragged() { 4.5 } else { 3.5 };
                 painter.rect(Rect::from_center_size(hp, vec2(2.0 * r, 2.0 * r)), 1.0, t.accent, Stroke::new(1.2, t.panel), egui::StrokeKind::Middle);
                 if resp.hovered() && !resp.dragged() {
@@ -3134,7 +3233,8 @@ fn anchor_handles(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter, xf:
     let mut commit: Option<(NodeId, splinx_geom::Point)> = None;
     for id in selected {
         let Some(n) = rest.node(id) else { continue };
-        let turns = [Prop::Rotation, Prop::Scale, Prop::ScaleX, Prop::ScaleY, Prop::AnchorX, Prop::AnchorY].iter().any(|p| anim.track(id, p).is_some());
+        let turns =
+            [Prop::Rotation, Prop::Scale, Prop::ScaleX, Prop::ScaleY, Prop::AnchorX, Prop::AnchorY].iter().any(|p| anim.track(id, p).is_some());
         if !turns && n.anchor.is_none() {
             continue;
         }
@@ -3539,7 +3639,9 @@ mod tests {
         // "." nudges them a frame later
         h.event(egui::Event::Key { key: egui::Key::Period, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE });
         h.run_steps(2);
-        let v = |h: &mut egui_kittest::Harness<'_, SplinxApp>, id: u64, t: f64| h.state_mut().run("anim.valueAt", json!({"id": id, "prop": "x", "t": t})).unwrap().as_f64().unwrap();
+        let v = |h: &mut egui_kittest::Harness<'_, SplinxApp>, id: u64, t: f64| {
+            h.state_mut().run("anim.valueAt", json!({"id": id, "prop": "x", "t": t})).unwrap().as_f64().unwrap()
+        };
         assert!((v(&mut h, a, 1.0 + 1.0 / 30.0) - 100.0).abs() < 1e-6, "moved one frame");
         // ⌘C over the Timeline copies the keys; ⌘V pastes them at the playhead onto the selected object
         crate::menus::invoke(h.state_mut(), "edit.copy", json!({}));
@@ -3752,7 +3854,9 @@ mod tests {
         h.run_steps(2);
         h.get_by_label("Pop In").click();
         h.run_steps(2);
-        let v = |h: &mut egui_kittest::Harness<'_, SplinxApp>, t: f64| h.state_mut().run("anim.valueAt", json!({"id": id, "prop": "scale", "t": t})).unwrap();
+        let v = |h: &mut egui_kittest::Harness<'_, SplinxApp>, t: f64| {
+            h.state_mut().run("anim.valueAt", json!({"id": id, "prop": "scale", "t": t})).unwrap()
+        };
         assert_eq!(v(&mut h, 1.0), json!(0.0), "from the playhead");
         assert_eq!(v(&mut h, 1.45), json!(1.0));
         h.state_mut().timeline.preset_save = Some((splinx_doc::NodeId(id), "Pop twice".into()));
@@ -3944,7 +4048,10 @@ mod tests {
         assert!(!h.state().timeline.playing(), "stopped");
         let d = h.state().session.active().unwrap().doc.clone();
         let a = d.animation.as_deref().unwrap();
-        let (tx, ty) = (a.track(splinx_doc::NodeId(id), &splinx_doc::animation::Prop::X).unwrap(), a.track(splinx_doc::NodeId(id), &splinx_doc::animation::Prop::Y).unwrap());
+        let (tx, ty) = (
+            a.track(splinx_doc::NodeId(id), &splinx_doc::animation::Prop::X).unwrap(),
+            a.track(splinx_doc::NodeId(id), &splinx_doc::animation::Prop::Y).unwrap(),
+        );
         assert!(tx.keys.len() >= 2 && ty.keys.len() == tx.keys.len(), "{} {}", tx.keys.len(), ty.keys.len());
         assert!(tx.keys.last().unwrap().value.number().unwrap() > tx.keys[0].value.number().unwrap() + 100.0, "it moved right");
     }
@@ -4441,7 +4548,13 @@ mod tests {
         app.run("timeline.show", json!({"on": true})).unwrap();
         app.run("timeline.seek", json!({"t": 0.55})).unwrap();
         let view = super::particles(&mut app, None, false).expect("a view");
-        let groups: usize = view.layers[0].children().unwrap().iter().filter(|n| n.name.as_deref() == Some("Particles")).map(|n| n.children().map_or(0, |c| c.len())).sum();
+        let groups: usize = view.layers[0]
+            .children()
+            .unwrap()
+            .iter()
+            .filter(|n| n.name.as_deref() == Some("Particles"))
+            .map(|n| n.children().map_or(0, |c| c.len()))
+            .sum();
         assert_eq!(groups, 6);
         let doc = app.session.active().unwrap().doc.clone();
         assert_eq!(doc.layers[0].children().unwrap().len(), 1, "the document keeps the emitter alone");

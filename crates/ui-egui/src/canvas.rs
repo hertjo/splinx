@@ -345,13 +345,8 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
             (w, h),
         ),
     };
-    let opts = splinx_render::RenderOptions {
-        outline: app.ui.view.outline,
-        background: None,
-        artboards: false,
-        progressive: true,
-        ..Default::default()
-    };
+    let opts =
+        splinx_render::RenderOptions { outline: app.ui.view.outline, background: None, artboards: false, progressive: true, ..Default::default() };
     let (gpu, smooth_images) = canvas_render_flags(&app.session.prefs, pixel.is_some());
     let opts = splinx_render::RenderOptions {
         proof: splinx_render::proof::active_proof(),

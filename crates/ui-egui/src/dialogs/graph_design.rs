@@ -17,19 +17,26 @@ pub const DESIGN: &str = "graphDesign";
 pub const COLUMN: &str = "graphColumn";
 pub const MARKER: &str = "graphMarker";
 
-const STYLES: [(&str, &str); 4] = [("vertical", "Vertically Scaled"), ("uniform", "Uniformly Scaled"), ("repeat", "Repeating"), ("sliding", "Sliding")];
+const STYLES: [(&str, &str); 4] =
+    [("vertical", "Vertically Scaled"), ("uniform", "Uniformly Scaled"), ("repeat", "Repeating"), ("sliding", "Sliding")];
 
 fn close(app: &mut SplinxApp, _: &Dialog) -> Result<Value, String> {
     app.ui.dialog = None;
     Ok(Value::Null)
 }
 
-pub(super) const DESIGN_SPEC: DialogSpec = DialogSpec { heading: |_| tl!("Graph Design").into(), body: design_body, confirm: close, ok: None, min_width: 380.0, ..DialogSpec::FORM };
-pub(super) const COLUMN_SPEC: DialogSpec = DialogSpec { heading: |_| tl!("Graph Column").into(), body: column_body, confirm: column_ok, min_width: 360.0, ..DialogSpec::FORM };
-pub(super) const MARKER_SPEC: DialogSpec = DialogSpec { heading: |_| tl!("Graph Marker").into(), body: marker_body, confirm: marker_ok, min_width: 320.0, ..DialogSpec::FORM };
+pub(super) const DESIGN_SPEC: DialogSpec =
+    DialogSpec { heading: |_| tl!("Graph Design").into(), body: design_body, confirm: close, ok: None, min_width: 380.0, ..DialogSpec::FORM };
+pub(super) const COLUMN_SPEC: DialogSpec =
+    DialogSpec { heading: |_| tl!("Graph Column").into(), body: column_body, confirm: column_ok, min_width: 360.0, ..DialogSpec::FORM };
+pub(super) const MARKER_SPEC: DialogSpec =
+    DialogSpec { heading: |_| tl!("Graph Marker").into(), body: marker_body, confirm: marker_ok, min_width: 320.0, ..DialogSpec::FORM };
 
 fn designs(app: &mut SplinxApp) -> Vec<String> {
-    app.run("graph.design.list", json!({})).ok().and_then(|v| v["designs"].as_array().map(|a| a.iter().filter_map(|d| d["name"].as_str().map(str::to_string)).collect())).unwrap_or_default()
+    app.run("graph.design.list", json!({}))
+        .ok()
+        .and_then(|v| v["designs"].as_array().map(|a| a.iter().filter_map(|d| d["name"].as_str().map(str::to_string)).collect()))
+        .unwrap_or_default()
 }
 
 /// Open Design…, Column… or Marker… (`kind`).
@@ -117,7 +124,12 @@ fn design_body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         let has_sel = app.session.active().is_some_and(|s| !s.selection.objects.is_empty());
-        if ui.add_enabled_ui(has_sel, |ui| widgets::flat_button(ui, tl!("New Design"), 96.0)).inner.on_hover_text(tl!("Save the selected art as a design")).clicked() {
+        if ui
+            .add_enabled_ui(has_sel, |ui| widgets::flat_button(ui, tl!("New Design"), 96.0))
+            .inner
+            .on_hover_text(tl!("Save the selected art as a design"))
+            .clicked()
+        {
             act = Some("new");
         }
         let picked = !d.str("selected").is_empty();

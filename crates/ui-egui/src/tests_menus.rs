@@ -105,7 +105,8 @@ fn rects(w: &Window, size: egui::Vec2) -> Vec<Rect> {
 
 /// The foreground area (popover) last drawn, and the right edge of the widgets in it.
 fn popover(w: &Window) -> Option<(Rect, f32)> {
-    let area = w.ctx.memory(|m| m.areas().visible_layer_ids().into_iter().filter(|l| l.order == egui::Order::Foreground).find_map(|l| m.area_rect(l.id)))?;
+    let area =
+        w.ctx.memory(|m| m.areas().visible_layer_ids().into_iter().filter(|l| l.order == egui::Order::Foreground).find_map(|l| m.area_rect(l.id)))?;
     let right = w.ctx.viewport(|v| {
         // (the area's own widgets, as wide as it, aside)
         v.prev_pass
@@ -262,7 +263,11 @@ fn an_arrowhead_chosen_in_the_stroke_options_keeps_them_open() {
     let mut w = with_rectangle();
     // The Inspector's Stroke row: chip, label, weight, then the options button at its end.
     let label = w.find("Stroke").filter(|(r, _)| r.left() > 700.0).expect("the Stroke row").0;
-    let more = rects(&w, vec2(22.0, 22.0)).into_iter().filter(|r| (r.center().y - label.center().y).abs() < 4.0).max_by(|a, b| a.left().total_cmp(&b.left())).unwrap();
+    let more = rects(&w, vec2(22.0, 22.0))
+        .into_iter()
+        .filter(|r| (r.center().y - label.center().y).abs() < 4.0)
+        .max_by(|a, b| a.left().total_cmp(&b.left()))
+        .unwrap();
     w.click(more.center());
     assert!(w.visible("Arrowheads:"), "the Stroke options popover opened");
     // The end arrowhead's list (the second of the two arrowhead buttons), then Triangle in it.

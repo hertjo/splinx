@@ -8,8 +8,8 @@
 
 use serde_json::{Map, Value, json};
 use splinx_doc::animation::{AnimValue, Animation, Prop};
-use splinx_doc::{Document, NodeId};
 use splinx_doc::orient::OrientedBox;
+use splinx_doc::{Document, NodeId};
 use splinx_geom::Point;
 use splinx_render::effects::puppet;
 
@@ -178,7 +178,9 @@ fn puppet_cmd(s: &mut Session, p: &Value) -> Result<Value> {
                 pins.push(pin_at(on, &b, q - on));
             }
             let keyed = |i: usize| {
-                doc.animation.as_deref().is_some_and(|a| ["dx", "dy"].iter().any(|ax| a.track(*id, &pin_prop(i, ax)).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some())))
+                doc.animation.as_deref().is_some_and(|a| {
+                    ["dx", "dy"].iter().any(|ax| a.track(*id, &pin_prop(i, ax)).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some()))
+                })
             };
             let mut key = None;
             if let (Some(i), Some(q)) = (pin, to) {
@@ -188,7 +190,9 @@ fn puppet_cmd(s: &mut Session, p: &Value) -> Result<Value> {
                 let (dx, dy) = (o.x, o.y);
                 match t {
                     Some(t) => key = Some((i, t, dx, dy)),
-                    None if keyed(i) && !replaced => return Err(bad(C, format!("pin {i} of object {} is keyed: give t to key where it is then", id.0))),
+                    None if keyed(i) && !replaced => {
+                        return Err(bad(C, format!("pin {i} of object {} is keyed: give t to key where it is then", id.0)));
+                    }
                     None => {
                         pins[i]["dx"] = json!(dx);
                         pins[i]["dy"] = json!(dy);
@@ -216,7 +220,9 @@ fn puppet_cmd(s: &mut Session, p: &Value) -> Result<Value> {
                     let i = match fx.iter().rposition(|e| e.id == puppet::ID) {
                         Some(i) => i,
                         None => {
-                            fx.push(splinx_render::effects::new_effect(puppet::ID, &json!({})).ok_or_else(|| bad(C, "the puppet effect is missing"))?);
+                            fx.push(
+                                splinx_render::effects::new_effect(puppet::ID, &json!({})).ok_or_else(|| bad(C, "the puppet effect is missing"))?,
+                            );
                             fx.len() - 1
                         }
                     };
@@ -368,7 +374,9 @@ mod tests {
         s.execute("anim.setKey", &json!({"ids": [id], "prop": "rotation", "t": 0, "value": 90})).unwrap();
         let turned = drawn(&s, id, 1.0);
         // a positive angle turns counter-clockwise on the page (y down), about the bar's centre
-        let quarter = kurbo::Affine::translate((200.0, 200.0)) * kurbo::Affine::rotate(-std::f64::consts::FRAC_PI_2) * kurbo::Affine::translate((-200.0, -200.0));
+        let quarter = kurbo::Affine::translate((200.0, 200.0))
+            * kurbo::Affine::rotate(-std::f64::consts::FRAC_PI_2)
+            * kurbo::Affine::translate((-200.0, -200.0));
         assert_eq!(upright.len(), turned.len());
         let far = upright.iter().zip(&turned).map(|(a, b)| (quarter * *a).distance(*b)).fold(0.0, f64::max);
         assert!(far < 1e-3, "the turned bar bends as the upright one, turned ({far})");

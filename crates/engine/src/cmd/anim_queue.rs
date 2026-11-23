@@ -340,7 +340,10 @@ fn expand_home(path: &str) -> String {
 }
 
 fn artboard_size(s: &Session, artboard: Option<u64>) -> (f64, f64) {
-    s.doc().ok().and_then(|st| st.doc.artboards.get(artboard.unwrap_or(0) as usize).map(|a| (a.rect.width(), a.rect.height()))).unwrap_or((800.0, 600.0))
+    s.doc()
+        .ok()
+        .and_then(|st| st.doc.artboards.get(artboard.unwrap_or(0) as usize).map(|a| (a.rect.width(), a.rect.height())))
+        .unwrap_or((800.0, 600.0))
 }
 
 /// Refuse parameters other than `keys`.
@@ -455,7 +458,8 @@ fn run_in_background(s: &mut Session) -> Result<Value> {
                     break;
                 }
                 st.lock().unwrap_or_else(|e| e.into_inner()).current = Some(it.id);
-                let status = crate::guard::catch_panic(|| render_item(&mut worker, it)).unwrap_or_else(|m| Status::Failed(format!("internal error: {m}")));
+                let status =
+                    crate::guard::catch_panic(|| render_item(&mut worker, it)).unwrap_or_else(|m| Status::Failed(format!("internal error: {m}")));
                 let mut g = st.lock().unwrap_or_else(|e| e.into_inner());
                 g.results.push((it.id, status));
                 g.current = None;
@@ -533,7 +537,11 @@ fn save_preset(s: &mut Session, p: &Value) -> Result<Value> {
     if builtins().iter().any(|b| b.name.eq_ignore_ascii_case(name)) {
         return Err(bad(C, format!("{name} is a built-in preset")));
     }
-    let format = p.get("format").and_then(Value::as_str).filter(|f| FORMATS.contains(f)).ok_or_else(|| bad(C, "format: mp4, webm, mov, gif, lottie or png"))?;
+    let format = p
+        .get("format")
+        .and_then(Value::as_str)
+        .filter(|f| FORMATS.contains(f))
+        .ok_or_else(|| bad(C, "format: mp4, webm, mov, gif, lottie or png"))?;
     let px = |k: &str| -> Result<Option<u32>> {
         match p.get(k) {
             None | Some(Value::Null) => Ok(None),
@@ -578,7 +586,12 @@ mod tests {
         assert!((fit_scale(&p("vertical"), 320.0, 180.0) - 3.375).abs() < 1e-9);
         s.execute("anim.queue.savePreset", &json!({"name": "tiny", "format": "png", "width": 64})).unwrap();
         assert!(s.execute("anim.queue.savePreset", &json!({"name": "gif", "format": "gif"})).is_err(), "built-in names are taken");
-        let names: Vec<String> = s.execute("anim.queue.presets", &json!({})).unwrap()["presets"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect();
+        let names: Vec<String> = s.execute("anim.queue.presets", &json!({})).unwrap()["presets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["name"].as_str().unwrap().to_string())
+            .collect();
         assert!(names.contains(&"tiny".to_string()) && names.contains(&"lottie".to_string()));
         // every preset with a box renders exactly that box
         for b in builtins().iter().filter(|b| b.height.is_some()) {
@@ -588,7 +601,9 @@ mod tests {
         }
         s.execute("anim.queue.remove", &json!({"all": true})).unwrap();
         // a wide artboard in the vertical box: 1080 × 1920 frames, the page centred, white above and below
-        let r = s.execute("anim.renderFrames", &json!({"dir": tmp.join("v").to_string_lossy(), "width": 1080, "height": 1920, "from": 0, "to": 0})).unwrap();
+        let r = s
+            .execute("anim.renderFrames", &json!({"dir": tmp.join("v").to_string_lossy(), "width": 1080, "height": 1920, "from": 0, "to": 0}))
+            .unwrap();
         assert_eq!((r["width"].as_u64(), r["height"].as_u64()), (Some(1080), Some(1920)), "{r}");
         let a = s.execute("anim.queue.add", &json!({"preset": "tiny", "path": tmp.join("seq").to_string_lossy()})).unwrap();
         assert_eq!(a["settings"]["command"], "anim.renderFrames");

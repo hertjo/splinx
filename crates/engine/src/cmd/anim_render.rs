@@ -100,9 +100,11 @@ pub const CANCELLED: &str = "cancelled";
 /// The threads a render may use: `threads`, else RAYON_NUM_THREADS (the usual cap on a process's worker threads),
 /// else about half the cores; 1–16. → (threads, whether they were capped).
 fn threads_of(p: &Value) -> (usize, bool) {
-    let asked = p.get("threads").and_then(Value::as_u64).map(|n| n as usize).or_else(|| {
-        std::env::var("RAYON_NUM_THREADS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|n| *n > 0)
-    });
+    let asked = p
+        .get("threads")
+        .and_then(Value::as_u64)
+        .map(|n| n as usize)
+        .or_else(|| std::env::var("RAYON_NUM_THREADS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|n| *n > 0));
     let auto = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).max(1));
     (asked.unwrap_or(auto).clamp(1, 16), asked.is_some())
 }
@@ -123,7 +125,9 @@ fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync
     let idx = p.get("artboard").and_then(Value::as_u64).unwrap_or(0) as usize;
     let rect = doc.artboards.get(idx).map(|ab| ab.rect).ok_or_else(|| bad(c, format!("no artboard {idx}")))?;
     // an exact size: the artboard fitted inside it (its aspect kept), centred
-    let px = |k: &str| p.get(k).map(|v| v.as_u64().filter(|x| (2..=16384).contains(x)).map(|x| x as u32).ok_or_else(|| bad(c, format!("{k}: 2–16384 px"))));
+    let px = |k: &str| {
+        p.get(k).map(|v| v.as_u64().filter(|x| (2..=16384).contains(x)).map(|x| x as u32).ok_or_else(|| bad(c, format!("{k}: 2–16384 px"))))
+    };
     let pad = match (px("width").transpose()?, px("height").transpose()?) {
         (Some(w), Some(h)) => Some((w, h)),
         (None, None) => None,

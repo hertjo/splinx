@@ -69,7 +69,14 @@ pub fn keys(anim: &Animation, node: NodeId) -> Option<Vec<PathKey>> {
     };
     let mut out = Vec::with_capacity(lead.keys.len());
     for (i, k) in lead.keys.iter().enumerate() {
-        out.push(PathKey { t: k.t, p: Point::new(num(tx, i)?, num(ty, i)?), ease: k.ease, tin: Vec2::ZERO, tout: Vec2::ZERO, auto: k.path.is_none() });
+        out.push(PathKey {
+            t: k.t,
+            p: Point::new(num(tx, i)?, num(ty, i)?),
+            ease: k.ease,
+            tin: Vec2::ZERO,
+            tout: Vec2::ZERO,
+            auto: k.path.is_none(),
+        });
     }
     for i in 0..out.len() {
         let (tin, tout) = match lead.keys[i].path {
@@ -230,9 +237,8 @@ mod tests {
     #[test]
     fn a_linear_ease_is_a_constant_speed_along_the_curve() {
         let (a, id) = moving(&[(0.0, 0.0, 0.0), (1.0, 100.0, 0.0), (2.0, 100.0, 100.0)]);
-        let steps: Vec<f64> = (0..20)
-            .map(|k| (a.path_position(id, k as f64 * 0.05 + 0.05).unwrap() - a.path_position(id, k as f64 * 0.05).unwrap()).hypot())
-            .collect();
+        let steps: Vec<f64> =
+            (0..20).map(|k| (a.path_position(id, k as f64 * 0.05 + 0.05).unwrap() - a.path_position(id, k as f64 * 0.05).unwrap()).hypot()).collect();
         let (lo, hi) = steps.iter().fold((f64::MAX, 0.0f64), |(l, h), v| (l.min(*v), h.max(*v)));
         // chords of equal arcs: shorter only where the path bends most
         assert!(hi / lo < 1.015, "{lo} … {hi}");

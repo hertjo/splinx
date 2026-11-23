@@ -36,7 +36,8 @@ const SHAPE_PROPS: &[(&str, &str)] = &[
     ("scale", "Scale"),
     ("shown", "Shown (checkbox)"),
 ];
-const TEXT_PROPS: &[(&str, &str)] = &[("text", "Text"), ("fill", "Fill colour"), ("opacity", "Opacity (%)"), ("x", "Position X"), ("y", "Position Y"), ("shown", "Shown (checkbox)")];
+const TEXT_PROPS: &[(&str, &str)] =
+    &[("text", "Text"), ("fill", "Fill colour"), ("opacity", "Opacity (%)"), ("x", "Position X"), ("y", "Position Y"), ("shown", "Shown (checkbox)")];
 
 /// The selected clip instance, if any.
 pub fn selected_instance(app: &SplinxApp) -> Option<u64> {
@@ -88,7 +89,10 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
                     }
                 }
                 Some("color") => {
-                    let mut rgb = splinx_color::Color::from_hex(value.as_str().unwrap_or("#000000")).map_or([0, 0, 0], |c| { let [r, g, b, _] = c.to_rgba8(1.0); [r, g, b] });
+                    let mut rgb = splinx_color::Color::from_hex(value.as_str().unwrap_or("#000000")).map_or([0, 0, 0], |c| {
+                        let [r, g, b, _] = c.to_rgba8(1.0);
+                        [r, g, b]
+                    });
                     if ui.color_edit_button_srgb(&mut rgb).changed() {
                         set(app, &name, json!(format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2])));
                     }
@@ -108,7 +112,8 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
                 }
             }
             ui.horizontal(|ui| {
-                let reset = ui.add_enabled(value != &c["default"], egui::Button::new(tl!("Default")).small()).on_hover_text(tl!("The clip's own value"));
+                let reset =
+                    ui.add_enabled(value != &c["default"], egui::Button::new(tl!("Default")).small()).on_hover_text(tl!("The clip's own value"));
                 if reset.clicked() {
                     set(app, &name, Value::Null);
                 }
@@ -137,11 +142,14 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     }
     egui::Grid::new("clip-controls-add").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
         ui.label(tl!("Object:"));
-        egui::ComboBox::from_id_salt("clip-control-part").width(240.0).selected_text(part_names.get(part).cloned().unwrap_or_default()).show_ui(ui, |ui| {
-            for (k, n) in part_names.iter().enumerate() {
-                ui.selectable_value(&mut part, k, n);
-            }
-        });
+        egui::ComboBox::from_id_salt("clip-control-part").width(240.0).selected_text(part_names.get(part).cloned().unwrap_or_default()).show_ui(
+            ui,
+            |ui| {
+                for (k, n) in part_names.iter().enumerate() {
+                    ui.selectable_value(&mut part, k, n);
+                }
+            },
+        );
         ui.end_row();
         ui.label(tl!("Property:"));
         let shown = props.iter().find(|(n, _)| *n == prop).map_or("", |p| p.1);

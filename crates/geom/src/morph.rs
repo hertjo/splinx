@@ -60,7 +60,14 @@ impl Default for MorphOptions {
 impl MorphOptions {
     /// A stable fingerprint of the options (for caching correspondences).
     pub fn bits(&self) -> [u64; 6] {
-        [u64::from(self.linear), self.bend.to_bits(), u64::from(self.first_vertex), self.quality.to_bits(), self.spacing.to_bits(), u64::from(self.polyline)]
+        [
+            u64::from(self.linear),
+            self.bend.to_bits(),
+            u64::from(self.first_vertex),
+            self.quality.to_bits(),
+            self.spacing.to_bits(),
+            u64::from(self.polyline),
+        ]
     }
 }
 
@@ -87,7 +94,13 @@ struct Ring {
 impl Ring {
     fn of(sp: &SubPath) -> Self {
         let n = sp.anchors.len();
-        let mut r = Ring { p: Vec::with_capacity(n), hin: Vec::with_capacity(n), hout: Vec::with_capacity(n), kind: Vec::with_capacity(n), closed: sp.closed };
+        let mut r = Ring {
+            p: Vec::with_capacity(n),
+            hin: Vec::with_capacity(n),
+            hout: Vec::with_capacity(n),
+            kind: Vec::with_capacity(n),
+            closed: sp.closed,
+        };
         for a in &sp.anchors {
             r.p.push(a.p.to_vec2());
             r.hin.push(a.h_in - a.p);
@@ -694,7 +707,10 @@ impl Morph {
     /// The two shapes as corresponded: the same outlines, with matching anchors (a subpath without a
     /// partner appears on the other side as its centre, repeated).
     pub fn ends(&self) -> (PathData, PathData) {
-        (PathData { subpaths: self.pairs.iter().map(|p| p.a.to_subpath()).collect() }, PathData { subpaths: self.pairs.iter().map(|p| p.b.to_subpath()).collect() })
+        (
+            PathData { subpaths: self.pairs.iter().map(|p| p.a.to_subpath()).collect() },
+            PathData { subpaths: self.pairs.iter().map(|p| p.b.to_subpath()).collect() },
+        )
     }
 
     /// How many anchors the in-betweens have.
@@ -818,7 +834,8 @@ mod tests {
             let p = m.at(u);
             let b = p.bounds().unwrap();
             for a in &p.subpaths[0].anchors {
-                let on_edge = (a.p.x - b.x0).abs() < 1e-6 || (a.p.x - b.x1).abs() < 1e-6 || (a.p.y - b.y0).abs() < 1e-6 || (a.p.y - b.y1).abs() < 1e-6;
+                let on_edge =
+                    (a.p.x - b.x0).abs() < 1e-6 || (a.p.x - b.x1).abs() < 1e-6 || (a.p.y - b.y0).abs() < 1e-6 || (a.p.y - b.y1).abs() < 1e-6;
                 assert!(on_edge, "{u}: {:?} off the rectangle {b:?}", a.p);
             }
             assert!((area(&p) - b.area()).abs() < 1e-6, "a rectangle at {u}");

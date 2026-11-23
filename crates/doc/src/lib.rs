@@ -13,13 +13,12 @@ pub mod bake;
 pub mod bib;
 pub mod blend;
 pub mod captions;
-pub mod clips;
 pub mod clipnest;
+pub mod clips;
+pub mod colorexpr;
 pub mod connector;
 pub mod equation;
-pub mod colorexpr;
 pub mod expr;
-pub mod posecache;
 pub mod follow;
 pub mod graph;
 pub mod hit;
@@ -31,17 +30,18 @@ pub mod metadata;
 pub mod mix;
 pub mod motionpath;
 pub mod narration;
-pub mod onpath;
-pub mod pysource;
 pub mod node;
+pub mod onpath;
 pub mod orient;
 pub mod overprint;
 pub mod pattern;
 pub mod perspective;
 mod pixels;
+pub mod posecache;
 pub mod profiles;
 pub mod provenance;
 pub mod puppet;
+pub mod pysource;
 pub mod range;
 pub mod rastersettings;
 mod reach;
@@ -51,8 +51,8 @@ pub mod setup;
 pub mod shapekeys;
 pub mod slices;
 pub mod style_libs;
-pub mod symbol_libs;
 pub mod swatches;
+pub mod symbol_libs;
 pub mod text;
 pub mod textexpr;
 pub mod tikz;
@@ -1171,12 +1171,19 @@ impl Document {
             return if visual { n.visual_bounds() } else { n.geometric_bounds() };
         }
         match &n.kind {
-            NodeKind::SymbolInstance { .. } => self.instance_bounds(n, visual).or_else(|| if visual { n.visual_bounds() } else { n.geometric_bounds() }),
-            NodeKind::Layer { children, .. } | NodeKind::Group { clip: false, children } => children
-                .iter()
-                .filter(|c| c.visible || !n.is_layer())
-                .fold(None, |acc, c| splinx_geom::union_opt(acc, self.node_bounds(c, visual))),
-            _ => if visual { n.visual_bounds() } else { n.geometric_bounds() },
+            NodeKind::SymbolInstance { .. } => {
+                self.instance_bounds(n, visual).or_else(|| if visual { n.visual_bounds() } else { n.geometric_bounds() })
+            }
+            NodeKind::Layer { children, .. } | NodeKind::Group { clip: false, children } => {
+                children.iter().filter(|c| c.visible || !n.is_layer()).fold(None, |acc, c| splinx_geom::union_opt(acc, self.node_bounds(c, visual)))
+            }
+            _ => {
+                if visual {
+                    n.visual_bounds()
+                } else {
+                    n.geometric_bounds()
+                }
+            }
         }
     }
     /// Bounds of all art.

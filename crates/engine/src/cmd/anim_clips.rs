@@ -288,7 +288,13 @@ fn control(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.clip.control";
     known(C, p, &["ids", "symbol", "name", "target", "prop", "remove"])?;
     let (symbol, _) = clip_for(s, C, p)?;
-    let name = p.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| bad(C, "name: what the control is called"))?.to_string();
+    let name = p
+        .get("name")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .ok_or_else(|| bad(C, "name: what the control is called"))?
+        .to_string();
     let remove = p.get("remove").and_then(Value::as_bool) == Some(true);
     let made = if remove {
         None
@@ -297,7 +303,9 @@ fn control(s: &mut Session, p: &Value) -> Result<Value> {
         let own = art_doc(&st.doc, &symbol).ok_or_else(|| bad(C, format!("symbol {symbol} has no art")))?;
         let art = &own.layers[0].children().and_then(|c| c.first()).cloned().ok_or_else(|| bad(C, "the clip is empty"))?;
         let target = match p.get("target") {
-            Some(Value::Number(n)) => n.as_u64().map(NodeId).filter(|id| own.node(*id).is_some()).ok_or_else(|| bad(C, format!("no object {n} inside clip {symbol}")))?,
+            Some(Value::Number(n)) => {
+                n.as_u64().map(NodeId).filter(|id| own.node(*id).is_some()).ok_or_else(|| bad(C, format!("no object {n} inside clip {symbol}")))?
+            }
             Some(Value::String(t)) => {
                 let mut found = None;
                 art.walk(&mut |n: &Node| {
@@ -311,12 +319,15 @@ fn control(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let prop = match p.get("prop").and_then(Value::as_str) {
             Some("shown") => None,
-            Some(n) => Some(Prop::parse(n).filter(|p| !p.is_shape() && !matches!(p, Prop::Control { .. })).ok_or_else(|| bad(C, format!("prop {n:?}: text, fill, stroke, opacity, x, y, rotation, scale, strokeWidth, effect:<id>:<param>, … or shown")))?),
+            Some(n) => Some(Prop::parse(n).filter(|p| !p.is_shape() && !matches!(p, Prop::Control { .. })).ok_or_else(|| {
+                bad(C, format!("prop {n:?}: text, fill, stroke, opacity, x, y, rotation, scale, strokeWidth, effect:<id>:<param>, … or shown"))
+            })?),
             None => return Err(bad(C, "prop: the property it sets, or shown")),
         };
         let default = match &prop {
             None => AnimValue::Number(1.0),
-            Some(pr) => splinx_doc::animation::rest_value(&own, target, pr).ok_or_else(|| bad(C, format!("object {} inside the clip has no {}", target.0, pr.name())))?,
+            Some(pr) => splinx_doc::animation::rest_value(&own, target, pr)
+                .ok_or_else(|| bad(C, format!("object {} inside the clip has no {}", target.0, pr.name())))?,
         };
         Some(Control { name: name.clone(), target, prop, default })
     };
@@ -387,7 +398,14 @@ fn set_values(s: &mut Session, p: &Value) -> Result<Value> {
             for (k, v) in given {
                 let c = clip.control(k).ok_or_else(|| {
                     let names: Vec<&str> = clip.controls.iter().map(|c| c.name.as_str()).collect();
-                    bad(C, format!("clip {} has no control {k:?} ({})", clip.symbol, if names.is_empty() { "none yet: anim.clip.control adds one".into() } else { names.join(", ") }))
+                    bad(
+                        C,
+                        format!(
+                            "clip {} has no control {k:?} ({})",
+                            clip.symbol,
+                            if names.is_empty() { "none yet: anim.clip.control adds one".into() } else { names.join(", ") }
+                        ),
+                    )
                 })?;
                 plan.push((*id, k.clone(), if v.is_null() { None } else { Some(parse_value(C, c, v)?) }));
             }
@@ -490,7 +508,11 @@ mod tests {
     fn clip_controls_are_set_and_keyed_per_instance() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 400, "height": 200})).unwrap();
-        let bar = s.execute("shape.rectangle", &json!({"x": 20, "y": 20, "width": 160, "height": 40, "appearance": {"fill": "#3B5BDB", "stroke": null}})).unwrap()["id"].as_u64().unwrap();
+        let bar = s
+            .execute("shape.rectangle", &json!({"x": 20, "y": 20, "width": 160, "height": 40, "appearance": {"fill": "#3B5BDB", "stroke": null}}))
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
         s.execute("object.setProps", &json!({"name": "Bar"})).unwrap();
         let label = s.execute("text.create", &json!({"x": 30, "y": 46, "text": "Name", "size": 18})).unwrap()["id"].as_u64().unwrap();
         s.execute("object.setProps", &json!({"name": "Label"})).unwrap();
@@ -502,7 +524,10 @@ mod tests {
         let r = s.execute("anim.clip.control", &json!({"ids": [first], "name": "Show bar", "target": bar, "prop": "shown"})).unwrap();
         assert_eq!(r["controls"].as_array().unwrap().len(), 3, "{r}");
         assert!(s.execute("anim.clip.control", &json!({"symbol": "Lower Third", "name": "X", "target": "Nope", "prop": "x"})).is_err());
-        assert!(s.execute("anim.clip.control", &json!({"symbol": "Lower Third", "name": "X", "target": "Bar", "prop": "x", "colour": 1})).is_err(), "unknown parameter");
+        assert!(
+            s.execute("anim.clip.control", &json!({"symbol": "Lower Third", "name": "X", "target": "Bar", "prop": "x", "colour": 1})).is_err(),
+            "unknown parameter"
+        );
         let second = s.execute("symbol.place", &json!({"name": "Lower Third", "x": 200, "y": 140})).unwrap()["id"].as_u64().unwrap();
         s.execute("anim.clip.set", &json!({"ids": [second], "values": {"Title": "Ada Lovelace", "Colour": "#E8590C", "Show bar": true}})).unwrap();
         assert!(s.execute("anim.clip.set", &json!({"ids": [second], "values": {"Colour": 3}})).is_err(), "a colour is #rrggbb");
@@ -553,7 +578,11 @@ mod tests {
         s.execute("anim.clip.control", &json!({"symbol": "Lower Third", "name": "Show bar", "remove": true})).unwrap();
         assert_eq!(s.execute("anim.clip.controls", &json!({"symbol": "Lower Third"})).unwrap()["controls"].as_array().unwrap().len(), 2);
         s.execute("edit.undo", &json!({})).unwrap();
-        assert_eq!(s.execute("anim.clip.controls", &json!({"symbol": "Lower Third"})).unwrap()["controls"].as_array().unwrap().len(), 3, "one undo step");
+        assert_eq!(
+            s.execute("anim.clip.controls", &json!({"symbol": "Lower Third"})).unwrap()["controls"].as_array().unwrap().len(),
+            3,
+            "one undo step"
+        );
     }
 
     /// A clip instance measures by its art (its selection box is the art's, not a placeholder), and still exports
@@ -562,7 +591,11 @@ mod tests {
     fn a_clip_instance_has_its_arts_bounds_and_exports_with_its_values() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 500, "height": 300})).unwrap();
-        let bar = s.execute("shape.rectangle", &json!({"x": 50, "y": 50, "width": 100, "height": 40, "appearance": {"fill": "#3B5BDB", "stroke": null}})).unwrap()["id"].as_u64().unwrap();
+        let bar = s
+            .execute("shape.rectangle", &json!({"x": 50, "y": 50, "width": 100, "height": 40, "appearance": {"fill": "#3B5BDB", "stroke": null}}))
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
         s.execute("object.setProps", &json!({"name": "Bar"})).unwrap();
         s.execute("anim.setKey", &json!({"ids": [bar], "prop": "opacity", "t": 0, "value": 100})).unwrap();
         let first = s.execute("anim.clip.make", &json!({"ids": [bar], "name": "Badge"})).unwrap()["id"].as_u64().unwrap();

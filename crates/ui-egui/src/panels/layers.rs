@@ -322,7 +322,15 @@ fn bottom_bar(app: &mut SplinxApp, ui: &mut Ui, view: &View, doc: &Document, act
     }
     // + is Create New Layer: Alt asks for its options first, Ctrl/Cmd puts it on top of every layer,
     // Shift makes a sublayer of the current layer instead (also New Sublayer… in the panel menu).
-    if widgets::icon_button(&mut child, "plus", tl!("Create New Layer (Shift-click: New Sublayer; Alt-click: with options; Ctrl/Cmd-click: on top)"), false, 24.0).clicked() {
+    if widgets::icon_button(
+        &mut child,
+        "plus",
+        tl!("Create New Layer (Shift-click: New Sublayer; Alt-click: with options; Ctrl/Cmd-click: on top)"),
+        false,
+        24.0,
+    )
+    .clicked()
+    {
         actions.push(new_layer_action(m));
     }
     if widgets::icon_button(&mut child, "frame", tl!("Make/Release Clipping Mask"), false, 24.0).clicked() {

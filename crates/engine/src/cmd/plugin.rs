@@ -244,7 +244,9 @@ fn log(_: &mut Session, p: &Value) -> Result<Value> {
 fn data(_: &mut Session, p: &Value) -> Result<Value> {
     let plugin = plugin_by_id("plugin.data", p)?;
     let id = plugin.id();
-    Ok(json!({"id": id, "settings": storage::list(id, storage::Area::Settings), "cache": storage::list(id, storage::Area::Cache).keys().collect::<Vec<_>>()}))
+    Ok(
+        json!({"id": id, "settings": storage::list(id, storage::Area::Settings), "cache": storage::list(id, storage::Area::Cache).keys().collect::<Vec<_>>()}),
+    )
 }
 
 fn clear_data(_: &mut Session, p: &Value) -> Result<Value> {

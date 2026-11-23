@@ -25,7 +25,13 @@ pub fn specs() -> Vec<CommandSpec> {
 const KEYS: [&str; 4] = ["ids", "matte", "mode", "remove"];
 
 fn listing(a: &Animation, ids: &[NodeId]) -> Value {
-    json!(a.mattes.iter().filter(|m| ids.is_empty() || ids.contains(&m.node)).map(|m| json!({"id": m.node.0, "matte": m.matte.0, "mode": m.mode.name()})).collect::<Vec<_>>())
+    json!(
+        a.mattes
+            .iter()
+            .filter(|m| ids.is_empty() || ids.contains(&m.node))
+            .map(|m| json!({"id": m.node.0, "matte": m.matte.0, "mode": m.mode.name()}))
+            .collect::<Vec<_>>()
+    )
 }
 
 fn matte(s: &mut Session, p: &Value) -> Result<Value> {

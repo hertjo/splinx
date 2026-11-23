@@ -102,7 +102,12 @@ fn edits_of_the_source_reach_the_copies_in_one_undo_step() {
     let pb = path_of(&s, b).subpaths[0].anchors[1].p;
     assert!((pb - Point::new(250.0, 40.0)).hypot() < 1e-6, "{pb:?}");
     // c was rotated 90° about its centre: the edit rotated with it.
-    let f = fit(&signature(s.doc().unwrap().doc.node(NodeId(a)).unwrap()).unwrap().1, &signature(s.doc().unwrap().doc.node(NodeId(c)).unwrap()).unwrap().1, false).unwrap();
+    let f = fit(
+        &signature(s.doc().unwrap().doc.node(NodeId(a)).unwrap()).unwrap().1,
+        &signature(s.doc().unwrap().doc.node(NodeId(c)).unwrap()).unwrap().1,
+        false,
+    )
+    .unwrap();
     assert!(f.misfit < 1e-9 && (f.rotation - 90.0).abs() < 1e-6, "{f:?}");
     // b kept its red fill (matched on shape alone).
     let fill = s.doc().unwrap().doc.node(NodeId(b)).unwrap().appearance.fill_paint().color().unwrap().to_hex();

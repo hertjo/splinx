@@ -138,7 +138,9 @@ pub(crate) fn needed(module: &Module) -> Vec<(String, Permission)> {
 /// After the manifest is read: each import's permission must be one the manifest asks for.
 pub(crate) fn check_declared(module: &Module, requested: &[Permission]) -> Result<()> {
     match needed(module).into_iter().find(|(_, p)| !requested.contains(p)) {
-        Some((name, p)) => Err(Error::Manifest(format!("the module imports `{name}`, which needs permission `{}`: list it in `permissions`", p.name()))),
+        Some((name, p)) => {
+            Err(Error::Manifest(format!("the module imports `{name}`, which needs permission `{}`: list it in `permissions`", p.name())))
+        }
         None => Ok(()),
     }
 }
@@ -239,9 +241,10 @@ pub(crate) fn linker(engine: &Engine, granted: &[Permission], stubs: bool) -> Li
             }
         });
     }
-    for (area, perm, get, set) in
-        [(Area::Settings, Permission::Settings, "sx_settings_get", "sx_settings_set"), (Area::Cache, Permission::Cache, "sx_cache_get", "sx_cache_set")]
-    {
+    for (area, perm, get, set) in [
+        (Area::Settings, Permission::Settings, "sx_settings_get", "sx_settings_set"),
+        (Area::Cache, Permission::Cache, "sx_cache_get", "sx_cache_set"),
+    ] {
         if !has(perm) {
             continue;
         }

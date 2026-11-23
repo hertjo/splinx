@@ -52,11 +52,7 @@ impl Speller {
         let enc = encoding(aff);
         let (aff, dic) = (decode(aff, &enc)?, decode(dic, &enc)?);
         // The text is UTF-8 now: say so to the reader.
-        let aff: String = aff
-            .lines()
-            .map(|l| if l.trim_start().starts_with("SET ") { "SET UTF-8" } else { l })
-            .collect::<Vec<_>>()
-            .join("\n");
+        let aff: String = aff.lines().map(|l| if l.trim_start().starts_with("SET ") { "SET UTF-8" } else { l }).collect::<Vec<_>>().join("\n");
         Self::new(code, name, &aff, &dic)
     }
 
@@ -123,9 +119,7 @@ pub fn bundled(code: &str) -> Option<Arc<Speller>> {
 
 fn encoding(aff: &[u8]) -> String {
     let head = String::from_utf8_lossy(&aff[..aff.len().min(4096)]).to_string();
-    head.lines()
-        .find_map(|l| l.trim_start().strip_prefix("SET ").map(|e| e.trim().to_ascii_uppercase()))
-        .unwrap_or_else(|| "UTF-8".into())
+    head.lines().find_map(|l| l.trim_start().strip_prefix("SET ").map(|e| e.trim().to_ascii_uppercase())).unwrap_or_else(|| "UTF-8".into())
 }
 
 fn decode(b: &[u8], enc: &str) -> Result<String, String> {
@@ -221,7 +215,8 @@ fn chunk_words(chunk: &str, offset: usize, out: &mut Vec<Word>) {
 }
 
 /// LaTeX commands whose argument is running text.
-const TEXT_COMMANDS: &[&str] = &["text", "textrm", "textit", "textbf", "textsf", "textnormal", "textup", "textsl", "emph", "mbox", "intertext", "shortintertext"];
+const TEXT_COMMANDS: &[&str] =
+    &["text", "textrm", "textit", "textbf", "textsf", "textnormal", "textup", "textsl", "emph", "mbox", "intertext", "shortintertext"];
 
 /// The byte ranges of the text parts of LaTeX math source: the arguments of `\text{…}`,
 /// `\textrm{…}`, `\mbox{…}` and the like (braces nested inside them included).
@@ -391,7 +386,8 @@ fn skipped(w: &str, opts: Options) -> bool {
         return true;
     }
     let upper = letters.iter().filter(|c| c.is_uppercase()).count();
-    (opts.ignore_uppercase && upper == letters.len()) || (opts.ignore_mixed_case && upper < letters.len() && letters.iter().skip(1).any(|c| c.is_uppercase()))
+    (opts.ignore_uppercase && upper == letters.len())
+        || (opts.ignore_mixed_case && upper < letters.len() && letters.iter().skip(1).any(|c| c.is_uppercase()))
 }
 
 /// The Damerau–Levenshtein distance (optimal string alignment) between `a` and `b`, ignoring case:

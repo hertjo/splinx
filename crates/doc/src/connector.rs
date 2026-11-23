@@ -733,5 +733,4 @@ mod tests {
         let e = points(&up.path_drawn(&doc, Some(&wedge)).unwrap());
         assert!((e[0].x - 50.0).abs() < 1e-6 && (e[0].y - 96.0).abs() < 0.05, "{e:?}");
     }
-
 }

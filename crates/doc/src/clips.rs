@@ -379,8 +379,10 @@ mod tests {
         d.animation = Some(Box::new(doc_anim.clone()));
         let mut f = doc_anim.frame(&d, 0.5);
         expand(&mut f, &d, 0.5);
-        let fill = |f: &Document, id: NodeId| f.node(id).unwrap().children().unwrap()[0].children().unwrap()[0].appearance.fill().unwrap().paint.color();
-        let dot_at = |f: &Document, id: NodeId| f.node(id).unwrap().children().unwrap()[0].children().unwrap()[0].geometric_bounds().unwrap().center();
+        let fill =
+            |f: &Document, id: NodeId| f.node(id).unwrap().children().unwrap()[0].children().unwrap()[0].appearance.fill().unwrap().paint.color();
+        let dot_at =
+            |f: &Document, id: NodeId| f.node(id).unwrap().children().unwrap()[0].children().unwrap()[0].geometric_bounds().unwrap().center();
         assert_eq!(fill(&f, ids[0]), Some(Color::rgb(0.0, 0.0, 1.0)));
         assert_eq!(fill(&f, ids[1]), Some(Color::rgb(1.0, 0.0, 0.0)));
         let (p0, p1) = (dot_at(&f, ids[0]), dot_at(&f, ids[1]));

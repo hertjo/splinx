@@ -26,7 +26,8 @@ pub(crate) struct SymbolLibraries;
 /// Run one of this module's UI commands (`menus::UI_COMMANDS`; None: not one of them).
 pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let path = || p.get("path").and_then(Value::as_str).map(str::to_string);
-    let names = || p.get("names").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
+    let names =
+        || p.get("names").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
     Some(match id {
         "window.brushLibrary" => library_panel::open_command::<BrushLibraries>(app, p, "brush.libraries", |app, key| {
             lib::brush_library(&app.session, key).map(|(i, l)| (i.id, i.name, l.len()))
@@ -58,14 +59,22 @@ fn other(app: &mut SplinxApp, path: Option<String>, load: &str, open: &str) -> R
 /// Window → Brush Libraries.
 pub(crate) fn brush_window_menu() -> Vec<Item> {
     let mut items: Vec<Item> = BRUSH_LIBRARIES.iter().map(|b| Item::Cmd(b.name, BrushLibraries::OPEN, json!({ "library": b.id }))).collect();
-    items.extend([Item::Sep, Item::Cmd("Other Library…", "window.brushLibrary.other", Value::Null), Item::Cmd("Save Brush Library…", "ui.saveBrushLibrary", Value::Null)]);
+    items.extend([
+        Item::Sep,
+        Item::Cmd("Other Library…", "window.brushLibrary.other", Value::Null),
+        Item::Cmd("Save Brush Library…", "ui.saveBrushLibrary", Value::Null),
+    ]);
     items
 }
 
 /// Window → Symbol Libraries.
 pub(crate) fn symbol_window_menu() -> Vec<Item> {
     let mut items: Vec<Item> = SYMBOL_LIBRARIES.iter().map(|b| Item::Cmd(b.name, SymbolLibraries::OPEN, json!({ "library": b.id }))).collect();
-    items.extend([Item::Sep, Item::Cmd("Other Library…", "window.symbolLibrary.other", Value::Null), Item::Cmd("Save Symbol Library…", "ui.saveSymbolLibrary", Value::Null)]);
+    items.extend([
+        Item::Sep,
+        Item::Cmd("Other Library…", "window.symbolLibrary.other", Value::Null),
+        Item::Cmd("Save Symbol Library…", "ui.saveSymbolLibrary", Value::Null),
+    ]);
     items
 }
 
@@ -103,13 +112,19 @@ impl LibraryKind for BrushLibraries {
     type Item = LibBrush;
 
     fn list(app: &SplinxApp) -> Vec<LibraryRef> {
-        lib::brush_library_infos(&app.session).into_iter().map(|l| LibraryRef { submenu: library_panel::submenu(l.category), id: l.id, name: l.name }).collect()
+        lib::brush_library_infos(&app.session)
+            .into_iter()
+            .map(|l| LibraryRef { submenu: library_panel::submenu(l.category), id: l.id, name: l.name })
+            .collect()
     }
     fn get(app: &SplinxApp, id: &str) -> Option<(String, Self::Lib)> {
         lib::brush_library(&app.session, id).map(|(info, l)| (info.name, shown_brushes(&l)))
     }
     fn rows<'a>(lib: &'a Self::Lib, query: &str) -> Vec<Row<'a, LibBrush>> {
-        lib.iter().filter(|b| query.is_empty() || b.brush.name.to_lowercase().contains(query)).map(|b| Row { name: &b.brush.name, item: Some(b) }).collect()
+        lib.iter()
+            .filter(|b| query.is_empty() || b.brush.name.to_lowercase().contains(query))
+            .map(|b| Row { name: &b.brush.name, item: Some(b) })
+            .collect()
     }
     fn draw(_: &SplinxApp, ui: &Ui, r: Rect, b: &LibBrush, selected: bool, hovered: bool) {
         super::brushes::chip(ui, r, &b.def);
@@ -169,13 +184,20 @@ impl LibraryKind for SymbolLibraries {
     type Item = LibrarySymbol;
 
     fn list(app: &SplinxApp) -> Vec<LibraryRef> {
-        lib::symbol_library_infos(&app.session).into_iter().map(|l| LibraryRef { submenu: library_panel::submenu(l.category), id: l.id, name: l.name }).collect()
+        lib::symbol_library_infos(&app.session)
+            .into_iter()
+            .map(|l| LibraryRef { submenu: library_panel::submenu(l.category), id: l.id, name: l.name })
+            .collect()
     }
     fn get(app: &SplinxApp, id: &str) -> Option<(String, Self::Lib)> {
         lib::symbol_library(&app.session, id).map(|(info, l)| (info.name, l))
     }
     fn rows<'a>(lib: &'a Self::Lib, query: &str) -> Vec<Row<'a, LibrarySymbol>> {
-        lib.symbols.iter().filter(|y| query.is_empty() || y.name.to_lowercase().contains(query)).map(|y| Row { name: &y.name, item: Some(y) }).collect()
+        lib.symbols
+            .iter()
+            .filter(|y| query.is_empty() || y.name.to_lowercase().contains(query))
+            .map(|y| Row { name: &y.name, item: Some(y) })
+            .collect()
     }
     fn draw(_: &SplinxApp, ui: &Ui, r: Rect, y: &LibrarySymbol, selected: bool, hovered: bool) {
         ui.painter().rect_filled(r, 0.0, Color32::WHITE);
@@ -214,7 +236,10 @@ fn symbol_preview(art: &Node, w: f64, h: f64) -> Option<Document> {
     let b = art.geometric_bounds()?;
     let k = (0.72 * w / b.width().max(1e-6)).min(0.72 * h / b.height().max(1e-6));
     let mut a = art.clone();
-    a.transform(splinx_geom::Affine::translate((w / 2.0, h / 2.0)) * splinx_geom::Affine::scale(k) * splinx_geom::Affine::translate(-b.center().to_vec2()), true);
+    a.transform(
+        splinx_geom::Affine::translate((w / 2.0, h / 2.0)) * splinx_geom::Affine::scale(k) * splinx_geom::Affine::translate(-b.center().to_vec2()),
+        true,
+    );
     let mut d = Document::new(w, h);
     let a = d.reid(&a);
     let l = d.layers.first()?.id;

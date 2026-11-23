@@ -395,22 +395,72 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{on?: bool} Record: moving, turning, scaling, fading or recolouring objects on the canvas (or by command) at the playhead sets keys instead of changing the drawing → on; toggles when omitted",
     ),
-    ("timeline.status", "Timeline Status", "", "{} → {open, t, playing, record, view: [from, to] the seconds shown across the rows, snap, workArea: [from, to] or null, sound: the sound lanes shown (narration, sound, music), audioClock: playback follows the sound}"),
+    (
+        "timeline.status",
+        "Timeline Status",
+        "",
+        "{} → {open, t, playing, record, view: [from, to] the seconds shown across the rows, snap, workArea: [from, to] or null, sound: the sound lanes shown (narration, sound, music), audioClock: playback follows the sound}",
+    ),
     (
         "timeline.view",
         "Zoom Timeline",
         "",
         "{from?: s, to?: s, fit?: bool (the whole timeline), row?: the first row shown (more than 12 rows scroll)} zoom the Timeline's rows to show from..to (kept inside the timeline, at least four frames), as Cmd + scroll over the rows does; no params → the view → {from, to, fit, row}",
     ),
-    ("timeline.selectKeys", "Select Keyframes", "", "{keys?: [{id, prop, t}], all?: bool, add?: bool} select keyframes on the Timeline (box select and Shift-click do it by hand); they move, nudge (, and .), copy, delete and take eases together → {selected, keys}"),
-    ("timeline.copyKeys", "Copy Keyframes", "", "{} copy the Timeline's selected keyframes (anim.copyKeys); ⌘C over the Timeline → {copied, objects, span}"),
-    ("timeline.pasteKeys", "Paste Keyframes", "", "{} paste the copied keyframes at the playhead onto the selected objects, else onto those they came from (anim.pasteKeys); they become the selection; ⌘V over the Timeline → {pasted, keys}"),
-    ("timeline.camera", "View Through Camera", "", "{on?: bool} while the Timeline plays, the canvas shows the page through the document camera (anim.camera.*), as rendered frames do; paused, it shows the page and the camera's frame; toggles when omitted → on"),
-    ("timeline.onion", "Onion Skin", "", "{on?: bool, before?: 0–10 ghosts (2), after?: 0–10 (2), step?: frames between ghosts (3), tint?: bool (past blue, future green; true), fade?: bool (fainter with distance; true)} paused, the canvas shows ghosts of the animated objects before and after the playhead under them, to judge spacing and arcs while keying (a view only: frames and exports never have them; anim.onion renders the same picture); toggles when omitted (settings alone leave it as it is) → {on, before, after, step, tint, fade}"),
-    ("timeline.sketch", "Motion Sketch", "", "{on?: bool} arm Motion Sketch for the one selected object: a drag on the canvas plays the Timeline from the playhead and records the pointer; let go, the drag becomes position keys (anim.sketch, within 3 pt); Esc cancels; toggles when omitted → on"),
-    ("timeline.cache", "Frame Cache", "", "{on?: bool (true), budget?: MB (16–16384; 512), clear?: true} the Timeline's frame cache: rendered frames of the canvas's view over the work area, drawn ahead of the playhead in the background so playback shows each frame as a picture already drawn; edits, zoom or panning empty it; its frames show as a green line along the ruler; no params → {on, frames, ranges: [[from, to] s], mb, budget}"),
-    ("timeline.search", "Search Timeline Rows", "", "{text?: words | null} show only the Timeline rows whose object or property name holds the words (an object that matches keeps all its rows), as the search field above the rows does; null closes the search; no params → the search → {text}"),
-    ("timeline.snap", "Snap in Timeline", "", "{on?: bool} dragged keys, markers, work area ends and the playhead snap to keys, markers, spoken words, the playhead and the work area within 7 pt (else to frames); toggles when omitted → on"),
+    (
+        "timeline.selectKeys",
+        "Select Keyframes",
+        "",
+        "{keys?: [{id, prop, t}], all?: bool, add?: bool} select keyframes on the Timeline (box select and Shift-click do it by hand); they move, nudge (, and .), copy, delete and take eases together → {selected, keys}",
+    ),
+    (
+        "timeline.copyKeys",
+        "Copy Keyframes",
+        "",
+        "{} copy the Timeline's selected keyframes (anim.copyKeys); ⌘C over the Timeline → {copied, objects, span}",
+    ),
+    (
+        "timeline.pasteKeys",
+        "Paste Keyframes",
+        "",
+        "{} paste the copied keyframes at the playhead onto the selected objects, else onto those they came from (anim.pasteKeys); they become the selection; ⌘V over the Timeline → {pasted, keys}",
+    ),
+    (
+        "timeline.camera",
+        "View Through Camera",
+        "",
+        "{on?: bool} while the Timeline plays, the canvas shows the page through the document camera (anim.camera.*), as rendered frames do; paused, it shows the page and the camera's frame; toggles when omitted → on",
+    ),
+    (
+        "timeline.onion",
+        "Onion Skin",
+        "",
+        "{on?: bool, before?: 0–10 ghosts (2), after?: 0–10 (2), step?: frames between ghosts (3), tint?: bool (past blue, future green; true), fade?: bool (fainter with distance; true)} paused, the canvas shows ghosts of the animated objects before and after the playhead under them, to judge spacing and arcs while keying (a view only: frames and exports never have them; anim.onion renders the same picture); toggles when omitted (settings alone leave it as it is) → {on, before, after, step, tint, fade}",
+    ),
+    (
+        "timeline.sketch",
+        "Motion Sketch",
+        "",
+        "{on?: bool} arm Motion Sketch for the one selected object: a drag on the canvas plays the Timeline from the playhead and records the pointer; let go, the drag becomes position keys (anim.sketch, within 3 pt); Esc cancels; toggles when omitted → on",
+    ),
+    (
+        "timeline.cache",
+        "Frame Cache",
+        "",
+        "{on?: bool (true), budget?: MB (16–16384; 512), clear?: true} the Timeline's frame cache: rendered frames of the canvas's view over the work area, drawn ahead of the playhead in the background so playback shows each frame as a picture already drawn; edits, zoom or panning empty it; its frames show as a green line along the ruler; no params → {on, frames, ranges: [[from, to] s], mb, budget}",
+    ),
+    (
+        "timeline.search",
+        "Search Timeline Rows",
+        "",
+        "{text?: words | null} show only the Timeline rows whose object or property name holds the words (an object that matches keeps all its rows), as the search field above the rows does; null closes the search; no params → the search → {text}",
+    ),
+    (
+        "timeline.snap",
+        "Snap in Timeline",
+        "",
+        "{on?: bool} dragged keys, markers, work area ends and the playhead snap to keys, markers, spoken words, the playhead and the work area within 7 pt (else to frames); toggles when omitted → on",
+    ),
     ("agent.panel", "Agent", "Cmd+E", "{on?: bool} show or hide the Agent panel, a chat with a coding agent (desktop); toggles when omitted"),
     ("agent.float", "Float Agent Panel", "", "{on?: bool} float the Agent panel over the window, or dock it at the right edge; toggles when omitted"),
     ("agent.new", "New Agent Chat", "", "{} start a new, empty chat in the Agent panel"),
@@ -717,8 +767,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{} Effect › 3D and Materials › Materials…: the 3D and Materials panel opened at the selection's material (preset, material, roughness…); a selection without a 3D effect first becomes a ray-traced plane (threeD.setKind plane), the flat art as a lit surface that takes a material",
     ),
-    ("ui.clipControls", "Clip Controls…", "", "{} the Clip Controls dialog for the selected clip instance: its controls with this instance's values, and adding a control from an object inside the clip (anim.clip.control, anim.clip.set)"),
-    ("ui.renderQueue", "Render Queue…", "", "{} the Render Queue dialog: outputs of the document's animation from render presets (1080p, 4K, vertical, square, GIF, Lottie, PNG sequence with alpha, transparent WebM, saved ones), queued and rendered one after another (anim.queue.*)"),
+    (
+        "ui.clipControls",
+        "Clip Controls…",
+        "",
+        "{} the Clip Controls dialog for the selected clip instance: its controls with this instance's values, and adding a control from an object inside the clip (anim.clip.control, anim.clip.set)",
+    ),
+    (
+        "ui.renderQueue",
+        "Render Queue…",
+        "",
+        "{} the Render Queue dialog: outputs of the document's animation from render presets (1080p, 4K, vertical, square, GIF, Lottie, PNG sequence with alpha, transparent WebM, saved ones), queued and rendered one after another (anim.queue.*)",
+    ),
     ("ui.renderVideoDialog", "Render 3D Video…", "", "{} the Render 3D Video dialog: length, frame rate, motion, resolution, quality, GPU"),
     ("script.setText", "Set Script Text", "", "{text} replace the Script panel's script (an edit: unsaved, and Live runs it)"),
     ("script.clearOutput", "Clear Output", "", "{} empty the Script panel's output console"),
@@ -891,12 +951,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{ipa?} add the reviewed word as an entry {written, ipa, source: \"recording\", file, seconds} (in its scope) and read it aloud → {lexicon | global}",
     ),
-    (
-        "narration.lexicon.discard",
-        "Discard Pronunciation",
-        "",
-        "{} drop the word being learned (a recording under way stops) → {discarded}",
-    ),
+    ("narration.lexicon.discard", "Discard Pronunciation", "", "{} drop the word being learned (a recording under way stops) → {discarded}"),
     (
         "narration.caption.export",
         "Export Captions",
@@ -4028,7 +4083,8 @@ pub fn invoke(app: &mut SplinxApp, id: &str, p: Value) {
     }
     // Particles…: the main numbers of a new emitter
     if id == "anim.particles" && p.as_object().is_none_or(|o| o.is_empty()) {
-        let fields = json!({"shape": "dot", "rate": 20.0, "speed": 120.0, "direction": 90.0, "spread": 30.0, "gravity": 0.0, "life": 2.0, "size": 8.0});
+        let fields =
+            json!({"shape": "dot", "rate": 20.0, "speed": 120.0, "direction": 90.0, "spread": 30.0, "gravity": 0.0, "life": 2.0, "size": 8.0});
         let _ = app.run("ui.paramDialog", json!({"command": id, "label": "Particles", "params": fields}));
         return;
     }

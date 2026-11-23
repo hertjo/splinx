@@ -31,7 +31,13 @@ fn onion(s: &mut Session, p: &Value) -> Result<Value> {
         }
     };
     let flag = |k: &str| p.get(k).and_then(Value::as_bool).unwrap_or(true);
-    let o = Onion { before: num("before", 0, 10, 2)?, after: num("after", 0, 10, 2)?, step: num("step", 1, 60, 3)?, tint: flag("tint"), fade: flag("fade") };
+    let o = Onion {
+        before: num("before", 0, 10, 2)?,
+        after: num("after", 0, 10, 2)?,
+        step: num("step", 1, 60, 3)?,
+        tint: flag("tint"),
+        fade: flag("fade"),
+    };
     let doc = s.doc()?.doc.clone();
     let anim = doc.animation.as_deref().cloned().unwrap_or_default();
     let t = p.get("t").and_then(Value::as_f64).unwrap_or(0.0);
@@ -46,7 +52,12 @@ fn onion(s: &mut Session, p: &Value) -> Result<Value> {
     let before = out.layers.iter().map(|l| count(l)).sum::<usize>();
     anim.add_onion(&doc, &mut out, t, &o);
     let ghosts = out.layers.iter().map(|l| count(l)).sum::<usize>() - before;
-    let opts = RenderOptions { background: Some([255, 255, 255, 255]), skip_templates: true, hidden: super::anim_render::guides(&doc), ..Default::default() };
+    let opts = RenderOptions {
+        background: Some([255, 255, 255, 255]),
+        skip_templates: true,
+        hidden: super::anim_render::guides(&doc),
+        ..Default::default()
+    };
     let img = Renderer::new().render_region_with(&out, rect, scale, &opts);
     let bytes = img.to_png().map_err(|e| bad(C, e))?;
     std::fs::write(path, bytes).map_err(|e| bad(C, format!("{path}: {e}")))?;

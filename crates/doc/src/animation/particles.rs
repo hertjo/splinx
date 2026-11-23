@@ -34,7 +34,8 @@ pub fn particle_defaults() -> serde_json::Value {
 }
 
 /// The numbers that are evaluated at each particle's birth (keyable).
-const NUMBERS: [&str; 12] = ["speed", "speedVar", "direction", "spread", "gravity", "life", "lifeVar", "spin", "size", "sizeEnd", "opacity", "opacityEnd"];
+const NUMBERS: [&str; 12] =
+    ["speed", "speedVar", "direction", "spread", "gravity", "life", "lifeVar", "spin", "size", "sizeEnd", "opacity", "opacityEnd"];
 
 /// What each particle is.
 #[derive(Clone, Debug, PartialEq)]

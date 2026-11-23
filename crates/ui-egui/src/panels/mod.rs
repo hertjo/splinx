@@ -38,6 +38,7 @@ pub mod pattern_options;
 pub mod properties;
 pub mod separations;
 pub mod stroke;
+pub mod svg_interactivity;
 pub mod swatches;
 pub mod symbols;
 pub mod tabs;
@@ -45,9 +46,8 @@ pub mod text_styles;
 pub mod three_d;
 pub mod transform;
 pub mod transparency;
-pub mod svg_interactivity;
-pub mod variables;
 pub mod uv_map;
+pub mod variables;
 
 use egui::{Rect, Sense, Ui, vec2};
 use serde_json::{Value, json};
@@ -167,7 +167,10 @@ impl ProxyArt {
                 p.rect_filled(rect, 0.0, egui::Color32::WHITE);
                 let mut mesh = egui::epaint::Mesh::default();
                 let at = |r: usize, c: usize| {
-                    egui::pos2(rect.left() + rect.width() * c as f32 / (*cols).max(1) as f32, rect.top() + rect.height() * r as f32 / (*rows).max(1) as f32)
+                    egui::pos2(
+                        rect.left() + rect.width() * c as f32 / (*cols).max(1) as f32,
+                        rect.top() + rect.height() * r as f32 / (*rows).max(1) as f32,
+                    )
                 };
                 for r in 0..=*rows {
                     for c in 0..=*cols {
@@ -712,7 +715,11 @@ mod tests {
 
         // A clip instance with its own colour control value: the chip shows that colour, not the symbol's.
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
-        let bar = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 100, "height": 40, "appearance": {"fill": "#3B5BDB", "stroke": null}})).unwrap()["id"].as_u64().unwrap();
+        let bar = app
+            .run("shape.rectangle", json!({"x": 20, "y": 20, "width": 100, "height": 40, "appearance": {"fill": "#3B5BDB", "stroke": null}}))
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
         app.run("object.setProps", json!({"name": "Bar"})).unwrap();
         app.run("anim.setKey", json!({"ids": [bar], "prop": "opacity", "t": 0, "value": 100})).unwrap();
         let inst = app.run("anim.clip.make", json!({"ids": [bar], "name": "Badge"})).unwrap()["id"].as_u64().unwrap();
@@ -728,9 +735,9 @@ mod tests {
 #[cfg(test)]
 mod tests_appearance;
 #[cfg(test)]
-mod tests_brush_symbol_libraries;
-#[cfg(test)]
 mod tests_asset_export;
+#[cfg(test)]
+mod tests_brush_symbol_libraries;
 #[cfg(test)]
 mod tests_constrain;
 #[cfg(test)]

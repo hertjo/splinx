@@ -55,7 +55,8 @@ fn wire_params(p: &Value) -> Result<Map<String, Value>> {
     }
     for (key, name, lo, hi) in [("crease", "wireCrease", 0.0, 180.0), ("width", "wireWidth", 0.01, 100.0)] {
         if let Some(v) = p.get(key) {
-            let x = v.as_f64().filter(|x| x.is_finite() && (lo..=hi).contains(x)).ok_or_else(|| bad(C, format!("{key}: a number from {lo} to {hi}")))?;
+            let x =
+                v.as_f64().filter(|x| x.is_finite() && (lo..=hi).contains(x)).ok_or_else(|| bad(C, format!("{key}: a number from {lo} to {hi}")))?;
             m.insert(name.into(), json!(x));
         }
     }
@@ -142,7 +143,8 @@ mod tests {
     fn a_cube_expands_into_its_seen_and_dashed_hidden_edges() {
         let mut s = doc();
         let id = s.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 80, "height": 80})).unwrap()["id"].as_u64().unwrap();
-        s.execute("effect.apply", &json!({"effect": "threeD.extrude", "params": {"depth": 80, "rotateX": -30, "rotateY": 40, "rotateZ": 0}})).unwrap();
+        s.execute("effect.apply", &json!({"effect": "threeD.extrude", "params": {"depth": 80, "rotateX": -30, "rotateY": 40, "rotateZ": 0}}))
+            .unwrap();
         let r = s.execute("threeD.expandWireframes", &json!({"hidden": "dash", "color": "#3b5bdb", "width": 1})).unwrap();
         assert_eq!(r["ids"], json!([id]));
         assert!(r["paths"].as_u64().unwrap() >= 2, "{r}");

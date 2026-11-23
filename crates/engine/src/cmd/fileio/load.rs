@@ -215,7 +215,8 @@ pub fn open_bytes(s: &mut Session, name: &str, bytes: &[u8], path: Option<String
 pub fn open_bytes_with(s: &mut Session, name: &str, bytes: &[u8], path: Option<String>, p: &Value) -> Result<Value> {
     // `importer` picks an importer plug-in; otherwise one opens a file no built-in format reads.
     if p.get("importer").is_some() {
-        let plugin = crate::cmd::plugin::importer_for(name, p).ok_or_else(|| bad("document.open", "`importer` names no installed importer plug-in"))?;
+        let plugin =
+            crate::cmd::plugin::importer_for(name, p).ok_or_else(|| bad("document.open", "`importer` names no installed importer plug-in"))?;
         return crate::cmd::plugin::import_document(s, &plugin, name, bytes);
     }
     let opts = LoadOptions::from_params("document.open", p)?;

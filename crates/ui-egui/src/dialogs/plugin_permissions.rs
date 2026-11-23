@@ -52,10 +52,7 @@ pub fn open(app: &mut SplinxApp, path: Option<&str>, data: Option<(&str, String)
 
 /// The ticked permissions.
 fn grant(d: &Dialog) -> Vec<String> {
-    d.fields
-        .iter()
-        .filter_map(|(k, v)| k.strip_prefix("grant.").filter(|_| v.as_bool() == Some(true)).map(str::to_string))
-        .collect()
+    d.fields.iter().filter_map(|(k, v)| k.strip_prefix("grant.").filter(|_| v.as_bool() == Some(true)).map(str::to_string)).collect()
 }
 
 fn body(_: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {

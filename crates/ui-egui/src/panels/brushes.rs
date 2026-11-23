@@ -205,9 +205,7 @@ pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
         app.run("object.expandBrush", json!({})).ok();
     }
     ui.separator();
-    ui.menu_button(tl!("Open Brush Library"), |ui| {
-        super::library_panel::library_menu::<super::brush_symbol_libraries::BrushLibraries>(app, ui)
-    });
+    ui.menu_button(tl!("Open Brush Library"), |ui| super::library_panel::library_menu::<super::brush_symbol_libraries::BrushLibraries>(app, ui));
     if menu_item(ui, tl!("Save Brush Library…"), app.session.active().is_some(), false) {
         let names: Vec<String> = sel.iter().cloned().collect();
         if let Err(e) = app.run("ui.saveBrushLibrary", json!({ "names": names })) {

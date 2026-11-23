@@ -77,7 +77,11 @@ fn touch(s: &mut Session, p: &Value) -> Result<Value> {
     let i = p.get("index").and_then(Value::as_u64).ok_or_else(|| bad(C, "missing `index` (the character's byte offset)"))? as usize;
     let t = text_of(s, id, C)?;
     let plain = t.plain_text();
-    let ch = plain.get(i..).and_then(|r| r.chars().next()).filter(|_| plain.is_char_boundary(i)).ok_or_else(|| bad(C, "no character starts at that index"))?;
+    let ch = plain
+        .get(i..)
+        .and_then(|r| r.chars().next())
+        .filter(|_| plain.is_char_boundary(i))
+        .ok_or_else(|| bad(C, "no character starts at that index"))?;
     let len = ch.len_utf8();
     let num = |k: &str, d: f64| -> Result<f64> {
         let v = f64_or(p, k, d);
