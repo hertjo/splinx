@@ -1424,6 +1424,9 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 ordered.insert(last_receiver.map_or(0, |k| k + 1), (0.0, shade, None));
                 ordered.extend(front);
                 layers = ordered;
+                // the casters moved to the end: put the upright members among the solids again, so a label over a
+                // caster (a lid on a box) stays over it
+                order_billboards(&mut layers, &billboards, &members, &pr);
             }
         }
     }
@@ -2162,7 +2165,8 @@ fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_th
 /// card), and a solid whose page box overlaps the label's hides it when the ray towards the viewer from a sample that
 /// lies over the solid on the page enters the solid's box. So a label passing behind a block goes under it as soon
 /// as any part of it is covered, not only once its centre is, at any camera. Upright members stacked at one point
-/// (a label's text over its plate, an icon over its disc: one's centre lies on the other's card) keep their order by
+/// (a label's text over its plate, an icon over its disc: one's centre lies on the other's card, at nearly the same
+/// height) keep their order by
 /// their z and then their order in the scene, so moving them among the solids never puts the text under its plate.
 fn order_billboards(layers: &mut Vec<SceneLayer>, billboards: &[(usize, [f64; 3], [f64; 2])], members: &[Member], pr: &splinx_three::Projector) {
     if billboards.is_empty() {
@@ -2197,12 +2201,16 @@ fn order_billboards(layers: &mut Vec<SceneLayer>, billboards: &[(usize, [f64; 3]
         return;
     }
     // each upright member's centre on the page, half size and z, by member
-    let card_of = |mi: usize| billboards.iter().find(|b| b.0 == mi).map(|(_, p, half)| (pr.project(*p).0, *half, p[2]));
-    // are upright members `a` and `b` stacked at one point (one's centre on the other's card)?
+    // (a faded-out member holds no other one in place)
+    let shown = |mi: usize| matches!(members.get(mi), Some(Member::Flat(c)) if c.opacity > 0.0);
+    let card_of = |mi: usize| billboards.iter().find(|b| b.0 == mi && shown(mi)).map(|(_, p, half)| (pr.project(*p).0, *half, p[2]));
+    // are upright members `a` and `b` stacked at one point: one's centre on the other's card, at nearly the same height
+    // (a text one point over its card, an icon on its disc; not a label high above a badge that it overlaps on the page)
+    const STACK_DZ: f64 = 4.0;
     let stacked = |a: usize, b: usize| -> bool {
-        let (Some((pa, ha, _)), Some((pb, hb, _))) = (card_of(a), card_of(b)) else { return false };
+        let (Some((pa, ha, za)), Some((pb, hb, zb))) = (card_of(a), card_of(b)) else { return false };
         let on = |p: [f64; 2], c: [f64; 2], h: [f64; 2]| (p[0] - c[0]).abs() <= h[0] && (p[1] - c[1]).abs() <= h[1];
-        on(pa, pb, hb) || on(pb, pa, ha)
+        (za - zb).abs() <= STACK_DZ && (on(pa, pb, hb) || on(pb, pa, ha))
     };
     // of two stacked members, is `a` the lower one: the smaller z, then the earlier in the scene
     let before = |a: usize, b: usize| -> bool {
@@ -2833,6 +2841,20 @@ mod tests {
         }
         // both cases came up: the pair moved in front of the solid, and the pair hidden behind it
         assert!(checked.0 > 0 && checked.1 > 0, "{checked:?}");
+        // a label high above a box with a lid is drawn over the lid: a badge low on the box's front (far below it) and
+        // a faded-out label at the same point (larger, partly behind the lid) don't hold it down
+        for turn in [-40.0, -30.0, -24.0, 0.0, 30.0] {
+            let mut lid = block(5, 10.0, 10.0, 40.0, 5.0);
+            lid.place3d = Some(splinx_doc::Place3d { z: 60.0, face: false });
+            let mut gone = flat(8, -40.0, -10.0, 140.0, 95.0);
+            gone.opacity = 0.0;
+            let members = vec![block(2, 0.0, 0.0, 60.0, 60.0), lid, flat(6, 22.0, 58.0, 12.0, 35.0), gone, flat(7, 15.0, 25.0, 30.0, 95.0)];
+            // (with shadows: the lid casts one on the box's top, which moves the lid after everything else)
+            let p = crate::merged_params(SCENE, &json!({"stage": true, "rotateX": 54, "rotateZ": turn, "zoom": 210, "shadows": true}));
+            let art = three_d_art(&scene_of(members, p)).unwrap();
+            let (lid, label) = (drawn_of(&art, 5), drawn_of(&art, 7));
+            assert!(label.0[0] > *lid.0.iter().max().unwrap(), "turn {turn}: the label is drawn under the lid ({label:?} vs {lid:?})");
+        }
     }
 
     /// A solid inside another's box (a ball in a glass case): the case's faces behind it come first, its front
