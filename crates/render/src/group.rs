@@ -246,6 +246,8 @@ pub(crate) fn draw_pixmap(ctx: &mut RenderContext, pm: Arc<Pixmap>, at: (f64, f6
     let (w, h) = (pm.width() as f64, pm.height() as f64);
     ctx.set_transform(Affine::translate(at));
     ctx.set_paint(vello_cpu::Image { image: vello_cpu::ImageSource::Pixmap(pm), sampler: peniko::ImageSampler::default() });
+    // Not the paint transform an earlier gradient or pattern fill left on the context.
+    ctx.reset_paint_transform();
     ctx.fill_rect(&Rect::new(0.0, 0.0, w, h));
     ctx.set_transform(Affine::IDENTITY);
 }
