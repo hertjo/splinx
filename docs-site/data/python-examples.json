@@ -485,6 +485,35 @@
   "ok": true,
   "prints": "2.5"
  },
+ "splinx.anim.phonemes.frames": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.phonemes.model": {
+  "media": null,
+  "ok": true,
+  "prints": "['model_int8.onnx', 'vocab.json']"
+ },
+ "splinx.anim.phonemes.model_dir": {
+  "media": null,
+  "ok": true,
+  "prints": "phonemes/wav2vec2-lv-60-espeak-cv-ft"
+ },
+ "splinx.anim.phonemes.pace": {
+  "media": null,
+  "ok": true,
+  "prints": "k\u02ccu\u02d0b\u0259n\u02c8\u025b\u027ei\u02d0z 1.07 s\naf_heart at 0.8"
+ },
+ "splinx.anim.phonemes.ready": {
+  "media": null,
+  "ok": true,
+  "prints": "True"
+ },
+ "splinx.anim.phonemes.recognise": {
+  "media": null,
+  "ok": true,
+  "prints": "default  n\u02c8u\u02d0j\u025bn\nheard    w\u025bn\nipa      w\u02c8\u025bn\nphonemes [('w', 0.03, 0.14), ('\u025b', 0.14, 0.26), ('n', 0.26, 0.41)]"
+ },
  "splinx.anim.profiler.Profile": {
   "media": "shot",
   "ok": true
@@ -644,7 +673,7 @@
  "splinx.anim.speech.pronounce": {
   "media": null,
   "ok": true,
-  "prints": "The D D P M paper, read by Kokoro."
+  "prints": "The D D P M paper, read by Kokoro.\nw\u02c8\u025bn"
  },
  "splinx.anim.speech.speak": {
   "media": "shot",

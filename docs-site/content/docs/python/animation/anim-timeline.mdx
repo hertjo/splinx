@@ -1931,11 +1931,11 @@ sx.Anim("play", 300, 160, fps=12).mp4()
 
 ### pronounce [#pronounce]
 
-Say `written` as `spoken` (or `ipa`) in this script's narration; captions keep the written text (see
-`splinx.anim.speech`).
+Say `written` as `spoken` (or `ipa`, or as said in the sound file `recording`) in this script's
+narration; captions keep the written text (see `splinx.anim.speech` and `splinx.anim.phonemes`).
 
 ```python
-sx.pronounce(written: str, spoken: str | None = None, ipa: str | None = None, kind: str = 'word', case: bool = False) -> list
+sx.pronounce(written: str, spoken: str | None = None, ipa: str | None = None, kind: str = 'word', case: bool = False, recording: str | None = None) -> list
 ```
 
 <Example title="pronounce">

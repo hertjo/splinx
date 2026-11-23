@@ -2633,11 +2633,11 @@ def speak(text: str, voice: str | None = None, rate: float | None = None, engine
 
 
 def pronounce(written: str, spoken: str | None = None, ipa: str | None = None, kind: str = "word",
-              case: bool = False) -> list:
-    """Say ``written`` as ``spoken`` (or ``ipa``) in this script's narration; captions keep the written text (see
-    :mod:`splinx.anim.speech`)."""
+              case: bool = False, recording: str | None = None) -> list:
+    """Say ``written`` as ``spoken`` (or ``ipa``, or as said in the sound file ``recording``) in this script's
+    narration; captions keep the written text (see :mod:`splinx.anim.speech` and :mod:`splinx.anim.phonemes`)."""
     from . import speech
-    return speech.pronounce(written, spoken, ipa, kind, case)
+    return speech.pronounce(written, spoken, ipa, kind, case, recording)
 
 
 EFFECT_SOUNDS = ("whoosh", "impact", "chime", "riser", "click", "tick")

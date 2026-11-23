@@ -10,7 +10,7 @@ MOVED = {"anim": "anim.export", "transitions": "anim.timeline", "morph": "anim.m
          "axes": "plot.axes", "charts": "plot.charts", "tables": "plot.tables", "shapes": "geo.shapes",
          "boolean": "geo.booleans", "splats": "three.gaussians", "codeblock": "cs.codeblock",
          "graphs": "cs.graphs", "flows": "physics.flows"}
-NAMESPACES = {"gp", "clips", "frames", "keys", "markers", "operators", "repeaters", "rig", "shapekeys", "space",
+NAMESPACES = {"gp", "phonemes", "clips", "frames", "keys", "markers", "operators", "repeaters", "rig", "shapekeys", "space",
               "textanim", "persist"}
 
 

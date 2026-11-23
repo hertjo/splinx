@@ -223,11 +223,13 @@ with sx.doc("narration-timing", 380, 130):
 Say `written` as `spoken` (or the phoneme spelling `ipa`, for the neural voice) in this script's
 narration, as the Narration panel's pronunciation list does for a document. `kind`: "word" (a word or phrase),
 "regex" (a pattern matched against a whole word, `spoken` may use `\1`) or "latex" (a LaTeX command for
-the maths reader); `case`: match case. Captions keep the written text. `spoken=None` and `ipa=None`
-removes the entry. Returns the script's entries.
+the maths reader); `case`: match case. `recording`: a sound file of someone saying the word; its phonemes
+become `ipa` (see `splinx.anim.phonemes`), and the entry keeps `source: "recording"`, the file and
+how long the word lasts in it (`seconds`). Captions keep the written text. `spoken=None`, `ipa=None` and
+no recording removes the entry. Returns the script's entries.
 
 ```python
-splinx.anim.speech.pronounce(written: str, spoken: str | None = None, ipa: str | None = None, kind: str = 'word', case: bool = False) -> list[dict]
+splinx.anim.speech.pronounce(written: str, spoken: str | None = None, ipa: str | None = None, kind: str = 'word', case: bool = False, recording: str | None = None) -> list[dict]
 ```
 
 <Example title="pronounce">
@@ -240,12 +242,16 @@ from splinx.anim.lexicon import respell
 sx.pronounce("DDPM", "D D P M")                            # this script's own entries, after the app's
 sx.pronounce("Kokoro", ipa="kˈOkəɹO")                      # a phoneme spelling for the neural voice
 print(respell("The DDPM paper, read by Kokoro.", speech.lexicon())[0])
+# from a recording: a voice told to say "win" stands in for a person here
+said = speech.speak("Nguyen", "bm_george", engine="kokoro", lexicon=[{"written": "Nguyen", "ipa": "wˈɪn"}])
+print(sx.pronounce("Nguyen", recording=said)[-1]["ipa"])   # the phonemes heard, stored as the entry's ipa
 ```
 
 Prints:
 
 ```text
 The D D P M paper, read by Kokoro.
+wˈɛn
 ```
 
 </Example>
