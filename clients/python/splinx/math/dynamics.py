@@ -342,8 +342,11 @@ class ODEParticles:
 
     The paths are integrated once, every particle at once, by fourth-order Runge–Kutta with step ``dt`` up to
     ``duration`` (``fl.paths``, (steps + 1, n, d)). ``fl.time`` is a Value: ``fl.run(T)`` lets $T$ time units pass,
-    and each frame draws the particles where they are then (between steps: interpolated), each with a trail of its
-    last ``trail`` time units fading in ``pieces`` parts towards its tail.
+    and each frame draws the particles where they are then, each with a trail of its last ``trail`` time units fading
+    in ``pieces`` parts towards its tail. Between steps the positions are interpolated: ``interp="hermite"`` (default)
+    by the cubic through the two steps with the velocities there (``fl.velocities``, the field at the steps), an
+    error of order $h^4$ in the step $h$ like the steps' own; ``"linear"`` along the straight chord, order $h^2$. The
+    trails are sampled on the same curve.
 
     ``color="speed"`` colours each particle by its speed on a ramp from slow to fast (``ramp``: hex stops; default
     the theme's violet, sky, lilac and white), split into ``classes`` colours, so the cost of a frame does not grow
@@ -354,8 +357,12 @@ class ODEParticles:
 
     def __init__(self, P, f, starts=None, n: int = 1000, seed: int = 0, dt: float = 0.01, duration: float = 10.0,
                  trail: float = 0.5, color: str = "speed", ramp=None, classes: int = 8, dot: float = 1.1,
-                 width: float = 0.8, pieces: int = 4, glow=None, spread: float = 2.0, **params):
+                 width: float = 0.8, pieces: int = 4, glow=None, spread: float = 2.0, interp: str = "hermite",
+                 **params):
         from ..anim.timeline import Value
+        if interp not in ("hermite", "linear"):
+            raise ValueError('interp: "hermite" or "linear"')
+        self.interp = interp
         self.P, self.dim = P, (3 if hasattr(P, "proj") and not hasattr(P, "xa") else 2)
         rng = np.random.default_rng(seed)
         steps = max(1, int(np.ceil(float(duration) / float(dt))))
@@ -373,10 +380,24 @@ class ODEParticles:
             raise ValueError("ODEParticles: particles × steps too large (over 20 million positions): fewer "
                              "particles, a larger dt or a shorter duration")
         if self.dim == 2:
-            from .multivar import flow_paths
+            from .multivar import _field_of, flow_paths
             self.paths = flow_paths(f, starts, dt=float(dt), steps=steps)
+            field = _field_of(None, f)
+
+            def F(X):
+                with np.errstate(all="ignore"):
+                    u, w = field(X[..., 0], X[..., 1])
+                V = np.stack(np.broadcast_arrays(np.asarray(u, float), np.asarray(w, float), X[..., 0])[:2], -1)
+                return np.where(np.isfinite(V), V, 0.0)
         else:
             self.paths = trajectories(f, starts, dt=float(dt), steps=steps, **params)
+            G = SYSTEMS[f][0] if isinstance(f, str) else f
+
+            def F(X):
+                with np.errstate(all="ignore"):
+                    return np.asarray(G(X, **params), float)
+        # the velocity at every step (the field there; Runge–Kutta's first stage), for the Hermite cubic between steps
+        self.velocities = F(self.paths) if interp == "hermite" else None
         self.dt = float(dt)
         v = np.linalg.norm(np.diff(self.paths, axis=0), axis=-1) / self.dt          # (steps, n) speeds
         self._speed = np.concatenate([v, v[-1:]], 0)
@@ -402,13 +423,24 @@ class ODEParticles:
         k = min(int(np.floor(s)), len(self.paths) - 2) if len(self.paths) > 1 else 0
         return s, k
 
+    def _interp(self, s, k):
+        """Positions at step coordinates ``s`` (m,) with ``k`` = the steps they follow: (m, n, d)."""
+        u = (s - k)[:, None, None]
+        a, b = self.paths[k], self.paths[k + 1]
+        if self.interp == "linear":
+            return a + u * (b - a)
+        u2, u3 = u * u, u * u * u                                          # the cubic Hermite basis
+        h00, h10, h01, h11 = 2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, 3 * u2 - 2 * u3, u3 - u2
+        return h00 * a + h01 * b + self.dt * (h10 * self.velocities[k] + h11 * self.velocities[k + 1])
+
     def positions(self, time: float | None = None) -> np.ndarray:
-        """(n, d) positions at ``time`` (default now; between steps: interpolated)."""
+        """(n, d) positions at ``time`` (default now; between steps: interpolated, see ``interp``)."""
         s, k = self._at(time)
         if len(self.paths) == 1:
             return self.paths[0]
-        u = s - k
-        return self.paths[k] + u * (self.paths[k + 1] - self.paths[k])
+        if s == k:
+            return self.paths[k]
+        return self._interp(np.array([s]), np.array([k]))[0]
 
     def speeds(self, time: float | None = None) -> np.ndarray:
         """(n,) speeds at ``time`` (over the step it is in)."""
@@ -445,9 +477,15 @@ class ODEParticles:
         cur = self.positions(now)
         cls, cols = self._classes(now)
         if self.trail > 0 and s > 0:
-            j0 = max(0, int(np.floor(s - self.trail / self.dt)))
-            idx = np.unique(np.r_[np.linspace(j0, k, min(k - j0 + 1, 6 * self.pieces)).astype(int), k])
-            seg = np.concatenate([self.paths[idx], cur[None]], 0)          # (m, n, d), oldest first
+            s0 = max(0.0, s - self.trail / self.dt)                        # samples on the same interpolation:
+            if self.interp == "hermite":                                   # the cubic, up to 4 a step
+                ss = np.linspace(s0, s, int(np.clip(4 * np.ceil(s - s0) + 1, 2, 6 * self.pieces + 1)))
+            else:                                                          # the chords' corners, the steps
+                j0 = int(np.floor(s0))
+                ss = np.unique(np.r_[np.linspace(j0, k, min(k - j0 + 1, 6 * self.pieces)).astype(int), k, s])
+            kk = np.minimum(np.floor(ss).astype(int), len(self.paths) - 2)
+            seg = self._interp(ss, kk)                                     # (m, n, d), oldest first
+            seg[-1] = cur
             q, ok = self._page(seg)
             m = len(seg)
             edges = np.linspace(0, m - 1, self.pieces + 1).round().astype(int)

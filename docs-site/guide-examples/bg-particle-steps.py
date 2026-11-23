@@ -3,10 +3,11 @@ from splinx import draw as sx
 import splinx.math as sm
 
 # Particles are integrated once, at fixed steps, and drawn between steps by interpolation. Rows on one time axis:
-# frames of a cloud in a linear spiral flow, then the largest distance of any particle from the exact solution,
-# for two step sizes (log scale): tiny at the steps, larger between them.
+# frames of a cloud in a linear spiral flow (steps of 0.25), then the largest distance of any particle from the
+# exact solution (log scale) for the same steps: along the chord (linear) and along the Hermite cubic, with the
+# error at the steps themselves as dots.
 INK, DIM, FAINT = "#16143C", "#62667E", "#C9CCDA"
-BLUE, ORANGE = "#3B5BDB", "#E8590C"
+BLUE, ORANGE, INKDOT = "#3B5BDB", "#E8590C", "#16143C"
 WHITE = "#FFFFFF"
 
 
@@ -39,12 +40,13 @@ def exact(x0, t):
     return x0 @ R.T
 
 
-T = TimeRows(150, 1100, 0, 6)
+T = TimeRows(150, 1100, 0, 6, gutter=104)
 ramp = ["#C5CEF5", "#748FFC", "#3B5BDB", "#16143C"]
 probe = sx.Plot(0, 0, 1, 1, (-2.2, 2.2), (-2.2, 2.2))
-cloud = sm.ODEParticles(probe, f, n=400, seed=5, dt=0.02, duration=6.0, trail=0.4, pieces=4, width=0.5, dot=1.1,
+H = 0.25
+cloud = sm.ODEParticles(probe, f, n=400, seed=5, dt=H, duration=6.0, trail=0.4, pieces=4, width=0.5, dot=1.1,
                         ramp=ramp)
-runs = {dt: sm.ODEParticles(probe, f, n=400, seed=5, dt=dt, duration=6.0) for dt in (0.25, 0.02)}
+runs = {i: sm.ODEParticles(probe, f, n=400, seed=5, dt=H, duration=6.0, interp=i) for i in ("linear", "hermite")}
 
 with sx.doc("bg-particle-steps", 1180, 430):
     fy, fs = 12, 116
@@ -60,27 +62,22 @@ with sx.doc("bg-particle-steps", 1180, 430):
     # the error, max over particles of |x(t) − exact|, on a log scale
     ey, eh = fy + fs + 40, 210
     T.label(ey + eh / 2, "error")
-    lo, hi = -13.0, -1.0
+    lo, hi = -7.0, -1.0
     Y = lambda v: ey + eh - (np.log10(np.maximum(v, 10 ** lo)) - lo) / (hi - lo) * eh  # noqa: E731
-    for e in range(-12, 0, 2):
+    for e in range(-6, 0):
         sx.line(T.x0, Y(10.0 ** e), T.x1, Y(10.0 ** e), stroke="#EEEEF4", width=0.8)
         sx.tex(f"$10^{{{e}}}$", T.x0 - 8, float(Y(10.0 ** e)) + 4, 10, DIM, anchor="right")
     ts = np.linspace(0, 6, 2401)
-    for dt, col, tint, tag in ((0.25, ORANGE, "#F7C9AE", "step 0.25"), (0.02, BLUE, "#C5CEF5", "step 0.02")):
-        fl = runs[dt]
-        x0 = fl.paths[0]
+    x0 = runs["linear"].paths[0]
+    for i, col, tag in (("linear", ORANGE, "linear"), ("hermite", BLUE, "hermite")):
+        fl = runs[i]
         err = np.array([np.abs(fl.positions(t) - exact(x0, t)).max() for t in ts])
-        steps = np.arange(0, 6 + 1e-9, dt)
-        on = np.array([np.abs(fl.positions(t) - exact(x0, t)).max() for t in steps])
-        if dt >= 0.1:   # few steps: the error itself, arching between the steps
-            sx.poly(list(zip(T.x(ts), Y(err))), stroke=col, width=1.4, fill=None)
-            for t, v in zip(steps[1:], on[1:]):
-                sx.circle(float(T.x(t)), float(Y(v)), 2.6, fill=col, stroke=WHITE, width=1.0)
-        else:           # many steps: the error faint, and its values at the steps and its peaks between them
-            sx.poly(list(zip(T.x(ts), Y(err))), stroke=tint, width=0.4, fill=None)
-            peaks = [err[(ts >= a) & (ts <= a + dt)].max() for a in steps[:-1]]
-            sx.poly(list(zip(T.x(steps[:-1] + dt / 2), Y(np.array(peaks)))), stroke=col, width=1.4, fill=None)
-            sx.poly(list(zip(T.x(steps[1:]), Y(on[1:]))), stroke=col, width=1.4, fill=None)
-        sx.text(tag, float(T.x(6.0)) + 8, float(Y(np.median(err[ts > 5]))) + 4, 10, col, weight="bold")
+        sx.poly(list(zip(T.x(ts), Y(err))), stroke=col, width=1.4, fill=None)
+        sx.text(tag, float(T.x(6.0)) + 8, float(Y(err[ts > 5.5].max())) + 4, 10, col, weight="bold")
+    steps = np.arange(0, 6 + 1e-9, H)
+    on = np.array([np.abs(runs["hermite"].positions(t) - exact(x0, t)).max() for t in steps])
+    for t, v in zip(steps[1:], on[1:]):                      # the steps themselves: Runge–Kutta's error
+        sx.circle(float(T.x(t)), float(Y(v)), 2.6, fill=INKDOT, stroke=WHITE, width=1.0)
+    sx.text("steps", float(T.x(6.0)) + 8, float(Y(on[-1])) + 16, 10, INKDOT, weight="bold")
     T.axis(ey + eh + 14, range(0, 7))
     sx.tex("$t$", T.x1 + 8, ey + eh + 18, 11, DIM)

@@ -37,11 +37,36 @@ def test_planar_particles_follow_the_exact_solution(A):
     for t in (0.0, 1.0, 2.5, 6.0):                      # on steps: Runge–Kutta's accuracy
         exact = x0 @ expm(A, t).T
         np.testing.assert_allclose(fl.positions(t), exact, atol=1e-8)
-    for t in (0.333, 4.567):                            # between steps: linear interpolation, O(dt²)
-        np.testing.assert_allclose(fl.positions(t), x0 @ expm(A, t).T, atol=2e-4)
+    for t in (0.333, 4.567):                            # between steps: the Hermite cubic, O(dt⁴)
+        np.testing.assert_allclose(fl.positions(t), x0 @ expm(A, t).T, atol=1e-8)
     # the speed is |A x| along the way
     k = 250
     np.testing.assert_allclose(fl.speeds(k * 0.01), np.linalg.norm(fl.paths[k] @ A.T, axis=1), rtol=2e-2)
+
+
+def test_hermite_error_between_steps_is_fourth_order_and_linear_second_order():
+    A = np.array([[-0.3, -1.0], [1.0, -0.3]])            # a linear spiral sink
+    P = sx.Plot(0, 0, 200, 200, (-2, 2), (-2, 2))
+    f = lambda x, y: (A[0, 0] * x + A[0, 1] * y, A[1, 0] * x + A[1, 1] * y)  # noqa: E731
+    err = {}
+    for interp in ("hermite", "linear"):
+        for h in (0.2, 0.1, 0.05):
+            fl = sm.ODEParticles(P, f, n=50, seed=2, dt=h, duration=4.0, interp=interp)
+            x0 = fl.paths[0]
+            mids = (np.arange(int(round(4.0 / h))) + 0.5) * h          # every midpoint between steps
+            err[interp, h] = max(np.abs(fl.positions(t) - x0 @ expm(A, t).T).max() for t in mids)
+            for k in (0, 7, len(fl.paths) - 1):                    # at the steps: the computed points themselves
+                np.testing.assert_array_equal(fl.positions(k * h), fl.paths[k])
+    for h in (0.2, 0.1):
+        assert 12 < err["hermite", h] / err["hermite", h / 2] < 20, err   # halving h: ÷ 16
+        assert 3.5 < err["linear", h] / err["linear", h / 2] < 4.5, err   # halving h: ÷ 4
+    assert err["hermite", 0.2] < err["linear", 0.2] / 100
+    lin = sm.ODEParticles(P, f, n=50, seed=2, dt=0.1, duration=4.0, interp="linear")
+    her = sm.ODEParticles(P, f, n=50, seed=2, dt=0.1, duration=4.0)
+    np.testing.assert_array_equal(lin.paths, her.paths)
+    np.testing.assert_allclose(her.velocities, her.paths @ A.T)
+    with pytest.raises(ValueError, match="interp"):
+        sm.ODEParticles(P, f, n=5, interp="spline")
 
 
 def test_particles_in_space_follow_a_linear_system_and_lorenz_matches_its_trajectories():
