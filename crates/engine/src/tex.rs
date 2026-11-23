@@ -17,7 +17,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use splinx_doc::eqmorph::{self, Glyph, GlyphKind};
+use splinx_doc::eqmorph::parse::{self as eqparse, Parsed};
+use splinx_doc::eqmorph::{self, Glyph, GlyphKind, Spanned};
 use splinx_doc::equation::{EqBox, TYPESET_SIZE};
 use splinx_geom::{Affine, BezPath, Point};
 
@@ -203,6 +204,113 @@ impl Typesetter {
             }
             Err(TexFailure::Tool(m)) => Err(m),
         }
+    }
+}
+
+/// How far a glyph of the colour-coded page may sit from the plain page's (points at 10 pt): the converter's
+/// rounding alone moves glyphs by 0.01.
+pub const SPAN_TOLERANCE: f64 = 0.02;
+
+/// What to typeset for a [`Spanned`] source: the shown source's key, the coded source's (none for plain words),
+/// and the parse.
+pub fn span_keys(head: &str, latex: &str) -> (TexKey, Option<TexKey>, Parsed) {
+    let bare = matches!(math_mode(latex), std::borrow::Cow::Owned(_));
+    let parsed = eqparse::parse(latex, bare);
+    let display = TexKey::new(head, parsed.display.clone());
+    let body = if bare { format!("${}$", parsed.coded) } else { parsed.coded.clone() };
+    let coded_src = eqparse::coded_page(&body);
+    // text without maths would be typeset as maths once the colours make it look like it: no coding
+    let words = !bare && matches!(math_mode(&coded_src), std::borrow::Cow::Owned(_));
+    let coded = (!words && !parsed.atoms.is_empty()).then(|| TexKey::new(head, coded_src));
+    (display, coded, parsed)
+}
+
+/// The two pages put together: glyphs traced through the coded page's colours when both pages have the same glyphs
+/// in the same places.
+fn assemble(latex: &str, plain: &Typeset, coded: Option<Result<Arc<Typeset>, String>>, parsed: Parsed) -> Spanned {
+    let n = plain.glyphs.len();
+    let mut out = Spanned {
+        latex: latex.to_string(),
+        path: plain.path.clone(),
+        bx: plain.bx,
+        glyphs: plain.glyphs.clone(),
+        parsed,
+        atom_of: vec![None; n],
+        coded: false,
+        note: None,
+    };
+    let c = match coded {
+        None => return out,
+        Some(Err(e)) => {
+            out.note = Some(format!("the colour-coded source doesn't typeset ({e}): glyphs pair by shape only"));
+            return out;
+        }
+        Some(Ok(c)) => c,
+    };
+    if c.glyphs.len() != n {
+        out.note = Some(format!("colour coding changed the glyphs ({} instead of {n}): glyphs pair by shape only", c.glyphs.len()));
+        return out;
+    }
+    let moved = plain.glyphs.iter().zip(&c.glyphs).map(|(a, b)| {
+        let (p, q) = (a.bbox, b.bbox);
+        (p.x0 - q.x0).abs().max((p.y0 - q.y0).abs()).max((p.x1 - q.x1).abs()).max((p.y1 - q.y1).abs())
+    });
+    let worst = moved.fold(0.0f64, f64::max);
+    if worst > SPAN_TOLERANCE {
+        out.note = Some(format!("colour coding moved glyphs by up to {worst:.2} pt: glyphs pair by shape only"));
+        return out;
+    }
+    out.atom_of = trace(&c.glyphs, &out.parsed);
+    out.coded = true;
+    out
+}
+
+/// Each glyph's atom from its colour on the coded page. Atoms joined to the one before them share its colour: their
+/// glyphs follow in order.
+fn trace(glyphs: &[Glyph], parsed: &Parsed) -> Vec<Option<u32>> {
+    let atoms = &parsed.atoms;
+    let head = |mut j: usize| {
+        while j > 0 && atoms.get(j).is_some_and(|a| a.joined) {
+            j -= 1;
+        }
+        j
+    };
+    let mut last: Option<usize> = None;
+    glyphs
+        .iter()
+        .map(|g| {
+            let i = eqparse::atom_of_colour(g.fill).filter(|i| *i < atoms.len())?;
+            let at = match last {
+                Some(j) if head(j) == i && atoms.get(j + 1).is_some_and(|a| a.joined) => j + 1,
+                _ => i,
+            };
+            last = Some(at);
+            Some(at as u32)
+        })
+        .collect()
+}
+
+impl Typesetter {
+    /// [`Spanned`] for `latex` if both its pages are known. Never blocks on LaTeX.
+    pub fn spanned_cached(&self, head: &str, latex: &str) -> Option<Result<Spanned, String>> {
+        let (display, coded, parsed) = span_keys(head, latex);
+        let plain = match self.cached(&display)? {
+            Ok(t) => t,
+            Err(e) => return Some(Err(e)),
+        };
+        let coded = match coded {
+            Some(k) => Some(self.cached(&k)?),
+            None => None,
+        };
+        Some(Ok(assemble(latex, &plain, coded, parsed)))
+    }
+
+    /// [`Spanned`] for `latex`, typesetting what isn't known (blocking).
+    pub fn spanned(&self, head: &str, latex: &str) -> Result<Spanned, String> {
+        let (display, coded, parsed) = span_keys(head, latex);
+        let plain = self.typeset(&display)?;
+        let coded = coded.map(|k| self.typeset(&k));
+        Ok(assemble(latex, &plain, coded, parsed))
     }
 }
 
@@ -753,6 +861,92 @@ pub(crate) mod tests {
             assert_eq!(&got, ids, "{src}");
             assert_eq!(t.glyphs.last().map_or(0, |g| g.elems.end as usize), t.path.elements().len(), "{src}: the runs cover the path");
         }
+    }
+
+    /// Every glyph of `src` traced to an atom (glyphs of environments' brackets aside), on the real tools.
+    fn check_spans(ts: &Typesetter, src: &str) -> usize {
+        // between dollars: environments aren't bare maths (as for any equation)
+        let sp = ts.spanned(&splinx_doc::equation::default_head(), &format!("${src}$")).unwrap();
+        assert!(sp.coded, "{src}: {:?}", sp.note);
+        let untraced = sp.atom_of.iter().filter(|a| a.is_none()).count();
+        let allowed = if src.contains("\\begin{pmatrix}") || src.contains("\\begin{cases}") { 2 } else { 0 };
+        assert!(untraced <= allowed, "{src}: {untraced} glyphs without an atom");
+        sp.glyphs.len()
+    }
+
+    /// Glyphs are traced to their atoms through the colour-coded page (skipped without the tools).
+    #[test]
+    fn glyphs_trace_back_to_their_atoms() {
+        if find_tool("tectonic").is_none() || find_tool("pdftocairo").is_none() {
+            return;
+        }
+        let ts = Typesetter::default();
+        let head = splinx_doc::equation::default_head();
+        let sp = ts.spanned(&head, "x = \\frac{4}{2}").unwrap();
+        assert!(sp.coded);
+        let text = |g: usize| {
+            let a = &sp.parsed.atoms[sp.atom_of[g].unwrap() as usize];
+            ("x = \\frac{4}{2}".get(a.src.start as usize..a.src.end as usize).unwrap(), a.role, a.place)
+        };
+        use splinx_doc::eqmorph::parse::{Place, Role};
+        let kinds: Vec<_> = sp.glyphs.iter().map(|g| g.kind).collect();
+        let bar = kinds.iter().position(|k| *k == GlyphKind::Rule).unwrap();
+        assert_eq!(text(bar), ("\\frac", Role::Frac, Place::Line), "the bar is the fraction's");
+        assert_eq!(text(0), ("x", Role::Ord, Place::Line));
+        let four = (0..kinds.len()).find(|g| text(*g).0 == "4").unwrap();
+        assert_eq!(text(four).2, Place::Num);
+        // The shown page is the one the plain source has: one cache entry for both.
+        let plain = ts.typeset(&TexKey::new(head.clone(), "x = \\frac{4}{2}")).unwrap();
+        assert_eq!(plain.path, sp.path);
+        // Scripts after a group, sized delimiters with scripts, dots and primes: the cases a colour group would move.
+        for src in [
+            "\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}",
+            "\\left(x + \\frac{b}{2a}\\right)^2",
+            "a_1 + \\dots + a_n",
+            "f'(x)",
+            "\\sqrt[3]{x}",
+            "\\int_0^1 x^2\\,dx",
+            "\\frac{\\cancel{3}x}{\\cancel{3}}",
+            "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}",
+        ] {
+            check_spans(&ts, src);
+        }
+        // Text without maths isn't coded (it would be typeset as maths), and says nothing is wrong.
+        let sp = ts.spanned(&head, "Hello world").unwrap();
+        assert!(!sp.coded && sp.note.is_none());
+    }
+
+    /// The whole corpus (`tests/data/eq_corpus.txt`, 206 sources; minutes the first time, then cached):
+    /// `cargo test -p splinx-engine --lib spans_on_the_corpus -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn spans_on_the_corpus() {
+        let ts = Typesetter::default();
+        let mut glyphs = 0;
+        let mut failed = vec![];
+        for src in include_str!("../tests/data/eq_corpus.txt").lines().filter(|l| !l.trim().is_empty()) {
+            match std::panic::catch_unwind(|| check_spans(&Typesetter::default(), src)) {
+                Ok(n) => glyphs += n,
+                Err(_) => failed.push(src),
+            }
+        }
+        let _ = ts;
+        println!("{glyphs} glyphs traced");
+        assert!(failed.is_empty(), "{failed:#?}");
+    }
+
+    /// A coded page that doesn't match the plain one (the fake typesets one glyph per character of the source, so
+    /// the coded source has many more) leaves the glyphs untraced, with a note.
+    #[test]
+    fn a_coded_page_that_differs_is_not_used() {
+        let ts = Typesetter::new(Some(FakeRunner::new()));
+        let sp = ts.spanned("head", "x+1").unwrap();
+        assert!(!sp.coded);
+        assert!(sp.note.as_deref().unwrap().contains("colour coding changed the glyphs"), "{:?}", sp.note);
+        assert!(sp.atom_of.iter().all(Option::is_none));
+        assert_eq!(sp.parsed.atoms.len(), 3, "the structure is there all the same");
+        assert!(ts.spanned_cached("head", "x+1").is_some(), "both pages remembered");
+        assert!(ts.spanned_cached("head", "x+2").is_none());
     }
 
     /// The baseline is TeX's (from the log, kept on the page), not the first glyph's: a fraction

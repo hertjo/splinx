@@ -63,7 +63,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Equation Glyphs",
             [],
             None,
-            "{id?, latex?, preamble?} the glyph table of an equation (the selected one by default) or of any LaTeX source (typeset with the document's preamble unless one is given): one entry per glyph, rule or path in page order → {latex, width, height, baseline, glyphs: [{i, id: the figure package's identity (12 hex digits; rule:WxH; path:…), kind: glyph|rule|path, fill: #RRGGBB, bbox: {x, y, width, height}}]}, all in typeset space (points at 10 pt, y down, the box's top-left at 0,0)",
+            "{id?, latex?, preamble?, spans?: bool} the glyph table of an equation (the selected one by default) or of any LaTeX source (typeset with the document's preamble unless one is given): one entry per glyph, rule or path in page order → {latex, width, height, baseline, glyphs: [{i, id: the figure package's identity (12 hex digits; rule:WxH; path:…), kind: glyph|rule|path, fill: #RRGGBB, bbox: {x, y, width, height}}]}, all in typeset space (points at 10 pt, y down, the box's top-left at 0,0). spans: also trace each glyph to the source (a second, colour-coded typeset): glyphs get atom; adds display (the source without \\cancel and \\morphid), coded (false: glyphs couldn't be traced, note says why), atoms: [{i, src: [start, end] bytes, text, role: ord|bin|rel|op|open|close|punct|frac|root|word, place: line|num|den|sup|sub|radicand|index, depth, parent, term, tag: the \\morphid name's index, cancel: which \\cancel{…} it is in (numbered) or null}], terms: [{i, row, side, sign, signAtom, atoms: [first, end], norm}], tags",
             has_doc,
             glyphs
         ),
@@ -396,18 +396,62 @@ fn glyphs_key(s: &Session, p: &Value, cmd: &str) -> Result<TexKey> {
     Ok(TexKey::new(eq.preamble, eq.latex))
 }
 
+/// `latex` typeset with its structure ([`crate::tex::Spanned`]): remembered, else typeset now where blocking is allowed.
+fn spanned(s: &Session, key: &TexKey, cmd: &str) -> Result<splinx_doc::eqmorph::Spanned> {
+    let r = match s.typesetter.spanned_cached(&key.head, &key.latex) {
+        Some(r) => r,
+        None if s.tex_blocking => s.typesetter.spanned(&key.head, &key.latex),
+        None => return Err(bad(cmd, format!("`{}` is still being typeset: try again in a moment", short(&key.latex)))),
+    };
+    r.map_err(|e| EngineError::Other(format!("LaTeX can't typeset `{}`: {e}", short(&key.latex))))
+}
+
+fn rect_json(r: splinx_geom::Rect) -> Value {
+    json!({"x": r.x0, "y": r.y0, "width": r.width(), "height": r.height()})
+}
+
+fn glyph_json(i: usize, g: &splinx_doc::eqmorph::Glyph) -> Value {
+    json!({"i": i, "id": g.ident(), "kind": g.kind.id(), "fill": format!("#{:06X}", g.fill), "bbox": rect_json(g.bbox)})
+}
+
 fn glyphs(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "equation.glyphs";
     let key = glyphs_key(s, p, C)?;
-    let t = typeset(s, &key, C)?;
-    let rect = |r: splinx_geom::Rect| json!({"x": r.x0, "y": r.y0, "width": r.width(), "height": r.height()});
-    let list: Vec<Value> = t
+    if !bool_or(p, "spans", false) {
+        let t = typeset(s, &key, C)?;
+        let list: Vec<Value> = t.glyphs.iter().enumerate().map(|(i, g)| glyph_json(i, g)).collect();
+        return Ok(json!({"latex": key.latex, "width": t.bx.width, "height": t.bx.height, "baseline": t.bx.baseline, "glyphs": list}));
+    }
+    let sp = spanned(s, &key, C)?;
+    let ps = &sp.parsed;
+    let text = |r: &std::ops::Range<u32>| key.latex.get(r.start as usize..r.end as usize).unwrap_or_default().to_string();
+    let list: Vec<Value> = sp
         .glyphs
         .iter()
         .enumerate()
-        .map(|(i, g)| json!({"i": i, "id": g.ident(), "kind": g.kind.id(), "fill": format!("#{:06X}", g.fill), "bbox": rect(g.bbox)}))
+        .map(|(i, g)| {
+            let mut v = glyph_json(i, g);
+            v["atom"] = json!(sp.atom_of.get(i).copied().flatten());
+            v
+        })
         .collect();
-    Ok(json!({"latex": key.latex, "width": t.bx.width, "height": t.bx.height, "baseline": t.bx.baseline, "glyphs": list}))
+    let atoms: Vec<Value> = ps
+        .atoms
+        .iter()
+        .enumerate()
+        .map(|(i, a)| {
+            json!({"i": i, "src": [a.src.start, a.src.end], "text": text(&a.src), "role": a.role.id(), "place": a.place.id(), "depth": a.depth,
+                   "parent": a.parent, "term": a.term, "tag": a.tag, "cancel": a.cancel})
+        })
+        .collect();
+    let terms: Vec<Value> = ps
+        .terms
+        .iter()
+        .enumerate()
+        .map(|(i, t)| json!({"i": i, "row": t.row, "side": t.side, "sign": t.sign, "signAtom": t.sign_atom, "atoms": [t.atoms.start, t.atoms.end], "norm": t.norm}))
+        .collect();
+    Ok(json!({"latex": key.latex, "display": ps.display, "width": sp.bx.width, "height": sp.bx.height, "baseline": sp.bx.baseline,
+              "coded": sp.coded, "note": sp.note, "glyphs": list, "atoms": atoms, "terms": terms, "tags": ps.tags}))
 }
 
 fn list(s: &mut Session, _: &Value) -> Result<Value> {
@@ -444,6 +488,10 @@ impl Session {
                 vec![TexKey::new(eq.preamble, latex)]
             }
             "equation.glyphs" => match glyphs_key(self, p, command) {
+                Ok(k) if bool_or(p, "spans", false) => {
+                    let (display, coded, _) = crate::tex::span_keys(&k.head, &k.latex);
+                    std::iter::once(display).chain(coded).collect()
+                }
                 Ok(k) => vec![k],
                 Err(_) => return vec![],
             },
@@ -517,6 +565,20 @@ mod tests {
         assert!(s.execute("equation.glyphs", &json!({"latex": "$\\bad$"})).is_err());
         assert!(s.execute("equation.glyphs", &json!({"latex": "$x$", "preamble": "nope"})).is_err());
         assert!(s.tex_needs("equation.glyphs", &json!({"latex": "$new$"})).len() == 1);
+        // With spans: the structure, and both pages typeset in the background first.
+        assert_eq!(s.tex_needs("equation.glyphs", &json!({"latex": "2x + 3 = 7", "spans": true})).len(), 2);
+        let r = s.execute("equation.glyphs", &json!({"latex": "2x + 3 = 7", "spans": true})).unwrap();
+        let atoms = r["atoms"].as_array().unwrap();
+        assert_eq!(atoms.len(), 6);
+        assert_eq!(atoms[4]["role"], "rel");
+        assert_eq!(atoms[3]["text"], "3");
+        assert_eq!(r["terms"][1]["norm"], "3");
+        assert_eq!(r["terms"][2]["side"], 1);
+        assert_eq!(r["display"], "2x + 3 = 7");
+        // the fake typesetter can't colour glyphs: untraced, and said so
+        assert_eq!(r["coded"], false);
+        assert!(r["note"].is_string());
+        assert!(r["glyphs"][0]["atom"].is_null());
     }
 
     #[test]

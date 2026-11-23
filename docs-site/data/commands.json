@@ -7004,7 +7004,7 @@
   "label": "Equation Glyphs",
   "menu": [],
   "shortcut": null,
-  "params": "{id?, latex?, preamble?} the glyph table of an equation (the selected one by default) or of any LaTeX source (typeset with the document's preamble unless one is given): one entry per glyph, rule or path in page order → {latex, width, height, baseline, glyphs: [{i, id: the figure package's identity (12 hex digits; rule:WxH; path:…), kind: glyph|rule|path, fill: #RRGGBB, bbox: {x, y, width, height}}]}, all in typeset space (points at 10 pt, y down, the box's top-left at 0,0)"
+  "params": "{id?, latex?, preamble?, spans?: bool} the glyph table of an equation (the selected one by default) or of any LaTeX source (typeset with the document's preamble unless one is given): one entry per glyph, rule or path in page order → {latex, width, height, baseline, glyphs: [{i, id: the figure package's identity (12 hex digits; rule:WxH; path:…), kind: glyph|rule|path, fill: #RRGGBB, bbox: {x, y, width, height}}]}, all in typeset space (points at 10 pt, y down, the box's top-left at 0,0). spans: also trace each glyph to the source (a second, colour-coded typeset): glyphs get atom; adds display (the source without \\cancel and \\morphid), coded (false: glyphs couldn't be traced, note says why), atoms: [{i, src: [start, end] bytes, text, role: ord|bin|rel|op|open|close|punct|frac|root|word, place: line|num|den|sup|sub|radicand|index, depth, parent, term, tag: the \\morphid name's index, cancel: which \\cancel{…} it is in (numbered) or null}], terms: [{i, row, side, sign, signAtom, atoms: [first, end], norm}], tags"
  },
  {
   "id": "bib.import",
