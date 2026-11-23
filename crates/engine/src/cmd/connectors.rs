@@ -17,7 +17,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Connect",
             [],
             None,
-            "{from: id, to: id (or ids: [from, to], or the two selected objects), route?: \"straight\"|\"elbow\"|\"curved\" (straight), fromSide?/toSide?: \"auto\"|\"top\"|\"right\"|\"bottom\"|\"left\"|\"center\" (auto: the sides facing each other), arrow?: \"end\"|\"start\"|\"both\"|\"none\" (end), color?: #rrggbb (#3b3f4c), width?: pt (1.5), dash?: [on, off], gap?: pt (4: how far short of each object), label?: text (kept on the connector, the line broken round it), labelAt?: 0–1 along it (0.5), labelSize?: pt (12)} a connector from one object to the other: a path that follows them when they move; elbows route round objects in the way → {id, label: text id|null}",
+            "{from: id, to: id (or ids: [from, to], or the two selected objects), route?: \"straight\"|\"elbow\"|\"curved\" (straight), fromSide?/toSide?: \"auto\"|\"top\"|\"right\"|\"bottom\"|\"left\"|\"center\" (auto: the sides facing each other), arrow?: \"end\"|\"start\"|\"both\"|\"none\" (end), color?: #rrggbb (#3b3f4c), width?: pt (1.5), dash?: [on, off], gap?: pt (4: how far short of each object), label?: text (kept on the connector, the line broken round it), labelAt?: 0–1 along it (0.5), labelSize?: pt (12)} a connector from one object to the other: a path that follows them when they move, in an animation's frames too (an end in a 3D scene where its camera draws it then); elbows route round objects in the way → {id, label: text id|null}",
             has_doc,
             create
         ),
@@ -377,6 +377,22 @@ pub fn drawn(n: &splinx_doc::Node) -> Option<splinx_doc::Node> {
     if splinx_render::effects::has_three_d(n) { splinx_render::effects::three_d_art(n) } else { None }
 }
 
+/// How an animation's frames measure a connector's end ([`splinx_doc::connector::set_frame_ends`]): a member of a 3D
+/// scene where the scene's camera draws it then (its drawn bounds), a 3D solid by its faces ([`drawn`]).
+pub fn frame_end(doc: &splinx_doc::Document, n: &splinx_doc::Node) -> Option<splinx_doc::Node> {
+    let mut at = doc.parent_of(n.id);
+    while let Some(id) = at {
+        let scene = doc.node(id)?;
+        if let Some(fx) = scene.appearance.effects.iter().rev().find(|e| e.visible && e.id == splinx_render::effects::THREE_D_SCENE) {
+            let params = splinx_render::effects::merged_params(&fx.id, &fx.params);
+            let r = splinx_render::effects::scene_member_bounds(scene, &params, n.id)?;
+            return Some(splinx_doc::Node::path(n.id, splinx_geom::shapes::rectangle(r), splinx_doc::Appearance::default()));
+        }
+        at = doc.parent_of(id);
+    }
+    drawn(n)
+}
+
 /// Draw every connector again, joined at its ends' drawn art ([`drawn`]): → whether any changed.
 pub fn refresh(doc: &mut splinx_doc::Document) -> bool {
     splinx_doc::connector::refresh_drawn(doc, Some(&drawn))
@@ -574,6 +590,44 @@ mod tests {
         s.pointer(&PointerEvent::new(PointerKind::Down, 60.0, 40.0), v).unwrap();
         s.pointer(&PointerEvent::new(PointerKind::Up, 390.0, 290.0), v).unwrap();
         assert_eq!(s.execute("connector.list", &json!({})).unwrap().as_array().unwrap().len(), 1);
+    }
+
+    /// In an animation's frames a connector follows its ends: one keyed to move, and one inside a 3D scene whose
+    /// camera turns, joined where the camera draws it.
+    #[test]
+    fn a_connector_follows_moving_ends_and_scene_members_in_frames() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 400, "height": 400})).unwrap();
+        let card = s.execute("shape.rectangle", &json!({"x": 20, "y": 20, "width": 60, "height": 30})).unwrap()["id"].as_u64().unwrap();
+        let floor = s.execute("shape.rectangle", &json!({"x": 50, "y": 100, "width": 300, "height": 280})).unwrap()["id"].as_u64().unwrap();
+        let dot = s.execute("shape.rectangle", &json!({"x": 296, "y": 236, "width": 8, "height": 8})).unwrap()["id"].as_u64().unwrap();
+        s.execute("select.set", &json!({"ids": [floor, dot]})).unwrap();
+        let g = s.execute("object.group", &json!({})).unwrap()["id"].as_u64().unwrap();
+        s.execute("effect.apply", &json!({"effect": "threeD.scene", "ids": [g], "params": {"rotateZ": 0, "shadows": false}})).unwrap();
+        for (t, v) in [(0, 0), (2, 90)] {
+            s.execute("anim.setKey", &json!({"ids": [g], "prop": "effect:threeD.scene:/rotateZ", "t": t, "value": v})).unwrap();
+        }
+        s.execute("anim.setKey", &json!({"ids": [card], "prop": "x", "t": 0, "value": 0})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [card], "prop": "x", "t": 2, "value": 100})).unwrap();
+        let c = s.execute("connector.create", &json!({"from": card, "to": dot, "toSide": "center", "fromSide": "bottom", "gap": 0, "arrow": "none"})).unwrap()["id"].as_u64().unwrap();
+        let ends = |s: &mut Session, t: f64| {
+            let doc = s.doc().unwrap().doc.clone();
+            let f = splinx_doc::posecache::PoseCache::new().pose(doc.animation.as_deref().unwrap(), &doc, t).doc;
+            let splinx_doc::NodeKind::Path { path, .. } = &f.node(splinx_doc::NodeId(c)).unwrap().kind else { panic!() };
+            let sp = &path.subpaths[0];
+            (sp.anchors.first().unwrap().p, sp.anchors.last().unwrap().p)
+        };
+        for t in [0.0, 1.0, 2.0] {
+            let (a, b) = ends(&mut s, t);
+            let at = s.execute("anim.boundsAt", &json!({"id": dot, "t": t})).unwrap()["center"].clone();
+            let (x, y) = (at[0].as_f64().unwrap(), at[1].as_f64().unwrap());
+            assert!((b.x - x).abs() < 0.5 && (b.y - y).abs() < 0.5, "t {t}: ends at {b:?}, the dot is drawn at ({x}, {y})");
+            // the card's bottom, moved by its keys
+            assert!((a.x - (50.0 + 50.0 * t)).abs() < 0.5 && (a.y - 50.0).abs() < 0.5, "t {t}: starts at {a:?}");
+        }
+        let (_, b0) = ends(&mut s, 0.0);
+        let (_, b2) = ends(&mut s, 2.0);
+        assert!((b0.x - b2.x).abs() > 50.0, "the turn carries the end: {b0:?} → {b2:?}");
     }
 
     #[test]

@@ -1111,6 +1111,8 @@ impl Default for Session {
 
 impl Session {
     pub fn new() -> Self {
+        // an animation's frames join connectors where their ends are drawn (3D scene members through the camera)
+        splinx_doc::connector::set_frame_ends(cmd::connectors::frame_end);
         Self {
             docs: vec![],
             active: None,

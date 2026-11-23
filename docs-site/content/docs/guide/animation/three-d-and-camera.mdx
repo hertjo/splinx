@@ -66,7 +66,9 @@ with sx.doc("stage", 400, 300):
 
 To check a label's place over time (that it stays on the artboard, or clear of a card), measure it where it is
 drawn: `anim.boundsAt {id, t}` of a scene member gives its bounds on the page through the scene's camera at that
-time (its turn, target and zoom then), and names the scene. In Python that is `rig.bounds_at(label, t)`.
+time (its turn, target and zoom then), and names the scene. In Python that is `rig.bounds_at(label, t)`. A [connector](/docs/guide/science-figures/diagrams#join-objects-with-connectors)
+to a member ends where the camera draws it in every frame, so a line from a flat card outside the scene stays on
+its label while the stage turns.
 
 | Command | Does |
 |---|---|

@@ -5936,7 +5936,7 @@
   "label": "Connect",
   "menu": [],
   "shortcut": null,
-  "params": "{from: id, to: id (or ids: [from, to], or the two selected objects), route?: \"straight\"|\"elbow\"|\"curved\" (straight), fromSide?/toSide?: \"auto\"|\"top\"|\"right\"|\"bottom\"|\"left\"|\"center\" (auto: the sides facing each other), arrow?: \"end\"|\"start\"|\"both\"|\"none\" (end), color?: #rrggbb (#3b3f4c), width?: pt (1.5), dash?: [on, off], gap?: pt (4: how far short of each object), label?: text (kept on the connector, the line broken round it), labelAt?: 0–1 along it (0.5), labelSize?: pt (12)} a connector from one object to the other: a path that follows them when they move; elbows route round objects in the way → {id, label: text id|null}"
+  "params": "{from: id, to: id (or ids: [from, to], or the two selected objects), route?: \"straight\"|\"elbow\"|\"curved\" (straight), fromSide?/toSide?: \"auto\"|\"top\"|\"right\"|\"bottom\"|\"left\"|\"center\" (auto: the sides facing each other), arrow?: \"end\"|\"start\"|\"both\"|\"none\" (end), color?: #rrggbb (#3b3f4c), width?: pt (1.5), dash?: [on, off], gap?: pt (4: how far short of each object), label?: text (kept on the connector, the line broken round it), labelAt?: 0–1 along it (0.5), labelSize?: pt (12)} a connector from one object to the other: a path that follows them when they move, in an animation's frames too (an end in a 3D scene where its camera draws it then); elbows route round objects in the way → {id, label: text id|null}"
  },
  {
   "id": "connector.set",

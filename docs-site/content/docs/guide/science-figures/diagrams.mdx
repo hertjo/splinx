@@ -49,6 +49,11 @@ object: the connector is drawn again on every change, also while you drag.
 </Step>
 </Steps>
 
+Connectors follow animation too. When either end moves on the Timeline (keys, expressions, a parent, a path it
+follows), each frame draws the connector again between the ends as that frame has them. An end inside a 3D scene is
+joined where the scene's camera draws it at that moment. A line from a flat card to a label on a turning stage
+therefore stays attached through the whole move.
+
 Two selected objects can also be joined without the tool: the task bar shows **Connect**. A connector is an
 ordinary path, so its colour, width, dashes and arrowheads are set like any stroke, in the Inspector or the Stroke
 panel.
@@ -251,6 +256,15 @@ that ends inside a padded box, or whose midpoint does, is not allowed; the boxes
 Charging for bends makes the connector prefer one clean sweep around an obstacle to a staircase of small steps,
 and scaling the charge with $d$ keeps the trade the same at every size of diagram. When nothing is in the way, or
 the search is walled in, the result is the plain elbow: out from each side and across at half way.
+
+### Connectors in animated frames
+
+A frame of an animation is the document posed at a time: every animated object moved to where its keys and
+expressions put it then. After posing, each connector is drawn again from its two ends as they are in that frame,
+with the same sides, gap and route as when it is edited. An end that is a member of a 3D scene is measured where the
+scene draws it: its anchor $\mathbf{c}$ projected through the scene's camera at that time, $\pi(\mathbf{c})$,
+then placed by the scene's lens. A connector to a scene member therefore ends on the member's drawn image as the
+camera turns and zooms, not on the flat shape the scene was built from. A frame with no connectors skips the step.
 
 ### Layouts as optimisation
 

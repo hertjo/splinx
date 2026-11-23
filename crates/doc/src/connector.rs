@@ -12,6 +12,9 @@
 //! art is: the engine passes that art ([`Drawn`]), each end is measured on it, and the line stops `gap` points short
 //! of the art's own outline rather than its box ([`refresh_drawn`]).
 //!
+//! In an animation's frames a connector follows its ends as they are drawn then ([`follow`]): an end that moves, and
+//! an end inside a 3D scene whose camera moves, where the engine says it is drawn ([`set_frame_ends`]).
+//!
 //! A connector may carry a label: a text object it keeps centred on a point along itself (`at`, 0 to 1 of its
 //! length), the line broken round it.
 
@@ -470,6 +473,35 @@ pub fn refresh_drawn(doc: &mut Document, drawn: Option<Drawn>) -> bool {
         }
     }
     changed
+}
+
+/// How a posed frame measures an end drawn other than its geometry: `(the frame, the end) →` its art on the page
+/// (a 3D solid's faces, a scene member where its scene's camera draws it), or `None` for its own geometry.
+pub type FrameEnds = fn(&Document, &Node) -> Option<Node>;
+
+static FRAME_ENDS: std::sync::OnceLock<FrameEnds> = std::sync::OnceLock::new();
+
+/// Set how frames measure drawn ends (the engine does, once; later calls change nothing).
+pub fn set_frame_ends(f: FrameEnds) {
+    let _ = FRAME_ENDS.set(f);
+}
+
+/// The connectors of posed frame `out` drawn again between their ends as the frame has them (moved by keys, or drawn
+/// through a 3D scene's camera, [`set_frame_ends`]): → whether any changed. Nothing to do without connectors.
+pub fn follow(out: &mut Document) -> bool {
+    let mut any = false;
+    out.walk(|n| any |= n.connector.is_some());
+    if !any {
+        return false;
+    }
+    match FRAME_ENDS.get() {
+        Some(f) => {
+            let frame = out.clone();
+            let drawn = |n: &Node| f(&frame, n);
+            refresh_drawn(out, Some(&drawn))
+        }
+        None => refresh(out),
+    }
 }
 
 /// Room left between a label and its connector's line (pt).

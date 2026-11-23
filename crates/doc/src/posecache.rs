@@ -57,6 +57,8 @@ impl PoseCache {
         anim.add_echoes(doc, &mut out, t);
         // track mattes: objects shown through other live objects
         anim.apply_mattes(&mut out);
+        // connectors joined to what moved
+        crate::connector::follow(&mut out);
         if self.camera {
             anim.through_camera(doc, &mut out, t);
         }
