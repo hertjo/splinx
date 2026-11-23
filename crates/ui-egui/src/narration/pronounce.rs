@@ -102,14 +102,14 @@ except Exception as e:
 "#;
 
 /// The recogniser in force: the test's, else the Script panel's Python running [`RECOGNISE_CODE`].
-fn recogniser(app: &SplinxApp) -> Result<Recognise, String> {
+fn recogniser(app: &mut SplinxApp) -> Result<Recognise, String> {
     if let Some(r) = &app.narration.learn.recognise {
         return Ok(r.clone());
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let py = super::python(app).ok_or("Python isn't set up: the Script panel's Python recognises the recording")?;
-        Ok(Arc::new(move |path: &str, written: &str| {
+        let py = super::voice_python(app).ok_or("Python isn't set up: the Script panel's Python recognises the recording")?;
+        let run = |py: &crate::script::PythonCommand, path: &str, written: &str| -> Result<Value, String> {
             let out = std::process::Command::new(&py.program)
                 .args(&py.args)
                 .arg("-c")
@@ -127,6 +127,25 @@ fn recogniser(app: &SplinxApp) -> Result<Recognise, String> {
                     Err(err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("Python ended without an answer").to_string())
                 }
             }
+        };
+        Ok(Arc::new(move |path: &str, written: &str| {
+            let missing = |r: &Result<Value, String>| match r {
+                Ok(v) => v.get("error").and_then(Value::as_str).is_some_and(super::lacks_voice_package),
+                Err(e) => super::lacks_voice_package(e),
+            };
+            let mut r = run(&py, path, written);
+            // the chosen Python lacks the packages: Splinx's own environment, when it has them
+            if missing(&r)
+                && let Some(fb) = super::fallback_python(&py)
+            {
+                r = run(&fb, path, written);
+                if missing(&r) {
+                    return Err(super::explain_missing_voice(&py));
+                }
+            } else if missing(&r) {
+                return Err(super::explain_missing_voice(&py));
+            }
+            r
         }))
     }
     #[cfg(target_arch = "wasm32")]

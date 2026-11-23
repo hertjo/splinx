@@ -1310,3 +1310,38 @@ fn a_word_recording_stops_after_the_word_and_takes_sound_files() {
     assert!(app.run("narration.lexicon.record", json!({"written": "LLaMA", "path": path})).is_err());
     assert_eq!(app.run("narration.lexicon.review", json!({})).unwrap()["stage"], "idle");
 }
+
+#[test]
+fn a_changed_python_preference_counts_for_the_voice_at_once() {
+    let mut app = app_with(30, 30.0, segs(), json!([]));
+    // the host's rule: the interpreter found, else the preference
+    app.services.python_command = Some(Box::new(|job: &crate::script::ScriptJob| crate::script::PythonCommand {
+        program: match &job.interpreter {
+            Some(crate::script::Interpreter::Python(p) | crate::script::Interpreter::Uv(p)) => p.clone(),
+            None => job.python.clone(),
+        },
+        args: if matches!(job.interpreter, Some(crate::script::Interpreter::Uv(_))) {
+            ["run", "--no-project", "--with", "numpy", "--with", "pillow", "python"].map(String::from).to_vec()
+        } else {
+            vec![]
+        },
+        env: vec![],
+    }));
+    // found for "uv" at launch
+    app.session.prefs.script_python = "uv".into();
+    app.script.python_for = Some("uv".into());
+    app.script.python = Some(crate::script::PythonInfo {
+        interpreter: crate::script::Interpreter::Uv("/opt/homebrew/bin/uv".into()),
+        label: "uv".into(),
+        ready: true,
+        source: "preference".into(),
+        uv: Some("/opt/homebrew/bin/uv".into()),
+    });
+    let py = super::voice_python(&mut app).unwrap();
+    assert_eq!(py.program, "/opt/homebrew/bin/uv");
+    assert!(py.args.iter().any(|a| a.starts_with("kokoro-onnx")), "uv adds the voice's package: {:?}", py.args);
+    // the preference changes (Preferences, or prefs.set from an agent): the old uv is not used any more
+    app.session.prefs.script_python = "/opt/venv/bin/python3".into();
+    let py = super::voice_python(&mut app).unwrap();
+    assert_eq!((py.program.as_str(), py.args.len()), ("/opt/venv/bin/python3", 0));
+}

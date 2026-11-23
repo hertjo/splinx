@@ -777,14 +777,20 @@ fn python_command_json(app: &mut SplinxApp) -> Result<Value, String> {
 }
 
 /// Whether the Python for the current `scriptPython` preference still has to be looked for.
-fn python_search_due(app: &SplinxApp) -> bool {
+/// Whether the Python found is the one for the current `scriptPython` preference (found, and not being looked for
+/// again).
+pub(crate) fn python_is_current(app: &SplinxApp) -> bool {
+    app.script.finding.is_none() && app.script.python_for.as_deref() == Some(app.session.prefs.script_python.as_str())
+}
+
+pub(crate) fn python_search_due(app: &SplinxApp) -> bool {
     app.services.find_python.is_some()
         && app.script.finding.is_none()
         && app.script.python_for.as_deref() != Some(app.session.prefs.script_python.as_str())
 }
 
 /// Look for the Python for the current preference (the host answers off the UI thread).
-fn start_python_search(app: &mut SplinxApp) {
+pub(crate) fn start_python_search(app: &mut SplinxApp) {
     let pref = app.session.prefs.script_python.clone();
     if let Some(find) = app.services.find_python.as_mut() {
         app.script.finding = Some(find(&pref));

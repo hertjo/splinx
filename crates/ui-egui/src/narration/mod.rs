@@ -308,15 +308,72 @@ fn make_missing(app: &mut SplinxApp, force: bool, only: Option<&[u64]>) -> usize
     if jobs.iter().all(settled) {
         return 0;
     }
-    let py = python(app);
+    let py = voice_python(app);
     app.narration.speech.request(jobs, py, force)
 }
 
-/// How the Script panel's Python runs (none: no scripts here).
-pub(crate) fn python(app: &SplinxApp) -> Option<crate::script::PythonCommand> {
+/// How the Script panel's Python runs (none: no scripts here). A changed `scriptPython` preference counts at once:
+/// the Python found for the old one is not used, the preference decides (the host's own rule) and the search for the
+/// new one starts, so the next line is made with the Python now chosen.
+pub(crate) fn python(app: &mut SplinxApp) -> Option<crate::script::PythonCommand> {
+    if crate::script::python_search_due(app) {
+        crate::script::start_python_search(app);
+    }
     let f = app.services.python_command.as_ref()?;
-    let job = crate::script::job(app, 0);
+    let mut job = crate::script::job(app, 0);
+    if !crate::script::python_is_current(app) {
+        job.interpreter = None;
+    }
     Some(f(&job))
+}
+
+/// What the neural voice and the phoneme recogniser need beyond numpy: uv adds them as it adds numpy and Pillow.
+pub const VOICE_PACKAGES: &[&str] = &["kokoro-onnx>=0.6.1", "onnx", "soundfile", "scipy"];
+
+/// [`python`] for the voice and the recogniser: under uv, with [`VOICE_PACKAGES`] added.
+pub(crate) fn voice_python(app: &mut SplinxApp) -> Option<crate::script::PythonCommand> {
+    python(app).map(with_voice_packages)
+}
+
+/// `uv run --no-project --with numpy … python` with `--with` each of [`VOICE_PACKAGES`] before `python`; another
+/// Python as it is.
+pub fn with_voice_packages(mut py: crate::script::PythonCommand) -> crate::script::PythonCommand {
+    if py.args.iter().any(|a| a == "--no-project")
+        && let Some(i) = py.args.iter().rposition(|a| a == "python")
+    {
+        for p in VOICE_PACKAGES.iter().rev() {
+            py.args.insert(i, (*p).to_string());
+            py.args.insert(i, "--with".to_string());
+        }
+    }
+    py
+}
+
+/// Splinx's own Python environment (`~/.cache/splinx-venv`), with the same environment as `py`: tried when `py`
+/// lacks the voice's package. None when it isn't there or is `py` already.
+pub fn fallback_python(py: &crate::script::PythonCommand) -> Option<crate::script::PythonCommand> {
+    let dir = splinx_engine::storage::python_env_dir()?;
+    let exe = if cfg!(windows) { dir.join("Scripts").join("python.exe") } else { dir.join("bin").join("python3") };
+    let program = exe.to_string_lossy().into_owned();
+    (exe.is_file() && py.program != program).then(|| crate::script::PythonCommand { program, args: Vec::new(), env: py.env.clone() })
+}
+
+/// Whether an error says the Python lacks the neural voice's (or the recogniser's) packages.
+pub fn lacks_voice_package(error: &str) -> bool {
+    error.contains("needs its package")
+        || ["kokoro_onnx", "onnxruntime", "soundfile", "scipy", "phonemizer"].iter().any(|m| error.contains(&format!("No module named '{m}'")))
+}
+
+/// The error for a Python without the voice's package: which Python it was and how to fix it.
+pub fn explain_missing_voice(py: &crate::script::PythonCommand) -> String {
+    let uv = py.args.iter().any(|a| a == "--no-project");
+    let who = if uv { format!("uv ({})", py.program) } else { py.program.clone() };
+    let fix = if uv {
+        tl!("uv couldn't add it (check the network once); or choose a Python that has it in Preferences › Script Panel").to_string()
+    } else {
+        format!("{} `{} -m pip install \"splinx[voice]\"`, {}", tl!("install it with"), py.program, tl!("or choose a Python that has it in Preferences › Script Panel"))
+    };
+    format!("{} {who}: {fix}", tl!("The neural voice's package (kokoro-onnx) isn't installed for"))
 }
 
 /// Per frame: take made sounds and decoded audio, make what is missing, assemble the timeline, feed the mixer.
@@ -703,7 +760,7 @@ pub fn test_speak_with(app: &mut SplinxApp, text: &str, voice: Option<String>, f
     let voice = voice.or_else(|| n.voice.clone()).filter(|v| !v.is_empty());
     let key = format!("test|{}|{text}|{}", voice.as_deref().unwrap_or(""), lexicon::tag(&lex));
     let job = speech::Job::speak(key.clone(), text.to_string(), voice, n.rate, lex);
-    let py = python(app);
+    let py = voice_python(app);
     app.narration.speech.request(vec![job], py, true);
     app.narration.preview_want = Some(key);
     json!({"queued": true})

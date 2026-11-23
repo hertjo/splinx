@@ -67,6 +67,9 @@ d = sx.audio_duration(sx.speak("A circle of radius r."))   # one line as an audi
 <Steps>
 <Step>
 Install the neural voice: `pip install "splinx[voice]"` into the Python environment that runs your scripts.
+When scripts run with uv, the app's Narration panel adds the voice's packages itself; when the chosen Python lacks
+them but Splinx's own environment (`~/.cache/splinx-venv`) has them, the panel makes its lines with that one. A
+line that still can't be made says which Python was used and how to install the package for it.
 </Step>
 <Step>
 Run any script with `sx.voiceover(text=…)`. The first line prints a short note while the model downloads into
