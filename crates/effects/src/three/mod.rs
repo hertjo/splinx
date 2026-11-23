@@ -2161,7 +2161,9 @@ fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_th
 /// flat card facing the viewer at its point's depth; it is sampled over its whole extent (a grid of points on that
 /// card), and a solid whose page box overlaps the label's hides it when the ray towards the viewer from a sample that
 /// lies over the solid on the page enters the solid's box. So a label passing behind a block goes under it as soon
-/// as any part of it is covered, not only once its centre is, at any camera.
+/// as any part of it is covered, not only once its centre is, at any camera. Upright members stacked at one point
+/// (a label's text over its plate, an icon over its disc: one's centre lies on the other's card) keep their order by
+/// their z and then their order in the scene, so moving them among the solids never puts the text under its plate.
 fn order_billboards(layers: &mut Vec<SceneLayer>, billboards: &[(usize, [f64; 3], [f64; 2])], members: &[Member], pr: &splinx_three::Projector) {
     if billboards.is_empty() {
         return;
@@ -2194,6 +2196,19 @@ fn order_billboards(layers: &mut Vec<SceneLayer>, billboards: &[(usize, [f64; 3]
     if boxes.is_empty() {
         return;
     }
+    // each upright member's centre on the page, half size and z, by member
+    let card_of = |mi: usize| billboards.iter().find(|b| b.0 == mi).map(|(_, p, half)| (pr.project(*p).0, *half, p[2]));
+    // are upright members `a` and `b` stacked at one point (one's centre on the other's card)?
+    let stacked = |a: usize, b: usize| -> bool {
+        let (Some((pa, ha, _)), Some((pb, hb, _))) = (card_of(a), card_of(b)) else { return false };
+        let on = |p: [f64; 2], c: [f64; 2], h: [f64; 2]| (p[0] - c[0]).abs() <= h[0] && (p[1] - c[1]).abs() <= h[1];
+        on(pa, pb, hb) || on(pb, pa, ha)
+    };
+    // of two stacked members, is `a` the lower one: the smaller z, then the earlier in the scene
+    let before = |a: usize, b: usize| -> bool {
+        let (Some((_, _, za)), Some((_, _, zb))) = (card_of(a), card_of(b)) else { return a < b };
+        if (za - zb).abs() > 1e-9 { za < zb } else { a < b }
+    };
     for (mi, p, half) in billboards {
         // how the page position and the depth change with each coordinate (by differences)
         let (at, d0) = pr.project(*p);
@@ -2247,6 +2262,20 @@ fn order_billboards(layers: &mut Vec<SceneLayer>, billboards: &[(usize, [f64; 3]
             (None, None) => from,
         };
         layers.insert(to.min(layers.len()), item);
+    }
+    // upright members stacked at one point stay in their order: the upper one is drawn right after the lower one
+    // (so a text whose plate went behind a solid goes behind it with the plate, and one whose plate came in front of
+    // a solid comes with it)
+    for _ in 0..billboards.len() * billboards.len() {
+        let pos = |layers: &[SceneLayer], mi: usize| layers.iter().position(|l| l.2 == Some(mi));
+        let wrong = billboards.iter().flat_map(|a| billboards.iter().map(move |b| (a.0, b.0))).find_map(|(a, b)| {
+            let (pa, pb) = (pos(layers, a)?, pos(layers, b)?);
+            (a != b && pa > pb && stacked(a, b) && before(a, b)).then_some((a, pb))
+        });
+        let Some((a, pb)) = wrong else { break };
+        let item = layers.remove(pb);
+        let at = pos(layers, a).map_or(layers.len(), |p| p + 1);
+        layers.insert(at, item);
     }
 }
 
@@ -2770,6 +2799,40 @@ mod tests {
             assert!((label.width() - 20.0 * zoom / 100.0).abs() < 1e-6, "{label:?}");
             assert!(member_bounds(&scene, &p, NodeId(99)).is_none());
         }
+    }
+
+    /// Upright members stacked at one point (a label's plate and its text, a badge's disc and its icon) keep their
+    /// order when they are moved among the solids: the text stays over its plate whether both go in front of a solid
+    /// or behind it, at any turn.
+    #[test]
+    fn upright_members_at_one_point_keep_their_order_among_the_solids() {
+        let flat = |id: u64, x: f64, y: f64, s: f64, z: f64| {
+            let mut n = block(id, x, y, s, 1.0);
+            n.appearance.effects.clear();
+            n.place3d = Some(splinx_doc::Place3d { z, face: true });
+            n
+        };
+        let mut checked = (0, 0);
+        for turn in [-40.0, -24.0, 0.0, 30.0, 150.0, 200.0] {
+            // a plate standing above the block (in front of it) and one behind it, each with a smaller card one point nearer
+            for (x, y, z, behind) in [(30.0, 30.0, 90.0, false), (30.0, -25.0, 10.0, true)] {
+                let members = vec![block(2, 0.0, 0.0, 60.0, 60.0), flat(3, x - 10.0, y - 4.0, 40.0, z), flat(4, x, y, 20.0, z + 1.0)];
+                let p = crate::merged_params(SCENE, &json!({"stage": true, "rotateX": 54, "rotateZ": turn, "zoom": 220, "shadows": false}));
+                let art = three_d_art(&scene_of(members, p)).unwrap();
+                let (plate, text, solid) = (drawn_of(&art, 3), drawn_of(&art, 4), drawn_of(&art, 2));
+                let overlaps = |a: Option<Rect>, b: Option<Rect>| a.zip(b).is_some_and(|(a, b)| a.intersect(b).area() > 0.0);
+                assert!(text.0[0] > plate.0[0], "turn {turn}, behind {behind}: the text is drawn under its plate ({text:?} vs {plate:?})");
+                if overlaps(plate.1, solid.1) {
+                    if behind {
+                        checked.1 += usize::from(text.0[0] < solid.0[0]);
+                    } else {
+                        checked.0 += usize::from(plate.0[0] > *solid.0.iter().max().unwrap());
+                    }
+                }
+            }
+        }
+        // both cases came up: the pair moved in front of the solid, and the pair hidden behind it
+        assert!(checked.0 > 0 && checked.1 > 0, "{checked:?}");
     }
 
     /// A solid inside another's box (a ball in a glass case): the case's faces behind it come first, its front

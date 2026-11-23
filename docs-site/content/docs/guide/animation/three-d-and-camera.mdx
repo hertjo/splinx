@@ -236,6 +236,12 @@ or else just after the last it lies in front of. A label passing behind a block 
 any part of it is covered, not only once its centre is. For an orthographic camera this is exact for boxes; for
 solids standing on one floor, "hidden" and "in front" can't disagree.
 
+Upright members stacked at one point, such as a label's card and its text one point nearer, or a badge's disc and its
+icon, are each placed this way, but they keep their order among themselves: when one's centre lies on the other's
+card, the one with the smaller $z$ (at the same $z$, the earlier in the scene) is drawn first and the other right
+after it. A text whose card went behind a solid goes behind it with the card; one whose card came in front of a solid
+comes with it, so the card never covers its own text.
+
 Flat members lying in the scene are planes parallel to the page, each at its depth $z$, so they need no estimate
 either. With $\sigma = \operatorname{sign}(\partial\delta/\partial z)$, the side of the planes the viewer looks
 from, two planes are drawn in the order of $\sigma z$ (farther first; at the same $z$ in their order on the page),
