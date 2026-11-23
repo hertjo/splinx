@@ -356,6 +356,9 @@ impl Renderer {
         ctx.set_blend_mode(blend_mode(mode));
         let sampler = peniko::ImageSampler { quality: peniko::ImageQuality::Low, ..Default::default() };
         ctx.set_paint(vello_cpu::Image { image: vello_cpu::ImageSource::Pixmap(image), sampler });
+        // A gradient or pattern fill drawn before may have left its paint transform: it would move
+        // the raster off its pixels.
+        ctx.reset_paint_transform();
         ctx.fill_rect(&Rect::new(0.0, 0.0, w, h));
         ctx.set_blend_mode(blend_mode(splinx_doc::color::BlendMode::Normal));
         ctx.set_transform(Affine::IDENTITY);

@@ -167,6 +167,7 @@ impl Renderer {
             image: vello_cpu::ImageSource::Pixmap(image),
             sampler: peniko::ImageSampler { quality, ..Default::default() },
         });
+        ctx.reset_paint_transform();
         ctx.fill_rect(&Rect::new(0.0, 0.0, w, h));
         ctx.set_transform(Affine::IDENTITY);
     }

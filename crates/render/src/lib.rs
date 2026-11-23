@@ -1735,6 +1735,8 @@ mod tests_mesh;
 #[cfg(test)]
 mod tests_objectfx;
 #[cfg(test)]
+mod tests_painttransform;
+#[cfg(test)]
 mod tests_setup;
 #[cfg(test)]
 mod tests_strokegradient;

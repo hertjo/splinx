@@ -213,6 +213,7 @@ impl Renderer {
 pub(crate) fn paint(ctx: &mut RenderContext, f: &Frame, area: &Region, pm: Option<Arc<Pixmap>>) {
     let Some(pm) = pm else { return };
     ctx.set_paint(vello_cpu::Image { image: vello_cpu::ImageSource::Pixmap(pm), sampler: vello_cpu::peniko::ImageSampler::default() });
+    ctx.reset_paint_transform();
     ctx.set_transform(f.view * Affine::translate((area.x0, area.y0)) * Affine::scale(area.px));
     ctx.fill_rect(&Rect::new(0.0, 0.0, f64::from(area.w), f64::from(area.h)));
     ctx.set_transform(Affine::IDENTITY);
