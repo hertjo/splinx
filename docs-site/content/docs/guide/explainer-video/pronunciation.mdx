@@ -92,6 +92,58 @@ the cursor into <Click><Ui kind="field">how it is said</Ui></Click>.
 After a change, the lines are spoken again through the new list. A line whose spoken text is the same as before
 comes straight from the speech cache, so only the lines the entry touches are made again.
 
+## Teach a word by saying it
+
+A name or a term the voice gets wrong can be taught by saying it once. Splinx listens to the word, works out its
+phonemes and keeps them as the entry's phoneme spelling, so every neural voice, American or British, female or male,
+says it the way you did. The sound is recognised on your computer; nothing is sent anywhere.
+
+<Steps>
+<Step>
+In the add row of the **Pronunciation** section, type the word as written
+(<Click><Ui kind="field">written</Ui></Click>), for example `LLaMA`, and tick
+<Click><Ui kind="field">all documents</Ui></Click> to keep it for every document.
+</Step>
+<Step>
+Click <Click><Ui kind="button">● Record</Ui></Click> and say the word once, as you would in a sentence. The level
+shows that you are heard; the recording stops by itself a moment after the word (or click
+<Click><Ui kind="button">Stop</Ui></Click>).
+</Step>
+<Step>
+The phonemes heard appear next to the word, with the voice's own reading under them. Click
+<Click><Ui kind="button">▶ Recording</Ui></Click> and <Click><Ui kind="button">▶ Voice</Ui></Click> to compare
+your recording with the narrator's voice saying those phonemes. Edit a phoneme in the field if one sound is off, or
+click <Click><Ui kind="button">Record again</Ui></Click>.
+</Step>
+<Step>
+Click <Click><Ui kind="button">Keep</Ui></Click>. The entry is added and read aloud; it shows its phonemes in the
+list, and the recording is kept next to the document's takes.
+</Step>
+</Steps>
+
+The first recording downloads the phoneme recogniser once (318 MB, into the Splinx cache); after that a word takes
+about a tenth of a second to recognise. It needs the neural voice's package, `splinx[voice]`, which the Script
+panel's Python already has when the neural voice works.
+
+<PronounceTable />
+
+Each row reads a sentence with the voice's default pronunciation (Before), then plays the word as recorded, then
+the same sentence after the word was learned from that recording (After). The phonemes beside Before and After are
+what the voice reads. GPT is a control: the voice already says it right, and the recording keeps it so.
+
+Tips for a recording that is recognised well: a quiet room, the microphone at a hand's width, the word said once at
+a normal pace. A name with several parts ("Ada Lovelace") is one recording; the spaces between its words are
+kept.
+
+From a script, give the recording's file:
+
+```python
+sx.pronounce("LLaMA", recording="llama.wav")     # the phonemes heard become the entry's ipa
+```
+
+The recogniser is wav2vec2-lv-60-espeak-cv-ft by Meta AI, under the Apache-2.0 licence, used as an 8-bit ONNX
+export.
+
 ## Kinds of entries
 
 | Kind | Written | Spoken | Matches |
@@ -144,7 +196,12 @@ speech.words(path)   # [{"text": "In", …}, {"text": "DDPM", "start": 0.23, "en
 | `narration.lexicon.add` | `{written, spoken?, ipa?, kind?: word\|regex\|latex, case?, scope?: document\|global}`; an entry with the same written text is replaced |
 | `narration.lexicon.remove` | `{written, scope?}` |
 | `narration.lexicon.list` | the document's entries (`lexicon`) and, in the app, the global ones (`global`) |
-| `narration.lexicon.test` | `{text, voice?}` reads a word or sentence aloud through the entries in force |
+| `narration.lexicon.test` | `{text, voice?, ipa?}` reads a word or sentence aloud through the entries in force (with `ipa`: with those phonemes) |
+| `narration.lexicon.record` | `{written, scope?, path?}` listens for the word (or recognises the sound file at `path`) |
+| `narration.lexicon.stop` | `{keep?}` stops listening now |
+| `narration.lexicon.review` | `{ipa?, play?: recording\|voice}` the word being learned: the phonemes heard, the voice's default, the length |
+| `narration.lexicon.keep` | `{ipa?}` adds the entry `{written, ipa, source: "recording", file, seconds}` |
+| `narration.lexicon.discard` | drops it |
 
 ```python
 s = sx.session()
@@ -157,7 +214,8 @@ s.execute("narration.lexicon.test", text="The reverse SDE runs backwards in time
 <Background>
 
 A respelling changes what the voice reads but not what the viewer reads. This section shows how the two texts are
-kept tied word by word, so that word timing, captions and word cues stay on the written text.
+kept tied word by word, so that word timing, captions and word cues stay on the written text, and then how a
+recording of a word becomes the phonemes the voice reads.
 
 ### One spoken form per written word
 
@@ -189,6 +247,87 @@ Because every timing is per written word, the captions show `\sqrt{\bar\alpha_t}
 its spoken form lasts, a word cue on `DDPM` falls where "D" starts, and edits to the respelling never change the
 word indices that anchors and caption edits refer to.
 
+### From a recording to phonemes
+
+A recording is a sequence of samples $x[n]$, 16,000 a second once it is made mono and resampled. Speech changes
+too fast for one spectrum of the whole word, so it is cut into short overlapping frames: a Hann window $w$ of
+$N_w = 400$ samples (25 ms) every $H = 160$ samples (10 ms). The short-time Fourier transform of frame $m$ is
+
+$$
+X(m, k) = \sum_{n} x[n]\, w[n - mH]\, e^{-2\pi i k n / N}, \qquad w[n] = \tfrac12\big(1 - \cos\tfrac{2\pi n}{N_w - 1}\big),
+$$
+
+and $10 \log_{10} |X(m,k)|^2$ is the spectrogram in decibels: time across, frequency up. Vowels show as bands of
+energy, the formants, whose heights tell the vowels apart; consonants as short bursts and noise. A mel filterbank
+sums the spectrum into bands spaced like hearing, $\text{mel}(f) = 2595 \log_{10}(1 + f/700)$.
+
+<Figure file="bg-pronounce-frames" caption="(a) A recording of “LLaMA” with four 25 ms Hann windows. (b) Those frames, windowed, and the spectrum of each. (c) The spectrogram |X(m,k)|² in dB, 0 to 8 kHz, with the four frames marked. (d) The same energy in 40 mel bands." />
+
+The recogniser, a wav2vec2 network fine-tuned to write phonemes, reads the samples directly with its own learned
+filters, a stack of convolutions that plays the part of the windows and the filterbank, and gives every 20 ms a
+probability $p_t(s)$ for each phoneme $s$ and for a blank symbol $\varnothing$ ("nothing new here").
+
+### Collapsing the frames
+
+A frame-by-frame path $\pi = (\pi_1, \dots, \pi_T)$ reads as a phoneme string through the collapse $\mathcal{B}$:
+merge repeated symbols, then drop the blanks, so `l l ∅ ∅ ɑː ∅ m ∅` is `l ɑː m`. Connectionist temporal
+classification gives a string $y$ the probability of every path that collapses to it,
+
+$$
+p(y \mid x) = \sum_{\pi \,:\, \mathcal{B}(\pi) = y} \; \prod_{t=1}^{T} p_t(\pi_t),
+$$
+
+summed by a forward recursion over the string with blanks between its symbols. The most likely symbol of each frame,
+collapsed, is the string heard. Only the sounds of English are considered, since the voices speak English.
+
+<Figure file="bg-pronounce-ctc" caption="(a) The recording. (b) The recogniser's probabilities every 20 ms, darker for more likely, blank on top: each phoneme is a short peak between blanks. (c) The most likely symbol of each frame (dots: blank). (d) Collapsed, then guided by the voice's reading: each phoneme with its segment, and the spelling kept, with its stress mark." />
+
+### The voice's reading as a guide
+
+A recogniser alone mishears an unstressed vowel or a soft consonant now and then. The voice's own reading of the
+written word, $d$, is a good guess wherever the speaker agrees with it, so the heard string $h$ is moved towards $d$
+one edit at a time (a substitution, insertion or deletion on a shortest edit path), taking the most likely edit
+while it costs the recording little:
+
+$$
+\log p(h' \mid x) > \log p(h \mid x) - \tau, \qquad \tau = 4 .
+$$
+
+A word said as the voice says it comes back as the voice's spelling; where the recording clearly differs, the
+difference stays. Stress marks come from $d$ where its vowels line up with the same vowels heard; where none does,
+the main stress goes on the vowel with the largest loudness × duration in the recording.
+
+### Before and after
+
+<Figure file="bg-pronounce-before-after" caption="(a) The voice reading the sentence with its default pronunciation of LLaMA, letter by letter: waveform, spectrogram to 5 kHz and the pitch F0 (orange), the word's phonemes under it. (b) The recording, stretched onto the learned word, with the dynamic time warping path (teal) matching its frames to the voice's. (c) The same sentence after the word was learned from the recording: the word's phonemes under it are the ones heard." />
+
+To compare a recording with the voice, their frames are matched by dynamic time warping. With $c(i, j)$ the cosine
+distance between log-mel frame $i$ of the recording and frame $j$ of the voice,
+
+$$
+D(i, j) = c(i, j) + \min\{D(i-1, j-1),\, D(i-1, j),\, D(i, j-1)\},
+$$
+
+and the path back from the last cell pairs each frame with its counterpart, however the two speeds differ. The
+pitch is found per 10 ms by the normalised difference function of YIN,
+$d'(\tau) = d(\tau) \big/ \big(\tfrac1\tau \sum_{j \le \tau} d(j)\big)$ with $d(\tau) = \sum_n (x_n - x_{n+\tau})^2$:
+the first lag under 0.15 is the period, $F_0 = 16000/\tau$; frames without one are unvoiced.
+
+### Pace
+
+<Figure file="bg-pronounce-pace" caption="The word's length in the recording, in the voice at its own speed, and at the speed that matches the recording." />
+
+The entry keeps how long the word lasts in the recording, $T_\text{rec}$ (the time between the first and last 10 ms
+frames within 40 dB of the loudest). For a voice that takes $T_\text{voice}$ at its own speed, the matching speed is
+
+$$
+s = \operatorname{clamp}\!\big(T_\text{voice} / T_\text{rec},\; 0.8,\; 1.25\big),
+$$
+
+kept within a range where the voice still sounds natural (`phonemes.pace`). Splinx does not apply it inside a
+sentence: a line is spoken at one speed, and slowing one word alone would mean speaking it as a separate piece,
+which breaks the melody of the sentence.
+
 ### Trade-offs
 
 - **Matching is by word.** An entry matches whole whitespace-separated words, so a formula written with spaces is
@@ -196,7 +335,15 @@ word indices that anchors and caption edits refer to.
 - **The reading table is general.** It reads notation the usual way, not the way your field says it ($p(x \mid y)$
   is "p x given y", not "p of x given y"); add an entry where the usual reading is wrong.
 - **Phonemes are voice-specific.** An `ipa` entry only affects the neural voice; give `spoken` as well so the system's
-  voices and the captions' word timing for them have a reading too.
+  voices and the captions' word timing for them have a reading too. An entry learned from a recording gives only
+  `ipa`; add `spoken` by hand when the system's voices are used.
+- **Only the sounds of English.** The voices speak English, so the recogniser chooses among English phonemes; a
+  German "ch" or a French nasal vowel comes back as the nearest English sound.
+- **The guide can win.** When a recording is unclear, the voice's reading can pull a sound back to its default; edit
+  the phonemes in the review, or record again more clearly.
+- **Measured on synthetic speech.** Before release the method was checked with other synthetic voices standing in
+  for a person: the voice saying the learned spelling was closer to the recording than the default reading in 57 of
+  60 checks. A real person's voice, which the recogniser was trained on, is usually recognised better.
 
 </Background>
 
@@ -204,4 +351,4 @@ word indices that anchors and caption edits refer to.
 
 - [Narration panel and tracks](/docs/guide/explainer-video/narration-panel), [Captions](/docs/guide/explainer-video/captions)
 - [Narration](/docs/guide/explainer-video/narration) in scripts
-- Python: [Speech](/docs/python/animation/anim-speech) (`speak`, `words`)
+- Python: [Speech](/docs/python/animation/anim-speech) (`speak`, `words`), [Phonemes](/docs/python/animation/anim-phonemes) (`recognise`, `pace`)

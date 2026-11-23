@@ -1,0 +1,53 @@
+{
+ "voice": "af_heart",
+ "rows": [
+  {
+   "key": "llama",
+   "term": "LLaMA",
+   "line": "We fine-tuned LLaMA on our own data.",
+   "before": "ˈɛl lˌæ mˈɑː",
+   "after": null,
+   "recorded": false
+  },
+  {
+   "key": "kubectl",
+   "term": "kubectl",
+   "line": "Check the pods with kubectl before you deploy.",
+   "before": "kjˈuːbɛktəl",
+   "after": null,
+   "recorded": false
+  },
+  {
+   "key": "sql",
+   "term": "SQL",
+   "line": "The results are stored in SQL tables.",
+   "before": "ˌɛskjˌuːˈɛl",
+   "after": null,
+   "recorded": false
+  },
+  {
+   "key": "nguyen",
+   "term": "Nguyen",
+   "line": "The proof is due to Nguyen and her students.",
+   "before": "nˈuːjɛn",
+   "after": null,
+   "recorded": false
+  },
+  {
+   "key": "hermite",
+   "term": "Hermite",
+   "line": "The Hermite polynomials are orthogonal.",
+   "before": "hˈɜːmaɪt",
+   "after": null,
+   "recorded": false
+  },
+  {
+   "key": "gpt",
+   "term": "GPT",
+   "line": "We asked GPT to summarise the paper.",
+   "before": "dʒˌiːpˌiːtˈiː",
+   "after": null,
+   "recorded": false
+  }
+ ]
+}

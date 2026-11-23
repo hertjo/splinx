@@ -322,3 +322,11 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-vt-label { font-size: 0.8rem; color: var(--sx-dim); }
 @media (max-width: 520px) { .sx-vt-voice { gap: 0.5rem; padding: 0.45rem 0.5rem; } }
 @media (prefers-reduced-motion: reduce) { .sx-vt-voice, .sx-vt-play { transition: none; } }
+.prose .sx-pt-table { margin-top: 0.4rem; table-layout: fixed; width: 100%; }
+.prose .sx-pt-table th:first-child { width: 34%; }
+.prose .sx-pt-table th[scope="row"] { vertical-align: top; font-weight: 400; }
+.prose .sx-pt-table td.sx-pt-cell { padding: 0; vertical-align: top; }
+.sx-pt-term { display: block; font-weight: 600; color: var(--sx-ink); }
+.sx-pt-line { display: block; font-family: var(--sx-serif); font-size: 0.82rem; line-height: 1.4; color: var(--sx-dim); }
+.prose .sx-pt-ipa { padding: 0; border: 0; background: none; font-size: 0.82rem; color: var(--sx-ink); white-space: nowrap; }
+.prose .sx-pt-table td.sx-pt-missing { padding: 0.62rem 0.75rem; font-size: 0.78rem; font-style: italic; color: var(--sx-dim); }
