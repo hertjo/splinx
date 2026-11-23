@@ -17,6 +17,7 @@ pub mod clipnest;
 pub mod clips;
 pub mod colorexpr;
 pub mod connector;
+pub mod eqmorph;
 pub mod equation;
 pub mod expr;
 pub mod follow;

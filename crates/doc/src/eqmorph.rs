@@ -1,0 +1,193 @@
+//! Equation steps: an equation rewritten into the next one, glyph by glyph.
+//!
+//! A live equation ([`crate::equation`]) is typeset into one path for drawing, but an equation step needs to know
+//! which part of that path is which glyph, and which glyph of one step becomes which glyph of the next. This module
+//! holds that knowledge, above the typesetter (the engine's `tex` module) and below the animation:
+//!
+//! - [`Glyph`]: one glyph (or rule) of a typeset equation: where its outline sits in the merged path, an identity
+//!   that is the same for the same glyph of the same font at the same size, its fill and its box. The engine's
+//!   typesetter keeps a glyph table next to every result.
+
+use std::ops::Range;
+
+use serde::Serialize;
+use splinx_geom::{BezPath, PathEl, Rect, Shape};
+
+/// What a [`Glyph`] is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GlyphKind {
+    /// A character from a font, placed by the page.
+    Glyph,
+    /// A rule drawn as a stroke (a fraction bar, the bar over a root): a filled rectangle here.
+    Rule,
+    /// Any other filled path the page draws (a big delimiter built from pieces, an arrow).
+    Path,
+}
+
+impl GlyphKind {
+    pub fn id(self) -> &'static str {
+        match self {
+            GlyphKind::Glyph => "glyph",
+            GlyphKind::Rule => "rule",
+            GlyphKind::Path => "path",
+        }
+    }
+}
+
+/// One glyph of a typeset equation (see the module docs).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Glyph {
+    pub kind: GlyphKind,
+    /// Its elements in the merged path: the outline is `path.elements()[elems]`.
+    pub elems: Range<u32>,
+    /// Its identity: an outline hash for glyphs and paths (the figure package's `_glyph_id`: the first 12 hex digits
+    /// of a SHA-1, as a number), the rule's size for rules ([`Glyph::ident`]).
+    pub id: u64,
+    /// Its fill as `0xRRGGBB` (rules: the stroke's colour).
+    pub fill: u32,
+    /// Its bounding box in typeset space.
+    pub bbox: Rect,
+}
+
+impl Glyph {
+    /// Its identity as the figure package writes it (`splinx.tex.render(...)["glyphs"][i]["id"]`): 12 hex digits for a
+    /// glyph, `path:` and 12 hex digits for a path, `rule:<width>x<height>` (points at 10 pt) for a rule.
+    pub fn ident(&self) -> String {
+        match self.kind {
+            GlyphKind::Glyph => format!("{:012x}", self.id),
+            GlyphKind::Path => format!("path:{:012x}", self.id),
+            GlyphKind::Rule => format!(
+                "rule:{}.{}x{}.{:02}",
+                (self.id >> 32) / 10,
+                (self.id >> 32) % 10,
+                (self.id & 0xFFFF_FFFF) / 100,
+                (self.id & 0xFFFF_FFFF) % 100
+            ),
+        }
+    }
+
+    /// The identity of a rule `w` × `h` points at 10 pt (as [`Glyph::ident`] writes it, rounded as the figure package
+    /// rounds: to 0.1 and 0.01 pt).
+    pub fn rule_id(w: f64, h: f64) -> u64 {
+        let tenths = format!("{:.1}", w.abs()).replace('.', "").parse::<u64>().unwrap_or(0);
+        let hundredths = format!("{:.2}", h.abs()).replace('.', "").parse::<u64>().unwrap_or(0);
+        (tenths.min(u32::MAX as u64) << 32) | hundredths.min(u32::MAX as u64)
+    }
+
+    /// Its outline, cut out of the merged `path`.
+    pub fn outline(&self, path: &BezPath) -> BezPath {
+        let els = path.elements();
+        let (a, b) = (self.elems.start as usize, (self.elems.end as usize).min(els.len()));
+        BezPath::from_vec(els.get(a..b).map(<[PathEl]>::to_vec).unwrap_or_default())
+    }
+}
+
+/// The bounding box of `els` (empty: a zero rect at the origin).
+pub fn bbox_of(els: &[PathEl]) -> Rect {
+    if els.is_empty() {
+        return Rect::ZERO;
+    }
+    BezPath::from_vec(els.to_vec()).bounding_box()
+}
+
+/// The figure package's outline hash (`splinx.tex._glyph_id`): SHA-1 of the path data with its numbers taken out,
+/// `|`, and the numbers rounded to 0.01 and joined by commas; the first 12 hex digits. `sha1` is the hex digest.
+pub fn outline_id(d: &str, sha1: impl Fn(&[u8]) -> String) -> u64 {
+    let mut shape = String::with_capacity(d.len() / 2);
+    let mut nums: Vec<String> = vec![];
+    let b = d.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        match number_at(b, i) {
+            Some(end) => {
+                let v: f64 = d.get(i..end).and_then(|s| s.parse().ok()).unwrap_or(0.0);
+                nums.push(format!("{v:.2}"));
+                i = end;
+            }
+            None => {
+                // Not a number here: keep the character (whole, for anything beyond ASCII).
+                let ch = d.get(i..).and_then(|s| s.chars().next()).unwrap_or(' ');
+                shape.push(ch);
+                i += ch.len_utf8().max(1);
+            }
+        }
+    }
+    shape.push('|');
+    shape.push_str(&nums.join(","));
+    u64::from_str_radix(sha1(shape.as_bytes()).get(..12).unwrap_or("0"), 16).unwrap_or(0)
+}
+
+/// Where a number (the figure package's `NUM`: `[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?`) starting at `i` ends.
+fn number_at(b: &[u8], i: usize) -> Option<usize> {
+    let digit = |k: usize| b.get(k).is_some_and(u8::is_ascii_digit);
+    let mut j = i;
+    if matches!(b.get(j), Some(b'+' | b'-')) {
+        j += 1;
+    }
+    let mut k = j;
+    while digit(k) {
+        k += 1;
+    }
+    let mut end = if b.get(k) == Some(&b'.') && digit(k + 1) {
+        let mut e = k + 1;
+        while digit(e) {
+            e += 1;
+        }
+        e
+    } else if k > j {
+        if b.get(k) == Some(&b'.') { k + 1 } else { k }
+    } else {
+        return None;
+    };
+    if matches!(b.get(end), Some(b'e' | b'E')) {
+        let mut e = end + 1;
+        if matches!(b.get(e), Some(b'+' | b'-')) {
+            e += 1;
+        }
+        if digit(e) {
+            while digit(e) {
+                e += 1;
+            }
+            end = e;
+        }
+    }
+    Some(end)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn starts(s: &str) -> Vec<&str> {
+        let b = s.as_bytes();
+        let mut out = vec![];
+        let mut i = 0;
+        while i < b.len() {
+            match number_at(b, i) {
+                Some(e) => {
+                    out.push(&s[i..e]);
+                    i = e;
+                }
+                None => i += 1,
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn numbers_are_found_as_the_figure_package_finds_them() {
+        // re.findall(NUM, ...) in clients/python/splinx/tex.py
+        assert_eq!(starts("M 1.5 -2 L .25 3. C 1e3 -4.5E-2 +7 1.e2"), ["1.5", "-2", ".25", "3.", "1e3", "-4.5E-2", "+7", "1.e2"]);
+        assert_eq!(starts("M-1-2"), ["-1", "-2"]);
+        assert_eq!(starts("e-.x 2e"), ["2"]);
+    }
+
+    #[test]
+    fn rule_identities_round_like_the_figure_package() {
+        let g = Glyph { kind: GlyphKind::Rule, elems: 0..5, id: Glyph::rule_id(12.34, 0.398), fill: 0, bbox: Rect::ZERO };
+        assert_eq!(g.ident(), "rule:12.3x0.40");
+        let g = Glyph { id: Glyph::rule_id(0.04, 1.0), ..g };
+        assert_eq!(g.ident(), "rule:0.0x1.00");
+    }
+}

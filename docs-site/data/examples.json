@@ -8152,6 +8152,114 @@
    "valign": "baseline"
   }
  },
+ "equation.glyphs": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "baseline": 8.1095,
+   "glyphs": [
+    {
+     "bbox": {
+      "height": 4.4922,
+      "width": 4.9375,
+      "x": 0.3584,
+      "y": 3.6882
+     },
+     "fill": "#000000",
+     "i": 0,
+     "id": "eb1df5b8aa0a",
+     "kind": "glyph"
+    },
+    {
+     "bbox": {
+      "height": 4.6078,
+      "width": 3.0672,
+      "x": 6.1753,
+      "y": -0.135
+     },
+     "fill": "#000000",
+     "i": 1,
+     "id": "0bffd6a210ce",
+     "kind": "glyph"
+    },
+    {
+     "bbox": {
+      "height": 6.6047,
+      "width": 6.5938,
+      "x": 12.9439,
+      "y": 2.2898
+     },
+     "fill": "#000000",
+     "i": 2,
+     "id": "42b50ff344ce",
+     "kind": "glyph"
+    },
+    {
+     "bbox": {
+      "height": 6.6031,
+      "width": 3.2719,
+      "x": 23.1855,
+      "y": 1.4679
+     },
+     "fill": "#000000",
+     "i": 3,
+     "id": "ad3ac5d113b2",
+     "kind": "glyph"
+    },
+    {
+     "bbox": {
+      "height": 2.3203,
+      "width": 6.5938,
+      "x": 30.5616,
+      "y": 4.432
+     },
+     "fill": "#000000",
+     "i": 4,
+     "id": "ae1db96c4b66",
+     "kind": "glyph"
+    },
+    {
+     "bbox": {
+      "height": 3.1297,
+      "width": 3.5391,
+      "x": 42.0964,
+      "y": 1.1061
+     },
+     "fill": "#000000",
+     "i": 5,
+     "id": "0f27ed376b1c",
+     "kind": "glyph"
+    },
+    {
+     "bbox": {
+      "height": 0.3966,
+      "width": 4.3008,
+      "x": 41.673,
+      "y": 5.3939
+     },
+     "fill": "#000000",
+     "i": 6,
+     "id": "rule:4.3x0.40",
+     "kind": "rule"
+    },
+    {
+     "bbox": {
+      "height": 4.8859,
+      "width": 2.8109,
+      "x": 42.5378,
+      "y": 6.6731
+     },
+     "fill": "#000000",
+     "i": 7,
+     "id": "568aa44963ef",
+     "kind": "glyph"
+    }
+   ],
+   "height": 11.545,
+   "latex": "$x^2 + 1 = \\frac{a}{b}$",
+   "width": 47.317
+  }
+ },
  "equation.inspect": {
   "ok": true,
   "picture": false,

@@ -113,7 +113,24 @@ leading, the source inside `\scalebox{10}{…}`, and `\end{document}`. That docu
 page is converted to SVG, in which every glyph is a path defined once and placed by reference, and every fraction
 bar or root sign a filled or stroked rule. Splinx reads those paths, turns each stroked rule into a filled
 rectangle of the rule's thickness, and keeps the result as one compound path, with the box's width $w$, height $h$
-and the depth of its baseline below the top, $\beta$, taken from the position of the first glyph.
+and the depth of its baseline below the top, $\beta$. TeX writes the box's height to its log while it typesets, so
+$\beta$ is TeX's own baseline, whatever glyph comes first.
+
+### The glyph table
+
+The compound path is what the canvas draws, but Splinx also remembers which part of it is which glyph. Each glyph,
+fraction bar and other path of the page becomes one entry of a glyph table, in page order:
+
+- the run of path elements it occupies in the compound path, so the drawing stays one path;
+- its kind: a glyph of a font, a rule (a fraction bar or the bar over a root) or another path;
+- its identity, a hash of its outline: the same glyph of the same font at the same size has the same identity, in
+  every equation and in the Python package (`sx.tex(...)` reports the same strings), and a rule's identity is its
+  size;
+- its fill, inherited from the colour groups around it in the source;
+- its box in typeset space.
+
+The table is what equation steps are built on: they pair glyphs of one equation with glyphs of the next.
+`equation.glyphs` lists it for an equation or any source.
 
 ### Why the page is ten times larger
 
@@ -156,10 +173,10 @@ first error of the log, so it is not compiled again; a missing tool is not remem
   cached, for the app and for scripts alike.
 - **Paths, not text.** The equation on the canvas is outlines, so it is exact in every export but cannot be
   searched or copied as text from a PDF.
-- **The baseline comes from the first glyph.** For most equations the first glyph sits on the line, and the
-  baseline anchor lines the equation up with text. An equation that starts with a fraction, a root or an integral
-  begins with a glyph that is not on the line (the numerator, the radical sign, the integral sign), so its
-  baseline anchor lands too high; anchor such an equation by its top, middle or bottom instead.
+- **Identities hash outlines at the page's precision.** The converter writes each page's glyph outlines a little
+  differently (the same digit can differ by a hundredth of a point between two pages), so two equations do not
+  always give one glyph the same identity. Equation steps therefore also compare glyphs by shape, which ignores
+  such differences.
 
 </Background>
 

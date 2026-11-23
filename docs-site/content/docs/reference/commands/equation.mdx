@@ -92,6 +92,44 @@ Returns:
 
 </Example>
 
+### Equation Glyphs [#equation-glyphs]
+
+`equation.glyphs`
+
+```text
+{id?, latex?, preamble?}
+```
+
+the glyph table of an equation (the selected one by default) or of any LaTeX source (typeset with the document's preamble unless one is given): one entry per glyph, rule or path in page order → \{latex, width, height, baseline, glyphs: [\{i, id: the figure package's identity (12 hex digits; rule:WxH; path:…), kind: glyph|rule|path, fill: #RRGGBB, bbox: \{x, y, width, height\}\}]\}, all in typeset space (points at 10 pt, y down, the box's top-left at 0,0)
+
+<Example title="The glyph table of an equation">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the Gaussian integral typeset in 24 pt, selected
+s.ex("file.new", width=320, height=200)
+eq = s.ex(
+    "equation.create",
+    latex="$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$",
+    x=160,
+    y=110,
+    size=24,
+    anchor="center",
+)["id"]
+
+s.ex("equation.glyphs", latex="$x^2 + 1 = \\frac{a}{b}$")
+```
+
+Returns:
+
+```json
+{"latex": "$x^2 + 1 = \\frac{a}{b}$", "width": 47.317, "height": 11.545, "baseline": 8.1095, "glyphs": [{"i": 0, "id": "eb1df5b8aa0a", "kind": "glyph", "fill": "#000000", "bbox": {"x": 0.3584, "y": 3.6882, "width": 4.9375, "height": 4.4922}}, {"i": 1, "id": "0bffd6a210ce", "kind": "glyph", "fill": "#000000", "bbox": {"x": 6.1753, "y": -0.135, "width": 3.0672, "height": 4.6078}}, {"i": 2, "id": "42b50ff344ce", "kind": "glyph", "fill": "#000000", "bbox": {"x": 12.9439, "y": 2.2898, "width": 6.5938, "height": 6.6047}}, {"i": 3, "id": "ad3ac5d113b2", "kind": "glyph", "fill": "#000000", "bbox": {"x …
+```
+
+</Example>
+
 ### Inspect Equation [#equation-inspect]
 
 `equation.inspect`
