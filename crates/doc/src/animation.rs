@@ -1533,6 +1533,16 @@ impl Animation {
                 } else if let Some(st) = n.appearance.stroke_mut() {
                     st.paint = Paint::solid(c);
                 }
+                // type is drawn in its characters' colours: a keyed or expressed colour paints every run
+                if let crate::NodeKind::Text(tx) = &mut n.kind {
+                    for run in &mut tx.runs {
+                        if fill {
+                            run.style.fill = Paint::solid(c);
+                        } else if run.style.stroke != Paint::None {
+                            run.style.stroke = Paint::solid(c);
+                        }
+                    }
+                }
             }
         }
         apply_paint_props(self, ev, node, n, t);
@@ -2416,6 +2426,34 @@ mod tests {
         a.track_mut(id, &Prop::Y).expr = Some("prop('x') * 2".into());
         let v = a.value(&doc, id, &Prop::X, 0.0).unwrap().number().unwrap();
         assert!(v.is_finite());
+    }
+
+    /// Type is drawn in its characters' colours: a fill expression on a text object (alone, or with a text
+    /// expression that retypes it) paints every run in the frame, as it does a shape's fill.
+    #[test]
+    fn a_text_s_colour_expression_paints_its_characters() {
+        let mut doc = Document::new(200.0, 200.0);
+        let layer = doc.layers[0].id;
+        let id = doc.alloc_id();
+        let cream = Color::from_hex("#F3EEE6").unwrap();
+        let hot = Color::from_hex("#FF9C84").unwrap();
+        let style = crate::text::CharStyle { fill: Paint::solid(cream), ..Default::default() };
+        let mut tx = crate::text::TextObject::point(kurbo::Point::new(20.0, 40.0), "$0", style);
+        tx.runs.push(crate::text::TextRun::new(" per month", tx.first_style()));
+        doc.insert(Some(layer), usize::MAX, Node::new(id, crate::NodeKind::Text(Box::new(tx)))).unwrap();
+        for with_text in [false, true] {
+            let mut a = Animation::default();
+            a.track_mut(id, &Prop::Fill).expr = Some("mix('#F3EEE6', '#FF9C84', linear(t, 0, 1, 0, 1))".into());
+            if with_text {
+                a.track_mut(id, &Prop::Text).expr = Some("${t * 1000:,.0f}".into());
+            }
+            let f = a.frame(&doc, 1.0);
+            let crate::NodeKind::Text(drawn) = &f.node(id).unwrap().kind else { panic!("not text") };
+            assert!(!drawn.runs.is_empty());
+            for run in &drawn.runs {
+                assert_eq!(run.style.fill.color().map(|c| c.to_hex()), Some(hot.to_hex()), "text expression {with_text}");
+            }
+        }
     }
 
     /// A colour track's expression: the fill turns from its keyed colour to orange on a marker, in OKLab; the stroke

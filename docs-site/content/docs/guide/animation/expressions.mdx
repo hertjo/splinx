@@ -117,6 +117,9 @@ so a colour follows the time, a marker or a spoken word:
 | flash white for a tenth of a second on a marker | `mix(value, "#FFFFFF", 1 if 0 <= since("hit") < 0.1 else 0)` |
 | a hue that follows another object's height | `mix("#2B8A3E", "#E03131", linear(prop(12, "y"), 0, 200, 0, 1))` |
 
+On a text object the fill and stroke colours paint all its characters, also when a text expression retypes it
+(a counter that turns red as it climbs).
+
 `mix` blends in OKLab, as colour keys do: halfway between blue and orange is a neutral, even mid-tone rather than the
 dull grey a mix of the red, green and blue numbers gives ([below](#colours-in-oklab)). In Python:
 `keys.expression(card, "fill", "mix(value, '#E03131', since('wrong') >= 0)")`.
