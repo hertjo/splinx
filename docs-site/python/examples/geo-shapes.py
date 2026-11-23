@@ -56,8 +56,38 @@ with sx.doc("geo-shapes-annulus", 260, 140):
 from splinx import draw as sx
 
 A, B, C = (40, 160), (240, 160), (40, 40)
-with sx.doc("geo-shapes-angle", 280, 190):
+with sx.doc("geo-shapes-angle", 520, 190):
     sx.poly([A, B, C], closed=True, stroke="#16143C", width=1.2)
     sx.angle(A, B, C, r=16)                                          # a right angle: a square
     sx.angle(B, C, A, r=28, label=r"$\alpha$", col="#E8862A")
     sx.angle(C, A, B, r=20, label=r"$\beta$", col="#3B5BDB")
+    # an isosceles triangle: its equal base angles carry two arcs each
+    P, Q, R = (300, 160), (500, 160), (400, 40)
+    sx.poly([P, Q, R], closed=True, stroke="#16143C", width=1.2)
+    sx.angle(P, Q, R, r=20, arcs=2, col="#3B5BDB")
+    sx.angle(Q, R, P, r=20, arcs=2, col="#3B5BDB")
+    sx.angle(R, P, Q, r=18, col="#E8862A")
+
+# %% equal_ticks
+from splinx import draw as sx
+
+A, B, C, D = (60, 20), (130, 70), (60, 190), (-10, 70)               # a kite: AB = AD, CB = CD
+with sx.doc("geo-shapes-equal_ticks", 300, 210):
+    pts = [(x + 80, y) for x, y in (A, B, C, D)]
+    sx.poly(pts, closed=True, stroke="#16143C", width=1.2)
+    a, b, c, d = pts
+    sx.equal_ticks(a, b, 1, col="#3B5BDB", w=1.3)
+    sx.equal_ticks(a, d, 1, col="#3B5BDB", w=1.3)
+    sx.equal_ticks(c, b, 2, col="#E8862A", w=1.3)
+    sx.equal_ticks(c, d, 2, col="#E8862A", w=1.3)
+
+# %% parallel_marks
+from splinx import draw as sx
+
+A, B, C, D = (40, 160), (210, 160), (260, 50), (90, 50)              # a parallelogram
+with sx.doc("geo-shapes-parallel_marks", 300, 200):
+    sx.poly([A, B, C, D], closed=True, stroke="#16143C", width=1.2)
+    sx.parallel_marks(A, B, 1, col="#3B5BDB", w=1.3)                 # AB ∥ DC: one arrowhead each,
+    sx.parallel_marks(D, C, 1, col="#3B5BDB", w=1.3)                 # pointing the same way
+    sx.parallel_marks(A, D, 2, col="#E8862A", w=1.3)                 # AD ∥ BC: two
+    sx.parallel_marks(B, C, 2, col="#E8862A", w=1.3)

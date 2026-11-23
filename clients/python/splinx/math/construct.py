@@ -129,9 +129,9 @@ class _Polygon(_Obj):
 class _Angle(_Obj):
     kind = "angle"
 
-    def __init__(self, G, A, V, B, label=None, style=None, readout=False):
+    def __init__(self, G, A, V, B, label=None, style=None, readout=False, arcs=1):
         super().__init__(G, lambda: (A.value(), V.value(), B.value()), label, style)
-        self.A, self.V, self.B, self.readout = A, V, B, readout
+        self.A, self.V, self.B, self.readout, self.arcs = A, V, B, readout, arcs
 
     def degrees(self) -> float | None:
         """The angle $AVB$ in degrees (0 to 180), or None."""
@@ -150,20 +150,63 @@ class _Angle(_Obj):
         a, o, b = v
         G, st = self.G, self.style
         r = st.get("radius", 0.55)
+        col = st.get("col", t.lilac)
         a0, a1 = np.arctan2(*(a - o)[::-1]), np.arctan2(*(b - o)[::-1])
         span = (a1 - a0 + np.pi) % (2 * np.pi) - np.pi
-        th = a0 + span * np.linspace(0, 1, 40)
-        pts = np.array([G._px(o + r * np.array([np.cos(x), np.sin(x)])) for x in th])
-        col = st.get("col", t.lilac)
-        _draw.poly(np.vstack([G._px(o), pts]), True, stroke=None, fill=col, opacity=st.get("opacity", 28))
-        _draw.poly(pts, stroke=col, width=st.get("w", 1.4 * G.scale), fill=None, glow=st.get("glow"))
+        right = st.get("right")
+        if right is None:
+            right = abs(abs(np.degrees(span)) - 90) < 0.5
+        if right:   # a small square in the corner
+            ua, ub = (a - o) / np.hypot(*(a - o)), (b - o) / np.hypot(*(b - o))
+            k = r / np.sqrt(2)
+            sq = np.array([G._px(o), G._px(o + ua * k), G._px(o + (ua + ub) * k), G._px(o + ub * k)])
+            _draw.poly(sq, True, stroke=None, fill=col, opacity=st.get("opacity", 28))
+            _draw.poly(sq[1:], stroke=col, width=st.get("w", 1.4 * G.scale), fill=None, glow=st.get("glow"))
+            reach = r
+        else:
+            th = a0 + span * np.linspace(0, 1, 40)
+            ring = lambda rad: np.array([G._px(o + rad * np.array([np.cos(x), np.sin(x)])) for x in th])  # noqa: E731
+            pts = ring(r)
+            _draw.poly(np.vstack([G._px(o), pts]), True, stroke=None, fill=col, opacity=st.get("opacity", 28))
+            n = max(1, int(self.arcs))
+            step = st.get("spacing", 4.5) * G.scale / G._ppu()
+            for i in range(n):
+                _draw.poly(pts if i == 0 else ring(r + i * step), stroke=col, width=st.get("w", 1.4 * G.scale),
+                           fill=None, glow=st.get("glow"))
+            reach = r + (n - 1) * step
         if self.readout or self.label:
             mid = a0 + span / 2
-            x, y = G._px(o + (r + st.get("gap", 0.32)) * np.array([np.cos(mid), np.sin(mid)]))
+            x, y = G._px(o + (reach + st.get("gap", 0.32)) * np.array([np.cos(mid), np.sin(mid)]))
             text = self.label if isinstance(self.label, str) else ""
             if self.readout:
                 text = (text + " = " if text else "") + f"{self.degrees():.1f}°"
-            _draw.text(text, x, y + 5 * G.scale, st.get("size", 14) * G.scale, col, anchor="center")
+            if self.readout:
+                _draw.text(text, x, y + 5 * G.scale, st.get("size", 14) * G.scale, col, anchor="center")
+            elif text:   # a name alone is math text (\alpha, \theta…)
+                _draw.tex(f"${text}$", x, y, st.get("size", 14) * G.scale, st.get("label_col", col), anchor="center",
+                          valign="middle")
+
+
+class _Mark(_Obj):
+    """Equal-length ticks or parallel arrowheads on a segment (page-sized, so they read the same at any zoom)."""
+
+    def __init__(self, G, compute, kind, n, style):
+        super().__init__(G, compute, None, style)
+        self.kind, self.n = kind, int(n)
+
+    def _draw(self, v):
+        from ..geo.shapes import equal_ticks, parallel_marks
+        t = math_theme()
+        G, st = self.G, self.style
+        a, b = G._px(v[0]), G._px(v[1])
+        col, w = st.get("col", t.ink), st.get("w", 1.4 * G.scale)
+        at = st.get("at", 0.5)
+        if self.kind == "ticks":
+            equal_ticks(a, b, self.n, size=st.get("size", 12.0) * G.scale, spacing=st.get("spacing", 4.6) * G.scale,
+                        at=at, col=col, w=w, slant=st.get("slant", 0.0))
+        else:
+            parallel_marks(a, b, self.n, size=st.get("size", 11.0) * G.scale, spacing=st.get("spacing", 5.6) * G.scale,
+                           at=at, col=col, w=w)
 
 
 class Construction:
@@ -177,6 +220,10 @@ class Construction:
     def __init__(self, P=None, scale: float = 1.0):
         self.P, self.scale = P, float(scale)
         self.reach = 1e4 if P is None else 4 * max(abs(P.xb - P.xa), abs(P.yb - P.ya))
+
+    def _ppu(self) -> float:
+        """Page points per data unit (along x)."""
+        return 1.0 if self.P is None else float(abs(self.P.X(1.0) - self.P.X(0.0))) or 1.0
 
     def _px(self, p):
         if self.P is None:
@@ -301,10 +348,31 @@ class Construction:
             return None if any(q is None for q in pts) else pts
         return _Polygon(self, compute, label, style)
 
-    def angle(self, A, V, B, label=None, readout: bool = False, **style) -> _Angle:
+    def angle(self, A, V, B, label=None, readout: bool = False, arcs: int = 1, **style) -> _Angle:
         """The angle $AVB$: a filled arc of ``radius`` (data units) and, with ``label`` and/or ``readout``, its name
-        and live value in degrees (``ang.degrees()``)."""
-        return _Angle(self, A, V, B, label, style, readout)
+        and live value in degrees (``ang.degrees()``).
+
+        ``arcs`` draws that many concentric arcs (``spacing`` pt apart), the mark of equal angles: angles with the
+        same number of arcs are equal. A right angle is marked with a small square (``right=True`` or ``False``
+        forces it either way)."""
+        return _Angle(self, A, V, B, label, style, readout, arcs)
+
+    # ---------------------------------------------------------------- marks
+    def _ends(self, seg, B=None):
+        if B is not None:
+            return lambda: (seg.value(), B.value())
+        return lambda: seg.value()
+
+    def equal_ticks(self, seg, n: int = 1, B=None, **style) -> _Mark:
+        """``n`` short ticks across a segment (or across $AB$: ``G.equal_ticks(A, n, B=B)``), the mark of equal
+        lengths. Style: ``size`` and ``spacing`` in pt, ``at`` (the share of the way along it, 0.5), ``slant``
+        in degrees, ``col``, ``w``."""
+        return _Mark(self, self._ends(seg, B), "ticks", n, style)
+
+    def parallel_marks(self, seg, n: int = 1, B=None, **style) -> _Mark:
+        """``n`` open arrowheads on a segment or line (or on $AB$), pointing from its first point to its second:
+        the mark of parallel lines. Style as :meth:`equal_ticks`."""
+        return _Mark(self, self._ends(seg, B), "parallel", n, style)
 
 
 # ---------------------------------------------------------------- geometry

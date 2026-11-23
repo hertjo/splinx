@@ -73,3 +73,50 @@ def test_line_polyline_and_dot_are_thin_paths():
     assert not p.subs[0][1] and p.look["stroke"] == "#ECE9FF", "open, stroked"
     d, = one(lambda: sx.dot(5, 5, 2, color="#9C9AE8"))
     assert list(bbox([d])) == [3, 3, 7, 7]
+
+
+def _subpaths(items):
+    return [segs for it in items for segs, _ in it.subs]
+
+
+@pytest.mark.parametrize("n", [1, 2, 3])
+@pytest.mark.parametrize("a, b", [((0, 0), (100, 0)), ((10, 80), (70, -20)), ((-30, 5), (-30, 90))])
+def test_equal_ticks_cross_the_segment_at_its_middle(n, a, b):
+    ticks = _subpaths(one(lambda: sx.equal_ticks(a, b, n, size=8, spacing=3)))
+    assert len(ticks) == n
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    u = (b - a) / np.hypot(*(b - a))
+    mids = []
+    for t in ticks:
+        p, q = t[0, 0], t[-1, 3]
+        assert np.hypot(*(q - p)) == pytest.approx(8, abs=0.02)   # coordinates are written to 0.01 pt
+        assert abs(np.dot(q - p, u)) < 0.02, "perpendicular to the segment"
+        mids.append((p + q) / 2)
+    mids = np.array(mids)
+    np.testing.assert_allclose(mids.mean(0), (a + b) / 2, atol=0.01)
+    gaps = np.diff(mids @ u)
+    np.testing.assert_allclose(gaps, 3.0, atol=0.02)
+
+
+def test_parallel_marks_point_from_the_first_point_to_the_second():
+    a, b = np.array([0.0, 0.0]), np.array([60.0, 80.0])
+    heads = _subpaths(one(lambda: sx.parallel_marks(a, b, 2, size=6)))
+    assert len(heads) == 2
+    u = (b - a) / 100
+    for h in heads:
+        wing0, tip, wing1 = h[0, 0], h[0, 3], h[1, 3]
+        assert np.dot(tip - (wing0 + wing1) / 2, u) == pytest.approx(6 * 0.55, abs=0.02), "the tip leads, towards b"
+        assert np.hypot(*(wing1 - wing0)) == pytest.approx(6, abs=0.02)
+    back = _subpaths(one(lambda: sx.parallel_marks(b, a, 1)))[0]
+    assert np.dot(back[0, 3] - back[0, 0], u) < 0, "reversed: they point back towards a"
+
+
+def test_angle_marks_with_several_arcs_are_concentric():
+    arcs = _subpaths(one(lambda: sx.angle((0, 0), (10, 0), (10, -10), r=8, arcs=3, spacing=2.5)))
+    assert len(arcs) == 3
+    for i, segs in enumerate(arcs):
+        P = np.concatenate([segs[:, 0], segs[-1:, 3]])
+        np.testing.assert_allclose(np.hypot(P[:, 0], P[:, 1]), 8 + 2.5 * i, atol=0.01)
+        assert _lengths(segs).sum() == pytest.approx(np.pi / 4 * (8 + 2.5 * i), rel=5e-3)
+    sq = _subpaths(one(lambda: sx.angle((0, 0), (10, 0), (0, -10), r=8, arcs=3)))
+    assert len(sq) == 1, "a right angle keeps its square"

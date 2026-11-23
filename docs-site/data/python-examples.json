@@ -2254,6 +2254,14 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.geo.shapes.equal_ticks": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.shapes.parallel_marks": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.geo.shapes.polygon": {
   "media": "shot",
   "ok": true
