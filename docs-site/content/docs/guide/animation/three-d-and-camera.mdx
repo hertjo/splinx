@@ -295,8 +295,8 @@ card, the one with the smaller $z$ (at the same $z$, the earlier in the scene) i
 after it. A text whose card went behind a solid goes behind it with the card; one whose card came in front of a solid
 comes with it, so the card never covers its own text. Members far apart in height (a label high above a badge it
 overlaps on the page) and faded-out members are not tied this way. When the scene casts shadows, the solids that cast
-them onto a front face are drawn after it, and the upright members are then placed among the solids again, so a label
-above a lid that shadows its box stays over the lid.
+them onto a front face are drawn after it, and the planes and upright members are then placed among the solids
+again, so a sheet lying on a slab stacked on another, or a label above a lid that shadows its box, stays over it.
 
 Flat members lying in the scene are planes parallel to the page, each at its depth $z$, so they need no estimate
 either. With $\sigma = \operatorname{sign}(\partial\delta/\partial z)$, the side of the planes the viewer looks
@@ -308,6 +308,12 @@ those standing behind its middle, whose mean depth is farther than the floor's a
 against the planes by the height of its anchor in the same way: after a plane at $z_0$ when $\sigma(z - z_0) \ge 0$,
 before it otherwise, so a label standing far back on a stage stays over the floor. Only members that overlap on the
 page are ordered this way; the others need no order between them.
+
+Type and placed raster images lie in the scene like any flat member. Type is drawn as its outlines and keeps its
+opacity, blend mode and mask, keyed or not. An image is cut into triangles, each drawn under the affine map that
+takes its three corners where the camera shows them. Without perspective that map is the same for the whole image,
+so it is one piece; with perspective the image is cut into a grid of up to 24 × 24 cells, each piece a little larger
+than its triangle so no seams show. The image keeps its opacity and takes its place in the order like a plane.
 
 A solid lying wholly inside another's box (a ball in a glass case) can't be ordered against it as a whole: the
 case's faces are split at the inner solid's mean depth, those behind it drawn before it and the rest after it, so
