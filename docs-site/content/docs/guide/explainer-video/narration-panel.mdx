@@ -189,10 +189,15 @@ animations are already past the word, `at_word` does not wait.
 | --- | --- |
 | Play and pause | ▶ in the tracks' bar or the Script panel's strip |
 | Move the playhead | click or drag the ruler; a short snippet plays as you drag |
-| Loop a range | <Kbd>Shift</Kbd>-drag the ruler, then turn on the loop button; double-click the ruler to clear the range |
+| Loop | the loop button; with a script timeline, <Kbd>Shift</Kbd>-drag the ruler first to loop a range, double-click the ruler to clear it |
 | Zoom and pan | <Kbd>⌘</Kbd> or <Kbd>Ctrl</Kbd> + scroll zooms around the pointer, scrolling pans; <Click><Ui icon="dt-fit-width">Fit</Ui></Click> shows the whole timeline |
 | Mute, solo, level | **M**, **S** and the slider on each track's header; double-click the slider for 0 dB |
 | See the words | zoom in to about 45 points a second or more: ticks and labels where each word starts |
+
+What the bar plays depends on the document. With a script timeline, ▶ plays its frames with the sound and the
+loop button loops it (or the range). Without one, on a document with keyframes, ▶ plays the keyframe animation on
+the Timeline, the loop button turns on the animation's own **Loop**, and the clock, the frame count and the playhead
+follow the Timeline's playhead. With neither, ▶ is greyed out and its tooltip says why.
 
 The ruler counts seconds and, zoomed in far enough, frames. The meter at the right of the bar shows the level of
 the mix, left and right: RMS solid, the peak lighter beyond it, and a tick holding the recent peak. Next to the snap
@@ -205,7 +210,7 @@ A selected clip on the Narration or Sound track shows its own volume envelope an
 fades the clip in or out. The Music lane always shows the gain the music gets, its ducking under the voice times
 the points drawn on it, with the reduction shaded.
 
-Playback follows the speed set on the Script panel's strip. From 0.5× to 2× you hear the sound faster or slower with
+A script timeline's playback follows the speed set on the Script panel's strip. From 0.5× to 2× you hear the sound faster or slower with
 its pitch kept; slower or faster than that the sound is muted and only the frames play.
 
 Mute and the level are saved with the document and apply to exports. Solo is for listening only.

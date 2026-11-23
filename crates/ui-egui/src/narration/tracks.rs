@@ -149,7 +149,12 @@ pub fn body(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
             app.status(e);
         }
     }
-    let asm = app.narration.asm.clone();
+    let mut asm = app.narration.asm.clone();
+    // a keyframe animation longer than its sounds: the tracks run to its end
+    let length = super::length(app);
+    if asm.length < length {
+        std::sync::Arc::make_mut(&mut asm).length = length;
+    }
     let bar = Rect::from_min_size(rect.min, vec2(rect.width(), BAR_H));
     let lanes_x = rect.left() + HEAD_W;
     let area = Rect::from_min_max(pos2(lanes_x, bar.bottom()), rect.max);
@@ -252,7 +257,7 @@ pub fn body(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         ui.painter().with_clip_rect(content.expand2(vec2(6.0, 0.0))).add(Shape::convex_polygon(head, t.accent, Stroke::NONE));
     }
     // follow the playhead while playing
-    if app.narration.audio.driving {
+    if app.narration.audio.driving || super::is_playing(app) {
         let w = f64::from(content.width()) / v.zoom;
         if ph > v.scroll + w * 0.96 || ph < v.scroll {
             app.narration.view.scroll = (ph - w * 0.04).max(0.0);
@@ -304,49 +309,84 @@ fn header_bar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect, asm: &Assembly, t: &T
     let p = ui.painter().clone();
     p.rect_filled(bar, 0.0, t.panel);
     let cy = bar.center().y;
-    // play / pause: a round button
+    // play / pause: a round button; it drives the script timeline when it has frames, else the document's keyframe
+    // animation, and shows disabled when there is neither
     let play = Rect::from_center_size(pos2(bar.left() + 24.0, cy), vec2(26.0, 26.0));
-    let ready = app.script.timeline.ready();
+    let plays = super::plays(app);
+    let ready = plays != super::Plays::Nothing;
     let pr = ui.interact(play, ui.id().with("tracks-play"), if ready { Sense::click() } else { Sense::hover() });
-    let playing = app.script.timeline.playing.is_some();
-    p.circle_filled(play.center(), 13.0, if pr.hovered() && ready { t.accent } else { t.accent_strong });
+    let playing = super::is_playing(app);
+    let label = if playing { tl!("Pause") } else { tl!("Play") };
+    pr.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, ready, label));
+    let fill = if !ready {
+        t.text_disabled.gamma_multiply(0.45)
+    } else if pr.hovered() {
+        t.accent
+    } else {
+        t.accent_strong
+    };
+    p.circle_filled(play.center(), 13.0, fill);
+    let glyph = if ready { Color32::WHITE } else { t.text_disabled };
     let c = play.center();
     if playing {
         for dx in [-2.6, 2.6] {
-            p.rect_filled(Rect::from_center_size(c + vec2(dx, 0.0), vec2(2.8, 10.0)), 1.0, Color32::WHITE);
+            p.rect_filled(Rect::from_center_size(c + vec2(dx, 0.0), vec2(2.8, 10.0)), 1.0, glyph);
         }
     } else {
-        p.add(Shape::convex_polygon(vec![c + vec2(-3.0, -5.5), c + vec2(5.5, 0.0), c + vec2(-3.0, 5.5)], Color32::WHITE, Stroke::NONE));
+        p.add(Shape::convex_polygon(vec![c + vec2(-3.0, -5.5), c + vec2(5.5, 0.0), c + vec2(-3.0, 5.5)], glyph, Stroke::NONE));
     }
-    if pr.on_hover_text(if playing { tl!("Pause") } else { tl!("Play") }).clicked() {
-        crate::script_timeline::bring_forward(app);
-        if let Err(e) = app.run("script.timeline.play", json!({})) {
-            app.status(e);
-        }
+    let tip = if ready {
+        label
+    } else if app.script.timeline.recording {
+        tl!("Nothing to play while the script timeline records")
+    } else {
+        tl!("Nothing to play: run a script with a timeline, or set keys on the Timeline")
+    };
+    if pr.on_hover_text(tip).clicked()
+        && let Err(e) = super::toggle_play(app)
+    {
+        app.status(e);
     }
-    // loop
+    // loop: the script timeline's (with its range), or the keyframe animation's own Loop
     let lp = Rect::from_center_size(pos2(play.right() + 18.0, cy), vec2(24.0, 22.0));
-    let lr = ui.interact(lp, ui.id().with("tracks-loop"), Sense::click());
-    let looping = app.script.timeline.looping;
-    if lr.hovered() || looping {
+    let lr = ui.interact(lp, ui.id().with("tracks-loop"), if ready { Sense::click() } else { Sense::hover() });
+    let anim_loop = app.session.active().and_then(|s| s.doc.animation.as_deref()).is_some_and(|a| a.looping);
+    let looping = if plays == super::Plays::Keys { anim_loop } else { app.script.timeline.looping };
+    if ready && (lr.hovered() || looping) {
         p.rect_filled(lp, CornerRadius::same(5), if looping { t.accent.gamma_multiply(0.14) } else { t.hover });
     }
-    crate::icons::paint(ui, "rotate-cw", Rect::from_center_size(lp.center(), vec2(13.0, 13.0)), if looping { t.accent } else { t.text_dim });
-    let tip = if app.narration.view.loop_range.is_some() {
-        tl!("Loop the range (Shift-drag the ruler to set it)")
+    let icon = if !ready {
+        t.text_disabled
+    } else if looping {
+        t.accent
     } else {
-        tl!("Loop (Shift-drag the ruler for a range)")
+        t.text_dim
+    };
+    crate::icons::paint(ui, "rotate-cw", Rect::from_center_size(lp.center(), vec2(13.0, 13.0)), icon);
+    let tip = match plays {
+        super::Plays::Keys => tl!("Loop the animation"),
+        super::Plays::Nothing => tl!("Nothing to play"),
+        super::Plays::Script if app.narration.view.loop_range.is_some() => tl!("Loop the range (Shift-drag the ruler to set it)"),
+        super::Plays::Script => tl!("Loop (Shift-drag the ruler for a range)"),
     };
     if lr.on_hover_text(tip).clicked() {
-        let _ = app.run("script.timeline.loop", json!({}));
+        match plays {
+            super::Plays::Keys => crate::menus::invoke(app, "anim.settings", json!({"loop": !anim_loop})),
+            super::Plays::Script => {
+                let _ = app.run("script.timeline.loop", json!({}));
+            }
+            super::Plays::Nothing => {}
+        }
     }
     // time: big clock, frame under it
     let ph = super::playhead(app);
     let tx = lp.right() + 14.0;
     let g = p.text(pos2(tx, cy - 1.0), Align2::LEFT_CENTER, clock(ph), theme::mono(15.0), t.text_strong);
-    let fps = asm.fps.max(1.0);
-    let frame = (ph * fps).floor() as u64 + 1;
+    let fps = super::fps(app).max(1.0);
     let total = (asm.length * fps).round() as u64;
+    let frame = ((ph * fps).floor() as u64 + 1).min(total.max(1));
+    let readout = format!("{} {} {frame} / {total}", clock(ph), tl!("frame"));
+    ui.interact(g, ui.id().with("tracks-time"), Sense::hover()).widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &readout));
     // what the controls on the right leave free: secondary readouts only where they fit
     let free = bar.right() - 372.0;
     let fg = p.layout_no_wrap(format!("{} {frame} / {total}", tl!("frame")), theme::mono(11.0), t.text_dim);
@@ -356,7 +396,7 @@ fn header_bar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect, asm: &Assembly, t: &T
         p.galley(pos2(g.right() + 10.0, cy - fg.size().y / 2.0), fg, t.text_dim);
     }
     let speed = app.ui.script.timeline_speed;
-    if (speed - 1.0).abs() > 1e-9 {
+    if plays == super::Plays::Script && (speed - 1.0).abs() > 1e-9 {
         let heard = (splinx_audio::transport::AUDIBLE_SPEEDS.0..=splinx_audio::transport::AUDIBLE_SPEEDS.1).contains(&speed);
         let label = format!("{}{}", crate::script_timeline::speed_label(speed), if heard { "" } else { " · muted" });
         let sg = p.layout_no_wrap(label, theme::mono(11.0), t.accent);
@@ -922,10 +962,10 @@ fn ruler_lane(app: &mut SplinxApp, ui: &mut Ui, r: Rect, asm: &Assembly, t: &Tok
     if resp.drag_started()
         && let Some(pt) = resp.interact_pointer_pos()
     {
-        app.narration.drag = Some(if shift { Drag::Loop { from: at(pt) } } else { Drag::Scrub });
-        if app.script.timeline.playing.is_some() {
-            let _ = app.run("script.timeline.play", json!({"on": false}));
-        }
+        // a loop range is the script timeline's (a keyframe animation loops its work area)
+        let range = shift && super::plays(app) == super::Plays::Script;
+        app.narration.drag = Some(if range { Drag::Loop { from: at(pt) } } else { Drag::Scrub });
+        super::pause(app);
     }
     if let Some(pt) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.clicked()) {
         let s = snap_time(app, asm, at(pt), r);

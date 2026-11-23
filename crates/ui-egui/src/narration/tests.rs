@@ -1390,3 +1390,84 @@ fn a_changed_python_preference_counts_for_the_voice_at_once() {
     let py = super::voice_python(&mut app).unwrap();
     assert_eq!((py.program.as_str(), py.args.len()), ("/opt/venv/bin/python3", 0));
 }
+
+/// A keyed square with a chime at 1 s on its narration (no script timeline): the tracks drive the Timeline.
+fn keyed_app(keys: bool) -> SplinxApp {
+    let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+    app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+    app.run("shape.rectangle", json!({"x": 40, "y": 40, "width": 40, "height": 40})).unwrap();
+    if keys {
+        app.run("anim.setKey", json!({"prop": "x", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 4, "value": 100})).unwrap();
+        app.run("anim.settings", json!({"duration": 4})).unwrap();
+    }
+    super::run(&mut app, "narration.effect.add", json!({"sound": "builtin:chime", "start": 1.0})).unwrap();
+    settle(&mut app);
+    app.narration.view.open = true;
+    app
+}
+
+/// The time readout's text (its clock and "frame k / N").
+fn readout(h: &egui_kittest::Harness<'_, SplinxApp>) -> String {
+    use egui_kittest::kittest::NodeT;
+    let n = h.get_by_label_contains(" frame ");
+    n.value().or_else(|| n.accesskit_node().label()).unwrap_or_default()
+}
+
+#[test]
+fn the_tracks_play_button_plays_a_keyframe_animation_and_the_ruler_seeks_it() {
+    let app = keyed_app(true);
+    assert_eq!(plays(&app), Plays::Keys);
+    with_tracks(app, 1000.0, 300.0, |h| {
+        // the readout counts the animation's frames, the tracks run to its end
+        assert!(readout(h).ends_with("frame 1 / 120"), "{}", readout(h));
+        h.get_by_label("Play").click();
+        h.run_steps(1);
+        assert!(h.state().timeline.playing(), "▶ starts the Timeline");
+        assert!(is_playing(h.state()));
+        // the sound plays half a second: the playhead follows it
+        let app = h.state_mut();
+        let now = crate::now_ms() + 60_000.0;
+        app.narration.audio.take(24_000, now).unwrap();
+        app.narration.audio.take(0, now).unwrap();
+        crate::timeline_sound::position(app, now);
+        crate::timeline::tick(app, &egui::Context::default());
+        let t = app.timeline.t;
+        assert!(t > 0.3 && (playhead(app) - t).abs() < 1e-9, "{t}");
+        h.run_steps(1);
+        let shown = readout(h);
+        assert!(!shown.ends_with("frame 1 / 120") && shown.starts_with("0:00."), "{shown}");
+        // ▶ again pauses
+        h.get_all_by_label("Pause").next().unwrap().click();
+        h.run_steps(1);
+        assert!(!h.state().timeline.playing() && !h.state().narration.audio.keyframes);
+        // a click on the ruler moves the Timeline's playhead
+        let v = h.state().narration.view.clone();
+        let x = 200.0 + ((2.5 - v.scroll) * v.zoom) as f32;
+        h.state_mut().narration.view.snap = false;
+        let y = 38.0 + 30.0;
+        for (pressed, steps) in [(true, 1), (false, 2)] {
+            h.event(egui::Event::PointerMoved(pos2(x, y)));
+            h.event(egui::Event::PointerButton { pos: pos2(x, y), button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+            h.run_steps(steps);
+        }
+        let t = h.state().timeline.t;
+        assert!((t - 2.5).abs() < 0.05 && h.state().timeline.open, "{t}");
+        let want = format!("{} frame {} / 120", tracks::clock(t), (t * 30.0).floor() as u64 + 1);
+        assert_eq!(readout(h), want);
+    });
+}
+
+#[test]
+fn with_nothing_to_play_the_tracks_play_button_is_disabled() {
+    let app = keyed_app(false);
+    assert_eq!(plays(&app), Plays::Nothing);
+    with_tracks(app, 1000.0, 300.0, |h| {
+        use egui_kittest::kittest::NodeT;
+        let play = h.get_by_label("Play");
+        assert!(play.accesskit_node().is_disabled(), "shown disabled");
+        play.click();
+        h.run_steps(1);
+        assert!(!h.state().timeline.playing() && !is_playing(h.state()));
+    });
+}

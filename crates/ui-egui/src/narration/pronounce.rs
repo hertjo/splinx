@@ -307,8 +307,8 @@ pub fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         recognise(app, None)?;
         return Ok(json!({"recognising": written}));
     }
-    if app.narration.audio.driving {
-        let _ = app.run("script.timeline.play", json!({"on": false}));
+    if app.narration.audio.driving || super::is_playing(app) {
+        super::pause(app);
     }
     let device = app.narration.record.device.clone();
     let input: Result<Box<dyn Input>, String> = match app.narration.record.open.as_mut() {
