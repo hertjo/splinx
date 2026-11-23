@@ -7007,6 +7007,13 @@
   "params": "{id?, latex?, preamble?, spans?: bool} the glyph table of an equation (the selected one by default) or of any LaTeX source (typeset with the document's preamble unless one is given): one entry per glyph, rule or path in page order → {latex, width, height, baseline, glyphs: [{i, id: the figure package's identity (12 hex digits; rule:WxH; path:…), kind: glyph|rule|path, fill: #RRGGBB, bbox: {x, y, width, height}}]}, all in typeset space (points at 10 pt, y down, the box's top-left at 0,0). spans: also trace each glyph to the source (a second, colour-coded typeset): glyphs get atom; adds display (the source without \\cancel and \\morphid), coded (false: glyphs couldn't be traced, note says why), atoms: [{i, src: [start, end] bytes, text, role: ord|bin|rel|op|open|close|punct|frac|root|word, place: line|num|den|sup|sub|radicand|index, depth, parent, term, tag: the \\morphid name's index, cancel: which \\cancel{…} it is in (numbered) or null}], terms: [{i, row, side, sign, signAtom, atoms: [first, end], norm}], tags"
  },
  {
+  "id": "equation.match",
+  "label": "Match Equations",
+  "menu": [],
+  "shortcut": null,
+  "params": "{a: LaTeX, b: LaTeX, preamble?, hints?: [{a: text of a, b: text of b}] parts that become each other, cancel?: [text of a] parts struck out (besides a's \\cancel{…}), copies?: bool (true: leftover glyphs pair with copies of the same symbol), force?: bool (morph even between different statements), sheet?: path of a PNG to write: the in-betweens at 0, ¼, ½, ¾ and 1, one under the other} which glyph of equation a becomes which glyph of b, as an equation step plays it → {pairs: [{a, b: glyph indices (null: none), aText, bText: their atoms' source, motion: move|morph|split|merge|fadeOut|fadeIn|cancel, reason: hint|tag|term|sign|order|symbol|fold|copy|none, arc: degrees, transposed, order: 0–1 start, group: cancel group}], counts: {motion: n}, carry: share of glyphs that keep their order or of variables both have, whichever is more, replace: shown as one statement replacing the other (carry under 0.5 without marks), advice, coded: [a, b] glyphs traced to the source, sheet}"
+ },
+ {
   "id": "bib.import",
   "label": "Import Bibliography…",
   "menu": [],

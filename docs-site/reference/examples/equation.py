@@ -23,6 +23,8 @@ EXAMPLES = {
                          "calls": [("equation.inspect", {"id": "$eq"})]},
     "equation.glyphs": {"title": "The glyphs, atoms and terms of a source", "fixture": "equation-one", "picture": False,
                         "calls": [("equation.glyphs", {"latex": "2x + 3 = 7", "spans": True})]},
+    "equation.match": {"title": "Which glyph becomes which when 3 changes side", "fixture": "equation-one", "picture": False,
+                       "calls": [("equation.match", {"a": "2x + 3 = 7", "b": "2x = 7 - 3"})]},
     "equation.list": {"title": "Every equation in the document", "fixture": "equation-one", "picture": False,
                       "calls": [
         ("equation.create", {"latex": r"$E = mc^2$", "x": 160, "y": 170, "size": 18, "anchor": "center"}),

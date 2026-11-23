@@ -9,8 +9,12 @@
 //!   typesetter keeps a glyph table next to every result.
 //! - [`parse`]: the structure of a source (atoms, roles, places, terms) and the colour-coded source that traces
 //!   each glyph of the page back to its atom.
+//! - [`correspond`]: which glyph of one equation becomes which glyph of the next.
+//! - [`pose`]: the in-between of two equations at any share of the way.
 
+pub mod correspond;
 pub mod parse;
+pub mod pose;
 
 use std::ops::Range;
 

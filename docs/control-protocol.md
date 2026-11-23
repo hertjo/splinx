@@ -688,7 +688,15 @@ in the background, then runs; `ui.inspect` reports `equations: {editor, settings
   reply adds `display` (the source without `\cancel` and `\morphid`), `coded` (false when the glyphs couldn't be
   traced; `note` says why), `atoms: [{i, src: [start, end], text, role, place, depth, parent, term, tag, cancel}]`
   (`role`: ord, bin, rel, op, open, close, punct, frac, root, word; `place`: line, num, den, sup, sub, radicand,
-  index; `tag`: the `\morphid` name's index; `cancel`: which `\cancel{…}` it is in, numbered, or null), `terms: [{i, row, side, sign, signAtom, atoms: [first, end], norm}]` and `tags` (the `\morphid` names).
+  index; `tag`: the `\morphid` name's index; `cancel`: which `\cancel{…}` it is in, numbered, or null)
+- `equation.match {a, b, preamble?, hints?: [{a, b}], cancel?: [text], copies?: true, force?: false, sheet?: path}`: which
+  glyph of equation `a` becomes which glyph of `b` in an equation step. Marks first (`\morphid` in both sources,
+  `hints` by text, `\cancel{…}` or `cancel` in `a` struck out), then terms (the same side in order, then across a
+  relation, where the term's sign morphs `+` into `−`), then glyphs (in order by symbol, the same symbol anywhere, a
+  changed relation, a slash and a fraction bar, copies), the rest fades. → `{pairs: [{a, b, aText, bText, motion:
+  move|morph|split|merge|fadeOut|fadeIn|cancel, reason, arc, transposed, order, group}], counts, carry, replace,
+  advice, coded}`; `carry` is the share of glyphs that keep their order or of variables both have (whichever is more), `replace` true below 0.5 without marks (the
+  step then shows one statement replacing the other). `sheet` writes a PNG of the in-betweens at 0, ¼, ½, ¾ and 1., `terms: [{i, row, side, sign, signAtom, atoms: [first, end], norm}]` and `tags` (the `\morphid` names).
 - In the app: double-click an equation (or press Enter with it selected) to edit its source in a field next to it
   (`ui.equationEdit {id?, place?: canvas|inspector}`); typing typesets ~0.35 s after it pauses and the canvas shows
   each result (the last good one stays while LaTeX works or fails, the error shows under the field). Enter or a click
