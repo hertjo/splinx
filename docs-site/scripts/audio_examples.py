@@ -304,7 +304,8 @@ def pronunciation():
 # ---- Pronunciation from a recording: the comparison table
 
 PRONOUNCE = SITE / "public" / "media" / "pronounce"
-# the owner's recordings, one file per term (<key>.wav, .flac or .m4a); a term without one shows "not recorded yet"
+# the owner's recordings, one file per term (<key>.wav, .flac or .m4a), plus <key>.ipa when the review's phonemes were
+# edited before Keep; a term without a recording shows "not recorded yet"
 PRONOUNCE_SRC = Path(os.environ.get("SX_PRONOUNCE_SRC", str(SRC / "pronounce")))
 # key, term as written, the sample sentence it is read in
 TERMS = [("llama", "LLaMA", "We fine-tuned LLaMA on our own data."),
@@ -330,6 +331,9 @@ def pronounce_table():
         src = next((PRONOUNCE_SRC / f"{key}{e}" for e in (".wav", ".flac", ".m4a") if (PRONOUNCE_SRC / f"{key}{e}").exists()), None)
         if src is not None:
             heard = phonemes.recognise(str(src), term)
+            kept = PRONOUNCE_SRC / f"{key}.ipa"  # the phonemes the person kept in the review, when they edited them
+            if kept.exists():
+                heard["ipa"] = kept.read_text(encoding="utf-8").strip()
             rec = load(src)[int(max(0.0, heard["phonemes"][0]["start"] - 0.15) * R):int((heard["phonemes"][-1]["end"] + 0.2) * R)]
             encode("recording", limit(fades(rec) * db(-18 - loudness(rec)["integrated"])), folder, quiet=True)
             x, _ = say(line, "af_heart", 160, [{"written": term, "ipa": heard["ipa"]}])

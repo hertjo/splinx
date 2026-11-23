@@ -443,7 +443,8 @@ def recognise(path: str, written: str | None = None, lang: str = "en-us", tau: f
     return {"ipa": ipa, "heard": to_voice(labels[i] for i in heard), "default": dflt,
             "phonemes": [{"phoneme": s, "start": round(f["t0"] + edges[k] * step, 3),
                           "end": round(f["t0"] + edges[k + 1] * step, 3)} for k, s in enumerate(symbols)],
-            "seconds": round(f["sounding"], 3)}
+            # the word's length: its phonemes' span (a level threshold also counts a real microphone's noise floor)
+            "seconds": round((edges[-1] - edges[0]) * step if spans else f["sounding"], 3)}
 
 
 def pace(seconds: float, ipa: str, voice: str = "af_heart", lo: float = 0.8, hi: float = 1.25) -> float:

@@ -240,8 +240,9 @@ def envelope(x, cols):
 # learned word, with the dynamic-time-warping path that matches its frames to the voice's.
 import os
 from splinx.anim import phonemes as ph, speech
-# The recording: the owner's own, saved as assets/pronounce-llama.wav. STAND-IN until that file exists: another voice
-# of the neural engine (bm_george) told to say the word as "lˈɑːmə"; replace it with the real recording.
+# The recording: the owner's own, assets/pronounce-llama.wav, and the phonemes they kept after the review,
+# assets/pronounce-llama.ipa. Without the recording, another voice of the neural engine (bm_george) told to say
+# the word as "lˈɑːmə" stands in.
 REC = "pronounce-llama.wav"
 if not os.path.exists(REC):
     from splinx.anim import speech as _speech
@@ -249,6 +250,8 @@ if not os.path.exists(REC):
 WORD = "LLaMA"
 LINE = "We fine-tuned LLaMA on our own data."
 r = ph.recognise(REC, WORD)
+if os.path.exists("pronounce-llama.ipa"):  # the reading the owner kept in the review
+    r["ipa"] = open("pronounce-llama.ipa", encoding="utf-8").read().strip()
 paths = {"before": speech.speak(LINE, "af_heart", engine="kokoro", lexicon=[]),
          "after": speech.speak(LINE, "af_heart", engine="kokoro", lexicon=[{"written": WORD, "ipa": r["ipa"]}])}
 snd = {k: load(p) for k, p in paths.items()}

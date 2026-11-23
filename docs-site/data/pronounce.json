@@ -6,8 +6,8 @@
    "term": "LLaMA",
    "line": "We fine-tuned LLaMA on our own data.",
    "before": "ˈɛl lˌæ mˈɑː",
-   "after": null,
-   "recorded": false
+   "after": "lˈama",
+   "recorded": true
   },
   {
    "key": "kubectl",

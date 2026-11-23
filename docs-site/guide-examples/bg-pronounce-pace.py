@@ -238,8 +238,9 @@ def envelope(x, cols):
 # The word's length: in the recording, said by the voice at its own speed, and at the speed that matches.
 import os
 from splinx.anim import phonemes as ph, speech
-# The recording: the owner's own, saved as assets/pronounce-llama.wav. STAND-IN until that file exists: another voice
-# of the neural engine (bm_george) told to say the word as "lˈɑːmə"; replace it with the real recording.
+# The recording: the owner's own, assets/pronounce-llama.wav, and the phonemes they kept after the review,
+# assets/pronounce-llama.ipa. Without the recording, another voice of the neural engine (bm_george) told to say
+# the word as "lˈɑːmə" stands in.
 REC = "pronounce-llama.wav"
 if not os.path.exists(REC):
     from splinx.anim import speech as _speech
@@ -247,6 +248,8 @@ if not os.path.exists(REC):
 WORD = "LLaMA"
 VOICE = "af_heart"
 r = ph.recognise(REC, WORD)
+if os.path.exists("pronounce-llama.ipa"):  # the reading the owner kept in the review
+    r["ipa"] = open("pronounce-llama.ipa", encoding="utf-8").read().strip()
 s = ph.pace(r["seconds"], r["ipa"], VOICE)
 k = speech._kokoro()
 lang = speech.KOKORO_LANG[VOICE[0]]
@@ -257,7 +260,8 @@ def cut(x):
     return y
 
 
-rows = [("recording", cut(load(REC)), INK)]
+ph0, ph1 = r["phonemes"][0]["start"], r["phonemes"][-1]["end"]
+rows = [("recording", load(REC)[int(max(0.0, ph0) * SR):int(ph1 * SR)], INK)]
 for name, sp in (("voice", 1.0), ("matched", s)):
     a, rate = k.create(r["ipa"], voice=VOICE, is_phonemes=True, lang=lang, speed=sp)
     rows.append((name, cut(resample_poly(np.asarray(a, float), 2, 3)), BLUE if sp == 1.0 else GREEN))
