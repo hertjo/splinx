@@ -865,7 +865,37 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "narration.lexicon.test",
         "Hear Pronunciation",
         "",
-        "{text, voice?} hear a word or sentence read through the pronunciations in force (the document's, then the global ones; default: the narrator's voice) → {queued}",
+        "{text, voice?, ipa?} hear a word or sentence read through the pronunciations in force (the document's, then the global ones; default: the narrator's voice); ipa: read text with these phonemes first → {queued}",
+    ),
+    (
+        "narration.lexicon.record",
+        "Record Pronunciation",
+        "",
+        "{written, scope?: document|global, path?: a sound file} learn how a word is said from a recording: listens to the microphone (narration.inputs picks it) and stops after the word and a moment of silence (or narration.lexicon.stop); with path, recognises that file instead. The phonemes are recognised locally (splinx.anim.phonemes; the recogniser downloads once, 318 MB); then narration.lexicon.review shows them → {recording | recognising}",
+    ),
+    (
+        "narration.lexicon.stop",
+        "Stop Recording Pronunciation",
+        "",
+        "{keep?: true} stop listening now: the recording is written and recognised (keep false: thrown away) → {kept, seconds}",
+    ),
+    (
+        "narration.lexicon.review",
+        "Review Pronunciation",
+        "",
+        "{ipa?: edit the phonemes, play?: recording|voice} the word being learned → {stage: idle|recording|recognising|review, written, scope, ipa (to keep), suggested, heard (the recogniser alone), default (the voice's own reading), seconds, file, level?, error?}",
+    ),
+    (
+        "narration.lexicon.keep",
+        "Keep Pronunciation",
+        "",
+        "{ipa?} add the reviewed word as an entry {written, ipa, source: \"recording\", file, seconds} (in its scope) and read it aloud → {lexicon | global}",
+    ),
+    (
+        "narration.lexicon.discard",
+        "Discard Pronunciation",
+        "",
+        "{} drop the word being learned (a recording under way stops) → {discarded}",
     ),
     (
         "narration.caption.export",

@@ -132,7 +132,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Pronunciation",
             [],
             None,
-            "{written: a word or phrase as written (or a pattern / LaTeX), spoken?: how it is said (\"D D P M\"), ipa?: a phoneme spelling for the neural voice, kind?: word|regex|latex, case?: false, scope?: document|global (the app keeps global entries for every document)} how a word is said: captions keep the written text, only speech uses this; an entry with the same written text is replaced → {lexicon}",
+            "{written: a word or phrase as written (or a pattern / LaTeX), spoken?: how it is said (\"D D P M\"), ipa?: a phoneme spelling for the neural voice, kind?: word|regex|latex, case?: false, scope?: document|global (the app keeps global entries for every document), source?: \"recording\" with file? and seconds? (an entry learned from a recording: narration.lexicon.record in the app, sx.pronounce(recording=) in Python)} how a word is said: captions keep the written text, only speech uses this; an entry with the same written text is replaced → {lexicon}",
             has_doc,
             lexicon_add
         ),
@@ -803,29 +803,56 @@ fn anchor(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn respelling_json(e: &Respelling) -> Value {
-    json!({"written": e.written, "spoken": e.spoken, "ipa": e.ipa, "kind": if e.kind.is_empty() { "word" } else { e.kind.as_str() }, "case": e.case})
+    let mut v = json!({"written": e.written, "spoken": e.spoken, "ipa": e.ipa, "kind": if e.kind.is_empty() { "word" } else { e.kind.as_str() }, "case": e.case});
+    if let Some(src) = &e.source {
+        v["source"] = json!(src);
+        v["file"] = json!(e.file);
+        v["seconds"] = json!(e.seconds);
+    }
+    v
 }
 
-fn lexicon_add(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "narration.lexicon.add";
+/// An entry from `narration.lexicon.add`'s parameters (`C` names the command in errors); shared with the app's
+/// global list.
+pub fn respelling_from(cmd: &str, p: &Value) -> Result<Respelling> {
     let text = |k: &str, max: usize| {
         p.get(k).and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).map(|t| t.chars().take(max).collect::<String>())
     };
-    let written = text("written", 200).ok_or_else(|| bad(C, "written: the word or phrase as written"))?;
+    let written = text("written", 200).ok_or_else(|| bad(cmd, "written: the word or phrase as written"))?;
     let kind = text("kind", 10).unwrap_or_else(|| "word".into());
     if !["word", "regex", "latex"].contains(&kind.as_str()) {
-        return Err(bad(C, "kind: word, regex or latex"));
+        return Err(bad(cmd, "kind: word, regex or latex"));
     }
+    let source = text("source", 20);
+    if source.as_deref().is_some_and(|s| s != "recording") {
+        return Err(bad(cmd, "source: \"recording\" (an entry learned from a recording), or none"));
+    }
+    let seconds = match p.get("seconds") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_f64().filter(|s| s.is_finite() && *s > 0.0 && *s < 60.0).ok_or_else(|| bad(cmd, "seconds: the word's length in the recording, 0 to 60"))?),
+    };
     let entry = Respelling {
-        written: written.clone(),
+        written,
         spoken: text("spoken", 400),
         ipa: text("ipa", 400),
         kind: if kind == "word" { String::new() } else { kind },
         case: bool_or(p, "case", false),
+        file: source.as_ref().and(text("file", 2000)),
+        seconds: source.as_ref().and(seconds),
+        source,
     };
     if entry.spoken.is_none() && entry.ipa.is_none() {
-        return Err(bad(C, "give spoken (a respelling) or ipa (phonemes)"));
+        return Err(bad(cmd, "give spoken (a respelling) or ipa (phonemes)"));
     }
+    if entry.source.is_some() && (entry.ipa.is_none() || !entry.kind.is_empty()) {
+        return Err(bad(cmd, "an entry from a recording gives ipa, for a word or phrase"));
+    }
+    Ok(entry)
+}
+
+fn lexicon_add(s: &mut Session, p: &Value) -> Result<Value> {
+    let entry = respelling_from("narration.lexicon.add", p)?;
+    let written = entry.written.clone();
     edit_narration(s, "Add Pronunciation", |n| {
         n.lexicon.retain(|e| e.written != written);
         n.lexicon.push(entry);

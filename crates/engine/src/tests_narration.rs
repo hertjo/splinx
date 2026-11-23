@@ -197,6 +197,32 @@ fn anchors_follow_their_word_through_edits() {
 }
 
 #[test]
+fn a_pronunciation_learned_from_a_recording_keeps_where_it_came_from() {
+    let mut s = session();
+    let r = s
+        .execute("narration.lexicon.add", &json!({"written": "LLaMA", "ipa": "lˈɑːmə", "source": "recording", "file": "takes/llama.wav", "seconds": 0.42}))
+        .unwrap();
+    let e = &r["lexicon"][0];
+    assert_eq!((e["source"].as_str(), e["file"].as_str(), e["seconds"].as_f64()), (Some("recording"), Some("takes/llama.wav"), Some(0.42)));
+    // a plain entry shows no recording fields; file and seconds without a source are not kept
+    let r = s.execute("narration.lexicon.add", &json!({"written": "GPT", "spoken": "G P T", "file": "x.wav", "seconds": 1.0})).unwrap();
+    let gpt = r["lexicon"].as_array().unwrap().iter().find(|e| e["written"] == "GPT").unwrap();
+    assert!(gpt.get("source").is_none() && gpt.get("file").is_none());
+    for bad in [
+        json!({"written": "x", "ipa": "ɛks", "source": "dictionary"}),
+        json!({"written": "x", "spoken": "ex", "source": "recording"}),
+        json!({"written": "x", "ipa": "ɛks", "source": "recording", "seconds": -1}),
+        json!({"written": "v(\\d+)", "ipa": "ɛks", "source": "recording", "kind": "regex"}),
+    ] {
+        assert!(s.execute("narration.lexicon.add", &bad).is_err(), "{bad}");
+    }
+    let doc = s.doc().unwrap().doc.clone();
+    let back = splinx_format::load(&splinx_format::save(&doc, false)).unwrap();
+    let kept = &back.narration.as_ref().unwrap().lexicon[0];
+    assert_eq!((kept.source.as_deref(), kept.file.as_deref(), kept.seconds), (Some("recording"), Some("takes/llama.wav"), Some(0.42)));
+}
+
+#[test]
 fn pronunciations_music_and_caption_style_are_kept() {
     let mut s = session();
     s.execute("narration.lexicon.add", &json!({"written": "DDPM", "spoken": "D D P M"})).unwrap();

@@ -195,7 +195,8 @@ pub struct WordAnchor {
 }
 
 /// How a written word or phrase is said (`kind`: `word`, `regex` or `latex`; `spoken` a respelling, `ipa` a phoneme
-/// spelling for the neural voice; `case`: match case).
+/// spelling for the neural voice; `case`: match case). An entry learned from a recording keeps `source:
+/// "recording"`, the sound `file` and how long the word lasts in it (`seconds`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Respelling {
@@ -208,6 +209,12 @@ pub struct Respelling {
     pub kind: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub case: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<f64>,
 }
 
 fn is_word(k: &String) -> bool {
