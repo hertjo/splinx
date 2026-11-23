@@ -126,6 +126,7 @@ mod variables;
 pub mod safe_areas;
 mod three_kind;
 mod three_material;
+mod three_line;
 mod three_wire;
 pub(crate) mod typecmd;
 mod touchtype;
@@ -272,6 +273,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(variables::specs());
         v.extend(safe_areas::specs());
         v.extend(three_material::specs());
+        v.extend(three_line::specs());
         v.extend(three_wire::specs());
         v.extend(create::specs());
         v.extend(object::specs());

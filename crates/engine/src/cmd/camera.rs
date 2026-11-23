@@ -97,7 +97,7 @@ fn focus(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The scene holding `id` (it, or the nearest group above it with a scene effect).
-fn scene_of(doc: &Document, id: NodeId) -> Option<NodeId> {
+pub(super) fn scene_of(doc: &Document, id: NodeId) -> Option<NodeId> {
     let mut at = Some(id);
     while let Some(i) = at {
         let n = doc.node(i)?;

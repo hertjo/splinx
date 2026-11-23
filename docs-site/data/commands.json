@@ -595,6 +595,13 @@
   "params": "{preset: id or name (threeD.materialPresets: e.g. \"chrome\", \"hammered-copper\", \"frosted-glass\", \"oak\", \"marble\", \"neon\"), ids?: [..] (default: the selection)} give the 3D solids and planes a material preset in one undo step: its material options (material, roughness, opacity, subsurface, emission, dispersion, surface detail; the ones it doesn't set back to their defaults) and its fill colour where the preset has one; a selected scene's solids all take it → {ids, preset}"
  },
  {
+  "id": "threeD.addLine",
+  "label": "Add Line in Space",
+  "menu": [],
+  "shortcut": null,
+  "params": "{points: [[x, y, z] | a member's id, …] (two or more: scene points, x and y on the page and z off it, or members of the scene, the line going through where each is in space), scene?: the scene's id (default: the scene holding the first member given; none: a line outside any scene), follow?: bool (true: each point given as a member follows it as it moves, by expressions on the line's points), color?: (#000000), width?: pt (1), dash?: [pt, …]} an open path with the effect threeD.line, added on top of the scene's members: projected through its camera point by point and drawn among them by depth, keeping its stroke width on the page (one undo step) → {id, points}"
+ },
+ {
   "id": "threeD.expandWireframes",
   "label": "Expand as Wireframes",
   "menu": [

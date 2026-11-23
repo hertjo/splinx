@@ -11,6 +11,7 @@ use splinx_doc::{Appearance, AppearanceItem, FillLayer, Node, NodeKind, StrokeLa
 use splinx_geom::{FillRule, PathData, Point, SubPath};
 use splinx_three::{Bevel, Camera, Light, Lighting, Material, MaterialKind, Mesh, P2};
 
+pub mod line;
 mod presets;
 mod splats;
 mod trace;
@@ -1012,6 +1013,8 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
 enum Member<'a> {
     Solid(&'a Node, Box<Built>),
     Flat(&'a Node),
+    /// A line in space ([`line`]): drawn through its own 3D points.
+    Line(&'a Node),
 }
 
 /// A 3D scene: the group's members (in groups too) share the scene's camera and lights, turn about
@@ -1024,6 +1027,12 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
     fn collect<'a>(n: &'a Node, traced: bool, stage: bool, out: &mut Vec<Member<'a>>) {
         for c in n.children().into_iter().flatten() {
             if !c.visible {
+                continue;
+            }
+            if line::is_line(c) {
+                if line::points_of(c).is_some() {
+                    out.push(Member::Line(c));
+                }
                 continue;
             }
             match c.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id)) {
@@ -1093,7 +1102,7 @@ fn combine_members<'a>(members: &mut Vec<Member<'a>>, op: splinx_three::csg::Op)
     }
     let built = |i: usize| match &members[i] {
         Member::Solid(_, b) => Some(&**b),
-        Member::Flat(_) => None,
+        Member::Flat(_) | Member::Line(_) => None,
     };
     let meshes: Vec<&Mesh> = at.iter().filter_map(|i| built(*i)).map(|b| &b.mesh).collect();
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -1142,7 +1151,7 @@ fn combine_members<'a>(members: &mut Vec<Member<'a>>, op: splinx_three::csg::Op)
             }
             (node, Built { mesh, rest, material: base.material, base: base.base, water: false, time: base.time, p: base.p.clone() })
         }
-        Member::Flat(_) => return,
+        Member::Flat(_) | Member::Line(_) => return,
     };
     let mut k = 0;
     members.retain(|_| {
@@ -1154,8 +1163,10 @@ fn combine_members<'a>(members: &mut Vec<Member<'a>>, op: splinx_three::csg::Op)
     members[first] = Member::Solid(node, Box::new(combined));
 }
 
-/// What a scene turns about: the centre and size of everything in it (solids at rest).
+/// What a scene turns about: the centre and size of everything in it (solids at rest). Lines in space are left out
+/// (one that follows moving points doesn't move the camera), unless there is nothing else.
 fn scene_frame(members: &[Member]) -> Option<([f64; 3], f64)> {
+    let only_lines = members.iter().all(|m| matches!(m, Member::Line(_)));
     let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
     let mut grow = |q: [f64; 3]| {
         for k in 0..3 {
@@ -1175,6 +1186,8 @@ fn scene_frame(members: &[Member]) -> Option<([f64; 3], f64)> {
                     grow([r.x1, r.y1, 0.0]);
                 }
             }
+            Member::Line(c) if only_lines => line::points_of(c).into_iter().flatten().for_each(&mut grow),
+            Member::Line(_) => {}
         }
     }
     if lo[0] > hi[0] {
@@ -1242,18 +1255,24 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                         .map(|r| r.iter().map(|q| [q.x, q.y]).collect())
                         .collect::<Vec<_>>(),
                 )),
-                Member::Solid(..) => None,
+                Member::Solid(..) | Member::Line(_) => None,
             })
             .collect();
         let meshes: Vec<&Mesh> = members
             .iter()
             .filter_map(|m| match m {
                 Member::Solid(_, b) => Some(&b.mesh),
-                Member::Flat(_) => None,
+                Member::Flat(_) | Member::Line(_) => None,
             })
             .chain(flats.iter())
             .collect();
-        return Some(lens.frame(group_like(n, wire_nodes(n, &meshes, &pr, &wire_look(n, p)))));
+        let mut art = wire_nodes(n, &meshes, &pr, &wire_look(n, p));
+        // lines in space over the edges, as they are
+        art.extend(members.iter().filter_map(|m| match m {
+            Member::Line(c) => line::drawn(c, &|q| pr.project(q), lens.zoom).map(|(_, a)| Arc::new(a)),
+            _ => None,
+        }));
+        return Some(lens.frame(group_like(n, art)));
     }
     // each member's art and its depth (the mean depth of its points: larger is nearer)
     // (depth, art, the member it draws)
@@ -1338,6 +1357,11 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                     billboards.push((mi, anchor, [r.width() / 2.0, r.height() / 2.0]));
                     layers.push((depth, vec![Arc::new(art)], Some(mi)));
                 } else if let Some(art) = rotated_art_at(c, p, pivot, place.z) {
+                    layers.push((depth, vec![Arc::new(art)], Some(mi)));
+                }
+            }
+            Member::Line(c) => {
+                if let Some((depth, art)) = line::drawn(c, &|q| pr.project(q), lens.zoom) {
                     layers.push((depth, vec![Arc::new(art)], Some(mi)));
                 }
             }
@@ -1430,6 +1454,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             }
         }
     }
+    order_line_ends(&mut layers, &members);
     depth_of_field(&mut layers, p, size);
     Some(lens.frame(group_like(n, layers.into_iter().flat_map(|(_, l, _)| l).collect())))
 }
@@ -1537,6 +1562,7 @@ pub fn member_depth(n: &Node, p: &Value, ids: &[splinx_doc::NodeId]) -> Option<f
                 let z = c.place3d.unwrap_or_default().z;
                 c.geometric_bounds().map(|r| vec![[(r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0, z]]).unwrap_or_default()
             }
+            Member::Line(c) if chosen.contains(&c.id) => line::points_of(c).unwrap_or_default(),
             _ => vec![],
         };
         for q in pts {
@@ -1545,6 +1571,29 @@ pub fn member_depth(n: &Node, p: &Value, ids: &[splinx_doc::NodeId]) -> Option<f
         }
     }
     (cnt > 0).then(|| sum / cnt as f64)
+}
+
+/// Where member `id` of scene `n` is in the scene's space (x, y on the page, z off it): a flat member's centre at its
+/// depth, a solid's box centre as it is placed, a line's first point. `None` when `id` isn't a member.
+pub fn member_point(n: &Node, id: splinx_doc::NodeId) -> Option<[f64; 3]> {
+    scene_members(n, false).iter().find_map(|m| match m {
+        Member::Solid(c, b) if c.id == id => {
+            let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+            for q in b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()) {
+                for k in 0..3 {
+                    lo[k] = lo[k].min(q[k]);
+                    hi[k] = hi[k].max(q[k]);
+                }
+            }
+            (lo[0] <= hi[0]).then(|| std::array::from_fn(|k| (lo[k] + hi[k]) / 2.0))
+        }
+        Member::Flat(c) if c.id == id => {
+            let r = c.geometric_bounds()?;
+            Some([(r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0, c.place3d.unwrap_or_default().z])
+        }
+        Member::Line(c) if c.id == id => line::points_of(c)?.first().copied(),
+        _ => None,
+    })
 }
 
 /// Where scene `n` (parameters `p`) draws `id` on the page: a member, a group holding members, or an object inside a
@@ -1578,6 +1627,12 @@ pub fn member_bounds(n: &Node, p: &Value, id: splinx_doc::NodeId) -> Option<kurb
                 }
             }
             Member::Solid(..) => {}
+            Member::Line(c) if chosen.contains(&c.id) => {
+                if let Some(r) = line::drawn(c, &|q| pr.project(q), lens.zoom).and_then(|(_, a)| a.geometric_bounds()) {
+                    add(r);
+                }
+            }
+            Member::Line(_) => {}
             Member::Flat(c) => {
                 // the member itself, or the object inside it
                 let mut part = None;
@@ -1631,10 +1686,11 @@ pub fn scene_fit(n: &Node, p: &Value, ids: &[splinx_doc::NodeId], margin: f64, a
                 let z = c.place3d.unwrap_or_default().z;
                 c.geometric_bounds().map(|r| vec![[r.x0, r.y0, z], [r.x1, r.y0, z], [r.x0, r.y1, z], [r.x1, r.y1, z]]).unwrap_or_default()
             }
+            Member::Line(c) => line::points_of(c).unwrap_or_default(),
         }
     };
     let id_of = |m: &Member| match m {
-        Member::Solid(c, _) | Member::Flat(c) => c.id,
+        Member::Solid(c, _) | Member::Flat(c) | Member::Line(c) => c.id,
     };
     let all: Vec<[f64; 3]> = members.iter().flat_map(corners).collect();
     let picked: Vec<[f64; 3]> = members.iter().filter(|m| chosen.contains(&id_of(m))).flat_map(corners).collect();
@@ -2095,6 +2151,7 @@ fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_th
                 let r = c.geometric_bounds()?;
                 page(&mut [[r.x0, r.y0, z], [r.x1, r.y0, z], [r.x0, r.y1, z], [r.x1, r.y1, z]].into_iter())
             }
+            Some(Member::Line(c)) => page(&mut line::points_of(c)?.into_iter()),
             None => None,
         })
         .collect();
@@ -2287,6 +2344,30 @@ fn order_billboards(layers: &mut Vec<SceneLayer>, billboards: &[(usize, [f64; 3]
     }
 }
 
+/// A line in space ends under the members it joins: a flat member whose anchor (its centre at its depth) one of the
+/// line's points lies on, drawn before the line by depth (the far end's dot), is drawn right after it instead, so a line
+/// from a dot always starts at the dot's edge, never over it.
+fn order_line_ends(layers: &mut Vec<SceneLayer>, members: &[Member]) {
+    const ON: f64 = 0.5;
+    for li in 0..members.len() {
+        let Some(Member::Line(c)) = members.get(li) else { continue };
+        let Some(pts) = line::points_of(c) else { continue };
+        let on_end = |mi: usize| match members.get(mi) {
+            Some(Member::Flat(f)) => f.geometric_bounds().is_some_and(|r| {
+                let a = [(r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0, f.place3d.unwrap_or_default().z];
+                pts.iter().any(|q| (0..3).all(|k| (q[k] - a[k]).abs() <= ON))
+            }),
+            _ => false,
+        };
+        let Some(at) = layers.iter().position(|l| l.2 == Some(li)) else { continue };
+        let (ends, mut rest): (Vec<_>, Vec<_>) =
+            std::mem::take(layers).into_iter().enumerate().partition(|(i, l)| *i < at && l.2.is_some_and(on_end));
+        let after = rest.iter().position(|(_, l)| l.2 == Some(li)).map_or(rest.len(), |k| k + 1);
+        rest.splice(after..after, ends);
+        *layers = rest.into_iter().map(|(_, l)| l).collect();
+    }
+}
+
 /// `m` · x = `b` for a 3×3 matrix (Cramer's rule); None when it is singular.
 fn solve3(m: &[[f64; 3]; 3], b: [f64; 3]) -> Option<[f64; 3]> {
     let det = |a: &[[f64; 3]; 3]| {
@@ -2417,7 +2498,8 @@ pub fn export_solids(n: &Node) -> Option<Vec<splinx_three::ExportSolid>> {
                     out.push(ExportSolid { name: name_of(c, k), mesh, color: base_color(c), material, turn: Some(camera), pivot });
                 }
             }
-            Member::Solid(..) => {}
+            // a line has no surface to export
+            Member::Solid(..) | Member::Line(_) => {}
         }
     }
     (!out.is_empty()).then_some(out)
