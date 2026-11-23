@@ -1298,7 +1298,8 @@ fn pronunciation_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &T
 }
 
 /// The word being learned from a recording: the level while listening, a spinner while recognising, then the
-/// phonemes to review (editable) with the recording and the voice to compare.
+/// readings to choose from (each to hear), the phonemes (editable), a respelling box, the recording to compare and
+/// another take.
 fn learn_card(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
     use super::pronounce::Stage;
     if let Some(e) = app.narration.learn.error.clone().filter(|_| app.narration.learn.learn.is_none()) {
@@ -1315,13 +1316,20 @@ fn learn_card(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
     enum View {
         Listening(f32),
         Recognising,
-        Review(Option<String>, f64),
+        Review(Option<String>, f64, Vec<super::pronounce::Choice>, usize, bool),
     }
     let view = match &l.stage {
         Stage::Recording { levels, .. } => View::Listening(levels.last().copied().unwrap_or(0.0)),
         #[cfg(not(target_arch = "wasm32"))]
         Stage::Recognising { .. } => View::Recognising,
-        Stage::Review(h) => View::Review(h.default.clone(), h.seconds),
+        Stage::Review(h) => View::Review(h.default.clone(), h.seconds, h.choices.clone(), l.takes.len() + 1, {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                l.respelling.is_some()
+            }
+            #[cfg(target_arch = "wasm32")]
+            false
+        }),
     };
     let mut act: Option<(&str, serde_json::Value)> = None;
     ui.add_space(6.0);
@@ -1352,37 +1360,75 @@ fn learn_card(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
                     ui.label(RichText::new(tl!("(the first time, the recogniser downloads once, 318 MB)")).size(10.5).color(t.text_dim));
                 });
             }
-            View::Review(default, seconds) => {
+            View::Review(default, seconds, choices, takes, respelling) => {
+                let current = app.narration.learn.learn.as_ref().map(|l| l.ipa.clone()).unwrap_or_default();
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(&written).font(theme::mono(11.5)).color(t.text_strong));
-                    ui.label(RichText::new("→").size(11.0).color(t.text_dim));
-                    let mut ipa = app.narration.learn.learn.as_ref().map(|l| l.ipa.clone()).unwrap_or_default();
-                    // the proportional face has the IPA letters and stress marks the mono one lacks
+                    ui.label(RichText::new(tl!("sounds like")).size(11.0).color(t.text_dim));
+                    if seconds > 0.0 {
+                        ui.label(RichText::new(format!("· {seconds:.2} s")).size(10.5).color(t.text_dim));
+                    }
+                    if takes > 1 {
+                        ui.label(RichText::new(format!("· {takes} {}", tl!("takes"))).size(10.5).color(t.text_dim));
+                    }
+                });
+                // the readings to choose from, the best first: pick by ear
+                for (i, c) in choices.iter().enumerate() {
+                    ui.horizontal(|ui| {
+                        let on = c.ipa == current;
+                        // the proportional face has the IPA letters and stress marks the mono one lacks
+                        let text = RichText::new(format!("{} /{}/", if on { "◉" } else { "○" }, c.ipa)).font(FontId::proportional(12.5)).color(if on { t.text_strong } else { t.text });
+                        if ui.selectable_label(on, text).on_hover_text(tl!("Use this reading")).clicked() {
+                            act = Some(("narration.lexicon.review", json!({"choose": i})));
+                        }
+                        ui.label(RichText::new(tl!(c.label())).size(10.5).color(t.text_dim));
+                        if ui.small_button("▶").on_hover_text(tl!("Hear the voice say it this way")).clicked() {
+                            act = Some(("narration.lexicon.review", json!({"play": "voice", "choice": i})));
+                        }
+                    });
+                }
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(tl!("Phonemes")).size(10.5).color(t.text_dim));
+                    let mut ipa = current.clone();
                     let edit = ui.add(egui::TextEdit::singleline(&mut ipa).desired_width(150.0).font(FontId::proportional(12.5)))
-                        .on_hover_text(tl!("The phonemes heard; edit them if a sound is off"));
+                        .on_hover_text(tl!("The phonemes to keep; edit them if a sound is off"));
                     if edit.changed()
                         && let Some(l) = app.narration.learn.learn.as_mut()
                     {
                         l.ipa = ipa;
                     }
-                    if seconds > 0.0 {
-                        ui.label(RichText::new(format!("{seconds:.2} s")).size(10.5).color(t.text_dim));
+                    if ui.small_button("▶").on_hover_text(tl!("The narrator's voice with these phonemes")).clicked() {
+                        act = Some(("narration.lexicon.review", json!({"play": "voice"})));
                     }
                 });
-                if let Some(d) = default {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(tl!("Type how it sounds")).size(10.5).color(t.text_dim));
+                    let mut text = app.narration.learn.learn.as_ref().map(|l| l.respell.clone()).unwrap_or_default();
+                    let edit = ui.add(egui::TextEdit::singleline(&mut text).desired_width(110.0).hint_text("sequel").font(FontId::proportional(12.0)))
+                        .on_hover_text(tl!("Spell it the way it sounds, in ordinary words; Enter turns it into phonemes"));
+                    if edit.changed()
+                        && let Some(l) = app.narration.learn.learn.as_mut()
+                    {
+                        l.respell = text.clone();
+                    }
+                    let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if respelling {
+                        let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+                        spinner(ui, r.center(), 5.0, t.text_dim);
+                    } else if (ui.add_enabled(!text.trim().is_empty(), egui::Button::new(RichText::new(tl!("Use")).size(11.0))).clicked() || enter) && !text.trim().is_empty() {
+                        act = Some(("narration.lexicon.review", json!({"respell": text})));
+                    }
+                });
+                if let Some(d) = default.filter(|d| !choices.iter().any(|c| &c.ipa == d)) {
                     ui.label(RichText::new(format!("{} /{d}/", tl!("the voice by default:"))).size(10.5).color(t.text_dim));
                 }
                 ui.horizontal(|ui| {
                     if ui.button(RichText::new(format!("▶ {}", tl!("Recording"))).size(11.5)).on_hover_text(tl!("Your recording")).clicked() {
                         act = Some(("narration.lexicon.review", json!({"play": "recording"})));
                     }
-                    if ui.button(RichText::new(format!("▶ {}", tl!("Voice"))).size(11.5)).on_hover_text(tl!("The narrator's voice with these phonemes")).clicked() {
-                        act = Some(("narration.lexicon.review", json!({"play": "voice"})));
-                    }
-                    if ui.button(RichText::new(tl!("Record again")).size(11.5)).clicked() {
+                    if ui.button(RichText::new(tl!("Say it again")).size(11.5)).on_hover_text(tl!("Record another take; the readings are ranked on all takes together")).clicked() {
                         let scope = if app.narration.learn.learn.as_ref().is_some_and(|l| l.global) { "global" } else { "document" };
-                        app.narration.learn.learn = None;
-                        act = Some(("narration.lexicon.record", json!({"written": written, "scope": scope})));
+                        act = Some(("narration.lexicon.record", json!({"written": written, "scope": scope, "again": true})));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.small_button("×").on_hover_text(tl!("Discard")).clicked() {

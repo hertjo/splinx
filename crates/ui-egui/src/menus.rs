@@ -871,7 +871,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "narration.lexicon.record",
         "Record Pronunciation",
         "",
-        "{written, scope?: document|global, path?: a sound file} learn how a word is said from a recording: listens to the microphone (narration.inputs picks it) and stops after the word and a moment of silence (or narration.lexicon.stop); with path, recognises that file instead. The phonemes are recognised locally (splinx.anim.phonemes; the recogniser downloads once, 318 MB); then narration.lexicon.review shows them → {recording | recognising}",
+        "{written, scope?: document|global, path?: a sound file, again?: true} learn how a word is said from a recording: listens to the microphone (narration.inputs picks it) and stops after the word and a moment of silence (or narration.lexicon.stop); with path, recognises that file instead; again: another take of the word under review, the readings then ranked on all its takes (up to 5) together. The readings are ranked locally (splinx.anim.phonemes; the recogniser downloads once, 318 MB); then narration.lexicon.review offers the best three → {recording, take | recognising}",
     ),
     (
         "narration.lexicon.stop",
@@ -883,7 +883,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "narration.lexicon.review",
         "Review Pronunciation",
         "",
-        "{ipa?: edit the phonemes, play?: recording|voice} the word being learned → {stage: idle|recording|recognising|review, written, scope, ipa (to keep), suggested, heard (the recogniser alone), default (the voice's own reading), seconds, file, level?, error?}",
+        "{choose?: a choice's number (from 0), ipa?: edit the phonemes, respell?: how it sounds in ordinary letters (\"sequel\"; its phonemes become the first choice, chosen, when ready), play?: recording|voice, choice?: with play voice, hear that choice} the word being learned → {stage: idle|recording|recognising|review, written, scope, ipa (to keep), choices [{ipa, source: default|letters|fr-fr|de|es|it|heard|guided|typed, fit (nats, 0 = fits best)}], suggested, heard (the recogniser alone), default (the voice's own reading), takes, respell, respelling, seconds, file, level?, error?}",
     ),
     (
         "narration.lexicon.keep",
