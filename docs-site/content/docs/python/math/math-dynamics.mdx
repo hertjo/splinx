@@ -167,7 +167,7 @@ t = sm.math_theme()
 with sx.doc("math-dynamics-bifurcation", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(20, 20, 440, 220, (2.8, 4.0), (0, 1))
-    sm.bifurcation(P, res=1.0)    # the logistic map's settled orbits for each r
+    sm.bifurcation(P)    # the logistic map's settled orbits for each r
     sx.text("r = 2.8", 20, 258, 10, t.soft); sx.text("r = 4", 460, 258, 10, t.soft, anchor="right")
 ```
 
@@ -180,13 +180,17 @@ with sx.doc("math-dynamics-bifurcation", 480, 270):
 Render the bifurcation diagram of a one-parameter family of maps over a plot's window as an RGB array.
 
 ```python
-sx.bifurcation_rgb(P, f=None, seeds: int = 6, transient: int = 400, keep: int = 300, res: float | str = 'auto', gamma: float = 0.5, stops=None) -> np.ndarray
+sx.bifurcation_rgb(P, f=None, seeds: int | str = 'auto', transient: int = 600, keep: int = 250, res: float | str = 'auto', gamma: float = 0.5, stops=None, supersample: int | str = 'auto', density: float = 24.0, dot: float = 0.5) -> np.ndarray
 ```
 
-For each column's parameter $r$ (x axis) it shows where the orbit of $x \mapsto f(r, x)$ settles (y axis), as a
+For each parameter $r$ (x axis) it shows where the orbit of $x \mapsto f(r, x)$ settles (y axis), as a
 density (background, deep, violet, sky, lilac; `gamma` brightens the faint parts). `f(r, x)` defaults to the
-logistic map. Every column is iterated at once, `seeds` orbits each, `transient` steps dropped and `keep`
-steps counted. Returns uint8 RGB.
+logistic map. The result is uint8 RGB at `res` pixels per pt ("auto": the output's device pixels, as in
+`fractal_rgb`), each pixel the average of `supersample` × `supersample` sub-pixels ("auto": 2 × 2),
+so thin branches are sharp and anti-aliased. Every sub-pixel column is iterated at once, `seeds` orbits each
+at parameters spread over the column's width ("auto": enough for about `density` points per sub-pixel over
+the full height, so a chaotic band is a smooth density), `transient` steps dropped and `keep` counted. Each
+point covers a square `dot` pt wide, so a periodic orbit's branches are that thick at any resolution.
 
 <Example title="bifurcation_rgb">
 
@@ -200,7 +204,7 @@ with sx.doc("math-dynamics-bifurcation_rgb", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(20, 20, 440, 220, (1.0, 3.0), (-1.0, 1.4))
     # any map f(r, x): here the sine map x ↦ r sin(πx)/2 … shifted, as raw pixels
-    rgb = sm.bifurcation_rgb(P, f=lambda r, x: r * np.sin(np.pi * x) / 2.2, res=1.0, gamma=0.4)
+    rgb = sm.bifurcation_rgb(P, f=lambda r, x: r * np.sin(np.pi * x) / 2.2, gamma=0.4)
     sx.image(rgb, P.x0, P.y0, P.w, P.h, "sine-map")
     sx.tex(r"$x \mapsto \frac{r}{2.2}\sin \pi x$", 20, 258, 11, t.ink)
 ```
@@ -230,13 +234,13 @@ t = sm.math_theme()
 with sx.doc("math-dynamics-complex_window", 480, 270):
     sx.background(t.bg)
     big = sm.complex_window(-0.6 + 0j, 3.2, 480 / 270)
-    sm.fractal(sx.Plot(0, 0, 480, 270, *big), res=1.0)
+    sm.fractal(sx.Plot(0, 0, 480, 270, *big))
     c, w = -0.745 + 0.113j, 0.06                               # a window w wide round c, same aspect
     (xa, xb), (ya, yb) = sm.complex_window(c, w, 160 / 90)
     P = sx.Plot(0, 0, 480, 270, *big)
     sx.rect(P.X(xa), P.Y(yb), P.X(xb) - P.X(xa), P.Y(ya) - P.Y(yb), fill=None, stroke=t.ink, width=1)
     sx.rect(10, 10, 160, 90, fill=t.bg, stroke=t.ink, width=1)
-    sm.fractal(sx.Plot(10, 10, 160, 90, (xa, xb), (ya, yb)), name="zoom", res=2.0)
+    sm.fractal(sx.Plot(10, 10, 160, 90, (xa, xb), (ya, yb)), name="zoom")
 ```
 
 <Shot name="py/math-dynamics-complex_window" small alt="The figure the example draws with complex_window" />
@@ -305,7 +309,7 @@ t = sm.math_theme()
 with sx.doc("math-dynamics-fractal", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(0, 0, 480, 270, *sm.complex_window(-0.6 + 0j, 3.2, 480 / 270))
-    sm.fractal(P, "mandelbrot", res=1.0)   # smooth "glow" colouring towards the set's edge
+    sm.fractal(P, "mandelbrot")   # smooth "glow" colouring towards the set's edge, at the output's pixels
 ```
 
 <Shot name="py/math-dynamics-fractal" small alt="The figure the example draws with fractal" />
@@ -317,11 +321,12 @@ with sx.doc("math-dynamics-fractal", 480, 270):
 Render the Mandelbrot set or a Julia set over a plot's window as an RGB array.
 
 ```python
-sx.fractal_rgb(P, kind: str = 'mandelbrot', c: complex = (-0.8+0.156j), iters: int | str = 'auto', res: float | str = 'auto', coloring: str = 'glow', cycle: float | None = None, stops=None, inside: str | None = None) -> np.ndarray
+sx.fractal_rgb(P, kind: str = 'mandelbrot', c: complex = (-0.8+0.156j), iters: int | str = 'auto', res: float | str = 'auto', coloring: str = 'glow', cycle: float | None = None, stops=None, inside: str | None = None, supersample: int | str = 'auto') -> np.ndarray
 ```
 
-The result is uint8 (rows top to bottom) at `res` pixels per pt ("auto": 1 while previewing, the render's scale
-for a file). `kind` is "mandelbrot" ($c$ = each point, $z_0 = 0$) or "julia" ($z_0$ = each point, this `c`).
+The result is uint8 (rows top to bottom) at `res` pixels per pt ("auto": the output's device pixels, 1 while
+previewing, 4 in a document written to a file, a video's render scale). Each pixel is the average of
+`supersample` × `supersample` samples ("auto": 2 × 2), so the set's edge is anti-aliased. `kind` is "mandelbrot" ($c$ = each point, $z_0 = 0$) or "julia" ($z_0$ = each point, this `c`).
 `coloring`:
 
 - "glow": dark far out, brightening towards the set's edge through deep, violet, sky and lilac, measured from the
@@ -343,8 +348,8 @@ with sx.doc("math-dynamics-fractal_rgb", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(0, 0, 240, 270, *sm.complex_window(0j, 3.2, 240 / 270))
     Q = sx.Plot(240, 0, 240, 270, *sm.complex_window(0j, 3.2, 240 / 270))
-    a = sm.fractal_rgb(P, "julia", c=-0.8 + 0.156j, res=1.0)                  # the pixels, uint8
-    b = sm.fractal_rgb(Q, "julia", c=-0.8 + 0.156j, res=1.0, coloring="bands", cycle=12)
+    a = sm.fractal_rgb(P, "julia", c=-0.8 + 0.156j)                  # the pixels, uint8
+    b = sm.fractal_rgb(Q, "julia", c=-0.8 + 0.156j, coloring="bands", cycle=12)
     sx.image(a, 0, 0, 240, 270, "julia-glow")
     sx.image(b, 240, 0, 240, 270, "julia-bands")
     sx.text("glow", 12, 258, 10, t.ink, bg=t.bg); sx.text("bands", 252, 258, 10, t.ink, bg=t.bg)
@@ -482,21 +487,21 @@ from splinx import draw as sx
 import splinx.math as sm
 
 t = sm.math_theme()
-W, H = 320, 180
+W, H = 480, 270
 u = sx.Value(0.0)
 c = -0.743643887 + 0.131825904j
 
 
 def frame():
     w = sm.zoom_width(3.0, 0.002, u())    # exponential: every second magnifies by the same factor
-    sm.fractal(sx.Plot(0, 0, W, H, *sm.complex_window(c, w, W / H)), res=1.0)
-    sx.text(f"width {w:.4f}", 10, H - 10, 9, t.ink, bg=t.bg)
+    sm.fractal(sx.Plot(0, 0, W, H, *sm.complex_window(c, w, W / H)))   # at the video's pixels
+    sx.text(f"width {w:.4f}", 14, H - 14, 12, t.ink, bg=t.bg)
 
 
 sx.background(t.bg)
 sx.add(frame)
 sx.play(u.to(1.0), duration=3.0, ease="linear")
-sx.Anim("math-dynamics-zoom_width", W, H, fps=15).mp4()
+sx.Anim("math-dynamics-zoom_width", W, H, fps=15).mp4(scale=4)   # 1920 × 1080
 ```
 
 <Clip name="py/math-dynamics-zoom_width" />

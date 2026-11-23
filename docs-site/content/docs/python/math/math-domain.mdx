@@ -149,11 +149,12 @@ Compute the domain colouring of a complex function over a plot's window as an RG
 sx.domain_rgb(P, f, res: float | str = 'auto', modulus: str | None = 'lines', base: float = 2.0, line_width: float = 1.1, strength: float = 0.55, phase_lines: int = 0, brightness: float = 0.92, stops=None, colouring=None) -> np.ndarray
 ```
 
-The result is a uint8 array (rows top to bottom) at `res` pixels per pt ("auto": 1 while previewing, the
-render's scale up to 2.5 for a file). Options:
+The result is a uint8 array (rows top to bottom) at `res` pixels per pt ("auto": the output's device pixels,
+1 while previewing, 4 in a document written to a file, a video's render scale; see `FILE_RES`). The lines
+are anti-aliased by their exact coverage of each pixel and keep their width in pt at any `res`. Options:
 
 - `modulus`: "lines" ($\lvert f\rvert = b^k$ with $b$ = `base`, darkened toward the background,
-  `line_width` px wide, `strength` from 0 to 1), "shade" (a sawtooth brightening from one level to the
+  `line_width` pt wide, `strength` from 0 to 1), "shade" (a sawtooth brightening from one level to the
   next), or None;
 - `phase_lines`: $n > 0$ adds lines where $\arg f$ is a multiple of $2\pi/n$;
 - `stops`: the phase loop's colours (default the theme's sky, lilac, violet, deep);
@@ -171,8 +172,8 @@ t = sm.math_theme()
 with sx.doc("math-domain-domain_rgb", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(20, 35, 200, 200, (-1.5, 1.5), (-1.5, 1.5))
-    rgb = sm.domain_rgb(P, lambda z: z**3 - 1, res=0.5)    # just the pixels: rows top to bottom, uint8
-    sm.domain_color(P, lambda z: z**3 - 1, res=0.5)
+    rgb = sm.domain_rgb(P, lambda z: z**3 - 1)    # just the pixels: rows top to bottom, uint8
+    sm.domain_color(P, lambda z: z**3 - 1)
     # work with the array itself: the mean colour of each column, as a strip chart
     mean = rgb.mean(axis=0)
     Q = sx.Plot(250, 35, 210, 200, (0, mean.shape[0] - 1), (0, 255))

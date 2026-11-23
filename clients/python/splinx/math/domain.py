@@ -123,16 +123,39 @@ def _auto_res() -> float:
     return float(_draw.raster_scale())
 
 
+FILE_RES = 4.0
+"""Pixels per pt of a flat raster (a domain colouring, a fractal, a bifurcation diagram) in a document written to a
+file: 4, the 288 dpi at which pages are usually rasterised (a 480 × 270 pt figure as 1920 × 1080 pixels)."""
+MAX_PIXELS = 3840 * 2160
+"""At most this many pixels in one such raster: a larger box gets fewer pixels per pt."""
+
+
+def _raster_res(w: float, h: float) -> float:
+    """Pixels per pt for a flat raster of ``w`` by ``h`` pt drawn now, matching the output's device pixels: a video's
+    render scale while its frames are rendered, :data:`FILE_RES` in a document written to a file, 1 while previewing
+    (times a quick preview's scale), and at most :data:`MAX_PIXELS` in all."""
+    from ..anim import export as _ex
+    job = getattr(_ex, "_MP4_JOB", None)
+    if job is not None:
+        r = max(1.0, float(job[2]))
+    elif _draw._DOC_SIZE is not None and not _draw.live():
+        r = FILE_RES * float(_draw.raster_scale())
+    else:
+        r = float(_draw.raster_scale())
+    return float(min(r, np.sqrt(MAX_PIXELS / max(float(w) * float(h), 1e-9))))
+
+
 def domain_rgb(P, f, res: float | str = "auto", modulus: str | None = "lines", base: float = 2.0,
                line_width: float = 1.1, strength: float = 0.55, phase_lines: int = 0, brightness: float = 0.92,
                stops=None, colouring=None) -> np.ndarray:
     r"""Compute the domain colouring of a complex function over a plot's window as an RGB array.
 
-    The result is a uint8 array (rows top to bottom) at ``res`` pixels per pt ("auto": 1 while previewing, the
-    render's scale up to 2.5 for a file). Options:
+    The result is a uint8 array (rows top to bottom) at ``res`` pixels per pt ("auto": the output's device pixels,
+    1 while previewing, 4 in a document written to a file, a video's render scale; see :data:`FILE_RES`). The lines
+    are anti-aliased by their exact coverage of each pixel and keep their width in pt at any ``res``. Options:
 
     - ``modulus``: "lines" ($\lvert f\rvert = b^k$ with $b$ = ``base``, darkened toward the background,
-      ``line_width`` px wide, ``strength`` from 0 to 1), "shade" (a sawtooth brightening from one level to the
+      ``line_width`` pt wide, ``strength`` from 0 to 1), "shade" (a sawtooth brightening from one level to the
       next), or None;
     - ``phase_lines``: $n > 0$ adds lines where $\arg f$ is a multiple of $2\pi/n$;
     - ``stops``: the phase loop's colours (default the theme's sky, lilac, violet, deep);
@@ -147,24 +170,24 @@ def domain_rgb(P, f, res: float | str = "auto", modulus: str | None = "lines", b
         strength, phase_lines, brightness = o["strength"], o["phase_lines"], o["brightness"]
     else:
         modulus = _norm({"modulus": modulus}, "domain_rgb")["modulus"]
-    if res == "auto":
-        res = _auto_res()
+    res = _raster_res(P.w, P.h) if res == "auto" else float(res)
     nx, ny = max(2, int(round(P.w * res))), max(2, int(round(P.h * res)))
     z = _grid(P, nx, ny)
     with np.errstate(all="ignore"):
         w = np.asarray(f(z), complex)
     if w.shape != z.shape:
         w = np.broadcast_to(w, z.shape).astype(complex)
-    rgb = colorize(w, modulus, base, line_width, strength, phase_lines, brightness, stops)
+    rgb = colorize(w, modulus, base, line_width, strength, phase_lines, brightness, stops, ppt=nx / max(P.w, 1e-9))
     return np.clip(rgb + 0.5, 0, 255).astype(np.uint8)
 
 
 def colorize(w, modulus: str | None = "lines", base: float = 2.0, line_width: float = 1.1, strength: float = 0.55,
-             phase_lines: int = 0, brightness: float = 0.92, stops=None) -> np.ndarray:
+             phase_lines: int = 0, brightness: float = 0.92, stops=None, ppt: float = 1.0) -> np.ndarray:
     """Colour a 2D array of complex values by phase and modulus, as float RGB.
 
     Returns float RGB (0 to 255) for ``w`` (one value per pixel, neighbours side by side): the phase on the loop
-    (argument 0 sky), with modulus lines or shade and phase lines as in :func:`domain_rgb` (their widths in pixels)."""
+    (argument 0 sky), with modulus lines or shade and phase lines as in :func:`domain_rgb` (their widths in pt, at
+    ``ppt`` pixels per pt)."""
     lut = phase_lut(256, stops).astype(np.float32)
     ph = np.angle(w)
     ph[~np.isfinite(ph)] = 0.0
@@ -188,12 +211,12 @@ def colorize(w, modulus: str | None = "lines", base: float = 2.0, line_width: fl
                 q = L / np.log(base)  # in levels
                 d = np.abs(q - np.round(q))
                 gl = g / np.log(base)
-                dark = np.maximum(dark, _coverage(d, gl, line_width))
+                dark = np.maximum(dark, _coverage(d, gl, line_width, ppt))
             if phase_lines:
                 q = ph * (phase_lines / (2 * np.pi))
                 d = np.abs(q - np.round(q))
                 gl = g * (phase_lines / (2 * np.pi))  # |∇ arg f| = |∇ ln|f||
-                dark = np.maximum(dark, _coverage(d, gl, line_width))
+                dark = np.maximum(dark, _coverage(d, gl, line_width, ppt))
             a = (strength * dark)[..., None]
             rgb = rgb * (1 - a) + bg * a
         elif modulus == "shade":
@@ -204,13 +227,13 @@ def colorize(w, modulus: str | None = "lines", base: float = 2.0, line_width: fl
     return rgb
 
 
-def _coverage(d, gl, width):
+def _coverage(d, gl, width, ppt=1.0):
     """How much of a pixel a level line covers: ``d`` the distance to the nearest level (in levels), ``gl`` levels
-    per pixel; lines ``width`` px wide, fading out where levels come closer than ~3 px."""
+    per pixel; lines ``width`` pt wide at ``ppt`` pixels per pt, fading out where levels come closer than ~3 pt."""
     with np.errstate(all="ignore"):
         px = d / np.maximum(gl, 1e-12)  # distance in pixels
-        cov = np.clip(0.5 * width + 0.5 - px, 0, 1)
-        spacing = 1.0 / np.maximum(gl, 1e-12)
+        cov = np.clip(0.5 * width * ppt + 0.5 - px, 0, 1)
+        spacing = 1.0 / np.maximum(gl, 1e-12) / ppt  # in pt
         fade = np.clip((spacing - 2.5) / 3.0, 0, 1)
     return (cov * fade).astype(np.float32)
 

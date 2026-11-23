@@ -13,7 +13,7 @@ with sx.doc("bg-grad-phase-repeats", 680, 230):
     for n in (1, 3):
         # per pixel: the phase of z^n on the square [-1, 1]^2
         P = sx.Plot(x, Y, S, S, (-1, 1), (-1, 1))
-        sm.domain_color(P, lambda z, n=n: z ** n, modulus=None, res=1.0)
+        sm.domain_color(P, lambda z, n=n: z ** n, modulus=None)
         sx.rect(x, Y, S, S, fill=None, stroke=INK, width=0.6)
         sx.tex(rf"$\arg z^{n}$" if n > 1 else r"$\arg z$", x + S / 2, Y + S + 24, 13, INK, anchor="center")
         x += S + GAP
