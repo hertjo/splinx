@@ -680,6 +680,10 @@ in the background, then runs; `ui.inspect` reports `equations: {editor, settings
   undo step; when one fails nothing changes. Without params it reports `{font, preamble, head, fonts, equations}`.
 - `equation.inspect {id?}` → `{id, latex, size, shownSize, color, anchor, valign, preamble, usesDocumentPreamble,
   anchorPoint, bounds}`; `equation.list` → `[{id, latex, size}]`.
+- `equation.glyphs {id?, latex?, preamble?}` → `{latex, width, height, baseline, glyphs: [{i, id, kind, fill, bbox}]}`:
+  the glyph table of an equation (the selected one by default) or of any source (with the document's preamble unless
+  `preamble` is given), in page order and typeset space. `id` is the Python package's glyph identity (12 hex digits of
+  an outline hash; `rule:WxH` for a rule; `path:…` for another path), `kind` is `glyph|rule|path`, `fill` `#RRGGBB`.
 - In the app: double-click an equation (or press Enter with it selected) to edit its source in a field next to it
   (`ui.equationEdit {id?, place?: canvas|inspector}`); typing typesets ~0.35 s after it pauses and the canvas shows
   each result (the last good one stays while LaTeX works or fails, the error shows under the field). Enter or a click

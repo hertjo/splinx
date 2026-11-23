@@ -7000,6 +7000,13 @@
   "params": "{} every equation in the document → [{id, latex, size}]"
  },
  {
+  "id": "equation.glyphs",
+  "label": "Equation Glyphs",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?, latex?, preamble?} the glyph table of an equation (the selected one by default) or of any LaTeX source (typeset with the document's preamble unless one is given): one entry per glyph, rule or path in page order → {latex, width, height, baseline, glyphs: [{i, id: the figure package's identity (12 hex digits; rule:WxH; path:…), kind: glyph|rule|path, fill: #RRGGBB, bbox: {x, y, width, height}}]}, all in typeset space (points at 10 pt, y down, the box's top-left at 0,0)"
+ },
+ {
   "id": "bib.import",
   "label": "Import Bibliography…",
   "menu": [],

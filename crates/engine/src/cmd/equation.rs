@@ -58,6 +58,15 @@ pub fn specs() -> Vec<CommandSpec> {
             inspect
         ),
         cmd!(query "equation.list", "List Equations", [], None, "{} every equation in the document → [{id, latex, size}]", has_doc, list),
+        cmd!(
+            query "equation.glyphs",
+            "Equation Glyphs",
+            [],
+            None,
+            "{id?, latex?, preamble?} the glyph table of an equation (the selected one by default) or of any LaTeX source (typeset with the document's preamble unless one is given): one entry per glyph, rule or path in page order → {latex, width, height, baseline, glyphs: [{i, id: the figure package's identity (12 hex digits; rule:WxH; path:…), kind: glyph|rule|path, fill: #RRGGBB, bbox: {x, y, width, height}}]}, all in typeset space (points at 10 pt, y down, the box's top-left at 0,0)",
+            has_doc,
+            glyphs
+        ),
     ]
 }
 
@@ -131,7 +140,7 @@ fn outlines_param(p: &Value, cmd: &str) -> Result<Option<Typeset>> {
     if !finite {
         return Err(bad(cmd, "`outlines.d` has coordinates out of range"));
     }
-    Ok(Some(Typeset { path, bx: EqBox { width, height, baseline } }))
+    Ok(Some(Typeset { path, bx: EqBox { width, height, baseline }, glyphs: vec![] }))
 }
 
 fn check_head(head: &str, cmd: &str) -> Result<()> {
@@ -373,6 +382,34 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
     equation_json(n, &d.tex.head()).ok_or(EngineError::NoNode(id))
 }
 
+/// The source `equation.glyphs` asks about: `latex` (with `preamble` or the document's), else an equation's own.
+fn glyphs_key(s: &Session, p: &Value, cmd: &str) -> Result<TexKey> {
+    if let Some(latex) = latex_param(p, cmd)? {
+        let head = match str_param(p, "preamble") {
+            Some(h) => h.to_string(),
+            None => s.doc()?.doc.tex.head(),
+        };
+        check_head(&head, cmd)?;
+        return Ok(TexKey::new(head, latex));
+    }
+    let eq = equation_of(&s.doc()?.doc, target(s, p, cmd)?)?;
+    Ok(TexKey::new(eq.preamble, eq.latex))
+}
+
+fn glyphs(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "equation.glyphs";
+    let key = glyphs_key(s, p, C)?;
+    let t = typeset(s, &key, C)?;
+    let rect = |r: splinx_geom::Rect| json!({"x": r.x0, "y": r.y0, "width": r.width(), "height": r.height()});
+    let list: Vec<Value> = t
+        .glyphs
+        .iter()
+        .enumerate()
+        .map(|(i, g)| json!({"i": i, "id": g.ident(), "kind": g.kind.id(), "fill": format!("#{:06X}", g.fill), "bbox": rect(g.bbox)}))
+        .collect();
+    Ok(json!({"latex": key.latex, "width": t.bx.width, "height": t.bx.height, "baseline": t.bx.baseline, "glyphs": list}))
+}
+
 fn list(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(Value::Array(equations(&s.doc()?.doc).into_iter().map(|(id, e)| json!({"id": id.0, "latex": e.latex, "size": e.size})).collect()))
 }
@@ -406,6 +443,10 @@ impl Session {
                 }
                 vec![TexKey::new(eq.preamble, latex)]
             }
+            "equation.glyphs" => match glyphs_key(self, p, command) {
+                Ok(k) => vec![k],
+                Err(_) => return vec![],
+            },
             "equation.preamble" => {
                 let Ok(Some(t)) = settings_param(d, p, command) else { return vec![] };
                 let head = t.head();
@@ -455,6 +496,27 @@ mod tests {
 
     fn bounds(s: &Session, id: u64) -> splinx_geom::Rect {
         s.doc().unwrap().doc.node(NodeId(id)).unwrap().geometric_bounds().unwrap()
+    }
+
+    #[test]
+    fn glyphs_lists_the_glyph_table() {
+        let (mut s, _) = session();
+        let id = s.execute("equation.create", &json!({"latex": "$abc$", "x": 10, "y": 10})).unwrap()["id"].as_u64().unwrap();
+        // The fake typesetter sets one 4 × 6 glyph per character, 5 pt apart.
+        let r = s.execute("equation.glyphs", &json!({"id": id})).unwrap();
+        let g = r["glyphs"].as_array().unwrap();
+        assert_eq!(g.len(), 5);
+        assert_eq!(g[1]["kind"], "glyph");
+        assert_eq!(g[1]["fill"], "#000000");
+        assert_eq!(g[1]["bbox"]["x"], 5.0);
+        assert_eq!(g[0]["id"], g[1]["id"], "the same outline, the same identity");
+        assert_eq!(g[0]["id"].as_str().unwrap().len(), 12);
+        // Any source, without an equation in the document.
+        let r = s.execute("equation.glyphs", &json!({"latex": "$ab$"})).unwrap();
+        assert_eq!(r["glyphs"].as_array().unwrap().len(), 4);
+        assert!(s.execute("equation.glyphs", &json!({"latex": "$\\bad$"})).is_err());
+        assert!(s.execute("equation.glyphs", &json!({"latex": "$x$", "preamble": "nope"})).is_err());
+        assert!(s.tex_needs("equation.glyphs", &json!({"latex": "$new$"})).len() == 1);
     }
 
     #[test]

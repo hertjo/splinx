@@ -17,6 +17,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use splinx_doc::eqmorph::{self, Glyph, GlyphKind};
 use splinx_doc::equation::{EqBox, TYPESET_SIZE};
 use splinx_geom::{Affine, BezPath, Point};
 
@@ -66,21 +67,24 @@ impl TexKey {
     }
 }
 
-/// An equation typeset: its glyph outlines in typeset space and the box TeX reported.
+/// An equation typeset: its glyph outlines in typeset space, the box TeX reported, and which part of the outlines is
+/// which glyph (in page order; empty for outlines a caller sent).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Typeset {
     pub path: BezPath,
     pub bx: EqBox,
+    pub glyphs: Vec<Glyph>,
 }
 
 impl Typeset {
-    /// Outlines and box scaled by `k` (a page typeset larger, read back at 10 pt).
+    /// Outlines, glyph boxes and box scaled by `k` (a page typeset larger, read back at 10 pt).
     pub fn scaled(self, k: f64) -> Self {
         if (k - 1.0).abs() < 1e-12 {
             return self;
         }
         let EqBox { width, height, baseline } = self.bx;
-        Self { path: Affine::scale(k) * self.path, bx: EqBox { width: width * k, height: height * k, baseline: baseline * k } }
+        let glyphs = self.glyphs.into_iter().map(|g| Glyph { bbox: Affine::scale(k).transform_rect_bbox(g.bbox), ..g }).collect();
+        Self { path: Affine::scale(k) * self.path, bx: EqBox { width: width * k, height: height * k, baseline: baseline * k }, glyphs }
     }
 }
 
@@ -287,11 +291,30 @@ fn numbers(s: &str) -> Vec<f64> {
 /// Most glyph references one page may have (a guard against hostile SVG in the cache folder).
 const MAX_ITEMS: usize = 200_000;
 
-/// pdftocairo's SVG of a typeset page → its outlines and box (the figure package's reader):
+/// A colour of a page (`rgb(10%, 20.5%, 0%)`) as `0xRRGGBB`, rounded as the figure package rounds.
+fn page_colour(s: &str) -> Option<u32> {
+    let inner = s.trim().strip_prefix("rgb(")?.strip_suffix(')')?;
+    let mut out = 0u32;
+    let mut n = 0;
+    for part in inner.split(',') {
+        let v: f64 = part.trim().strip_suffix('%')?.parse().ok()?;
+        if !v.is_finite() {
+            return None;
+        }
+        // Python's round(): halves to even
+        let c = (v * 2.55).round_ties_even().clamp(0.0, 255.0) as u32;
+        out = (out << 8) | c;
+        n += 1;
+    }
+    (n == 3).then_some(out)
+}
+
+/// pdftocairo's SVG of a typeset page → its outlines, glyph table and box (the figure package's reader):
 /// glyphs are `<g id="glyph…"><path d/></g>` in `<defs>`, placed by `<use xlink:href x y>`; rules
-/// are paths, filled or (fraction bars) stroked, which become filled rectangles. The baseline is
-/// the one TeX reported (`data-baseline`, [`with_baseline`]); pages without it fall back to the
-/// first glyph's.
+/// are paths, filled or (fraction bars) stroked, which become filled rectangles. Each glyph, rule and
+/// path is a [`Glyph`] (its identity as the figure package gives it, its fill as inherited from the
+/// groups around it). The baseline is the one TeX reported (`data-baseline`, [`with_baseline`]);
+/// pages without it fall back to the first glyph's.
 pub fn parse_svg(svg: &str) -> Result<Typeset, String> {
     let opts = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
     let doc = roxmltree::Document::parse_with_options(svg, opts).map_err(|e| format!("unreadable typeset SVG: {e}"))?;
@@ -301,18 +324,33 @@ pub fn parse_svg(svg: &str) -> Result<Typeset, String> {
     if !(w.is_finite() && h.is_finite()) {
         return Err("typeset SVG with a bad viewBox".into());
     }
-    let mut glyphs: HashMap<&str, BezPath> = HashMap::new();
+    // glyph name → (outline, identity), the identity hashed once per glyph of the font
+    let mut defs: HashMap<&str, (BezPath, u64)> = HashMap::new();
     for g in root.descendants().filter(|n| n.has_tag_name("g") || n.has_tag_name("symbol")) {
         if let Some(id) = g.attribute("id").filter(|id| id.starts_with("glyph")) {
             let d = g.children().find(|c| c.has_tag_name("path")).and_then(|p| p.attribute("d")).unwrap_or_default();
-            glyphs.insert(id, BezPath::from_svg(d).unwrap_or_default());
+            let path = BezPath::from_svg(d).unwrap_or_default();
+            let ident = if path.elements().is_empty() { 0 } else { eqmorph::outline_id(d, sha1_hex) };
+            defs.insert(id, (path, ident));
         }
     }
     let mut out = BezPath::new();
+    let mut glyphs: Vec<Glyph> = vec![];
     let mut baselines = vec![];
     let mut items = 0usize;
-    let mut stack = vec![root];
-    while let Some(node) = stack.pop() {
+    // (node, the fill it inherits)
+    let mut stack = vec![(root, 0u32)];
+    let push = |out: &mut BezPath, glyphs: &mut Vec<Glyph>, p: BezPath, kind: GlyphKind, id: u64, fill: u32| {
+        let start = out.elements().len();
+        out.extend(p.elements().iter().copied());
+        let end = out.elements().len();
+        if end > start {
+            let bbox = eqmorph::bbox_of(&out.elements()[start..end]);
+            let r = u32::try_from(start).unwrap_or(u32::MAX)..u32::try_from(end).unwrap_or(u32::MAX);
+            glyphs.push(Glyph { kind, elems: r, id, fill, bbox });
+        }
+    };
+    while let Some((node, inherited)) = stack.pop() {
         items += 1;
         if items > MAX_ITEMS {
             return Err("typeset SVG too large".into());
@@ -321,13 +359,14 @@ pub fn parse_svg(svg: &str) -> Result<Typeset, String> {
         if tag == "defs" || tag == "clipPath" || tag == "mask" {
             continue;
         }
+        let fill = node.attribute("fill").and_then(page_colour).unwrap_or(inherited);
         if tag == "use" {
             let href = node.attribute(("http://www.w3.org/1999/xlink", "href")).or_else(|| node.attribute("href")).unwrap_or_default();
             let x = node.attribute("x").and_then(|v| v.parse().ok()).unwrap_or(0.0);
             let y = node.attribute("y").and_then(|v| v.parse().ok()).unwrap_or(0.0);
             baselines.push(y);
-            if let Some(g) = glyphs.get(href.trim_start_matches('#')) {
-                out.extend((Affine::translate((x, y)) * g.clone()).elements().iter().copied());
+            if let Some((g, ident)) = defs.get(href.trim_start_matches('#')) {
+                push(&mut out, &mut glyphs, Affine::translate((x, y)) * g.clone(), GlyphKind::Glyph, *ident, fill);
             }
         } else if tag == "path"
             && let Some(d) = node.attribute("d")
@@ -335,30 +374,33 @@ pub fn parse_svg(svg: &str) -> Result<Typeset, String> {
             let m = numbers(node.attribute("transform").unwrap_or_default());
             let m = if m.len() == 6 { Affine::new([m[0], m[1], m[2], m[3], m[4], m[5]]) } else { Affine::IDENTITY };
             let stroke = node.attribute("stroke").filter(|s| *s != "none");
-            if stroke.is_some() {
+            if let Some(stroke) = stroke {
                 // A rule (fraction bar): a horizontal stroked segment → a filled rectangle.
                 let p = numbers(d);
                 if let [x1, y1, x2, y2, ..] = p[..] {
-                    let hw = node.attribute("stroke-width").and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.4) / 2.0;
+                    let sw = node.attribute("stroke-width").and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.4);
+                    let hw = sw / 2.0;
                     let mut r = BezPath::new();
                     r.move_to(Point::new(x1, y1 - hw));
                     r.line_to(Point::new(x2, y2 - hw));
                     r.line_to(Point::new(x2, y2 + hw));
                     r.line_to(Point::new(x1, y1 + hw));
                     r.close_path();
-                    out.extend((m * r).elements().iter().copied());
+                    let c = m.as_coeffs();
+                    let id = Glyph::rule_id((x2 - x1).abs() * c[0] / PAGE_SCALE, sw * c[3] / PAGE_SCALE);
+                    push(&mut out, &mut glyphs, m * r, GlyphKind::Rule, id, page_colour(stroke).unwrap_or(fill));
                 }
             } else if let Ok(p) = BezPath::from_svg(d) {
-                out.extend((m * p).elements().iter().copied());
+                push(&mut out, &mut glyphs, m * p, GlyphKind::Path, eqmorph::outline_id(d, sha1_hex), fill);
             }
         }
         // Children in document order (the stack is last in, first out).
-        let kids: Vec<_> = node.children().filter(|c| c.is_element()).collect();
+        let kids: Vec<_> = node.children().filter(|c| c.is_element()).map(|c| (c, fill)).collect();
         stack.extend(kids.into_iter().rev());
     }
     let reported = root.attribute("data-baseline").and_then(|v| v.parse::<f64>().ok()).filter(|b| b.is_finite());
     let baseline = reported.or_else(|| baselines.first().copied().filter(|b| b.is_finite())).unwrap_or(h);
-    Ok(Typeset { path: out, bx: EqBox { width: w, height: h, baseline } })
+    Ok(Typeset { path: out, bx: EqBox { width: w, height: h, baseline }, glyphs })
 }
 
 /// SHA-1 of `data` as lowercase hex (cache file names shared with the figure package; not for
@@ -653,8 +695,64 @@ pub(crate) mod tests {
         assert!((b.y0 - 1.0).abs() < 1e-9 && (b.y1 - 8.0).abs() < 1e-9, "{b:?}");
         // Two glyphs, the rule as a rectangle and the filled path: four subpaths.
         assert_eq!(t.path.elements().iter().filter(|e| matches!(e, splinx_geom::PathEl::MoveTo(_))).count(), 4);
+        // ... and four entries in the glyph table, which cut the merged path into consecutive runs.
+        let ids: Vec<String> = t.glyphs.iter().map(Glyph::ident).collect();
+        // splinx.tex._glyph_id("M 0 0 L 2 0 L 2 -5 Z") in clients/python
+        assert_eq!(ids[..2], ["55c906b8393f", "55c906b8393f"]);
+        assert_eq!(ids[2], "rule:1.0x0.04", "10 × 0.4 on a page ten times larger");
+        assert!(ids[3].starts_with("path:"));
+        assert_eq!(t.glyphs.iter().map(|g| g.kind).collect::<Vec<_>>(), [GlyphKind::Glyph, GlyphKind::Glyph, GlyphKind::Rule, GlyphKind::Path]);
+        let mut at = 0;
+        for g in &t.glyphs {
+            assert_eq!(g.elems.start, at);
+            at = g.elems.end;
+        }
+        assert_eq!(at as usize, t.path.elements().len());
+        let b0 = t.glyphs[2].bbox;
+        assert!((b0.x0 - 2.0).abs() < 1e-9 && (b0.x1 - 12.0).abs() < 1e-9 && (b0.height() - 0.4).abs() < 1e-9, "{b0:?}");
+        assert!((t.glyphs[1].bbox.x0 - 10.0).abs() < 1e-9);
         assert!(parse_svg("<svg/>").is_err());
         assert!(parse_svg("not xml").is_err());
+    }
+
+    /// Fills are inherited from the groups around a glyph (a part coloured in the source keeps its colour), and
+    /// rules take their stroke's.
+    #[test]
+    fn glyphs_keep_their_fills() {
+        let svg = r##"<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 20 10">
+<defs><g><g id="glyph-0-0"><path d="M 0 0 L 2 0 L 2 -5 Z"/></g></g></defs>
+<g fill="rgb(0%, 0%, 0%)"><use xlink:href="#glyph-0-0" x="1" y="8"/>
+<g fill="rgb(1.568627%, 0%, 3.137255%)"><use xlink:href="#glyph-0-0" x="5" y="8"/></g>
+<use xlink:href="#glyph-0-0" x="9" y="8"/></g>
+<path fill="none" stroke-width="0.4" stroke="rgb(100%, 50%, 0%)" d="M 0 0 L 10 0 " transform="matrix(1, 0, 0, -1, 2, 4)"/>
+</svg>"##;
+        let t = parse_svg(svg).unwrap();
+        let fills: Vec<u32> = t.glyphs.iter().map(|g| g.fill).collect();
+        // round(1.568627 * 2.55) = 4, round(3.137255 * 2.55) = 8, round(50 * 2.55) = 127 (2.55 is a little under), as in Python
+        assert_eq!(fills, [0x000000, 0x040008, 0x000000, 0xFF7F00]);
+        assert_eq!(page_colour("rgb(10%,20%,30%)"), Some(0x1A334C));
+        assert_eq!(page_colour("none"), None);
+        // Scaling back from the page scales the glyph boxes too.
+        let s = t.scaled(0.1);
+        assert!((s.glyphs[1].bbox.x0 - 0.5).abs() < 1e-12);
+    }
+
+    /// The glyph identities are the figure package's, glyph for glyph, on a corpus typeset by both (skipped without
+    /// the tools). `tests/data/glyph_ids.json` holds `splinx.tex.render(src)["glyphs"][i]["id"]`.
+    #[test]
+    fn glyph_ids_match_the_figure_package() {
+        if find_tool("tectonic").is_none() || find_tool("pdftocairo").is_none() {
+            return;
+        }
+        let want: std::collections::BTreeMap<String, Vec<String>> = serde_json::from_str(include_str!("../tests/data/glyph_ids.json")).unwrap();
+        let ts = Typesetter::default();
+        for (src, ids) in &want {
+            let t = ts.typeset(&TexKey::new(splinx_doc::equation::default_head(), src.as_str())).unwrap();
+            let got: Vec<String> = t.glyphs.iter().map(Glyph::ident).collect();
+            assert_eq!(&got, ids, "{src}");
+            assert_eq!(t.glyphs.last().map_or(0, |g| g.elems.end as usize), t.path.elements().len(), "{src}: the runs cover the path");
+        }
     }
 
     /// The baseline is TeX's (from the log, kept on the page), not the first glyph's: a fraction
