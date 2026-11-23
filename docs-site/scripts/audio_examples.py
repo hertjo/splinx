@@ -1,7 +1,8 @@
 """The sound examples of the explainer-video pages: `public/media/audio/*.m4a` (with `<name>.words.json` where a
-player shows word timing) and the voice table's samples, `public/media/voices/<line>/<voice>.m4a`.
+player shows word timing) and the voice table's samples, `public/media/voices/<line>/<voice>.m4a`, and the pronunciation table's,
+`public/media/pronounce/<term>/{before,recording,after}.m4a` (the recordings from $SX_PRONOUNCE_SRC, a person's own).
 
-    PYTHONPATH=../clients/python SPLINX_CLI=…/splinx-cli python scripts/audio_examples.py [jobs…] [--voices]
+    PYTHONPATH=../clients/python SPLINX_CLI=…/splinx-cli python scripts/audio_examples.py [jobs…] [--voices] [--pronounce]
 
 What the app does is done by the app's own code: loudness, true peak, the clean-up of a take and the ducking by
 `splinx-cli audio`, the voices by `splinx.anim.speech` (the neural voice), the respelling by `splinx.anim.lexicon`.
@@ -300,6 +301,48 @@ def pronunciation():
     encode("ipa-with", say(line, "af_heart", 160, lex)[0])
 
 
+# ---- Pronunciation from a recording: the comparison table
+
+PRONOUNCE = SITE / "public" / "media" / "pronounce"
+# the owner's recordings, one file per term (<key>.wav, .flac or .m4a); a term without one shows "not recorded yet"
+PRONOUNCE_SRC = Path(os.environ.get("SX_PRONOUNCE_SRC", str(SRC / "pronounce")))
+# key, term as written, the sample sentence it is read in
+TERMS = [("llama", "LLaMA", "We fine-tuned LLaMA on our own data."),
+         ("kubectl", "kubectl", "Check the pods with kubectl before you deploy."),
+         ("sql", "SQL", "The results are stored in SQL tables."),
+         ("nguyen", "Nguyen", "The proof is due to Nguyen and her students."),
+         ("hermite", "Hermite", "The Hermite polynomials are orthogonal."),
+         ("gpt", "GPT", "We asked GPT to summarise the paper.")]
+
+
+def pronounce_table():
+    """Before (the voice's default reading), the recording, and after (the reading learned from the recording), in
+    the sentence of each term; `data/pronounce.json` for the table. Recordings are never made up: a term whose file
+    is missing gets no recording and no after."""
+    from splinx.anim import phonemes
+    rows = []
+    for key, term, line in TERMS:
+        folder = PRONOUNCE / key
+        x, _ = say(line, "af_heart", 160)
+        encode("before", limit(x * db(-18 - loudness(x)["integrated"])), folder, quiet=True)
+        row = {"key": key, "term": term, "line": line, "before": phonemes.default(term), "after": None,
+               "recorded": False}
+        src = next((PRONOUNCE_SRC / f"{key}{e}" for e in (".wav", ".flac", ".m4a") if (PRONOUNCE_SRC / f"{key}{e}").exists()), None)
+        if src is not None:
+            heard = phonemes.recognise(str(src), term)
+            rec = load(src)[int(max(0.0, heard["phonemes"][0]["start"] - 0.15) * R):int((heard["phonemes"][-1]["end"] + 0.2) * R)]
+            encode("recording", limit(fades(rec) * db(-18 - loudness(rec)["integrated"])), folder, quiet=True)
+            x, _ = say(line, "af_heart", 160, [{"written": term, "ipa": heard["ipa"]}])
+            encode("after", limit(x * db(-18 - loudness(x)["integrated"])), folder, quiet=True)
+            row.update(after=heard["ipa"], recorded=True)
+        else:
+            for old in ("recording.m4a", "after.m4a"):
+                (folder / old).unlink(missing_ok=True)
+        rows.append(row)
+        print(f"pronounce/{key}: before {row['before']}, after {row['after'] or '(not recorded yet)'}")
+    (SITE / "data" / "pronounce.json").write_text(json.dumps({"voice": "af_heart", "rows": rows}, ensure_ascii=False, indent=1) + "\n")
+
+
 # ---- Narration panel
 
 HALF = "A half-life is the time it takes for half the nuclei to decay."
@@ -373,8 +416,9 @@ def voice_table():
 
 JOBS = {"lufs": lufs_vs_peak, "kweight": kweighting, "normalise": normalise, "duck": ducking, "limiter": limiter,
         "denoise": denoise, "trim": trim, "highpass": highpass, "pronunciation": pronunciation,
-        "words": word_timing, "rates": rates, "pause": pause, "loop": music_loop, "--voices": voice_table}
+        "words": word_timing, "rates": rates, "pause": pause, "loop": music_loop, "--voices": voice_table,
+        "--pronounce": pronounce_table}
 
 if __name__ == "__main__":
-    for job in sys.argv[1:] or [j for j in JOBS if j != "--voices"]:
+    for job in sys.argv[1:] or [j for j in JOBS if not j.startswith("--")]:
         JOBS[job]()

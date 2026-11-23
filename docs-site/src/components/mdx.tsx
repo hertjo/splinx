@@ -10,6 +10,7 @@ import { Example, Kbd, Planned } from './blocks';
 import { Background } from './background';
 import { Figure } from './figure';
 import { VoiceTable } from './voices';
+import { PronounceTable } from './pronounce-table';
 import { AudioCompare, AudioExample } from './audio-example';
 import { Gallery, Path, Paths, Tile } from './gallery';
 
@@ -27,6 +28,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Background,
     Figure,
     VoiceTable,
+    PronounceTable,
     AudioExample,
     AudioCompare,
     Gallery,
