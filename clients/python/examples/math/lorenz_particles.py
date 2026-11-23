@@ -17,7 +17,7 @@ fl = sm.ODEParticles(S0, "lorenz", n=2000, seed=1, spread=0.6, dt=0.01, duration
 
 
 def scene():
-    S = sx.Scene3D(W - 270, H, camera=sx.orbit(0.25 * u(), az0=-95, el=12, zoom=1.5), box=box, aspect=(1, 1, 1.15),
+    S = sx.Scene3D(W - 270, H, camera=sx.orbit(0.25 * u(), az0=-95, el=12, zoom=1.35), box=box, aspect=(1, 1, 1.15),
                    ox=270, res=0.25)
     fl.P = S                                  # the same particles, seen by the moving camera
     fl()
