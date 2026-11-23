@@ -148,7 +148,10 @@ pub(crate) mod tests {
     fn in_a_scene_a_line_is_drawn_among_the_members_by_depth_and_under_its_ends() {
         use splinx_doc::Place3d;
         let dot = |id: u64, x: f64, y: f64, z: f64| {
-            let path = PathData::single(SubPath::polyline(&[Point::new(x - 5.0, y - 5.0), Point::new(x + 5.0, y - 5.0), Point::new(x + 5.0, y + 5.0), Point::new(x - 5.0, y + 5.0)], true));
+            let path = PathData::single(SubPath::polyline(
+                &[Point::new(x - 5.0, y - 5.0), Point::new(x + 5.0, y - 5.0), Point::new(x + 5.0, y + 5.0), Point::new(x - 5.0, y + 5.0)],
+                true,
+            ));
             let mut n = Node::path(NodeId(id), path, Appearance::basic(Paint::solid(Color::BLACK), Paint::None, 0.0));
             n.place3d = Some(Place3d { z, face: true });
             std::sync::Arc::new(n)
@@ -156,9 +159,19 @@ pub(crate) mod tests {
         // seen straight on: a line from a near dot (z 80) to a far one (z −80), its mean depth 0, and two dots off its
         // ends at z 70 and −70
         let ln = line(5, json!({"points": [[50, 50, 80], [150, 50, -80]]}));
-        let kids = vec![dot(1, 50.0, 50.0, 80.0), dot(2, 150.0, 50.0, -80.0), dot(3, 100.0, 120.0, 70.0), dot(4, 100.0, 140.0, -70.0), std::sync::Arc::new(ln)];
+        let kids = vec![
+            dot(1, 50.0, 50.0, 80.0),
+            dot(2, 150.0, 50.0, -80.0),
+            dot(3, 100.0, 120.0, 70.0),
+            dot(4, 100.0, 140.0, -70.0),
+            std::sync::Arc::new(ln),
+        ];
         let mut g = Node::group(NodeId(9), kids);
-        g.appearance.effects.push(Effect { id: super::super::SCENE.into(), params: json!({"rotateX": 0, "rotateY": 0, "rotateZ": 0}), visible: true });
+        g.appearance.effects.push(Effect {
+            id: super::super::SCENE.into(),
+            params: json!({"rotateX": 0, "rotateY": 0, "rotateZ": 0}),
+            visible: true,
+        });
         let art = super::super::three_d_art(&g).unwrap();
         let mut order = vec![];
         art.walk(&mut |n: &Node| {
