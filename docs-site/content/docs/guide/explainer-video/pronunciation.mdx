@@ -292,12 +292,18 @@ one edit at a time (a substitution, insertion or deletion on a shortest edit pat
 while it costs the recording little:
 
 $$
-\log p(h' \mid x) > \log p(h \mid x) - \tau, \qquad \tau = 4 .
+\log p(h' \mid x) > \log p(h \mid x) - \tau, \qquad \tau = 2 ,
 $$
 
-A word said as the voice says it comes back as the voice's spelling; where the recording clearly differs, the
-difference stays. Stress marks come from $d$ where its vowels line up with the same vowels heard; where none does,
-the main stress goes on the vowel with the largest loudness × duration in the recording.
+that is, only while the default fits the sound almost as well as what was heard. A word said as the voice says it
+comes back as the voice's spelling; where the recording differs, the difference stays.
+
+Stress comes from $d$ only when the word was said with exactly $d$'s vowels. Otherwise the recording decides: the
+main stress goes on the vowel with the largest loudness × duration, $\arg\max_v E_v T_v$, and no other vowel is
+marked. Two rules then put the vowels into the voices' English: an open vowel that is unstressed and last in the word,
+or much weaker than the stressed one ($E_v T_v < 0.6\, E_s T_s$), is a schwa, ə; and the recogniser's open "a" is
+"ɑː" when stressed. A recording of "LLaMA" said "LAH-muh" (heard `l a m a`) becomes lˈɑːmə, where the voice's
+default spells the letters, ˈɛl lˌæ mˈɑː.
 
 ### Before and after
 

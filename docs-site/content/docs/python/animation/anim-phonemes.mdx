@@ -23,10 +23,12 @@ How it works:
    phoneme string heard. Only the sounds of English are considered, since the voices speak English.
 3. **The dictionary as a guide.** The voice's own reading of the written word (its default) is used as a prior:
    the heard string is moved towards the default one phoneme at a time while each change costs the recording less
-   than a fixed amount of likelihood. A word said as the voice would say it comes back as the default; a
-   word said differently keeps the differences that the sound clearly shows.
-4. **Stress.** Stress marks come from the default where its vowels line up with the heard ones; otherwise the
-   main stress goes on the loudest, longest vowel of the recording.
+   than 2 nats of likelihood, so the heard string wins unless the default fits the sound almost as well. A word said
+   as the voice would say it comes back as the default; a word said differently keeps its differences.
+4. **Stress.** When the word was said with the default's vowels, the default's stress marks are kept; otherwise
+   the recording decides: the main stress goes on the vowel with the most loudness × duration.
+5. **English vowels.** An unstressed open vowel at the end of the word, or one much weaker than the stressed
+   vowel, is a schwa (ə, as in "llama"); the recogniser's open "a" is "ɑː" under stress ("father").
 
 `pace` compares how long the word lasts in the recording with how long a voice takes, for a speed factor.
 
@@ -150,7 +152,7 @@ print("af_heart at", phonemes.pace(heard["seconds"], heard["ipa"], "af_heart")) 
 Prints:
 
 ```text
-kˌuːbənˈɛɾiːz 1.07 s
+kˌuːbənˈɛɾiːz 1.04 s
 af_heart at 0.8
 ```
 
@@ -185,7 +187,7 @@ True
 The phoneme spelling of the word or name said in the recording at `path`, for the neural voice.
 
 ```python
-splinx.anim.phonemes.recognise(path: str, written: str | None = None, lang: str = 'en-us', tau: float = 4.0) -> dict
+splinx.anim.phonemes.recognise(path: str, written: str | None = None, lang: str = 'en-us', tau: float = 2.0) -> dict
 ```
 
 `written` is the word as written (`"LLaMA"`): its default reading guides the result and gives the stress marks
@@ -193,7 +195,7 @@ and, for a phrase, the spaces between words (see the module's notes). `lang` is 
 default, `"en-us"` or `"en-gb"`. The result: `ipa` (the spelling to store, as in
 `{"written": …, "ipa": …}`), `heard` (the recogniser's own reading, no guide), `default` (the voice's
 reading of `written`, or None), `phonemes` (`[{"phoneme", "start", "end"}]`, each phoneme's segment in file seconds) and
-`seconds` (how long the word sounds).
+`seconds` (how long the word lasts: from its first phoneme's segment to its last).
 
 <Example title="recognise">
 
