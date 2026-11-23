@@ -233,7 +233,7 @@ pub fn reverse_run(tr: &mut Track, times: &[f64]) -> usize {
         let ease = if j + 1 < n { mirrored(run[n - 2 - j].ease) } else { run[n - 1].ease };
         // backwards along the motion path too: the in and out handles swap
         let path = src.path.map(|[a, b, c, d]| [c, d, a, b]);
-        out.push(Key { t: first + last - src.t, value: src.value.clone(), ease, path });
+        out.push(Key { t: first + last - src.t, value: src.value.clone(), ease, path, step: src.step.clone() });
     }
     for (slot, &i) in idx.iter().enumerate() {
         tr.keys[i] = out[slot].clone();

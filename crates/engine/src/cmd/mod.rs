@@ -53,6 +53,7 @@ pub(crate) mod docsetup;
 mod draw2;
 mod edit;
 mod effectcmd;
+pub mod eqsteps;
 pub mod equation;
 pub mod expand;
 pub(crate) mod fileinfo;
@@ -390,6 +391,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(perspgrid::specs());
         v.extend(splats::specs());
         v.extend(equation::specs());
+        v.extend(eqsteps::specs());
         v.extend(bib::specs());
         v.extend(narration::specs());
         v.extend(narration_mix::specs());

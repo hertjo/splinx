@@ -110,6 +110,8 @@ fn threads_of(p: &Value) -> (usize, bool) {
 }
 
 fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync::Arc<Document>, Job, f64)> {
+    // equation steps need their sources typeset before any frame shows them
+    s.sync_steps();
     let st = s.doc()?;
     let doc = st.doc.clone();
     let a = doc.animation.as_deref().cloned().unwrap_or_default();

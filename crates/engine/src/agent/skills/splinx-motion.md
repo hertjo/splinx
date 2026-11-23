@@ -10,7 +10,7 @@ Objects are drawn once; keys and expressions change them on Window › Timeline 
 
 ## Workflow
 
-1. **Storyboard** the beats (ask when the style is open).
+1. **Storyboard** the beats.
 2. **Build** with a persistent scene: each `play` written as keys.
 
 ```python
@@ -36,7 +36,7 @@ with p.Scene("intro", 640, 360) as sc:
 ## Properties
 
 x, y, rotation, scale, scaleX, scaleY, opacity (%), fill, stroke, strokeWidth, `z` (3D), `path`/`maskPath`
-(shape keys), `text` (hold), `effect:<effect>:<param>` (e.g. `effect:path.trim:end` draws on), `repeat:<name>`,
+(shape keys), `text` (hold), `latex` (equation steps: splinx-math-motion), `effect:<effect>:<param>` (e.g. `effect:path.trim:end` draws on), `repeat:<name>`,
 `along`, `dashOffset`, `gradientStop:<i>`, `gradientColor:<i>`, `effectColor:<effect>:<param>`, `pathStart`.
 
 ## Timing to narration

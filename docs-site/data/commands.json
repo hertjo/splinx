@@ -5370,7 +5370,7 @@
   "label": "Set Keyframe",
   "menu": [],
   "shortcut": null,
-  "params": "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"anchorX\"|\"anchorY\" (where it turns and scales: pt from its centre, object.anchor)|\"dashOffset\"|\"dash:<i>\" (a dashed stroke's shift along the path and its i-th length, pt)|\"gradientAngle\" (°)|\"gradientStop:<i>\" (%)|\"gradientColor:<i>\" (#rrggbb) (the fill gradient's direction and its i-th stop)|\"effectColor:<effect id>:<param>\" (an effect's #rrggbb colour)|\"pathStart\" (type on a path: % of the path; Objects on Path: pt to the first object)|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"text\" (a text object's text: hold keys, value the text)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\"|\"expoIn\"|\"expoOut\"|\"expo\" (back(overshoot), elastic(amplitude, period), spring(stiffness, damping): past the value and back, a plucked string, a dropped ball, a damped spring; expo: exponential, slow then fast, fast then slow, or both) (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}"
+  "params": "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"anchorX\"|\"anchorY\" (where it turns and scales: pt from its centre, object.anchor)|\"dashOffset\"|\"dash:<i>\" (a dashed stroke's shift along the path and its i-th length, pt)|\"gradientAngle\" (°)|\"gradientStop:<i>\" (%)|\"gradientColor:<i>\" (#rrggbb) (the fill gradient's direction and its i-th stop)|\"effectColor:<effect id>:<param>\" (an effect's #rrggbb colour)|\"pathStart\" (type on a path: % of the path; Objects on Path: pt to the first object)|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"text\" (a text object's text: hold keys, value the text)|\"latex\" (an equation step: value the LaTeX the equation rewrites itself into before t; equation.steps sets a whole derivation)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\"|\"expoIn\"|\"expoOut\"|\"expo\" (back(overshoot), elastic(amplitude, period), spring(stiffness, damping): past the value and back, a plucked string, a dropped ball, a damped spring; expo: exponential, slow then fast, fast then slow, or both) (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}"
  },
  {
   "id": "anim.removeKey",
@@ -6969,7 +6969,7 @@
   "label": "Create Equation",
   "menu": [],
   "shortcut": null,
-  "params": "{latex: LaTeX in text mode (maths between $…$; bare maths such as x^2 + 1 is typeset as if between them), x, y, size?: pt (12), color?, anchor?: left|center|right (left), valign?: baseline|top|middle|bottom (baseline), preamble?: complete LaTeX preamble (\\documentclass…\\begin{document}; default: the document's), outlines?: {d, width, height, baseline}} a live equation with its anchor point at (x, y), typeset with LaTeX; outlines = the source already typeset at 10 pt (SVG path data, y down, the box's top-left at 0,0) → {id, bounds}"
+  "params": "{latex: LaTeX in text mode (maths between $…$; bare maths such as x^2 + 1 is typeset as if between them), x, y, size?: pt (12), color?: the colour of glyphs the source leaves black (terms in {\\color{…}…} or \\textcolor keep theirs), anchor?: left|center|right (left), valign?: baseline|top|middle|bottom (baseline), preamble?: complete LaTeX preamble (\\documentclass…\\begin{document}; default: the document's), outlines?: {d, width, height, baseline}} a live equation with its anchor point at (x, y), typeset with LaTeX; outlines = the source already typeset at 10 pt (SVG path data, y down, the box's top-left at 0,0) → {id, bounds}"
  },
  {
   "id": "equation.edit",
@@ -6990,7 +6990,7 @@
   "label": "Inspect Equation",
   "menu": [],
   "shortcut": null,
-  "params": "{id?} an equation (the selected one by default) → {id, latex, size, shownSize, color, anchor, valign, preamble, usesDocumentPreamble, anchorPoint, bounds}"
+  "params": "{id?} an equation (the selected one by default) → {id, latex, size, shownSize, color, colors: the colours the source gives terms (#RRGGBB), anchor, valign, preamble, usesDocumentPreamble, anchorPoint, bounds}"
  },
  {
   "id": "equation.list",
@@ -7012,6 +7012,20 @@
   "menu": [],
   "shortcut": null,
   "params": "{a: LaTeX, b: LaTeX, preamble?, hints?: [{a: text of a, b: text of b}] parts that become each other, cancel?: [text of a] parts struck out (besides a's \\cancel{…}), copies?: bool (true: leftover glyphs pair with copies of the same symbol), force?: bool (morph even between different statements), sheet?: path of a PNG to write: the in-betweens at 0, ¼, ½, ¾ and 1, one under the other} which glyph of equation a becomes which glyph of b, as an equation step plays it → {pairs: [{a, b: glyph indices (null: none), aText, bText: their atoms' source, motion: move|morph|split|merge|fadeOut|fadeIn|cancel, reason: hint|tag|term|sign|order|symbol|fold|copy|none, arc: degrees, transposed, order: 0–1 start, group: cancel group}], counts: {motion: n}, carry: share of glyphs that keep their order or of variables both have, whichever is more, replace: shown as one statement replacing the other (carry under 0.5 without marks), advice, coded: [a, b] glyphs traced to the source, sheet}"
+ },
+ {
+  "id": "equation.steps",
+  "label": "Equation Steps",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (true), force?: bool}], keep?: bool} a derivation on an equation (the selected one by default): each step rewrites the equation into its source, glyph by glyph (equation.match shows how); \\cancel{…} in a step strikes that part out in the next; replaces the equation's steps unless keep; one undo step → {id, steps, sources, waiting: sources still typesetting (the app typesets them in the background)}"
+ },
+ {
+  "id": "equation.stepOptions",
+  "label": "Equation Step Options",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?, t: the step's time, duration?, ease?, hints?, cancel?, stagger?, arc?, copies?, force?, latex?} change one step of an equation (the selected one by default); no options → the step → {t, latex, options}"
  },
  {
   "id": "bib.import",

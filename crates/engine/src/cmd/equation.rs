@@ -238,6 +238,10 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The equation `id` names, else the selected one (or the one a selected object is inside).
+pub(crate) fn target_id(s: &Session, p: &Value, cmd: &str) -> Result<NodeId> {
+    target(s, p, cmd)
+}
+
 fn target(s: &Session, p: &Value, cmd: &str) -> Result<NodeId> {
     let st = s.doc()?;
     if let Some(id) = id_param(p, "id") {
@@ -494,6 +498,10 @@ fn glyphs(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// `p[key]`: a list of strings.
+pub(crate) fn strings_param(p: &Value, key: &str, cmd: &str) -> Result<Vec<String>> {
+    strings(p, key, cmd)
+}
+
 fn strings(p: &Value, key: &str, cmd: &str) -> Result<Vec<String>> {
     match p.get(key) {
         None | Some(Value::Null) => Ok(vec![]),

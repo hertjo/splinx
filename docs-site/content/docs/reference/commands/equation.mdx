@@ -12,7 +12,7 @@ Each entry below gives the command's id, where it is in the app, its parameters 
 `equation.create`
 
 ```text
-{latex: LaTeX in text mode (maths between $…$; bare maths such as x^2 + 1 is typeset as if between them), x, y, size?: pt (12), color?, anchor?: left|center|right (left), valign?: baseline|top|middle|bottom (baseline), preamble?: complete LaTeX preamble (\documentclass…\begin{document}; default: the document's), outlines?: {d, width, height, baseline}}
+{latex: LaTeX in text mode (maths between $…$; bare maths such as x^2 + 1 is typeset as if between them), x, y, size?: pt (12), color?: the colour of glyphs the source leaves black (terms in {\color{…}…} or \textcolor keep theirs), anchor?: left|center|right (left), valign?: baseline|top|middle|bottom (baseline), preamble?: complete LaTeX preamble (\documentclass…\begin{document}; default: the document's), outlines?: {d, width, height, baseline}}
 ```
 
 a live equation with its anchor point at (x, y), typeset with LaTeX; outlines = the source already typeset at 10 pt (SVG path data, y down, the box's top-left at 0,0) → \{id, bounds\}
@@ -87,7 +87,7 @@ s.ex(
 Returns:
 
 ```json
-{"id": 2, "latex": "$\\displaystyle\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$", "size": 24.0, "shownSize": 24.0, "color": "#3b5bdb", "anchor": "center", "valign": "baseline", "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n", "usesDocumentPreamble": true, "anchorPoint": [160.0, 110.0], "bounds": {"x": 93.9866, "y": 72.7311, "width": 129.9293, "height": 65.3211}}
+{"id": 2, "latex": "$\\displaystyle\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$", "size": 24.0, "shownSize": 24.0, "color": "#3b5bdb", "colors": [], "anchor": "center", "valign": "baseline", "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n", "usesDocumentPreamble": true, "anchorPoint": [160.0, 110.0], "bounds": {"x": 93.9866, "y": 72.7311, "width": 129.9293, "height": 65.3211}}
 ```
 
 </Example>
@@ -138,7 +138,7 @@ Returns:
 {id?}
 ```
 
-an equation (the selected one by default) → \{id, latex, size, shownSize, color, anchor, valign, preamble, usesDocumentPreamble, anchorPoint, bounds\}
+an equation (the selected one by default) → \{id, latex, size, shownSize, color, colors: the colours the source gives terms (#RRGGBB), anchor, valign, preamble, usesDocumentPreamble, anchorPoint, bounds\}
 
 <Example title="Read an equation's source and size">
 
@@ -163,7 +163,7 @@ s.ex("equation.inspect", id=eq)
 Returns:
 
 ```json
-{"id": 2, "latex": "$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$", "size": 24.0, "shownSize": 24.0, "color": "#000000", "anchor": "center", "valign": "baseline", "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n", "usesDocumentPreamble": true, "anchorPoint": [160.0, 110.0], "bounds": {"x": 63.5538, "y": 75.9836, "width": 194.214, "height": 55.7509}}
+{"id": 2, "latex": "$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$", "size": 24.0, "shownSize": 24.0, "color": "#000000", "colors": [], "anchor": "center", "valign": "baseline", "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n", "usesDocumentPreamble": true, "anchorPoint": [160.0, 110.0], "bounds": {"x": 63.5538, "y": 75.9836, "width": 194.214, "height": 55.7509}}
 ```
 
 </Example>
@@ -281,6 +281,91 @@ Returns:
 
 ```json
 {"font": "euler", "preamble": "", "head": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\\usepackage{eulervm}\n\\usepackage{xcolor}\n\\begin{document}\n", "fonts": [{"id": "latinModern", "label": "Latin Modern"}, {"id": "computerModern", "label": "Computer Modern"}, {"id": "libertinus", "label": "Libertinus"}, {"id": "stix", "label": "STIX Two"}, {"id": "times", "label": "Times (newtx)"}, {"id": "palatino", "label": "Palatino (newpx)"}, {"id": "euler", "label": "Euler maths"}], "equations": 1}
+```
+
+</Example>
+
+### Equation Step Options [#equation-stepOptions]
+
+`equation.stepOptions`
+
+```text
+{id?, t: the step's time, duration?, ease?, hints?, cancel?, stagger?, arc?, copies?, force?, latex?}
+```
+
+change one step of an equation (the selected one by default); no options → the step → \{t, latex, options\}
+
+<Example title="Make one step quicker">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the Gaussian integral typeset in 24 pt, selected
+s.ex("file.new", width=320, height=200)
+eq = s.ex(
+    "equation.create",
+    latex="$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$",
+    x=160,
+    y=110,
+    size=24,
+    anchor="center",
+)["id"]
+
+s.ex(
+    "equation.steps",
+    id=eq,
+    steps=[dict(latex="\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}", t=0), dict(latex="\\displaystyle\\left(\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx\\right)^2 = \\pi", t=2)],
+)
+s.ex("equation.stepOptions", id=eq, t=2, duration=0.6, ease="out")
+```
+
+Returns:
+
+```json
+{"t": 2.0, "latex": "\\displaystyle\\left(\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx\\right)^2 = \\pi", "ease": "out", "options": {"duration": 0.6, "stagger": 0.2, "arc": 1.0, "copies": true, "force": false}}
+```
+
+</Example>
+
+### Equation Steps [#equation-steps]
+
+`equation.steps`
+
+```text
+{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (true), force?: bool}], keep?: bool}
+```
+
+a derivation on an equation (the selected one by default): each step rewrites the equation into its source, glyph by glyph (equation.match shows how); \cancel\{…\} in a step strikes that part out in the next; replaces the equation's steps unless keep; one undo step → \{id, steps, sources, waiting: sources still typesetting (the app typesets them in the background)\}
+
+<Example title="Solve 2x + 3 = 7 in three steps">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the Gaussian integral typeset in 24 pt, selected
+s.ex("file.new", width=320, height=200)
+eq = s.ex(
+    "equation.create",
+    latex="$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$",
+    x=160,
+    y=110,
+    size=24,
+    anchor="center",
+)["id"]
+
+s.ex("equation.create", latex="2x + 3 = 7", x=160, y=170, size=18, anchor="center")
+s.ex(
+    "equation.steps",
+    steps=[dict(latex="2x + 3 = 7", t=0), dict(latex="2x = 7 - 3", t=1.5), dict(latex="2x = 4", t=3), dict(latex="x = 2", t=4.5)],
+)
+```
+
+Returns:
+
+```json
+{"id": 3, "steps": 4, "sources": 4, "waiting": 0}
 ```
 
 </Example>
