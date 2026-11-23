@@ -398,6 +398,9 @@
  "bg-grad-spread": {
   "media": "shot"
  },
+ "bg-graph-rove": {
+  "media": "clip"
+ },
  "bg-graphene-zone": {
   "media": "shot"
  },
