@@ -86,6 +86,33 @@ pub struct Animation {
     /// Track mattes ([`Matte`]): objects shown through another live object.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub mattes: Vec<Matte>,
+    /// Times tied to markers ([`Tie`]): keys and in and out points that move with a marker (a spoken word).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ties: Vec<Tie>,
+}
+
+/// A key or an in or out point tied to a marker: it sits `cue.offset` seconds after the `cue.n`-th marker called
+/// `cue.marker` (a narration word made a marker matches in any case), and [`Animation::follow_markers`] moves it there
+/// when markers move, so re-voicing the narration and making its word markers again retimes it. `t` is where it was
+/// put last: a key or point no longer there was moved by hand, and the tie lets go of it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Tie {
+    pub node: NodeId,
+    pub what: Tied,
+    pub t: f64,
+    pub cue: crate::mix::Cue,
+}
+
+/// What a [`Tie`] moves.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Tied {
+    /// The object's in point ([`Span`]).
+    In,
+    /// Its out point.
+    Out,
+    /// Its key of this property at the tie's time.
+    Key(Prop),
 }
 
 /// A track matte: `node` is shown through `matte`, another object that stays live and is animated on its own (keys,
@@ -283,7 +310,8 @@ impl SoundLevels {
     /// The levels of `mono` samples at `sample_rate`, `rate` per second (0 when silent throughout).
     pub fn measure(track: &str, mono: &[f32], sample_rate: u32, rate: f64) -> SoundLevels {
         let per = ((f64::from(sample_rate) / rate).round() as usize).max(1);
-        let rms: Vec<f64> = mono.chunks(per).map(|c| (c.iter().map(|v| f64::from(*v) * f64::from(*v)).sum::<f64>() / c.len() as f64).sqrt()).collect();
+        let rms: Vec<f64> =
+            mono.chunks(per).map(|c| (c.iter().map(|v| f64::from(*v) * f64::from(*v)).sum::<f64>() / c.len() as f64).sqrt()).collect();
         let peak = rms.iter().copied().fold(0.0, f64::max);
         let levels = rms.iter().map(|r| if peak > 0.0 { (r / peak * 255.0).round() as u8 } else { 0 }).collect();
         SoundLevels { track: track.into(), rate, levels, peak_db: if peak > 0.0 { 20.0 * peak.log10() } else { -200.0 } }
@@ -351,7 +379,23 @@ fn is_zero(v: &f64) -> bool {
 
 impl Default for Animation {
     fn default() -> Self {
-        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None, spans: vec![], levels: vec![], camera: None, switches: vec![], hide_shy: false, mattes: vec![] }
+        Self {
+            duration: 5.0,
+            fps: 30.0,
+            looping: false,
+            tracks: vec![],
+            markers: vec![],
+            parents: vec![],
+            follows: vec![],
+            work_area: None,
+            spans: vec![],
+            levels: vec![],
+            camera: None,
+            switches: vec![],
+            hide_shy: false,
+            mattes: vec![],
+            ties: vec![],
+        }
     }
 }
 
@@ -395,15 +439,24 @@ pub enum Prop {
     /// How far its stroke's dashes are shifted along the path, points (marching ants, a flowing cable).
     DashOffset,
     /// One length of its stroke's dash pattern (dash, gap, dash, gap…), points.
-    Dash { index: usize },
+    Dash {
+        index: usize,
+    },
     /// The direction of its fill's gradient, degrees (counter-clockwise from the right, as the Gradient panel).
     GradientAngle,
     /// Where one stop of its fill's gradient sits along it, percent.
-    GradientStop { index: usize },
+    GradientStop {
+        index: usize,
+    },
     /// The colour of one stop of its fill's gradient.
-    GradientColor { index: usize },
+    GradientColor {
+        index: usize,
+    },
     /// A colour in a live effect's parameters (`#rrggbb`), mixed in OKLab between keys.
-    EffectColor { effect: String, param: String },
+    EffectColor {
+        effect: String,
+        param: String,
+    },
     /// Where text on a path starts, percent of the path's length; for Objects on Path, the arc length (points) to
     /// the first object.
     PathStart,
@@ -1063,6 +1116,14 @@ pub fn mix(a: &Color, b: &Color, f: f64) -> Color {
     Color::rgb(r as f32, g as f32, b2 as f32)
 }
 
+/// How near a key must be to a time to be the key there (as [`Track::set`] finds it).
+const KEY_NEAR: f64 = 1e-4;
+
+/// Are `a` and `b` the same word whatever their case (any script: "Über" and "über")?
+pub fn same_word(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b) || a.chars().flat_map(char::to_lowercase).eq(b.chars().flat_map(char::to_lowercase))
+}
+
 impl Animation {
     /// The track for `node`'s `prop`, made if missing.
     pub fn track_mut(&mut self, node: NodeId, prop: &Prop) -> &mut Track {
@@ -1098,10 +1159,80 @@ impl Animation {
         if self.looping { t.rem_euclid(d) } else { t.clamp(0.0, d) }
     }
 
-    /// The `n`-th marker (from 1) called `name` in time order; word markers match whatever their case.
+    /// The `n`-th marker (from 1) called `name` in time order; word markers match whatever their case ("Agent" and
+    /// "agent" are the same word, counted together).
     pub fn marker(&self, name: &str, n: u32) -> Option<&Marker> {
         let n = n.max(1) as usize;
-        self.markers.iter().filter(|m| m.name == name || (m.word && m.name.eq_ignore_ascii_case(name))).nth(n - 1)
+        self.markers.iter().filter(|m| m.name == name || (m.word && same_word(&m.name, name))).nth(n - 1)
+    }
+
+    /// Where `cue` puts a time with the markers there are now: the marker's time plus the offset (never before 0), if
+    /// the marker is there.
+    pub fn cue_time(&self, cue: &crate::mix::Cue) -> Option<f64> {
+        self.marker(&cue.marker, cue.n.max(1)).map(|m| (m.t + cue.offset).max(0.0))
+    }
+
+    /// Tie `what` of `node`, now at `t`, to `cue` (replacing a tie it had).
+    pub fn tie(&mut self, node: NodeId, what: Tied, t: f64, cue: crate::mix::Cue) {
+        self.ties.retain(|x| !(x.node == node && x.what == what && (matches!(what, Tied::In | Tied::Out) || (x.t - t).abs() < KEY_NEAR)));
+        self.ties.push(Tie { node, what, t, cue });
+    }
+
+    /// Move every tied key and in or out point to where its marker is now ([`Tie`]); a tie whose key or point was
+    /// moved by hand is dropped, one whose marker is gone keeps its time. The timeline grows to the last time. Returns
+    /// whether anything moved.
+    pub fn follow_markers(&mut self) -> bool {
+        let mut moved = false;
+        let ties = std::mem::take(&mut self.ties);
+        let mut kept = Vec::with_capacity(ties.len());
+        for mut tie in ties {
+            let to = self.cue_time(&tie.cue);
+            let here = match &tie.what {
+                Tied::Key(prop) => {
+                    let Some(track) = self.tracks.iter_mut().find(|tr| tr.node == tie.node && tr.prop == *prop) else { continue };
+                    let Some(k) = track.keys.iter_mut().find(|k| (k.t - tie.t).abs() < KEY_NEAR) else { continue };
+                    if let Some(to) = to.filter(|to| (to - tie.t).abs() > 1e-9) {
+                        k.t = to;
+                        track.keys.sort_by(|a, b| a.t.total_cmp(&b.t));
+                    }
+                    true
+                }
+                Tied::In | Tied::Out => {
+                    let Some(sp) = self.spans.iter_mut().find(|sp| sp.node == tie.node) else { continue };
+                    let at = if tie.what == Tied::In { &mut sp.start } else { &mut sp.end };
+                    if (*at - tie.t).abs() > 1e-6 {
+                        continue;
+                    }
+                    if let Some(to) = to.filter(|to| (to - tie.t).abs() > 1e-9) {
+                        *at = to;
+                    }
+                    true
+                }
+            };
+            if here {
+                if let Some(to) = to.filter(|to| (to - tie.t).abs() > 1e-9) {
+                    tie.t = to;
+                    moved = true;
+                    self.duration = self.duration.max(to);
+                }
+                kept.push(tie);
+            }
+        }
+        // an in point carried past its out point: the out point a frame after it
+        let frame = 1.0 / self.fps.max(1.0);
+        for sp in &mut self.spans {
+            if sp.end <= sp.start {
+                sp.end = sp.start + frame;
+                self.duration = self.duration.max(sp.end);
+            }
+        }
+        self.ties = kept;
+        moved
+    }
+
+    /// The `n`-th marker (from 1) called exactly `name`, case and all, in time order (`since("Agent", 1, "case")`).
+    pub fn marker_case(&self, name: &str, n: u32) -> Option<&Marker> {
+        self.markers.iter().filter(|m| m.name == name).nth(n.max(1) as usize - 1)
     }
 
     /// Add `m`, or move the marker of that name (the first, among hand-made ones) to it; keeps the markers in time
@@ -1679,7 +1810,13 @@ impl Animation {
         fn holds(n: &crate::Node, special: &[NodeId]) -> bool {
             n.children().is_some_and(|c| c.iter().any(|k| special.contains(&k.id) || holds(k, special)))
         }
-        fn place(n: &mut std::sync::Arc<crate::Node>, rig: &CameraRig, special: &[NodeId], stage: Option<Affine>, view: &dyn Fn(f64) -> Option<Affine>) {
+        fn place(
+            n: &mut std::sync::Arc<crate::Node>,
+            rig: &CameraRig,
+            special: &[NodeId],
+            stage: Option<Affine>,
+            view: &dyn Fn(f64) -> Option<Affine>,
+        ) {
             if n.id == rig.node {
                 // the frame itself is what the view fills: not shown through it
                 std::sync::Arc::make_mut(n).visible = false;
@@ -1905,7 +2042,8 @@ fn apply_paint_props(anim: &Animation, ev: &Evaluator, node: NodeId, n: &mut cra
                         match g.geom.as_mut() {
                             // turned about its middle (a linear gradient's) or its centre
                             Some(geom) => {
-                                let pivot = if g.gradient.kind == splinx_color::GradientKind::Linear { geom.start.midpoint(geom.end) } else { geom.start };
+                                let pivot =
+                                    if g.gradient.kind == splinx_color::GradientKind::Linear { geom.start.midpoint(geom.end) } else { geom.start };
                                 let turn = Affine::rotate_about(-(a - geom.angle_deg()).to_radians(), pivot);
                                 geom.start = turn * geom.start;
                                 geom.end = turn * geom.end;
@@ -2119,6 +2257,10 @@ impl expr::Host for Reader<'_, '_> {
         self.ev.anim.marker(name, n).map(|m| m.t)
     }
 
+    fn marker_case(&self, name: &str, n: u32) -> Option<f64> {
+        self.ev.anim.marker_case(name, n).map(|m| m.t)
+    }
+
     fn amp(&self, track: &str, t: f64, smooth: f64) -> Option<f64> {
         self.ev.anim.levels.iter().find(|l| l.track == track).map(|l| l.smoothed(t, smooth))
     }
@@ -2218,7 +2360,17 @@ mod tests {
     #[test]
     fn sound_levels_are_relative_to_the_loudest_stretch() {
         // 0.1 s of silence, 0.1 s at half amplitude, 0.1 s at full, at 1 kHz sampling and 10 levels a second
-        let mono: Vec<f32> = (0..300).map(|i| if i < 100 { 0.0 } else if i < 200 { 0.5 } else { 1.0 }).collect();
+        let mono: Vec<f32> = (0..300)
+            .map(|i| {
+                if i < 100 {
+                    0.0
+                } else if i < 200 {
+                    0.5
+                } else {
+                    1.0
+                }
+            })
+            .collect();
         let l = super::SoundLevels::measure("voice", &mono, 1000, 10.0);
         assert_eq!(l.levels, vec![0, 128, 255]);
         assert!((l.at(0.25) - 1.0).abs() < 1e-9 && (l.at(0.2) - (128.0 + 255.0) / 510.0).abs() < 1e-9);
@@ -2498,6 +2650,34 @@ mod tests {
     }
 
     #[test]
+    fn tied_keys_and_points_follow_their_markers_until_moved_by_hand() {
+        let (_, id) = doc_with_square();
+        let mut a = Animation::default();
+        a.set_marker(Marker { t: 1.0, name: "Agent".into(), word: true, ..Default::default() });
+        a.track_mut(id, &Prop::X).set(0.0, AnimValue::Number(0.0), None);
+        a.track_mut(id, &Prop::X).set(1.5, AnimValue::Number(10.0), None);
+        a.set_span(id, Some((1.0, 4.0)));
+        let cue = |offset| crate::mix::Cue { marker: "agent".into(), n: 1, offset };
+        a.tie(id, Tied::Key(Prop::X), 1.5, cue(0.5));
+        a.tie(id, Tied::In, 1.0, cue(0.0));
+        // the word is said later after re-voicing
+        a.markers[0].t = 6.0;
+        assert!(a.follow_markers());
+        assert_eq!(a.track(id, &Prop::X).unwrap().keys.iter().map(|k| k.t).collect::<Vec<_>>(), vec![0.0, 6.5]);
+        let sp = a.span(id).unwrap();
+        assert_eq!((sp.start, sp.end), (6.0, 6.0 + 1.0 / 30.0), "past the out point: the out point a frame after");
+        assert_eq!(a.duration, 6.5);
+        assert!(!a.follow_markers(), "nothing more to move");
+        // a key moved by hand lets go; a marker that is gone keeps the time
+        a.track_mut(id, &Prop::X).keys[1].t = 5.0;
+        a.markers.clear();
+        assert!(!a.follow_markers());
+        assert_eq!(a.ties.len(), 1, "the in point's tie stays");
+        let back: Animation = serde_json::from_value(serde_json::to_value(&a).unwrap()).unwrap();
+        assert_eq!(back, a);
+    }
+
+    #[test]
     fn expressions_read_markers_and_follow_them_when_they_move() {
         let (doc, id) = doc_with_square();
         let mut a = Animation::default();
@@ -2509,6 +2689,11 @@ mod tests {
         a.track_mut(id, &Prop::X).expr = Some("marker('agent', 2)".into());
         assert_eq!(a.value(&doc, id, &Prop::Y, 2.5), Some(AnimValue::Number(50.0)));
         assert_eq!(a.value(&doc, id, &Prop::X, 0.0), Some(AnimValue::Number(3.0)), "words match whatever their case");
+        a.track_mut(id, &Prop::X).expr = Some("marker('agent', 1, 'case')".into());
+        assert_eq!(a.value(&doc, id, &Prop::X, 0.0), Some(AnimValue::Number(3.0)), "\"case\": only the lower-case one");
+        a.track_mut(id, &Prop::X).expr = Some("marker('Agent', 2, 'case')".into());
+        assert_eq!(a.value(&doc, id, &Prop::X, 0.0), Some(AnimValue::Number(0.0)), "no second Agent: the keyed value stays");
+        assert!(same_word("Über", "über") && !same_word("agent", "agents"));
         // moving the marker retimes the motion
         a.set_marker(Marker { t: 3.0, name: "drop".into(), word: false, ..Default::default() });
         assert_eq!(a.markers.len(), 3);

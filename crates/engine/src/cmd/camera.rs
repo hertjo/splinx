@@ -8,29 +8,32 @@
 //! next, each number eased like any other key.
 
 use serde_json::{Value, json};
-use splinx_doc::animation::{AnimValue, Animation, Ease, Prop};
+use splinx_doc::animation::{AnimValue, Animation, Ease, Prop, Tied};
 use splinx_doc::{Document, NodeId};
 
 use super::*;
 
 pub fn specs() -> Vec<CommandSpec> {
-    vec![cmd!(
-        "camera.frame",
-        "Frame with Camera",
-        ["Object"],
-        None,
-        "{ids?: the scene's members (or groups of them) to show (the selection), scene?: the scene's id (default: the scene holding the first of ids), t?: s (key the camera there; without t the camera is set), margin?: share of the view left free on each side (0.08), ease?: the keys' ease (smooth), area?: [x, y, width, height] (the page area to fill instead of the artboard: a panel, an inset)} aim and zoom a 3D scene's camera (threeD.scene targetX/Y/Z, zoom, viewX/Y) so that ids fill the artboard the scene stands on (or area), centred, at the scene's turn at t; keyed at several times the camera moves from one framing to the next → {scene, target: [x, y, z], zoom: %, view: [x, y], t}",
-        has_doc,
-        frame
-    ), cmd!(
-        "camera.focus",
-        "Focus Camera",
-        ["Object"],
-        None,
-        "{ids?: members to keep sharp (the selection), scene?: the scene's id (default: the scene holding the first of ids), aperture?: pt (how far what lies one scene size off the focus spreads; 0 turns depth of field off; unset: the scene's, else 20), t?: s (key the focus there; without t it is set), ease?: (smooth)} depth of field on a 3D scene (vector or ray traced): its focus set to the depth of ids, so they stay sharp and what lies in front of or behind them blurs with distance; keyed at several times the focus pulls from one to the next → {scene, focus, aperture, t}",
-        has_doc,
-        focus
-    )]
+    vec![
+        cmd!(
+            "camera.frame",
+            "Frame with Camera",
+            ["Object"],
+            None,
+            "{ids?: the scene's members (or groups of them) to show (the selection), scene?: the scene's id (default: the scene holding the first of ids), t?: s | {at: a marker or narration word, n?: which one (1), offset?: s (0)} (key the camera there, tied to the marker so the key moves with it when the narration is re-voiced; without t the camera is set), margin?: share of the view left free on each side (0.08), ease?: the keys' ease (smooth), area?: [x, y, width, height] (the page area to fill instead of the artboard: a panel, an inset)} aim and zoom a 3D scene's camera (threeD.scene targetX/Y/Z, zoom, viewX/Y) so that ids fill the artboard the scene stands on (or area), centred, at the scene's turn at t; keyed at several times the camera moves from one framing to the next → {scene, target: [x, y, z], zoom: %, view: [x, y], t}",
+            has_doc,
+            frame
+        ),
+        cmd!(
+            "camera.focus",
+            "Focus Camera",
+            ["Object"],
+            None,
+            "{ids?: members to keep sharp (the selection), scene?: the scene's id (default: the scene holding the first of ids), aperture?: pt (how far what lies one scene size off the focus spreads; 0 turns depth of field off; unset: the scene's, else 20), t?: s | {at, n?, offset?} (key the focus there, tied to a marker as camera.frame's t; without t it is set), ease?: (smooth)} depth of field on a 3D scene (vector or ray traced): its focus set to the depth of ids, so they stay sharp and what lies in front of or behind them blurs with distance; keyed at several times the focus pulls from one to the next → {scene, focus, aperture, t}",
+            has_doc,
+            focus
+        ),
+    ]
 }
 
 fn focus(s: &mut Session, p: &Value) -> Result<Value> {
@@ -46,9 +49,12 @@ fn focus(s: &mut Session, p: &Value) -> Result<Value> {
     if ids.is_empty() {
         return Err(bad(C, "ids: the members to keep sharp (or select them)"));
     }
-    let t = match p.get("t") {
-        None | Some(Value::Null) => None,
-        Some(v) => Some(v.as_f64().filter(|t| t.is_finite() && *t >= 0.0).ok_or_else(|| bad(C, "t: a time in seconds"))?),
+    let (t, cue) = match p.get("t") {
+        None | Some(Value::Null) => (None, None),
+        Some(v) => {
+            let (t, cue) = super::anim_markers::time_param(s, C, "t", v)?;
+            (Some(t), cue)
+        }
     };
     let ease = match p.get("ease").and_then(Value::as_str) {
         None => Ease::Smooth,
@@ -76,7 +82,13 @@ fn focus(s: &mut Session, p: &Value) -> Result<Value> {
     let aperture = aperture.unwrap_or_else(|| rest_params.get("aperture").and_then(Value::as_f64).filter(|a| *a > 0.0).unwrap_or(20.0));
     s.edit("Focus Camera", |d, _| {
         let n = d.node_mut(scene).ok_or_else(|| bad(C, "no such scene"))?;
-        let fx = n.appearance.effects.iter_mut().rev().find(|e| e.visible && e.id == splinx_render::effects::THREE_D_SCENE).ok_or_else(|| bad(C, "no scene effect"))?;
+        let fx = n
+            .appearance
+            .effects
+            .iter_mut()
+            .rev()
+            .find(|e| e.visible && e.id == splinx_render::effects::THREE_D_SCENE)
+            .ok_or_else(|| bad(C, "no scene effect"))?;
         if !fx.params.is_object() {
             fx.params = json!({});
         }
@@ -90,10 +102,20 @@ fn focus(s: &mut Session, p: &Value) -> Result<Value> {
             let prop = Prop::Effect { effect: splinx_render::effects::THREE_D_SCENE.to_string(), param: "/focus".into() };
             a.track_mut(scene, &prop).set(t, AnimValue::Number(depth), Some(ease));
             a.duration = a.duration.max(t);
+            keep_tie(a, scene, prop, t, &cue);
         }
         Ok(())
     })?;
     Ok(json!({"scene": scene.0, "focus": depth, "aperture": aperture, "t": t}))
+}
+
+/// The key of `prop` just set at `t`: tied to `cue`'s marker, or let go of the marker it was tied to.
+fn keep_tie(a: &mut Animation, scene: NodeId, prop: Prop, t: f64, cue: &Option<splinx_doc::mix::Cue>) {
+    let what = Tied::Key(prop);
+    match cue {
+        Some(c) => a.tie(scene, what, t, c.clone()),
+        None => a.ties.retain(|x| !(x.node == scene && x.what == what && (x.t - t).abs() < 1e-4)),
+    }
 }
 
 /// The scene holding `id` (it, or the nearest group above it with a scene effect).
@@ -129,9 +151,12 @@ fn frame(s: &mut Session, p: &Value) -> Result<Value> {
     if !(0.0..0.45).contains(&margin) {
         return Err(bad(C, "margin: 0 to 0.45 of the view on each side"));
     }
-    let t = match p.get("t") {
-        None | Some(Value::Null) => None,
-        Some(v) => Some(v.as_f64().filter(|t| t.is_finite() && *t >= 0.0).ok_or_else(|| bad(C, "t: a time in seconds"))?),
+    let (t, cue) = match p.get("t") {
+        None | Some(Value::Null) => (None, None),
+        Some(v) => {
+            let (t, cue) = super::anim_markers::time_param(s, C, "t", v)?;
+            (Some(t), cue)
+        }
     };
     let ease = match p.get("ease").and_then(Value::as_str) {
         None => Ease::Smooth,
@@ -173,7 +198,13 @@ fn frame(s: &mut Session, p: &Value) -> Result<Value> {
     let values = [lens.target[0], lens.target[1], lens.target[2], lens.zoom * 100.0];
     s.edit("Frame with Camera", |d, _| {
         let n = d.node_mut(scene).ok_or_else(|| bad(C, "no such scene"))?;
-        let fx = n.appearance.effects.iter_mut().rev().find(|e| e.visible && e.id == splinx_render::effects::THREE_D_SCENE).ok_or_else(|| bad(C, "no scene effect"))?;
+        let fx = n
+            .appearance
+            .effects
+            .iter_mut()
+            .rev()
+            .find(|e| e.visible && e.id == splinx_render::effects::THREE_D_SCENE)
+            .ok_or_else(|| bad(C, "no scene effect"))?;
         if !fx.params.is_object() {
             fx.params = json!({});
         }
@@ -192,6 +223,7 @@ fn frame(s: &mut Session, p: &Value) -> Result<Value> {
             for (k, v) in KEYS.iter().zip(values) {
                 let prop = Prop::Effect { effect: splinx_render::effects::THREE_D_SCENE.to_string(), param: format!("/{k}") };
                 a.track_mut(scene, &prop).set(t, AnimValue::Number(v), Some(ease));
+                keep_tie(a, scene, prop, t, &cue);
             }
             a.duration = a.duration.max(t);
         }
@@ -242,6 +274,30 @@ mod tests {
     }
 
     #[test]
+    fn camera_keys_tied_to_a_word_move_with_it() {
+        use splinx_doc::animation::Prop;
+        let (mut s, g, square) = scene();
+        s.execute("anim.marker.set", &json!({"name": "look", "t": 2})).unwrap();
+        s.execute("camera.frame", &json!({"ids": [g], "t": 0, "margin": 0})).unwrap();
+        let r = s.execute("camera.frame", &json!({"ids": [square], "t": {"at": "look", "offset": 0.5}, "margin": 0})).unwrap();
+        assert_eq!(r["t"], json!(2.5));
+        let zoom_key_times = |s: &Session| {
+            let a = s.doc().unwrap().doc.animation.as_deref().cloned().unwrap();
+            let prop = Prop::Effect { effect: splinx_render::effects::THREE_D_SCENE.into(), param: "/zoom".into() };
+            a.track(NodeId(g), &prop).unwrap().keys.iter().map(|k| k.t).collect::<Vec<_>>()
+        };
+        assert_eq!(zoom_key_times(&s), vec![0.0, 2.5]);
+        s.execute("anim.marker.set", &json!({"name": "look", "t": 4})).unwrap();
+        assert_eq!(zoom_key_times(&s), vec![0.0, 4.5], "the framing moves with its word; the fixed one stays");
+        s.execute("camera.focus", &json!({"ids": [square], "t": {"at": "look"}})).unwrap();
+        s.execute("anim.marker.set", &json!({"name": "look", "t": 3})).unwrap();
+        let a = s.doc().unwrap().doc.animation.as_deref().cloned().unwrap();
+        let focus = Prop::Effect { effect: splinx_render::effects::THREE_D_SCENE.into(), param: "/focus".into() };
+        assert_eq!(a.track(NodeId(g), &focus).unwrap().keys.iter().map(|k| k.t).collect::<Vec<_>>(), vec![3.0]);
+        assert_eq!(zoom_key_times(&s), vec![0.0, 3.5]);
+    }
+
+    #[test]
     fn framing_one_member_fills_the_artboard_with_it() {
         let (mut s, g, square) = scene();
         let r = s.execute("camera.frame", &json!({"ids": [square], "margin": 0})).unwrap();
@@ -271,7 +327,8 @@ mod tests {
             assert!(tracks.iter().any(|t| t["prop"].as_str().is_some_and(|p| p.ends_with(k))), "{k} keyed: {list}");
         }
         // the square's drawn width (the leaf as tall as it is wide)
-        let width = |s: &Session, t: f64| leaves(s, g, t).iter().filter(|b| (b.width() - b.height()).abs() < 1e-6).map(|b| b.width()).fold(0.0f64, f64::max);
+        let width =
+            |s: &Session, t: f64| leaves(s, g, t).iter().filter(|b| (b.width() - b.height()).abs() < 1e-6).map(|b| b.width()).fold(0.0f64, f64::max);
         let (w0, w1, w2) = (width(&s, 0.0), width(&s, 1.0), width(&s, 2.0));
         assert!((w0 - 40.0 * 300.0 / 220.0).abs() < 1e-6 && (w2 - 300.0).abs() < 1.0 && w0 < w1 && w1 < w2, "{w0} {w1} {w2}");
         // a panel instead of the artboard: the square fills 100 × 50 pt at its centre

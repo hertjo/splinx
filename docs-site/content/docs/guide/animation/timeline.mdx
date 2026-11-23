@@ -344,7 +344,10 @@ there; <Click><Ui kind="canvas">right-click it</Ui><Ui kind="option">Delete Mark
 spoken word (faint ticks along the ruler's foot). `since('agent')` then starts a motion when the narrator says
 "agent", and `since('agent', 2)` the second time. After a line is re-voiced or edited, run it again: the word
 markers move, and every motion that reads them with them. <Click><Ui kind="option">Remove Word Markers</Ui></Click>
-clears them.
+clears them. A word matches whatever its case, in any script: "Agent" at the start of a sentence and "agent" later
+are the same word, counted together, so `since('agent', 2)` is its second time either way. To tell them apart, add
+`"case"`: `since('Agent', 1, 'case')` is the first "Agent" with a capital, and `marker('agent', 1, 'case')` the
+first all in lower case. Markers set by hand always match exactly.
 
 **Moving one word.** The words are placed by their share of the line's characters, so one can land a little before
 or after the recording says it. Drag its tick along the ruler's foot to where it is said: everything written against
@@ -360,6 +363,14 @@ adds one at the marker; it shows on the Sound lane under the rows and is heard w
 `anim.sound {sound, at, offset}` places one a set time after a marker or a spoken word (`at: "agent"`, `n: 2` for
 its second time); in Python `markers.sound("chime", at="agent", offset=0.2)`, and in a persistent scene
 `sc.sound("whoosh")`. Dragging the sound's clip on the narration tracks lets go of the marker.
+
+**In and out points and camera keys on markers.** An object's in and out points and a 3D scene's camera keys can be
+tied to a marker too, so they move with the word when the narration is re-voiced. Wherever these commands take a
+time, give `{at, n?, offset?}` instead of seconds: `anim.span {ids, in: {at: "agent", offset: -0.2}}` brings an object
+in a fifth of a second before "agent" is said, and `camera.frame {ids, t: {at: "cloud"}}` (and `camera.focus`) keys
+the framing on the word "cloud". Making the word markers again, moving a word or setting the marker moves each tied
+time to the marker's new time plus its offset. Giving a time in seconds, or moving the key or point by hand, lets go
+of the marker; a marker that is removed leaves the times where they are.
 
 <Clip name="guide-animation-sound-cues" caption="A ball falls 0.6 s after the marker drop and lands with a soft impact tied to the same marker. The marker is dragged from 1 s to 2 s: the fall and the impact move together, on the keys and on the Sound lane." />
 

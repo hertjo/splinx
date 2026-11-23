@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 use splinx_doc::NodeId;
-use splinx_doc::animation::Animation;
+use splinx_doc::animation::{Animation, Tied};
 
 use super::*;
 
@@ -18,7 +18,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set In and Out Points",
             [],
             None,
-            "{ids?: [id] (the selection), in?: s (the object's in point; default: its current one, else 0), out?: s (its out point; default: its current one, else the timeline's end), remove?: true (always there again)} when the objects exist: each is drawn from its in point up to its out point and not at all outside them (its keys stay where they are; the timeline grows to the last out point) (one undo step) → {spans: [{id, in, out}]}",
+            "{ids?: [id] (the selection), in?: s | {at: a marker or narration word, n?: which one (1), offset?: s (0)} (the object's in point; default: its current one, else 0; tied to a marker it moves with it, so re-voicing the narration and making its word markers again moves it), out?: s | {at, n?, offset?} (its out point; default: its current one, else the timeline's end), remove?: true (always there again)} when the objects exist: each is drawn from its in point up to its out point and not at all outside them (its keys stay where they are; the timeline grows to the last out point) (one undo step) → {spans: [{id, in, out}]}",
             has_doc,
             span
         ),
@@ -50,7 +50,13 @@ pub fn extent(a: &Animation, node: NodeId) -> (f64, f64) {
     }
     let times = a.tracks.iter().filter(|tr| tr.node == node).flat_map(|tr| tr.keys.iter().map(|k| k.t));
     let (lo, hi) = times.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), t| (lo.min(t), hi.max(t)));
-    if hi - lo > 1e-6 { (lo, hi - lo) } else if lo.is_finite() { (lo, 1.0) } else { (0.0, 1.0) }
+    if hi - lo > 1e-6 {
+        (lo, hi - lo)
+    } else if lo.is_finite() {
+        (lo, 1.0)
+    } else {
+        (0.0, 1.0)
+    }
 }
 
 /// Move `node`'s span and keys by `by` seconds in `a`.
@@ -81,17 +87,14 @@ fn span(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.span";
     let ids = super::animation::targets(s, C, p)?;
     let remove = p.get("remove").and_then(Value::as_bool) == Some(true);
-    let num = |k: &str| p.get(k).and_then(Value::as_f64);
-    for k in ["in", "out"] {
-        if p.get(k).is_some() && num(k).is_none_or(|v| !v.is_finite() || v < 0.0) {
-            return Err(bad(C, format!("{k} must be a time in seconds (≥ 0)")));
-        }
-    }
+    // each: seconds, or tied to a marker (a spoken word) and where it is now
+    let given = |k: &str| p.get(k).filter(|v| !v.is_null()).map(|v| super::anim_markers::time_param(s, C, k, v)).transpose();
+    let (tin, tout) = (given("in")?, given("out")?);
     let cur = s.doc()?.doc.animation.as_deref().cloned().unwrap_or_default();
     let mut set = vec![];
     for id in &ids {
         let (a, b) = cur.span(*id).map_or((0.0, cur.duration), |sp| (sp.start, sp.end));
-        let (a, b) = (num("in").unwrap_or(a), num("out").unwrap_or(b));
+        let (a, b) = (tin.as_ref().map_or(a, |x| x.0), tout.as_ref().map_or(b, |x| x.0));
         if !remove && b - a < 1e-3 {
             return Err(bad(C, format!("object {}: in ({a} s) must come before out ({b} s)", id.0)));
         }
@@ -101,6 +104,15 @@ fn span(s: &mut Session, p: &Value) -> Result<Value> {
         let a = d.animation.get_or_insert_with(Default::default);
         for (id, ab) in &set {
             a.set_span(*id, (!remove).then_some(*ab));
+            // a time given lets go of the marker the point was tied to, or ties it to the one given
+            for (what, given, t) in [(Tied::In, &tin, ab.0), (Tied::Out, &tout, ab.1)] {
+                if remove || given.is_some() {
+                    a.ties.retain(|x| !(x.node == *id && x.what == what));
+                }
+                if let (false, Some((_, Some(cue)))) = (remove, given) {
+                    a.tie(*id, what, t, cue.clone());
+                }
+            }
         }
         grow(a);
         Ok(spans_json(a, &ids))
@@ -176,7 +188,8 @@ mod tests {
         s.execute("file.new", &json!({"width": 300, "height": 200})).unwrap();
         (0..n)
             .map(|k| {
-                let id = s.execute("shape.rectangle", &json!({"x": 20 + 50 * k, "y": 20, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+                let id =
+                    s.execute("shape.rectangle", &json!({"x": 20 + 50 * k, "y": 20, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
                 s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 0, "value": 0})).unwrap();
                 s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 1, "value": 40})).unwrap();
                 id
@@ -188,6 +201,25 @@ mod tests {
         let doc = s.doc().unwrap().doc.clone();
         let f = doc.animation.as_deref().unwrap().frame(&doc, t);
         f.node(splinx_doc::NodeId(id)).unwrap().visible
+    }
+
+    #[test]
+    fn in_and_out_points_tied_to_markers_follow_them() {
+        let mut s = Session::new();
+        let id = boxes(&mut s, 1)[0];
+        s.execute("anim.marker.set", &json!({"name": "drop", "t": 1})).unwrap();
+        let r = s.execute("anim.span", &json!({"ids": [id], "in": {"at": "drop", "offset": -0.25}, "out": 3})).unwrap();
+        assert_eq!(r["spans"], json!([{"id": id, "in": 0.75, "out": 3.0}]));
+        // the marker moves (a re-voiced word): the in point goes with it, the fixed out point stays
+        s.execute("anim.marker.set", &json!({"name": "drop", "t": 2})).unwrap();
+        assert!(!shown(&mut s, id, 1.5) && shown(&mut s, id, 1.75) && !shown(&mut s, id, 3.0));
+        // a fixed time lets go of the marker
+        s.execute("anim.span", &json!({"ids": [id], "in": 0.5})).unwrap();
+        s.execute("anim.marker.set", &json!({"name": "drop", "t": 1})).unwrap();
+        assert!(shown(&mut s, id, 0.5));
+        for bad in [json!({"at": "nowhere"}), json!({"at": "drop", "n": 0}), json!({"at": "drop", "when": 1}), json!("soon")] {
+            assert!(s.execute("anim.span", &json!({"ids": [id], "in": bad})).is_err(), "{bad}");
+        }
     }
 
     #[test]

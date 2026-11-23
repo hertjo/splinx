@@ -95,7 +95,7 @@ Rotation, a factor for Scale, a percentage (0 to 100) for Opacity, points for St
 | `loop('cycle' \| 'pingpong' \| 'offset' \| 'continue')` | the keys again after the last one |
 | `valueAt(t2)`, `velocity()` | this property's keyed value at another time; its rate of change now |
 | `prop(id, 'x')`, `propAt(id, 'x', t2)`, `prop('y')` | another object's property now or at a time; this object's own other property |
-| `marker('drop')`, `since('drop')`, `since('agent', 2)` | a Timeline [marker](/docs/guide/animation/timeline#markers)'s time; the seconds since it (negative before); the second marker of that name, such as a word said twice |
+| `marker('drop')`, `since('drop')`, `since('agent', 2)`, `since('Agent', 1, 'case')` | a Timeline [marker](/docs/guide/animation/timeline#markers)'s time; the seconds since it (negative before); the second marker of that name, such as a word said twice (narration words match in any case); with `'case'`, only a word in exactly that case |
 | `amp()`, `amp('music', 0.1)` | how loud the sound is now, 0 to 1: the whole mix, or the `voice`, `sound` or `music` track, smoothed over the seconds before ([below](#follow-the-sound)) |
 
 `anim.checkExpression` with no `expr` (in Python `keys.language()`) lists every name and function with a line

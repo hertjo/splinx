@@ -57,6 +57,42 @@ pub fn specs() -> Vec<CommandSpec> {
     ]
 }
 
+/// What a time parameter written as a marker means: `{at: a marker's name or a narration word, n?: which one (1),
+/// offset?: s after it (0)}`. In a command's params text: [`CUE_DOC`].
+pub(super) const CUE_DOC: &str = "{at: a marker or narration word, n?: which one (1), offset?: s (0)}";
+
+/// A time parameter `key`: seconds, or tied to a marker ([`CUE_DOC`]) where the marker is now. → (seconds, the cue)
+pub(super) fn time_param(s: &Session, c: &str, key: &str, v: &Value) -> Result<(f64, Option<splinx_doc::mix::Cue>)> {
+    if let Some(t) = v.as_f64() {
+        return if t.is_finite() && t >= 0.0 { Ok((t, None)) } else { Err(bad(c, format!("{key}: a time in seconds (≥ 0)"))) };
+    }
+    let o = v.as_object().ok_or_else(|| bad(c, format!("{key}: seconds, or {CUE_DOC}")))?;
+    if let Some(k) = o.keys().find(|k| !matches!(k.as_str(), "at" | "n" | "offset")) {
+        return Err(bad(c, format!("{key}: unknown {k} (at, n, offset)")));
+    }
+    let marker =
+        o.get("at").and_then(Value::as_str).map(str::trim).filter(|m| !m.is_empty()).ok_or_else(|| bad(c, format!("{key}.at: a marker's name")))?;
+    let n = match o.get("n") {
+        None => 1,
+        Some(v) => v.as_u64().filter(|n| (1..=10_000).contains(n)).ok_or_else(|| bad(c, format!("{key}.n: which one, 1, 2, …")))? as u32,
+    };
+    let offset = match o.get("offset") {
+        None => 0.0,
+        Some(v) => v.as_f64().filter(|x| x.is_finite() && x.abs() <= 600.0).ok_or_else(|| bad(c, format!("{key}.offset: seconds")))?,
+    };
+    let cue = splinx_doc::mix::Cue { marker: marker.to_string(), n, offset };
+    let a = s.doc()?.doc.animation.as_deref().cloned().unwrap_or_default();
+    let t = a.cue_time(&cue).ok_or_else(|| {
+        bad(
+            c,
+            format!(
+                "{key}: no marker {marker:?} (#{n}): set it (anim.marker.set), or make the narration's words markers (anim.marker.fromNarration)"
+            ),
+        )
+    })?;
+    Ok((t, Some(cue)))
+}
+
 fn markers_json(a: &Animation, words: bool) -> Value {
     json!(
         a.markers
@@ -95,6 +131,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
         let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
         a.set_marker(m);
         a.duration = a.duration.max(t);
+        a.follow_markers();
         Ok(markers_json(a, false))
     })?;
     Ok(json!({"markers": out}))
@@ -183,6 +220,7 @@ fn from_narration(s: &mut Session, p: &Value) -> Result<Value> {
         a.markers.extend(words);
         a.markers.sort_by(|x, y| x.t.total_cmp(&y.t));
         a.duration = a.duration.max(end);
+        a.follow_markers();
         Ok(())
     })?;
     Ok(json!({"words": count, "lines": lines}))
@@ -215,7 +253,7 @@ fn move_word(s: &mut Session, p: &Value) -> Result<Value> {
         .markers
         .iter()
         .enumerate()
-        .filter(|(_, m)| m.word && m.name.eq_ignore_ascii_case(name))
+        .filter(|(_, m)| m.word && splinx_doc::animation::same_word(&m.name, name))
         .map(|(i, _)| i)
         .nth(n - 1)
         .ok_or_else(|| bad(C, format!("no word {name:?} (#{n}) among the narration's word markers (anim.marker.fromNarration makes them)")))?;
@@ -247,6 +285,7 @@ fn move_word(s: &mut Session, p: &Value) -> Result<Value> {
             a.duration = a.duration.max(t);
         }
         a.markers.sort_by(|x, y| x.t.total_cmp(&y.t));
+        a.follow_markers();
         Ok(at)
     })?;
     Ok(json!({"t": out.0, "shift": out.1, "moved": moved}))

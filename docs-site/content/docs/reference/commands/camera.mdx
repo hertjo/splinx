@@ -14,7 +14,7 @@ Each entry below gives the command's id, where it is in the app, its parameters 
 `camera.focus`
 
 ```text
-{ids?: members to keep sharp (the selection), scene?: the scene's id (default: the scene holding the first of ids), aperture?: pt (how far what lies one scene size off the focus spreads; 0 turns depth of field off; unset: the scene's, else 20), t?: s (key the focus there; without t it is set), ease?: (smooth)}
+{ids?: members to keep sharp (the selection), scene?: the scene's id (default: the scene holding the first of ids), aperture?: pt (how far what lies one scene size off the focus spreads; 0 turns depth of field off; unset: the scene's, else 20), t?: s | {at, n?, offset?} (key the focus there, tied to a marker as camera.frame's t; without t it is set), ease?: (smooth)}
 ```
 
 depth of field on a 3D scene (vector or ray traced): its focus set to the depth of ids, so they stay sharp and what lies in front of or behind them blurs with distance; keyed at several times the focus pulls from one to the next → \{scene, focus, aperture, t\}
@@ -81,7 +81,7 @@ Returns:
 `camera.frame`
 
 ```text
-{ids?: the scene's members (or groups of them) to show (the selection), scene?: the scene's id (default: the scene holding the first of ids), t?: s (key the camera there; without t the camera is set), margin?: share of the view left free on each side (0.08), ease?: the keys' ease (smooth), area?: [x, y, width, height] (the page area to fill instead of the artboard: a panel, an inset)}
+{ids?: the scene's members (or groups of them) to show (the selection), scene?: the scene's id (default: the scene holding the first of ids), t?: s | {at: a marker or narration word, n?: which one (1), offset?: s (0)} (key the camera there, tied to the marker so the key moves with it when the narration is re-voiced; without t the camera is set), margin?: share of the view left free on each side (0.08), ease?: the keys' ease (smooth), area?: [x, y, width, height] (the page area to fill instead of the artboard: a panel, an inset)}
 ```
 
 aim and zoom a 3D scene's camera (threeD.scene targetX/Y/Z, zoom, viewX/Y) so that ids fill the artboard the scene stands on (or area), centred, at the scene's turn at t; keyed at several times the camera moves from one framing to the next → \{scene, target: [x, y, z], zoom: %, view: [x, y], t\}
