@@ -1576,9 +1576,120 @@ impl Writer<'_> {
     fn filtered(&mut self, n: &Node) {
         let mut inner = n.clone();
         inner.appearance.effects.retain(|e| !splinx_effects::is_raster(&e.id));
+        if !self.tiny()
+            && let Some(field) = splinx_effects::raster_effects(&n.appearance.effects).into_iter().find_map(|f| match f {
+                splinx_effects::RasterFx::DepthBlur(field) => Some(field),
+                _ => None,
+            })
+        {
+            return self.depth_blurred(n, &inner, &field);
+        }
         let opened = self.open_filters(n, &n.appearance.effects);
         self.node_body(&inner);
         self.close_filters(opened);
+    }
+
+    /// A blur whose radius changes across the page ([`splinx_effects::RasterFx::DepthBlur`]): the art written once
+    /// per blur level (Gaussian σ [`splinx_effects::blur_levels`]), sharpest first, each blurred and shown through a
+    /// mask along the direction the radius changes in (a linear gradient). SVG viewers lay the levels over each other
+    /// rather than add them, so each mask is a trapezoid instead of the renderer's hat: rising from the level below,
+    /// 1 up to the level above and falling to 0 at the next, so wherever σ lies between two levels the sharper one is
+    /// whole and the softer one fades in over it. Opaque art is drawn exactly and the picture changes continuously;
+    /// only see-through edges show a little of the sharper level under the softer. The object's other raster effects
+    /// are left out.
+    fn depth_blurred(&mut self, n: &Node, inner: &Node, field: &splinx_effects::RadiusField) {
+        let Some(b) = inner.visual_bounds() else { return self.node_body(inner) };
+        let region = b.inflate(1.5 * field.max + 2.0, 1.5 * field.max + 2.0);
+        let levels = splinx_effects::blur_levels(field.min / 2.0, field.max / 2.0);
+        // the radius changes along u: s(t) = s₀ + |g| t over t = u · (q − at), its absolute value held to min..max
+        let g = field.slope[0].hypot(field.slope[1]);
+        let u = if g > 1e-12 { [field.slope[0] / g, field.slope[1] / g] } else { [1.0, 0.0] };
+        let along = |x: f64, y: f64| u[0] * (x - field.at[0]) + u[1] * (y - field.at[1]);
+        let corners = [(region.x0, region.y0), (region.x1, region.y0), (region.x0, region.y1), (region.x1, region.y1)];
+        let (t0, t1) = corners.iter().map(|(x, y)| along(*x, *y)).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), t| (a.min(t), b.max(t)));
+        if (t1 - t0).is_nan() || t1 - t0 <= 1e-9 {
+            return self.node_body(inner);
+        }
+        let sigma = |t: f64| (field.radius + g * t).abs().clamp(field.min, field.max) / 2.0;
+        // σ is piecewise linear in t, kinked where s = 0 and where it meets min/max; each mask is piecewise linear in
+        // σ with knees at the levels: stops at every such t make the gradient exact
+        let mut ts = vec![t0, t1];
+        if g > 1e-12 {
+            for r in levels.iter().map(|l| 2.0 * l).chain([0.0, field.min, field.max]) {
+                for s in [r, -r] {
+                    let t = (s - field.radius) / g;
+                    if t > t0 && t < t1 {
+                        ts.push(t);
+                    }
+                }
+            }
+        }
+        ts.sort_by(f64::total_cmp);
+        ts.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+        let p = |t: f64| (field.at[0] + u[0] * t, field.at[1] + u[1] * t);
+        let ((x1, y1), (x2, y2)) = (p(t0), p(t1));
+        let xf = self.unit_matrix(self.xf);
+        let rect = self.path_d(&PathData::from_bezpath(&splinx_geom::Shape::to_path(&region, 0.1)), self.xf);
+        let reg = self.xf.transform_rect_bbox(region);
+        let (rx, ry, rw, rh) = (self.num(reg.x0), self.num(reg.y0), self.num(reg.width()), self.num(reg.height()));
+        // level k's mask: rising over σ_{k-1}..σ_k, 1 up to σ_{k+1}, falling to 0 at σ_{k+2}
+        let cover = |k: usize, s: f64| -> f64 {
+            let s = s.clamp(levels[0], levels[levels.len() - 1]);
+            let ramp = |a: f64, b: f64| ((s - a) / (b - a)).clamp(0.0, 1.0);
+            let up = if k > 0 { ramp(levels[k - 1], levels[k]) } else { 1.0 };
+            let down = if k + 2 < levels.len() { 1.0 - ramp(levels[k + 1], levels[k + 2]) } else { 1.0 };
+            up.min(down)
+        };
+        let id = self.id_attr(n);
+        self.line(&format!("<g{id}>"));
+        self.depth += 1;
+        for (k, sd) in levels.iter().copied().enumerate() {
+            let stops: String = ts
+                .iter()
+                .map(|t| {
+                    let w = cover(k, sigma(*t));
+                    format!("<stop offset=\"{}\" stop-color=\"#fff\" stop-opacity=\"{}\"/>", fmt_num((t - t0) / (t1 - t0), 6), fmt_num(w, 4))
+                })
+                .collect();
+            let gid = self.fresh_id("linear-gradient");
+            self.def(
+                1,
+                &format!(
+                    "<linearGradient id=\"{gid}\" gradientUnits=\"userSpaceOnUse\" gradientTransform=\"{xf}\" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\">{stops}</linearGradient>",
+                    fmt_num(x1, 6),
+                    fmt_num(y1, 6),
+                    fmt_num(x2, 6),
+                    fmt_num(y2, 6)
+                ),
+            );
+            let mid = self.fresh_id("mask");
+            self.def(1, &format!("<mask id=\"{mid}\" maskUnits=\"userSpaceOnUse\" x=\"{rx}\" y=\"{ry}\" width=\"{rw}\" height=\"{rh}\"><path d=\"{rect}\" fill=\"url(#{gid})\"/></mask>"));
+            self.line(&format!("<g mask=\"url(#{mid})\">"));
+            self.depth += 1;
+            if sd >= 0.05 {
+                let fid = self.fresh_id("filter");
+                self.def(
+                    1,
+                    &format!(
+                        "<filter id=\"{fid}\" filterUnits=\"userSpaceOnUse\" x=\"{rx}\" y=\"{ry}\" width=\"{rw}\" height=\"{rh}\" color-interpolation-filters=\"sRGB\"><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"{}\"/></filter>",
+                        fmt_num(sd, 3)
+                    ),
+                );
+                self.line(&format!("<g filter=\"url(#{fid})\">"));
+                self.depth += 1;
+            }
+            let anonymous = std::mem::replace(&mut self.anonymous, true);
+            self.node_body(inner);
+            self.anonymous = anonymous;
+            if sd >= 0.05 {
+                self.depth -= 1;
+                self.line("</g>");
+            }
+            self.depth -= 1;
+            self.line("</g>");
+        }
+        self.depth -= 1;
+        self.line("</g>");
     }
 
     /// Open one `<g filter>` per visible raster effect of `effects` (an object's, or one fill or
@@ -1663,6 +1774,8 @@ impl Writer<'_> {
                     sd(*radius)
                 ),
                 RasterFx::GaussianBlur { radius } => format!("<feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"{}\"/>", sd(*radius)),
+                // (written by `depth_blurred`; in SVG Tiny there are no filters)
+                RasterFx::DepthBlur(_) => continue,
                 RasterFx::SvgFilter(_) => continue,
             };
             // Filters composite normally: a shadow's or glow's other blend mode is recorded for import.

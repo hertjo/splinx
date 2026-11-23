@@ -72,7 +72,7 @@ pub use group::{
 };
 pub use live::{expand_live, expand_live_deep, expanded_live_group, text_outliner};
 pub use marks::{CROP_MARKS, crop_marks_art, has_crop_marks};
-pub use raster::{RasterFx, outset, outset_around, raster_effects};
+pub use raster::{DEPTH_BLUR, MAX_BLUR_LEVELS, RadiusField, RasterFx, blur_levels, level_weight, outset, outset_around, raster_effects};
 pub use reshape::{expand_outlined, needs_outline, outline_art, outline_text, reshape};
 /// Writing 3D files (glTF, OBJ) from [`three_d_export_solids`].
 pub use splinx_three::{
@@ -149,6 +149,7 @@ fn lengths_of(id: &str) -> Lengths {
         "path.offsetPath" => always(&["offset"]),
         "path.outlineStroke" => always(&["width"]),
         "stylize.roundCorners" | "stylize.feather" | "blur.gaussian" => always(&["radius"]),
+        DEPTH_BLUR => always(&["radius", "min", "max"]),
         "stylize.scribble" => always(&["overlap", "strokeWidth", "spacing", "variation"]),
         "stylize.dropShadow" => always(&["x", "y", "blur"]),
         "stylize.innerGlow" | "stylize.outerGlow" => always(&["blur"]),
@@ -577,7 +578,10 @@ pub fn scale_effect(e: &mut Effect, s: f64) {
 
 /// Is `id` a raster (painted) effect?
 pub fn is_raster(id: &str) -> bool {
-    matches!(id, "stylize.dropShadow" | "stylize.innerGlow" | "stylize.outerGlow" | "stylize.feather" | "blur.gaussian" | svg_filter::SVG_FILTER)
+    matches!(
+        id,
+        "stylize.dropShadow" | "stylize.innerGlow" | "stylize.outerGlow" | "stylize.feather" | "blur.gaussian" | DEPTH_BLUR | svg_filter::SVG_FILTER
+    )
 }
 
 /// Does `id` change geometry? (Crop Marks adds art of its own instead, [`crop_marks_art`]; colour

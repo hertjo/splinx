@@ -1469,7 +1469,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             _ => vec![],
         }
     };
-    depth_of_field(&mut layers, p, size, &reach);
+    depth_of_field(&mut layers, p, size, lens.affine(), &reach);
     Some(lens.frame(group_like(n, layers.into_iter().flat_map(|(_, l, _)| l).collect())))
 }
 
@@ -1486,10 +1486,10 @@ pub fn blur_at(aperture: f64, focus: f64, size: f64, depth: f64) -> f64 {
 /// Depth of field for a vector scene (`aperture`, `focus`): each member's art blurred by its distance from the focus
 /// depth, with the live Gaussian blur (a group around the member's art, so a solid's faces blur as one). A member
 /// reaching through depth (a long block receding from the viewer, a floor) is blurred along its length: `reach` gives
-/// its points on the page with their depths, and when their blur radii differ by more than [`DOF_BAND_SPREAD`] the
-/// member is drawn in bands across the direction its depth grows on the page, each band the whole member's art
-/// blurred at the band's depth and shown through a soft mask over the band.
-fn depth_of_field(layers: &mut [SceneLayer], p: &Value, size: f64, reach: &dyn Fn(usize) -> Vec<([f64; 2], f64)>) {
+/// its points on the page with their depths, and when their blur radii differ by more than [`DOF_SPREAD`] the
+/// member's art gets one blur whose radius changes continuously across the page ([`crate::DEPTH_BLUR`]), from the
+/// depth fitted as a plane over the page. `page` is the transform the scene's art is placed by afterwards (its lens).
+fn depth_of_field(layers: &mut [SceneLayer], p: &Value, size: f64, page: kurbo::Affine, reach: &dyn Fn(usize) -> Vec<([f64; 2], f64)>) {
     let (aperture, focus) = (num(p, "aperture", 0.0), num(p, "focus", 0.0));
     if aperture <= 0.0 {
         return;
@@ -1499,55 +1499,38 @@ fn depth_of_field(layers: &mut [SceneLayer], p: &Value, size: f64, reach: &dyn F
             continue;
         }
         let id = art[0].id;
-        if let Some(bands) = member.and_then(|mi| depth_bands(&reach(mi), |d| blur_at(aperture, focus, size, d))) {
-            *art = vec![Arc::new(banded(id, std::mem::take(art), &bands))];
-            continue;
-        }
-        let r = blur_at(aperture, focus, size, *depth);
-        if r < 0.05 {
-            continue;
-        }
+        let effect = match member.and_then(|mi| depth_field(&reach(mi), aperture, focus, size)) {
+            Some(field) => splinx_doc::Effect { id: crate::DEPTH_BLUR.into(), params: field.moved(page).params(), visible: true },
+            None => {
+                let r = blur_at(aperture, focus, size, *depth);
+                if r < 0.05 {
+                    continue;
+                }
+                splinx_doc::Effect { id: "blur.gaussian".into(), params: serde_json::json!({ "radius": r }), visible: true }
+            }
+        };
         let mut g = Node::group(id, std::mem::take(art));
-        g.appearance.effects.push(splinx_doc::Effect { id: "blur.gaussian".into(), params: serde_json::json!({ "radius": r }), visible: true });
+        g.appearance.effects.push(effect);
         *art = vec![Arc::new(g)];
     }
 }
 
-/// A member is drawn in depth bands once its blur radii differ by more than this (pt).
-const DOF_BAND_SPREAD: f64 = 1.0;
-/// The blur radius step between neighbouring bands (pt), and the most bands one member is drawn in.
-const DOF_BAND_STEP: f64 = 0.5;
-const DOF_MAX_BANDS: usize = 12;
+/// A member is blurred along its depth once its blur radii differ by more than this (pt).
+const DOF_SPREAD: f64 = 0.5;
 
-/// One depth band of a member: the page region `s0 ≤ u·q ≤ s1` across the direction `u` its depth grows in on the page
-/// (the end bands open outwards), and the blur radius there.
-struct DepthBand {
-    s0: f64,
-    s1: f64,
-    radius: f64,
-}
-
-/// A member's depth bands and where they lie on the page.
-struct DepthBands {
-    /// The direction the depth grows in on the page (unit), the member's middle, and how far the bands reach along
-    /// their length either side of it.
-    u: [f64; 2],
-    mid: [f64; 2],
-    long: f64,
-    bands: Vec<DepthBand>,
-}
-
-/// The bands a member with page points and depths `pts` is blurred in, `None` when one radius serves (it is level in
-/// depth, or its radii differ by at most [`DOF_BAND_SPREAD`]). Its depth is fitted as a plane over the page,
-/// depth ≈ a·x + b·y + c, whose gradient gives the bands' direction; the radius of each band is taken at its middle.
-fn depth_bands(pts: &[([f64; 2], f64)], radius: impl Fn(f64) -> f64) -> Option<DepthBands> {
+/// The blur radius across the page of a member with page points and depths `pts`, `None` when one radius serves (it
+/// is level in depth, or its radii differ by at most [`DOF_SPREAD`]). Its depth is fitted as a plane over the page by
+/// least squares, $z \approx \bar z + a\,(x - \bar x) + b\,(y - \bar y)$, so the radius
+/// $A\,\lvert z - f\rvert / (2S)$ ([`blur_at`]) is the absolute value of a linear function of the page point, held to
+/// the range the member's points take.
+fn depth_field(pts: &[([f64; 2], f64)], aperture: f64, focus: f64, size: f64) -> Option<crate::RadiusField> {
     let pts: Vec<&([f64; 2], f64)> = pts.iter().filter(|(q, d)| q[0].is_finite() && q[1].is_finite() && d.is_finite()).collect();
     if pts.len() < 3 {
         return None;
     }
-    let rs = pts.iter().map(|(_, d)| radius(*d));
+    let rs = pts.iter().map(|(_, d)| blur_at(aperture, focus, size, *d));
     let (rlo, rhi) = rs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), r| (a.min(r), b.max(r)));
-    if rhi - rlo <= DOF_BAND_SPREAD {
+    if rhi - rlo <= DOF_SPREAD {
         return None;
     }
     // least squares about the centroid: [Sxx Sxy; Sxy Syy] (a, b) = (Sxd, Syd)
@@ -1567,77 +1550,12 @@ fn depth_bands(pts: &[([f64; 2], f64)], radius: impl Fn(f64) -> f64) -> Option<D
         return None;
     }
     let (a, b) = ((sxd * syy - syd * sxy) / det, (syd * sxx - sxd * sxy) / det);
-    let g = a.hypot(b);
-    if !(g.is_finite() && g > 1e-9) {
+    if !(a.hypot(b).is_finite() && a.hypot(b) > 1e-9) {
         return None;
     }
-    let u = [a / g, b / g];
-    let along = |q: &[f64; 2]| u[0] * q[0] + u[1] * q[1];
-    let (lo, hi) = pts.iter().map(|(q, _)| along(q)).fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), s| (l.min(s), h.max(s)));
-    let count = (((rhi - rlo) / DOF_BAND_STEP).ceil() as usize).clamp(2, DOF_MAX_BANDS);
-    let step = (hi - lo) / count as f64;
-    if !step.is_finite() || step <= 1e-9 {
-        return None;
-    }
-    // the strips reach past the member far enough for its widest blur
-    let (x0, x1, y0, y1) =
-        pts.iter().fold((f64::MAX, f64::MIN, f64::MAX, f64::MIN), |(a, b, c, d), (q, _)| (a.min(q[0]), b.max(q[0]), c.min(q[1]), d.max(q[1])));
-    let long = (x1 - x0).hypot(y1 - y0) + 3.0 * rhi + 10.0;
-    let s_mid = along(&[mx, my]);
-    let depth_at = |s: f64| md + g * (s - s_mid);
-    let bands = (0..count)
-        .map(|k| {
-            let (a, b) = (lo + k as f64 * step, lo + (k + 1) as f64 * step);
-            let s0 = if k == 0 { a - long } else { a };
-            let s1 = if k + 1 == count { b + long } else { b };
-            DepthBand { s0, s1, radius: radius(depth_at((a + b) / 2.0)) }
-        })
-        .collect();
-    Some(DepthBands { u, mid: [mx, my], long, bands })
-}
-
-/// `art` drawn once per depth band: blurred at the band's radius and clipped to the band. Neighbouring bands meet
-/// edge to edge (an overlap would darken the see-through parts of a blur, drawn twice there). A single faded
-/// group's opacity is applied once round all the bands.
-fn banded(id: splinx_doc::NodeId, mut art: Vec<Arc<Node>>, d: &DepthBands) -> Node {
-    let mut opacity = 1.0;
-    if let [one] = art.as_mut_slice()
-        && one.opacity < 1.0
-    {
-        opacity = one.opacity;
-        Arc::make_mut(one).opacity = 1.0;
-    }
-    let v = [-d.u[1], d.u[0]];
-    let across = v[0] * d.mid[0] + v[1] * d.mid[1];
-    let at = |s: f64, t: f64| Point::new(d.u[0] * s + v[0] * t, d.u[1] * s + v[1] * t);
-    let (t0, t1) = (across - d.long, across + d.long);
-    let parts = d
-        .bands
-        .iter()
-        .map(|b| {
-            let ring = [at(b.s0, t0), at(b.s1, t0), at(b.s1, t1), at(b.s0, t1)];
-            let mut clip = Node::path(id, PathData::single(SubPath::polyline(&ring, true)), Appearance::default());
-            if let NodeKind::Path { clipping, .. } = &mut clip.kind {
-                *clipping = true;
-            }
-            let mut blurred = Node::group(id, art.clone());
-            if b.radius >= 0.05 {
-                blurred.appearance.effects.push(splinx_doc::Effect {
-                    id: "blur.gaussian".into(),
-                    params: serde_json::json!({ "radius": b.radius }),
-                    visible: true,
-                });
-            }
-            let mut g = Node::group(id, vec![Arc::new(clip), Arc::new(blurred)]);
-            if let NodeKind::Group { clip, .. } = &mut g.kind {
-                *clip = true;
-            }
-            Arc::new(g)
-        })
-        .collect();
-    let mut out = Node::group(id, parts);
-    out.opacity = opacity;
-    out
+    // r = k |z − f| with k = A / (2S): the signed radius k (z − f) is linear over the page
+    let k = aperture / size.max(1e-6) / 2.0;
+    Some(crate::RadiusField { at: [mx, my], slope: [k * a, k * b], radius: k * (md - focus), min: rlo, max: rhi.min(200.0) })
 }
 
 /// A scene's camera beyond its turn: the point it looks at and turns about (`targetX/Y/Z`), where that point is
@@ -3220,15 +3138,15 @@ mod tests {
         }
     }
 
-    /// A long member receding in depth is blurred along its length: drawn in bands, sharp at the end in focus and
-    /// blurred more and more towards the other; a small member stays one blur.
+    /// A long member receding in depth is blurred along its length: one blur whose radius changes across the page,
+    /// 0 at the end in focus and growing towards the other; a small member stays one blur.
     #[test]
     fn depth_of_field_blurs_a_long_member_along_its_depth() {
         // a bar 40 wide and 400 long on a stage (its far end at the back), a small cube by its near end
         let mut bar = block(2, 0.0, 0.0, 40.0, 20.0);
         bar.transform(kurbo::Affine::scale_non_uniform(1.0, 10.0), false);
         let cube = block(3, 80.0, 360.0, 30.0, 30.0);
-        let p = crate::merged_params(SCENE, &json!({"stage": true, "rotateX": 54, "rotateZ": 0, "shadows": false}));
+        let p = crate::merged_params(SCENE, &json!({"stage": true, "rotateX": 54, "rotateZ": 0, "shadows": false, "zoom": 150}));
         // the focus at the bar's near end, where the cube stands
         let near = member_depth(&scene_of(vec![bar.clone(), cube.clone()], p.clone()), &p, &[NodeId(3)]).unwrap();
         let mut p = p;
@@ -3236,26 +3154,20 @@ mod tests {
         p["focus"] = json!(near);
         let art = three_d_art(&scene_of(vec![bar, cube], p)).unwrap();
         let kids = art.children().unwrap();
-        let blur = |n: &Node| n.appearance.effects.iter().find(|e| e.id == "blur.gaussian").and_then(|e| e.params["radius"].as_f64()).unwrap_or(0.0);
         let bar = kids.iter().find(|c| c.id == NodeId(2)).unwrap();
-        // bands from the far end to the near one: each a clip group, the bar's art blurred at the band's radius
-        let bands: Vec<f64> = bar
-            .children()
-            .unwrap()
-            .iter()
-            .map(|b| {
-                assert!(matches!(b.kind, NodeKind::Group { clip: true, .. }), "each band is clipped");
-                blur(&b.children().unwrap()[1])
-            })
-            .collect();
-        assert!(bands.len() >= 3, "{bands:?}");
-        assert!(bands.windows(2).all(|w| w[0] >= w[1]), "sharper towards the near end in focus: {bands:?}");
-        let (soft, sharp) = (bands[0], *bands.last().unwrap());
-        assert!(sharp < 3.0 && soft > 5.0 * sharp, "{bands:?}");
-        // the cube, short in depth and in focus, isn't drawn in bands
+        let fx = bar.appearance.effects.iter().find(|e| e.id == crate::DEPTH_BLUR).expect("the bar blurs along its depth");
+        let field = crate::RadiusField::of(&fx.params);
+        // on the page (after the lens), the radius at the bar's near and far ends
+        let b = bar.geometric_bounds().unwrap();
+        let ends = [[b.center().x, b.y0], [b.center().x, b.y1]].map(|q| field.at(q));
+        let (soft, sharp) = (ends[0].max(ends[1]), ends[0].min(ends[1]));
+        assert!(sharp < 1.0 && soft > 5.0, "{ends:?} ({field:?})");
+        // the radius changes continuously: halfway along it is between the two
+        let mid = field.at([b.center().x, b.center().y]);
+        assert!(mid > sharp + 1.0 && mid < soft - 1.0, "{mid} between {ends:?}");
+        // the cube, short in depth and in focus, gets one radius (or none)
         let cube: Vec<_> = kids.iter().filter(|c| c.id == NodeId(3)).collect();
-        let clipped = |k: &Arc<Node>| matches!(k.kind, NodeKind::Group { clip: true, .. });
-        assert!(!cube.is_empty() && cube.iter().all(|c| c.children().is_none_or(|k| !k.iter().any(clipped))));
+        assert!(!cube.is_empty() && cube.iter().all(|c| !c.appearance.effects.iter().any(|e| e.id == crate::DEPTH_BLUR)));
     }
 
     /// Depth of field in a vector scene: flat members placed at three depths, the focus on the middle one; it stays

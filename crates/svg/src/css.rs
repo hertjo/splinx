@@ -624,6 +624,8 @@ impl Rules<'_> {
                     shadows.push(format!("inset 0 0 {} {}", self.len(blur), color_css(&color, opacity)))
                 }
                 RasterFx::GaussianBlur { radius } => filter = Some(format!("blur({})", self.len(radius / 2.0))),
+                // one radius in CSS: the middle of the range
+                RasterFx::DepthBlur(f) => filter = Some(format!("blur({})", self.len((f.min + f.max) / 4.0))),
                 RasterFx::InnerGlow { .. } | RasterFx::Feather { .. } => art.unsupported("inner glows or feathering"),
                 RasterFx::SvgFilter(_) => art.unsupported("SVG filters"),
             }

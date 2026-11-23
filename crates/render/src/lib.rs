@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 mod brush_fx;
+mod depthblur;
 mod diamond;
 pub mod encode;
 pub mod finish;
@@ -1718,6 +1719,8 @@ mod tests_clip;
 mod tests_cmykblend;
 #[cfg(test)]
 mod tests_container;
+#[cfg(test)]
+mod tests_depthblur;
 #[cfg(test)]
 mod tests_fontchange;
 #[cfg(test)]
