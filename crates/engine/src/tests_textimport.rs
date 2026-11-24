@@ -84,8 +84,14 @@ fn place_reads_what_open_reads_and_text_files_and_3d_models() {
     let filters: Vec<_> = cmd::fileio::place_filters().collect();
     assert_eq!(filters.first(), Some(&("All placeable files", PLACE_EXTS)));
     assert_eq!(
-        &filters[filters.len() - 4..],
-        [("Text", TEXT_EXTS), ("3D models", MODEL_EXTS), ("Gaussian splats", SPLAT_EXTS), ("TikZ figures", TIKZ_EXTS)]
+        &filters[filters.len() - 5..],
+        [
+            ("Text", TEXT_EXTS),
+            ("3D models", MODEL_EXTS),
+            ("Gaussian splats", SPLAT_EXTS),
+            ("3D scenes (glTF)", cmd::three_import::GLTF_EXTS),
+            ("TikZ figures", TIKZ_EXTS)
+        ]
     );
     assert!(!cmd::fileio::open_filters().any(|(_, exts)| exts.contains(&"txt")), "Open doesn't read text files");
     assert!(!cmd::fileio::open_filters().any(|(_, exts)| exts.contains(&"obj")), "nor 3D models (they are placed into a document)");

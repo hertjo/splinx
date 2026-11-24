@@ -20,9 +20,8 @@ s.turn(-20, 45, 0)
 ```
 
 - `shape`: a drawn object (or id), n×2 points or an SVG path at `x`, `y`; its fill is the solid's colour. y points
-  down: a revolve profile lists its top first, and turns about its `axis="left"` edge.
-- `sx.model(source, x, y, w, h)` fits an OBJ/PLY file, its bytes, an `sx.isosurface` mesh or `(V, F)` arrays in the
-  box; `detail=` caps the triangles (8000).
+  down: a revolve profile lists its top first.
+- `sx.model(source, x, y, w, h)` fits an OBJ/PLY file, an `sx.isosurface` mesh or `(V, F)` arrays in the box.
 - `sx.solids(a, b, turn=, lights="studio", shadows=True)`: one camera and light; nearer solids cover farther ones.
 - Options (snake_case; misspelt ones raise): `turn=(x, y, z)` degrees, `perspective`, `material` (plastic, matte,
   metal, glass, jelly, water), `opacity`, `lights` (standard, studio, soft, dramatic), `light_color`, `ambient`,
@@ -30,18 +29,14 @@ s.turn(-20, 45, 0)
 - Textures: `maps=[…]` prints art through the UV layout (`sx.checker(size)` tests it). `sx.decal([(path or points,
   fill)], island="front", scale=, rotate=, x=, y=)` centres a label or logo on an island (front, back, sides,
   surface, all). `unwrap=`: smart, box, spherical, cylindrical, planar.
-- Change a solid: `s.set(**options)` or `s.turn(x, y, z)` (one `effect.setParams`: cheap per frame).
-- Document art on faces: `s.map_art(symbol="Logo", island=, scale=, rotate=, x=, y=)` (`threeD.mapArt`; `sides`
-  wraps a revolve); `art=[objects]` maps drawn art.
-- Shadows: `shadow=True`, `shadow_position="behind"` (wall) or `"below"` (floor), `shadow_distance` (pt),
-  `shadow_bounds` (%), `light_softness` (0 hard … 100 soft).
-- Line drawings: `render="wireframe"` (`wire_edges="all"|"outline"`, `wire_hidden="show"|"hide"|"dash"`,
-  `wire_width`, `wire_color`). `sx.expand_wireframes(s, edges="outline", hidden="dash", width=1)` replaces the solid
-  with its edges as plain paths, hidden parts exact: best for polyhedra (`sx.model(sm.PLATONIC["dodecahedron"], …)`),
-  cylinders, cones.
-- Gaussian splats (`.ply`, `.splat`, `.sog`, `.spz`): `sx.splat_scene(path, x, y, w, h, camera={"azimuth",
-  "elevation", "distance", "target"})`; `s.set(turn=(elevation, azimuth), distance=)` per frame flies round it.
-  Clean with `min_opacity`, `drop_largest` (2–5 %); keep the camera near the capture.
+- Change a solid: `s.set(**options)` or `s.turn(x, y, z)` (cheap per frame).
+- Document art on faces: `s.map_art(symbol="Logo", island=, scale=)` (`threeD.mapArt`); `art=[objects]` maps drawn
+  art.
+- Shadows: `shadow=True`, `shadow_position="behind"|"below"`, `shadow_distance`, `light_softness` (0–100).
+- Line drawings: `render="wireframe"` (`wire_edges`, `wire_hidden="show"|"hide"|"dash"`, `wire_width`,
+  `wire_color`); `sx.expand_wireframes(s, edges="outline", hidden="dash")` turns the solid into plain edge paths.
+- Gaussian splats (`.ply`, `.splat`, `.sog`, `.spz`): `sx.splat_scene(path, x, y, w, h, camera={…})`;
+  `s.set(turn=(elevation, azimuth), distance=)` flies round it; clean with `min_opacity`, `drop_largest`.
 
 ## Without Python
 
@@ -52,10 +47,8 @@ s.turn(-20, 45, 0)
 stage scene, one `threeD.model` member per mesh named after the Blender object (groups for parents), the file's camera
 as the stage camera and its animation as keys; members take `effect.setParams` (`material`, `roughness`, `turnX/Y/Z`,
 `scaleX/Y/Z`) and keys (`x`, `y`, `z`, `effect:threeD.model:turnZ`); `{into, refresh: true}` reads the file again,
-keeping ids. Live splats: `splats.import {path, style: "live",
-width, height, at, camera}` (effect `threeD.splats`). `threeD.mapArt {symbol | art: [ids], island, ids}` prints art
-on faces; `threeD.expandWireframes {edges, hidden, color, width}` (Object › Expand as Wireframes) turns solids into
-edge paths.
+keeping ids. Live splats: `splats.import {path, style: "live", …}`. `threeD.mapArt` and
+`threeD.expandWireframes` do what the Python calls above do.
 
 ## Export
 
