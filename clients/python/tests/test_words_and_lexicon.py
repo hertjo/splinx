@@ -113,3 +113,28 @@ def test_prose_stays_prose_and_more_maths_is_read():
     assert respell("σ² and x₀")[0] == "sigma squared and x sub zero"
     assert respell("1/2")[0] == "one half"
     assert respell(r"\vec{v}")[0] == "v vector"
+
+
+def test_words_follow_their_phonemes_when_the_line_is_split_differently():
+    # the line read as a whole says "on the" as one word and "a" as ɐ; read one by one they are ˈɔn, ðə and ˈeɪ
+    from types import SimpleNamespace as NS
+    alone = {"Pick": "pˈɪk", "a": "ˈeɪ", "point": "pˈɔɪnt", "on": "ˈɔn", "the": "ðə", "curve.": "kˈɜːv."}
+    k = NS(tokenizer=NS(phonemize=lambda w, lang: alone[w]))
+    said, t, timing = "pˈɪk ɐ pˈɔɪnt ɔnðə kˈɜːv.", 0.0, []
+    for c in said:  # each phoneme 50 ms, a space 20 ms
+        d = 0.02 if c == " " else 0.05
+        timing.append(NS(phoneme=c, start=t, end=t + d))
+        t += d
+    starts = {}
+    t = 0.0
+    for i, c in enumerate(said):
+        if c != " " and (i == 0 or said[i - 1] == " "):
+            starts[len(starts)] = round(t, 4)
+        t += 0.02 if c == " " else 0.05
+    written = [{"written": w, "spoken": w} for w in alone]
+    got = speech._word_times(k, "en-us", written, timing)
+    s = [round(a, 4) for a, _ in got]
+    assert s[0] == starts[0] and s[2] == starts[2] and s[5] == starts[4]  # Pick, point, curve: their own phonemes
+    assert s[1] == round(starts[0] + 4 * 0.05, 4)                          # "a": the gap between Pick and point, ɐ's time
+    assert s[3] == starts[3] and abs(s[4] - (starts[3] + 2 * 0.05)) < 1e-9  # "on the" split inside ɔnðə
+    assert all(a <= b <= c for (a, b), (c, _) in zip(got, got[1:]))
