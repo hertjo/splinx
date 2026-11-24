@@ -56,6 +56,9 @@
  "animation-easing": {
   "media": "shot"
  },
+ "animation-equation-steps-zeta": {
+  "media": "clip"
+ },
  "animation-export-video-formats": {
   "media": "clip"
  },
