@@ -14,6 +14,9 @@
 //! real time from here on). `"python": true` lets the app run the package's Python (`$SX_FILM_PYTHON`, else
 //! `python3`, with `clients/python` on its path), for scenes that speak or recognise. A label is matched
 //! exactly first, then as the start of a control's label; `"Label#2"` takes the second match.
+//!
+//! Frames are 2 px a point, so a scene may be up to 4,096 points a side (1920 × 1080 is fine); `file.open` (in the setup
+//! or a `run` step) reads files from disk.
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, pos2};
 use egui_kittest::kittest::Queryable;
@@ -215,6 +218,9 @@ fn chord(s: &str) -> (Modifiers, Key, String) {
     (m, key.unwrap_or_else(|| panic!("unknown key in {s:?}")), shown)
 }
 
+/// The largest texture a filmed scene's frames may hold (wgpu's guaranteed 2D limit).
+const MAX_TEXTURE_SIDE: usize = 8192;
+
 fn film(scene: &Value, dir: &str, dark: bool) {
     std::fs::create_dir_all(dir).unwrap();
     for f in std::fs::read_dir(dir).unwrap().flatten() {
@@ -222,7 +228,9 @@ fn film(scene: &Value, dir: &str, dark: bool) {
     }
     let size =
         scene["size"].as_array().map_or(egui::vec2(1000.0, 640.0), |a| egui::vec2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32));
-    let mut app = SplinxApp::new(Session::new(), Default::default());
+    // files open from disk (file.open in a scene's setup or steps)
+    let services = crate::Services { read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))), ..Default::default() };
+    let mut app = SplinxApp::new(Session::new(), services);
     // the pointer is scripted: the app paints no cursor of its own (film.py draws one steady pointer; two would
     // flicker as the app's changed shape from frame to frame)
     app.pointer_synthetic = true;
@@ -271,6 +279,9 @@ fn film(scene: &Value, dir: &str, dark: bool) {
             },
             app,
         );
+    // at 2 px a point a 1920 × 1080 scene's canvas is over 3,000 px wide: past egui's default 2,048 px texture limit
+    // its picture isn't drawn. The renderer takes far larger textures.
+    h.input_mut().max_texture_side = Some(MAX_TEXTURE_SIDE);
     h.run_steps(10);
     let start =
         scene["start"].as_array().map_or(pos2(size.x * 0.62, size.y * 0.55), |a| pos2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32));
