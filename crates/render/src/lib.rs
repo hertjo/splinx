@@ -537,6 +537,10 @@ impl Renderer {
         self.stroke_slices.retain(|_, e| e.node.alive() && (!slices || g - e.stamp <= 3));
         if self.shadows.len() > 256 || self.shadows.values().map(fx::ShadowEntry::bytes).sum::<usize>() > fx::SHADOW_BYTES {
             self.shadows.retain(|_, e| g - e.stamp <= 3);
+        } else {
+            // a shadow not drawn for a while (its object gone, hidden or changed): a long animation would otherwise
+            // keep every one it ever drew until the budget is full
+            self.shadows.retain(|_, e| g - e.stamp <= SHADOW_FRAMES);
         }
         svgfilter::evict(&mut self.svg_filters, g);
     }
@@ -747,6 +751,11 @@ impl Renderer {
     fn skipped(&mut self, f: &Frame, a: &Arc<Node>) -> bool {
         let skipped_template = f.opts.skip_templates && matches!(a.kind, NodeKind::Layer { template: true, .. });
         if !a.visible || skipped_template || f.opts.hidden.contains(&a.id) {
+            return true;
+        }
+        // faded out: nothing of it shows (its bounds, a 3D scene's art, aren't worked out), unless it is an element of
+        // a knockout group, which knocks out at full opacity
+        if a.opacity <= 0.0 && !self.knockout && !self.is_shape(a) {
             return true;
         }
         match self.bounds_of(a) {
@@ -1706,6 +1715,9 @@ fn text_geom_snapped(t: &TextObject, snap: Option<Affine>) -> TextGeom {
 }
 
 /// Document Setup's highlight behind substituted fonts and glyphs (screen only).
+/// How many frames a cached shadow outlives its last use.
+const SHADOW_FRAMES: u64 = 30;
+
 const SUBSTITUTED: peniko::Color = peniko::Color::from_rgba8(255, 120, 190, 110);
 /// The pixel size of `region` rendered at `scale` pixels per point (at least 1×1).
 pub fn region_pixels(region: Rect, scale: f64) -> (u32, u32) {

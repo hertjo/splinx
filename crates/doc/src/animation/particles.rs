@@ -82,7 +82,7 @@ impl Animation {
     /// that long when the animation begins.
     fn births(&self, ev: &Evaluator, node: NodeId, params: &serde_json::Value, t: f64) -> Vec<f64> {
         let prop = Prop::Effect { effect: PARTICLES.into(), param: "/rate".into() };
-        let animated = self.track(node, &prop).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
+        let animated = ev.track(node, &prop).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
         let start = -num(params, "prewarm").clamp(0.0, 3600.0);
         let mut out = vec![];
         if !animated {
@@ -140,7 +140,7 @@ impl Animation {
         // a number at a birth: keyed (or driven by an expression), else the effect's own
         let at_birth = |name: &str, tb: f64| {
             let prop = Prop::Effect { effect: PARTICLES.into(), param: format!("/{name}") };
-            match self.track(node, &prop) {
+            match ev.track(node, &prop) {
                 Some(tr) if !tr.keys.is_empty() || tr.expr.is_some() => ev.number(node, &prop, tb),
                 _ => num(&params, name),
             }
@@ -155,12 +155,14 @@ impl Animation {
                 continue;
             }
             let r = |ch: u64| rand(seed, node.0, k as u64, ch);
-            let [speed, speed_var, direction, spread, gravity, life, life_var, spin, size, size_end, opacity, opacity_end] =
-                NUMBERS.map(|name| at_birth(name, tb));
+            // its life first: a long-lived emitter has far more particles gone than alive, and they need nothing else
+            let (life, life_var) = (at_birth("life", tb), at_birth("lifeVar", tb));
             let life = (life * (1.0 + life_var.clamp(0.0, 100.0) / 100.0 * (2.0 * r(1) - 1.0))).max(1e-3);
             if age >= life {
                 continue;
             }
+            let [speed, speed_var, direction, spread, gravity, _, _, spin, size, size_end, opacity, opacity_end] =
+                NUMBERS.map(|name| if name.starts_with("life") { 0.0 } else { at_birth(name, tb) });
             let u = age / life;
             let speed = speed * (1.0 + speed_var.clamp(0.0, 100.0) / 100.0 * (2.0 * r(2) - 1.0));
             let angle = (direction + spread.clamp(0.0, 360.0) * (r(3) - 0.5)).to_radians();
@@ -198,6 +200,8 @@ impl Animation {
         }
         let ev = Evaluator::new(self, rest);
         for node in emitters {
+            // a hidden emitter shows no particles (nor does one in a hidden group or layer): none worked out
+            let hidden = rest.ancestry(node).is_some_and(|ids| ids.iter().any(|a| rest.node(*a).is_some_and(|n| !n.visible)));
             let Some(shown) = out.node(node).cloned() else { continue };
             let Some(e) = rest.node(node).and_then(|n| n.appearance.effects.iter().rev().find(|e| e.visible && e.id == PARTICLES)) else { continue };
             let params = merged(&e.params);
@@ -209,7 +213,7 @@ impl Animation {
                 },
                 _ => Shape::Dot,
             };
-            let parts = self.particles_with(&ev, rest, node, t);
+            let parts = if hidden { vec![] } else { self.particles_with(&ev, rest, node, t) };
             let mut template = shown.clone();
             template.appearance.effects.retain(|e| e.id != PARTICLES);
             template.visible = true;
@@ -257,7 +261,7 @@ impl Animation {
             if kids.is_empty() {
                 continue;
             }
-            if rest.node(node).is_some_and(|n| !n.visible) {
+            if hidden {
                 continue;
             }
             let mut g = Node::group(NodeId(0), kids);

@@ -2546,6 +2546,8 @@ fn ray_enters_box(p: [f64; 3], dir: [f64; 3], lo: [f64; 3], hi: [f64; 3]) -> boo
 
 /// Most rows (and columns) of pieces an image in a scene under perspective is cut into.
 const IMAGE_CELLS: f64 = 24.0;
+/// How far (points) a piece of an image under perspective may stray from where the camera shows it.
+const IMAGE_TOLERANCE: f64 = 0.1;
 
 fn rotated_art(n: &Node, p: &Value, pivot: Option<([f64; 3], f64)>) -> Option<Node> {
     rotated_art_at(n, p, pivot, 0.0)
@@ -2597,9 +2599,10 @@ fn rotated_art_at(n: &Node, p: &Value, pivot: Option<([f64; 3], f64)>, z: f64) -
                 let corners =
                     [Point::new(0.0, 0.0), Point::new(f64::from(im.width), 0.0), Point::new(0.0, f64::from(im.height))].map(|q| f(im.xf * q));
                 let far = f(im.xf * Point::new(f64::from(im.width), f64::from(im.height)));
-                let affine = (corners[1] + (corners[2] - corners[0]) - far).hypot() < 1e-3;
-                let size = corners[0].distance(far).max(1.0);
-                let cells = if affine { 1 } else { (size / 12.0).ceil().clamp(4.0, IMAGE_CELLS) as usize };
+                // how far perspective bends the image from a parallelogram: an affine piece of a grid of k × k cells
+                // is off by about a quarter of that over k² (no more than a tenth of a point here)
+                let bend = (corners[1] + (corners[2] - corners[0]) - far).hypot();
+                let cells = if bend < 1e-3 { 1 } else { (bend / (4.0 * IMAGE_TOLERANCE)).sqrt().ceil().clamp(2.0, IMAGE_CELLS) as usize };
                 Some(splinx_doc::live::warp_image_by(&out, &im, &f, cells))
             }
             // type with text animators: its glyphs moved, spaced and set in depth before the turn. The outlines
@@ -3234,7 +3237,7 @@ mod tests {
                 let pieces = &g.children().unwrap()[1..];
                 let images = |c: &Arc<Node>| c.children().unwrap().iter().filter(|k| matches!(k.kind, NodeKind::Image(_))).count();
                 assert!(pieces.iter().all(|c| images(c) == 1));
-                assert!(pieces.len() >= 32, "perspective: a mesh ({} pieces)", pieces.len());
+                assert!(pieces.len() >= 8, "perspective: a mesh ({} pieces)", pieces.len());
             }
             // turned: no longer the upright 64 x 32 box, and drawn after the block it lies on
             let b = bounds.unwrap();
