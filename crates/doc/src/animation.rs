@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 use splinx_color::{Color, Paint};
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::expr::{self, Program};
@@ -1500,7 +1501,7 @@ impl Animation {
         if follow.is_none() && dx == 0.0 && dy == 0.0 && rot == 0.0 && s == 1.0 && sx == 1.0 && sy == 1.0 {
             return Affine::IDENTITY;
         }
-        let Some(centre) = rest.node(node).and_then(|n| n.geometric_bounds()).map(|b| b.center().to_vec2()) else { return Affine::IDENTITY };
+        let Some(centre) = ev.node(node).and_then(|n| n.geometric_bounds()).map(|b| b.center().to_vec2()) else { return Affine::IDENTITY };
         // turned and scaled about its anchor (the centre unless moved)
         let c = centre + Vec2::new(num(Prop::AnchorX), num(Prop::AnchorY));
         // y points down: a positive angle turns counter-clockwise on the page
@@ -1611,8 +1612,12 @@ impl Animation {
         out.animation = None;
         let ev = Evaluator::new(self, doc);
         let mut steps = vec![];
+        // where each object is, found in one walk rather than one search per animated object
+        let paths = index_paths(doc);
         for node in self.nodes() {
-            if let Some(n) = out.node_mut(node)
+            let Some(path) = paths.get(&node) else { continue };
+            let n = if node_at(&out, path) == Some(node) { node_at_mut(&mut out, path) } else { out.node_mut(node) };
+            if let Some(n) = n
                 && let Some(extras) = self.pose_node(&ev, doc, node, n, t)
             {
                 steps.push((node, extras));
@@ -1658,13 +1663,13 @@ impl Animation {
     /// text, paint, opacity and effect numbers.
     fn pose_node(&self, ev: &Evaluator, doc: &Document, node: NodeId, n: &mut crate::Node, t: f64) -> Option<Vec<crate::eqmorph::pose::Run>> {
         let num = |p: Prop| ev.number(node, &p, t);
-        let has = |p: Prop| self.track(node, &p).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
+        let has = |p: Prop| ev.track(node, &p).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
         let a = self.world_with(ev, doc, node, t);
-        let shape = |p: Prop| self.track(node, &p).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Path(p) = v { Some(p) } else { None });
+        let shape = |p: Prop| ev.track(node, &p).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Path(p) = v { Some(p) } else { None });
         let (outline, mask) = (shape(Prop::Path), shape(Prop::MaskPath));
         let text = ev
             .text(node, t)
-            .or_else(|| self.track(node, &Prop::Text).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Text(s) = v { Some(s) } else { None }));
+            .or_else(|| ev.track(node, &Prop::Text).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Text(s) = v { Some(s) } else { None }));
         // the text a text key shows, in the style of the text's first character
         if let (Some(text), crate::NodeKind::Text(tx)) = (text, &mut n.kind)
             && tx.plain_text() != text
@@ -1674,7 +1679,7 @@ impl Animation {
         }
         // a repeat's numbers are in its rest units: set before the frame's transform scales them
         if let crate::NodeKind::Repeat(spec) = &mut n.kind {
-            for tr in self.tracks.iter().filter(|tr| tr.node == node && (!tr.keys.is_empty() || tr.expr.is_some())) {
+            for tr in ev.tracks_of(node).iter().map(|&i| &self.tracks[i]).filter(|tr| !tr.keys.is_empty() || tr.expr.is_some()) {
                 if let Prop::Repeat { param } = &tr.prop {
                     spec.set_param(param, ev.number(node, &tr.prop, t));
                 }
@@ -1688,7 +1693,7 @@ impl Animation {
             let [r, g, b] = c.to_rgb().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u32);
             Some((r << 16) | (g << 8) | b)
         };
-        if let (Some(tr), Some(eq)) = (self.track(node, &Prop::Latex).filter(|tr| !tr.keys.is_empty()), n.equation.as_deref())
+        if let (Some(tr), Some(eq)) = (ev.track(node, &Prop::Latex).filter(|tr| !tr.keys.is_empty()), n.equation.as_deref())
             && let Some(lp) = crate::eqmorph::steps::latex_pose(tr, eq, t, base())
         {
             let mut subpaths = 0;
@@ -1749,7 +1754,7 @@ impl Animation {
             let face = n.place3d.is_some_and(|p| p.face);
             n.place3d = Some(crate::Place3d { z: num(Prop::Z), face });
         }
-        for tr in self.tracks.iter().filter(|tr| tr.node == node) {
+        for tr in ev.tracks_of(node).iter().map(|&i| &self.tracks[i]) {
             let Prop::Effect { effect, param } = &tr.prop else { continue };
             if tr.keys.is_empty() && tr.expr.is_none() {
                 continue;
@@ -2020,10 +2025,51 @@ impl Animation {
     }
 }
 
+/// Each object's index path from the top-level layers ([`Document::index_path`]: the first object with an id).
+fn index_paths(doc: &Document) -> HashMap<NodeId, Vec<usize>> {
+    fn walk(nodes: &[std::sync::Arc<crate::Node>], path: &mut Vec<usize>, out: &mut HashMap<NodeId, Vec<usize>>) {
+        for (i, n) in nodes.iter().enumerate() {
+            path.push(i);
+            out.entry(n.id).or_insert_with(|| path.clone());
+            if let Some(ch) = n.children() {
+                walk(ch, path, out);
+            }
+            path.pop();
+        }
+    }
+    let mut out = HashMap::new();
+    walk(&doc.layers, &mut vec![], &mut out);
+    out
+}
+
+/// The id of the object at index `path` of `doc`.
+fn node_at(doc: &Document, path: &[usize]) -> Option<NodeId> {
+    let (first, rest) = path.split_first()?;
+    let mut cur = doc.layers.get(*first)?;
+    for &i in rest {
+        cur = cur.children()?.get(i)?;
+    }
+    Some(cur.id)
+}
+
+/// The object at index `path` of `doc` for changing ([`Document::node_mut`]).
+fn node_at_mut<'d>(doc: &'d mut Document, path: &[usize]) -> Option<&'d mut crate::Node> {
+    let (first, rest) = path.split_first()?;
+    let mut cur = doc.layers.get_mut(*first)?;
+    for &i in rest {
+        cur = std::sync::Arc::make_mut(cur).children_mut()?.get_mut(i)?;
+    }
+    Some(std::sync::Arc::make_mut(cur))
+}
+
 /// What `node`'s `prop` is as drawn in `doc`, without keys or expressions: the transform offsets at rest, its opacity
 /// (0–1), fill, stroke, stroke width or live-effect parameter.
 pub fn rest_value(doc: &Document, node: NodeId, prop: &Prop) -> Option<AnimValue> {
-    let n = doc.node(node)?;
+    rest_value_of(doc, doc.node(node)?, prop)
+}
+
+/// [`rest_value`] of object `n` of `doc`.
+fn rest_value_of(doc: &Document, n: &crate::Node, prop: &Prop) -> Option<AnimValue> {
     Some(match prop {
         p if p.is_transform() => AnimValue::Number(p.rest()),
         Prop::Opacity => AnimValue::Number(f64::from(n.opacity)),
@@ -2084,7 +2130,7 @@ fn fill_gradient(n: &crate::Node) -> Option<&splinx_color::GradientPaint> {
 
 /// Set the dash, gradient, effect-colour and path-start numbers and colours of `node` (in `n`) at `t`.
 fn apply_paint_props(anim: &Animation, ev: &Evaluator, node: NodeId, n: &mut crate::Node, t: f64) {
-    for tr in anim.tracks.iter().filter(|tr| tr.node == node && (!tr.keys.is_empty() || tr.expr.is_some())) {
+    for tr in ev.tracks_of(node).iter().map(|&i| &anim.tracks[i]).filter(|tr| !tr.keys.is_empty() || tr.expr.is_some()) {
         let num = || ev.number(node, &tr.prop, t);
         let col = || ev.color(node, &tr.prop, t);
         match &tr.prop {
@@ -2176,6 +2222,11 @@ struct Evaluator<'a> {
     routes: RefCell<Vec<(NodeId, Option<Rc<crate::follow::Route>>)>>,
     /// The last motion-path point worked out: (object, time, its point when its path bends).
     spatial: Cell<Option<(NodeId, f64, Option<Point>)>>,
+    /// Each object's tracks (indices into the animation's), gathered on first use: a frame looks a track up for every
+    /// property of every animated object, and a long document has thousands of both.
+    by_node: std::cell::OnceCell<HashMap<NodeId, Vec<usize>>>,
+    /// The rest pose's objects by id (the first one with an id, as [`Document::node`] finds it), gathered on first use.
+    nodes: std::cell::OnceCell<HashMap<NodeId, &'a crate::Node>>,
 }
 
 impl<'a> Evaluator<'a> {
@@ -2189,7 +2240,57 @@ impl<'a> Evaluator<'a> {
             follow_depth: Cell::new(0),
             routes: RefCell::new(vec![]),
             spatial: Cell::new(None),
+            by_node: std::cell::OnceCell::new(),
+            nodes: std::cell::OnceCell::new(),
         }
+    }
+
+    /// The indices of `node`'s tracks.
+    fn tracks_of(&self, node: NodeId) -> &[usize] {
+        let by = self.by_node.get_or_init(|| {
+            let mut m: HashMap<NodeId, Vec<usize>> = HashMap::new();
+            for (i, tr) in self.anim.tracks.iter().enumerate() {
+                m.entry(tr.node).or_default().push(i);
+            }
+            m
+        });
+        by.get(&node).map_or(&[], Vec::as_slice)
+    }
+
+    /// The index of `node`'s `prop` track ([`Animation::track`]).
+    fn track_index(&self, node: NodeId, prop: &Prop) -> Option<usize> {
+        self.tracks_of(node).iter().copied().find(|&i| self.anim.tracks[i].prop == *prop)
+    }
+
+    /// `node`'s `prop` track ([`Animation::track`]).
+    fn track(&self, node: NodeId, prop: &Prop) -> Option<&'a Track> {
+        self.track_index(node, prop).map(|i| &self.anim.tracks[i])
+    }
+
+    /// Object `id` of the rest pose ([`Document::node`]).
+    fn node(&self, id: NodeId) -> Option<&'a crate::Node> {
+        fn gather<'a>(nodes: &'a [std::sync::Arc<crate::Node>], m: &mut HashMap<NodeId, &'a crate::Node>) {
+            for n in nodes {
+                m.entry(n.id).or_insert(n);
+                if let Some(ch) = n.children() {
+                    gather(ch, m);
+                }
+            }
+        }
+        let doc = self.doc;
+        self.nodes
+            .get_or_init(|| {
+                let mut m = HashMap::new();
+                gather(&doc.layers, &mut m);
+                m
+            })
+            .get(&id)
+            .copied()
+    }
+
+    /// [`rest_value`] through the index.
+    fn rest(&self, node: NodeId, prop: &Prop) -> Option<AnimValue> {
+        rest_value_of(self.doc, self.node(node)?, prop)
     }
 
     /// The path `path` measured for travel, once per evaluator however many objects follow it.
@@ -2197,7 +2298,7 @@ impl<'a> Evaluator<'a> {
         if let Some((_, r)) = self.routes.borrow().iter().find(|(p, _)| *p == path) {
             return r.clone();
         }
-        let r = match self.doc.node(path).map(|n| &n.kind) {
+        let r = match self.node(path).map(|n| &n.kind) {
             Some(crate::NodeKind::Path { path: data, .. }) => crate::follow::Route::new(data).map(Rc::new),
             _ => None,
         };
@@ -2207,7 +2308,7 @@ impl<'a> Evaluator<'a> {
 
     /// The keyed value (or the value as drawn) at `t`, document units.
     fn keyed(&self, track: Option<&Track>, node: NodeId, prop: &Prop, t: f64) -> f64 {
-        if matches!(prop, Prop::X | Prop::Y) {
+        if matches!(prop, Prop::X | Prop::Y) && (self.track_index(node, &Prop::X).is_some() || self.track_index(node, &Prop::Y).is_some()) {
             // x and y of one moment come from one point on the path: worked out once for both
             let hit = self.spatial.get().filter(|(n, at, _)| *n == node && *at == t).map(|c| c.2);
             let p = hit.unwrap_or_else(|| {
@@ -2219,7 +2320,7 @@ impl<'a> Evaluator<'a> {
                 return if *prop == Prop::X { p.x } else { p.y };
             }
         }
-        track.and_then(|tr| tr.at(t)).or_else(|| rest_value(self.doc, node, prop)).and_then(|v| v.number()).unwrap_or(prop.rest())
+        track.and_then(|tr| tr.at(t)).or_else(|| self.rest(node, prop)).and_then(|v| v.number()).unwrap_or(prop.rest())
     }
 
     fn program(&self, i: usize) -> Option<Rc<Program>> {
@@ -2231,11 +2332,11 @@ impl<'a> Evaluator<'a> {
     /// `node`'s colour `prop` at `t`: its keys, then its colour expression ([`crate::colorexpr`]) when it has one that
     /// compiles (`value` in it being the keyed colour, or the colour as drawn); `None` with neither.
     fn color(&self, node: NodeId, prop: &Prop, t: f64) -> Option<Color> {
-        let i = self.anim.tracks.iter().position(|tr| tr.node == node && tr.prop == *prop)?;
+        let i = self.track_index(node, prop)?;
         let track = &self.anim.tracks[i];
         let keyed = track.at(t).and_then(|v| v.color());
         let Some(src) = track.expr.as_deref() else { return keyed };
-        let value = keyed.or_else(|| rest_value(self.doc, node, prop).and_then(|v| v.color())).unwrap_or(Color::rgb(0.0, 0.0, 0.0));
+        let value = keyed.or_else(|| self.rest(node, prop).and_then(|v| v.color())).unwrap_or(Color::rgb(0.0, 0.0, 0.0));
         let program = {
             let mut cache = self.colors.borrow_mut();
             cache[i].get_or_insert_with(|| crate::colorexpr::ColorExpr::compile(src).ok().map(Rc::new)).clone()
@@ -2254,10 +2355,10 @@ impl<'a> Evaluator<'a> {
 
     /// `node`'s text at `t` from its text expression ([`crate::textexpr`]), when it has one that compiles.
     fn text(&self, node: NodeId, t: f64) -> Option<String> {
-        let i = self.anim.tracks.iter().position(|tr| tr.node == node && tr.prop == Prop::Text)?;
+        let i = self.track_index(node, &Prop::Text)?;
         let track = &self.anim.tracks[i];
         let template = crate::textexpr::Template::compile(track.expr.as_deref()?).ok()?;
-        let keyed = track.at(t).or_else(|| rest_value(self.doc, node, &Prop::Text));
+        let keyed = track.at(t).or_else(|| self.rest(node, &Prop::Text));
         let value = match keyed {
             Some(AnimValue::Text(s)) => crate::textexpr::leading_number(&s),
             _ => 0.0,
@@ -2275,7 +2376,7 @@ impl<'a> Evaluator<'a> {
 
     /// `node`'s `prop` at `t`, document units.
     fn number(&self, node: NodeId, prop: &Prop, t: f64) -> f64 {
-        let i = self.anim.tracks.iter().position(|tr| tr.node == node && tr.prop == *prop);
+        let i = self.track_index(node, prop);
         let track = i.map(|i| &self.anim.tracks[i]);
         let keyed = self.keyed(track, node, prop, t);
         let Some(program) = i.and_then(|i| self.program(i)) else { return keyed };
@@ -2303,7 +2404,7 @@ impl expr::Host for Reader<'_, '_> {
     fn read(&self, r: &expr::Ref, t: f64) -> f64 {
         let node = r.node.map_or(self.node, NodeId);
         let Some(prop) = Prop::parse(&r.prop) else { return f64::NAN };
-        if self.ev.doc.node(node).is_none() {
+        if self.ev.node(node).is_none() {
             return f64::NAN;
         }
         to_expr_units(&prop, self.ev.number(node, &prop, t))

@@ -236,18 +236,26 @@ pub fn shutter_times(t: f64, shutter: f64, dt: f64, m: usize) -> Vec<f64> {
     (0..m).map(|j| t - shutter * dt * (1.0 - (j as f64 + 0.5) / m as f64)).collect()
 }
 
-/// Which frames are the frame before again (nothing in the picture changed): posed in order with a
-/// [`PoseCache`], which hands back the previous frame's nodes for everything that holds still.
-fn repeats(doc: &Document, times: &[f64]) -> Vec<bool> {
-    let anim = doc.animation.as_deref().cloned().unwrap_or_default();
-    let mut cache = PoseCache::through_camera();
-    times.iter().map(|t| cache.pose(&anim, doc, *t).unchanged).collect()
+/// What the posing thread hands the rendering threads: a frame posed already (in order, sharing whatever held still
+/// with the frame before), or a blurred frame's moments to pose and average.
+enum Work {
+    Posed(usize, Box<Document>),
+    Moments(usize),
 }
 
-/// Render every frame of `job` on its threads, each distinct picture once. `each` runs on the rendering thread
-/// (writing a frame's own file needs no order); what it gives back goes to `sink` in frame order (a video's pipe),
-/// with `true` for a frame that repeats the one before (`sink` gets the previous result again). Either may stop the
-/// work with an error. → how many frames were drawn.
+/// What comes back to be handed on in frame order: a frame's result, or a frame that is the one before again.
+enum Done<T> {
+    Drawn(usize, std::result::Result<T, String>),
+    Again(usize),
+}
+
+/// Render every frame of `job` on its threads, each distinct picture once. One thread poses the frames in order
+/// with a [`PoseCache`] (which hands back the previous frame's objects for everything that holds still, so a frame
+/// in which nothing changed is known without drawing it, and the renderers' caches, keyed by object, hit across
+/// frames); the others draw them. `each` runs on the rendering thread (writing a frame's own file needs no order);
+/// what it gives back goes to `sink` in frame order (a video's pipe), with `true` for a frame that repeats the one
+/// before (`sink` gets the previous result again). Either may stop the work with an error. → how many frames were
+/// drawn.
 fn render_all<T: Send + Clone>(
     doc: &Document,
     job: &Job,
@@ -256,26 +264,48 @@ fn render_all<T: Send + Clone>(
 ) -> std::result::Result<usize, String> {
     let anim = doc.animation.as_deref().cloned().unwrap_or_default();
     let samples: Vec<usize> = job.times.iter().map(|t| blur_samples(doc, &anim, job, *t)).collect();
-    // a frame is the one before again only when neither is blurred
-    let repeat: Vec<bool> =
-        repeats(doc, &job.times).iter().enumerate().map(|(k, r)| *r && samples[k] == 1 && (k == 0 || samples[k - 1] == 1)).collect();
-    // the frames to draw; a repeat is written from the frame before it
-    let todo: Vec<usize> = (0..job.times.len()).filter(|k| !repeat[*k]).collect();
     let opts =
         RenderOptions { background: job.white.then_some([255, 255, 255, 255]), skip_templates: true, hidden: guides(doc), ..Default::default() };
-    let next = AtomicUsize::new(0);
     let stop = AtomicBool::new(false);
-    let threads = job.threads.min(todo.len()).max(1);
-    // at most two frames per thread wait for their turn: memory stays bounded however long the animation is
-    let (tx, rx) = sync_channel::<(usize, std::result::Result<T, String>)>(threads * 2);
+    let threads = job.threads.min(job.times.len()).max(1);
+    // at most two frames per thread wait to be drawn or handed on: memory stays bounded however long the animation is
+    let (work_tx, work_rx) = sync_channel::<Work>(threads * 2);
+    // shared by the rendering threads alone: when the last one stops, the poser's next frame finds nobody to take it
+    let work_rx = std::sync::Arc::new(std::sync::Mutex::new(work_rx));
+    let (tx, rx) = sync_channel::<Done<T>>(threads * 2);
+    let cancelled = || job.watch.as_ref().is_some_and(|w| w.cancelled());
     std::thread::scope(|scope| {
+        // the poser: every frame in order (a blurred one's moments are posed where it is drawn)
+        {
+            let (tx, stop, anim, samples) = (tx.clone(), &stop, &anim, &samples);
+            scope.spawn(move || {
+                let mut poses = PoseCache::through_camera();
+                for (k, t) in job.times.iter().enumerate() {
+                    if stop.load(Ordering::Relaxed) || cancelled() {
+                        return;
+                    }
+                    let posed = poses.pose(anim, doc, *t);
+                    // a frame is the one before again only when neither is blurred
+                    let again = posed.unchanged && samples[k] == 1 && (k == 0 || samples[k - 1] == 1);
+                    let sent = if again {
+                        tx.send(Done::Again(k)).is_ok()
+                    } else if samples[k] == 1 {
+                        work_tx.send(Work::Posed(k, Box::new(posed.doc))).is_ok()
+                    } else {
+                        work_tx.send(Work::Moments(k)).is_ok()
+                    };
+                    if !sent {
+                        return;
+                    }
+                }
+            });
+        }
         for _ in 0..threads {
             let tx = tx.clone();
-            let (next, stop, anim, opts, each, todo, samples) = (&next, &stop, &anim, &opts, &each, &todo, &samples);
+            let (stop, anim, opts, each, samples, work_rx) = (&stop, &anim, &opts, &each, &samples, work_rx.clone());
             scope.spawn(move || {
                 let mut renderer = Renderer::new();
-                // posed sharing whatever held still since this thread's last frame: those objects hit the
-                // renderer's caches (it keys them by node)
+                // a blurred frame's moments, posed sharing whatever held still since this thread's last one
                 let mut poses = PoseCache::through_camera();
                 // one frame per thread: each rasterises on its own thread (the renderer otherwise splits one
                 // frame across the cores, and the two kinds of parallelism would compete); capped to one thread,
@@ -284,36 +314,45 @@ fn render_all<T: Send + Clone>(
                     renderer.threads = 0;
                 }
                 loop {
-                    let i = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(&k) = todo.get(i) else { return };
-                    if stop.load(Ordering::Relaxed) || job.watch.as_ref().is_some_and(|w| w.cancelled()) {
+                    let Ok(work) = work_rx.lock().unwrap_or_else(|e| e.into_inner()).recv() else { return };
+                    if stop.load(Ordering::Relaxed) || cancelled() {
                         return;
                     }
-                    let times = shutter_times(job.times[k], job.shutter, job.dt, samples[k]);
-                    let mut img = render_moments(&mut renderer, &mut poses, anim, doc, &times, (job.rect, job.scale, opts));
+                    let (k, mut img) = match work {
+                        Work::Posed(k, posed) => (k, renderer.render_region_with(&posed, job.rect, job.scale, opts)),
+                        Work::Moments(k) => {
+                            let times = shutter_times(job.times[k], job.shutter, job.dt, samples[k]);
+                            (k, render_moments(&mut renderer, &mut poses, anim, doc, &times, (job.rect, job.scale, opts)))
+                        }
+                    };
                     if let Some((w, h)) = job.pad {
                         img = padded(&img, w, h, job.white);
                     }
-                    if tx.send((k, each(k, img))).is_err() {
+                    if tx.send(Done::Drawn(k, each(k, img))).is_err() {
                         return;
                     }
                 }
             });
         }
-        drop(tx);
-        let mut waiting: BTreeMap<usize, T> = BTreeMap::new();
+        drop((tx, work_rx));
+        // what is due next: drawn results, and frames that repeat the one before
+        let mut waiting: BTreeMap<usize, Option<T>> = BTreeMap::new();
         let mut due = 0;
+        let mut drawn = 0;
         let mut last: Option<T> = None;
-        let mut result = Ok(todo.len());
-        for (k, out) in rx.iter() {
+        let mut result = Ok(());
+        for done in rx.iter() {
             if result.is_err() {
                 continue;
             }
-            match out {
-                Ok(v) => {
-                    waiting.insert(k, v);
+            match done {
+                Done::Drawn(k, Ok(v)) => {
+                    waiting.insert(k, Some(v));
                 }
-                Err(e) => {
+                Done::Again(k) => {
+                    waiting.insert(k, None);
+                }
+                Done::Drawn(_, Err(e)) => {
                     stop.store(true, Ordering::Relaxed);
                     result = Err(e);
                     continue;
@@ -321,22 +360,21 @@ fn render_all<T: Send + Clone>(
             }
             // hand on every frame now due: drawn ones as they arrive, repeats from the frame before
             loop {
-                // (a long still stretch is handed on here alone: a cancel stops it too)
-                if job.watch.as_ref().is_some_and(|w| w.cancelled()) {
+                if cancelled() {
                     stop.store(true, Ordering::Relaxed);
                     result = Err(CANCELLED.to_string());
                     break;
                 }
-                let (v, again) = if due < repeat.len() && repeat[due] {
-                    match last.clone() {
+                let (v, again) = match waiting.remove(&due) {
+                    Some(Some(v)) => {
+                        drawn += 1;
+                        (v, false)
+                    }
+                    Some(None) => match last.clone() {
                         Some(v) => (v, true),
                         None => break,
-                    }
-                } else {
-                    match waiting.remove(&due) {
-                        Some(v) => (v, false),
-                        None => break,
-                    }
+                    },
+                    None => break,
                 };
                 last = Some(v.clone());
                 if let Err(e) = sink(due, v, again) {
@@ -350,11 +388,15 @@ fn render_all<T: Send + Clone>(
                 }
             }
         }
-        // cancelled from another thread: the frames stopped short
-        if result.is_ok() && due < repeat.len() && job.watch.as_ref().is_some_and(|w| w.cancelled()) {
+        // the frames stopped short: cancelled from another thread
+        if result.is_ok() && due < job.times.len() && cancelled() {
             return Err(CANCELLED.to_string());
         }
-        result
+        // a worker or the poser gone without a word (a panic is passed on when the scope ends)
+        if result.is_ok() && due < job.times.len() {
+            return Err(format!("only {due} of {} frames were made", job.times.len()));
+        }
+        result.map(|()| drawn)
     })
 }
 

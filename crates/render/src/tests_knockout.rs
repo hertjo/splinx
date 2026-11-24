@@ -126,3 +126,24 @@ fn page_knockout_and_isolated_blending() {
     d.page_isolate = true;
     assert!(close(render(&d).pixel(30, 50), [255, 0, 0, 255]), "isolated: {:?}", render(&d).pixel(30, 50));
 }
+
+/// A faded-out object draws nothing and is passed over, except as an element of a knockout group: there it still
+/// knocks out what is below it (at full opacity, its knockout shape).
+#[test]
+fn a_faded_out_object_still_knocks_out() {
+    let faded = |knockout| {
+        doc(knockout, |_, g| {
+            let mut kids = g.children().unwrap().clone();
+            Arc::make_mut(&mut kids[1]).opacity = 0.0;
+            if let splinx_doc::NodeKind::Group { children, .. } = &mut g.kind {
+                *children = kids;
+            }
+        })
+    };
+    // a plain group: the red half alone where they overlap, nothing of blue
+    assert!(close(render(&faded(Knockout::Off)).pixel(50, 50), [255, 128, 128, 255]));
+    assert!(close(render(&faded(Knockout::Off)).pixel(80, 50), [255, 255, 255, 255]));
+    // a knockout group: the faded blue knocks the red out where they overlap
+    assert!(close(render(&faded(Knockout::On)).pixel(50, 50), [255, 255, 255, 255]));
+    assert!(close(render(&faded(Knockout::On)).pixel(20, 50), [255, 128, 128, 255]));
+}
