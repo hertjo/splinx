@@ -869,6 +869,9 @@
  "bg-wire-projection": {
   "media": "shot"
  },
+ "bg-word-onsets": {
+  "media": "shot"
+ },
  "bg-worker-frames": {
   "media": "shot"
  },

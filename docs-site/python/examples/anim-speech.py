@@ -172,3 +172,13 @@ line = "A diffusion model learns to undo noise, one small step at a time, until 
 for pace in (140, 180):
     path = speech.speak(line, wpm=pace)                    # a measured pace, pauses included
     print(pace, "asked,", round(speech.wpm(path)), "measured")
+
+# %% onset_times  [no picture]
+import numpy as np
+from splinx.anim import speech
+
+rate = 24000
+t = np.arange(rate) / rate
+x = np.where((t > 0.2) & (t < 0.5) | (t > 0.7), np.sin(2 * np.pi * 180 * t), 0.0)   # two words after pauses
+model = [(0.24, 0.54), (0.74, 0.98)]                       # reported 40 ms after the sound rises
+print([(round(a, 3), round(b, 3)) for a, b in speech.onset_times(x, rate, model)])  # starts on the rises, ends moved too
