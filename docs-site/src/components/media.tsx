@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { AutoVideo } from './auto-video';
+import { Chapters } from './chapters';
 
 /** Does `public/media/<file>` exist (media are filmed by the capture tool, `docs/scenes`)? */
 const has = (file: string) => existsSync(join(process.cwd(), 'public', 'media', file));
@@ -34,16 +35,18 @@ function Pending({ kind, name, caption }: { kind: 'clip' | 'shot'; name: string;
 
 /**
  * A short looping clip of Splinx (`<name>.mp4`, `<name>-dark.mp4`, posters `.webp`), paused off-screen; it starts
- * muted, and a clip with sound gets a button to unmute it.
+ * muted, and a clip with sound gets a button to unmute it. A long clip can list its `chapters` (`[seconds, title]`)
+ * under it, each playing the clip from there; it then needs an `id`, which `?t=seconds` links use to start it there.
  */
-export function Clip({ name, caption, alt }: { name: string; caption?: string; alt?: string }) {
+export function Clip({ name, caption, alt, id, chapters }: { name: string; caption?: string; alt?: string; id?: string; chapters?: [number, string][] }) {
   if (!has(`${name}.mp4`)) return <Pending kind="clip" name={name} caption={caption} />;
   const dark = has(`${name}-dark.mp4`);
   return (
-    <figure className="sx-media not-prose">
+    <figure className="sx-media not-prose" id={id}>
       <AutoVideo src={`/media/${name}.mp4`} poster={has(`${name}.webp`) ? `/media/${name}.webp` : undefined} label={alt ?? caption ?? name} className={dark ? 'sx-light' : ''} sound={hasSound(`${name}.mp4`)} />
       {dark && <AutoVideo src={`/media/${name}-dark.mp4`} poster={has(`${name}-dark.webp`) ? `/media/${name}-dark.webp` : undefined} label={alt ?? caption ?? name} className="sx-dark" sound={hasSound(`${name}-dark.mp4`)} />}
       {caption && <figcaption>{caption}</figcaption>}
+      {chapters && id && <Chapters target={id} items={chapters} />}
     </figure>
   );
 }

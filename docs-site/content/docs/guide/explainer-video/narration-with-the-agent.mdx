@@ -13,6 +13,12 @@ so everything it does shows in the panel and on the tracks, undoes step by step 
 This page describes how to ask, what the agent does, and five real sessions on two animations, including where it
 went wrong.
 
+The sessions below narrate scripted animations, whose lines are pinned to segments. In a document animated on the
+Timeline, the lines the agent writes get word markers like any other, and motion tied to them with `since('word')`
+follows them when the agent re-voices or tightens a line (as the [video at the top of this section](/docs/guide/explainer-video#the-video)
+explains at [1:40](/docs/guide/explainer-video?t=100#the-video)). Make the markers again after its changes, or ask it
+to (`anim.marker.fromNarration`).
+
 <Clip name="guide/explainer-video-agent-narration" caption="The finished explainer on diffusion models, with sound: unmute it with the speaker button at its bottom right. The narration is the teacher–student dialogue the agent wrote in the second session below, “The same request, revised skill”, with the music, effects and mix it set, at −16 LUFS. One line, the student's “A practice of taking action step by step.”, is a recorded human reading from the public-domain LJ Speech dataset; every other line is the app's neural voice. The file carries chapters and soft subtitles." />
 
 ## Ask for narration

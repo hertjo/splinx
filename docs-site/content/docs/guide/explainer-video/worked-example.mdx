@@ -1,9 +1,160 @@
 ---
-title: "Worked example: one explainer beat, two ways"
-description: "The first beat of a narrated explainer built twice, once as a script that draws every frame and once as an animated document on the motion engine, compared on render time, script size, editability and the layout checks."
+title: "Worked example"
+description: "How the motion-pipeline video at the top of this section was made: one animated document, 45 narration lines, beats tied to spoken words, a 3D stage with cards of maths, the mix and the export, with excerpts of its build script. Then one explainer beat built per frame and as an animated document, measured side by side."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
+
+The [video at the top of this section](/docs/guide/explainer-video#the-video) explains Splinx's motion pipeline in
+4:42. This page shows how it was made. It is one animated document, built by a Python script of about 3,200 lines
+and then rendered by the app's engine; nothing in it is drawn frame by frame. The second half of the page compares
+the two ways to build an explainer on a shorter example.
+
+## How the video was made
+
+### The numbers
+
+| | This video |
+| --- | --- |
+| Length | 4:42, 8,467 frames at 30 fps, 1920 × 1080 (a 960 × 540 pt page drawn at 2×) |
+| Narration | 45 lines, neural voice `af_sarah` at 160 words a minute, 695 word markers |
+| Document | 4,121 objects, 1,879 expressions, 1,184 keys on 2,263 animated properties |
+| Stage | one 3D scene: 24 solids, 10 upright members, 58 objects on the floor |
+| Sound | voice, a music bed on the Music track, 47 short effects tied to words, mixed at −16 LUFS |
+| Build | the script makes and saves the document in about 6 s |
+| Render | 71 minutes for all 8,467 frames with sound, on two render threads at low priority on a laptop (2.0 frames/s); the MP4 is 57.6 MB |
+
+The document opens in the app like any other: the Timeline shows its keys, the Narration panel its lines, and the
+tracks the voice, effects and music. Any beat can be changed there by hand.
+
+### The script and the storyboard
+
+The video was planned as a table of narration lines, what is on screen during each line, and the maths shown. The
+lines are grouped into nine chapters, one stage of the pipeline each. On screen, a long plinth carries nine stations
+along a cable, one per chapter (a stack of sheets for the document, a slab with key diamonds, a block printed `f(t)`,
+a waveform, and so on). For each station the camera moves in, and a card rises on the right with a figure and the
+equations for that chapter.
+
+The narration is a plain list of lines, each with its chapter and the pause after it:
+
+```python
+LINES = [
+ (1, "This is how Splinx turns a drawing into a video.", 0.5),
+ (1, "It starts with one document: layers of shapes, text and 3D solids.", 0.45),
+ ...
+ (4, "Its words become markers, first spaced by character count, then moved to where the voice says them.", 0.45),
+ ...
+]
+```
+
+A separate step voices them once with the neural voice and keeps each line's sound file and word times. One word
+needed a [pronunciation](/docs/guide/explainer-video/pronunciation) entry:
+
+```python
+speech.narrator(voice="af_sarah", rate=160, engine="kokoro")
+speech.pronounce("Bezier", ipa="bˈɛzieɪ")
+for ch, txt, pause in LINES:
+    p = speech.speak(txt)              # the line's sound, from the speech cache after the first run
+    ws = speech.words(p)               # when each word is said
+```
+
+### Narration and word markers
+
+The build adds the lines to the document's narration, places them one after another with their pauses, and makes a
+marker for every spoken word ([Narration panel and tracks](/docs/guide/explainer-video/narration-panel),
+[Timeline › Markers](/docs/guide/animation/timeline#markers)):
+
+```python
+for c in VOICE:
+    ex("narration.add", text=c["text"], file=c["path"], pause=c["pause"], clean={"trim": False, "highpass": False})
+ex("narration.narrator", voice="af_sarah", rate=160)
+markers.from_narration({ln["id"]: ln["length"] for ln in LAYOUT})   # 695 word markers
+```
+
+Markers from Narration places each word by its share of the line's characters. The build then moves each marker onto
+the time the voice reports for that word, with one batch of `anim.marker.moveWord` commands. That is what chapter 04
+shows at [1:25 in the video](/docs/guide/explainer-video?t=85#the-video). When the video was built, the voice's word
+times sat a median 44 ms after the sound of each word; they now start where the word is heard (see
+[Word timing](/docs/guide/explainer-video/narration-panel#word-timing)).
+
+### Beats tied to words
+
+The scene builder is a [persistent scene](/docs/guide/animation/persistent-scenes) with two additions: `vo(line)`
+enters a narration line, and `at(word)` moves the clock to a word of that line. Every play after it is written as an
+expression on `since(word)`, not as keys at fixed times. This is the start of chapter 04:
+
+```python
+sc.vo(next(L))   # Its words become markers, first spaced by character count, then moved to where the voice says them.
+sc.play(*popup(card7), duration=0.6, ease="back")
+sc.at("character")
+show_eq(eq7a)                          # the character-share formula, term by term
+sc.at("moved")
+sc.play(WORDS_ON.to(1), duration=0.9)  # the ticks slide onto the word onsets
+sc.cue("tick", db=-3)                  # a sound effect tied to the same word
+sc.at("voice")
+show_eq(eq7b)
+```
+
+A play that starts 0.4 s after "moved" becomes `(since('moved') - 0.4)` in the expressions of the properties it
+changes, and `sc.cue` places a sound with `markers.sound(file, at="moved", offset=0.4)`. So when a line is re-voiced
+and the markers are made again, the beats, the camera moves and the effects all move with its words, which is what
+the video says at [1:45](/docs/guide/explainer-video?t=105#the-video). In the app, playing the document with the
+narration plays the voice and poses each frame ahead of the sound by the time it takes to draw, so the beats are seen
+on their words even on a document this heavy (see
+[Timeline › Sound as the clock](/docs/guide/animation/timeline#sound-as-the-clock)).
+
+### The stage, the camera and the cards
+
+The stage is one live 3D scene with studio lights and shadows ([3D and camera](/docs/guide/animation/three-d-and-camera)):
+
+```python
+stage = space.scene(members, tilt=54, turn=-24, lights="studio", ambient=66.0, lightAngle=310, shadows=True)
+```
+
+The camera is keyed on the scene's own `targetX`, `targetY`, `zoom` and `rotateZ`. A helper projects the corners of
+the stations to be shown and picks the largest zoom at which they fit in the free part of the frame, left of the card
+or the whole width; the keys it returns are played like any other beat, so camera moves are tied to words too.
+
+The cards are flat groups over the stage. Their figures are drawn by the engine, and the moving parts are real
+engine motion: the eased dot runs on keys with a Bézier ease, the uneven path is re-timed with `anim.rove`, the echo
+and the particles are the [Motion](/docs/guide/animation/motion) effects, the bar bends with live puppet pins, and
+the two meters in chapter 09 follow the voice and the music:
+
+```python
+ex("anim.audioEnvelope", file=VOICE_WAV, name="voice")
+ex("anim.audioEnvelope", file=MUSIC, name="music")
+for j, m_ in enumerate(meters):
+    rig.anchor(m_, at="bottom")
+    setx(m_, "scaleY", f"clamp(amp('{('voice', 'music')[j]}', 0.08) * 1.15, 0.03, 1)")
+```
+
+Each equation is typeset once with `equation.create`, one layer per term, and the terms are faded in and lit on the
+words that name them. [Equation steps](/docs/guide/animation/equation-steps#steps-on-narration-words) now does this
+natively: a derivation's steps can start on narration words and move with them when the line is re-voiced.
+
+### Sound and export
+
+The voice is evened out to one loudness, the music bed goes on the Music track with a short fade-in, and the app's
+mix ducks it under the voice ([Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing)):
+
+```python
+ex("narration.mix", speech=LEVELS["voice_median"])
+mus = markers.sound(MUSIC, t=0.0, db=MUSIC_DB, label="music bed", track="music")
+ex("narration.envelope", target={"effect": mus["id"]}, points=[[0.0, -40.0], [2.0, 0.0]])
+ex("narration.music", fadeOut=3.0)
+```
+
+The video is rendered by the engine with its sound in one command
+([Exporting video](/docs/guide/animation/export-video#render-an-animated-document-without-the-app)):
+
+```python
+ex("anim.export", path="out/motion-pipeline-explainer.mp4", width=1920, height=1080, audio=True, crf=18, threads=2)
+```
+
+The last shot pulls back into the app's editing window with the same document open: the canvas shows the same
+frame, and the Narration panel and the timeline's narration, sound and music lanes are beside it.
+
+## One beat, two ways
 
 A narrated explainer can be made in two ways. A **per-frame script** (`sx.Anim`) is a function of time: every
 frame, Python works out where everything is and draws it anew. An **animated document** is drawn once: its objects
@@ -15,7 +166,7 @@ API wrapper into an agent, and measures the difference.
 
 <Clip name="guide-explainer-worked-rebuilt" caption="The same beat as an animated document: drawn once, 18 keys and 8 since() expressions tied to the narration's words, two packets on live Follow Path, rendered natively." />
 
-## The comparison
+### The comparison
 
 | | Per-frame script | Animated document |
 |---|---|---|
@@ -29,7 +180,7 @@ API wrapper into an agent, and measures the difference.
 
 Measured on one laptop while other work was running; both render at 2×.
 
-## How the document version is built
+### How the document version is built
 
 The script draws each object once inside a persistent scene ([Persistent scenes and
 baking](/docs/guide/animation/persistent-scenes)), puts a marker at each narration word it needs, and writes the
@@ -77,7 +228,7 @@ What the per-frame original computes by hand in every frame, the document leaves
 - **Draw-on and packets.** A Trim Path key draws the cable on; the packets follow it with live Follow Path, so
   reshaping the cable moves them too.
 
-## Camera, shadows, cables and sound
+### Camera, shadows, cables and sound
 
 A second rebuild adds what the first left out, still without per-frame code: the stage is one live 3D scene whose
 camera moves, the box casts a soft shadow on the floor, the cable has rounded corners, a dashed link carries the
@@ -110,8 +261,9 @@ The parts of the beat map onto engine features one to one:
 Three things still take care. A scene draws a group's members one by one, so the label is two upright members (its
 card and its text) rather than one group. A large solid floor plate would receive the scene's cast shadows, but
 the painter's order of such a plate against the lines lying on it is not exact, so the floor stays a plane and the
-shadow a shape in it. And `camera.frame` keys absolute times: the camera does not follow a re-voiced word the way
-the beats tied to `since()` do.
+shadow a shape in it. The camera keys of this rebuild were set at absolute times; `camera.frame` now also takes
+a word (`t: {at: "cloud"}`), and keys set that way follow a re-voiced word as the beats tied to `since()` do
+([Timeline › Markers](/docs/guide/animation/timeline#markers)).
 
 ## See also
 
