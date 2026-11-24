@@ -15,8 +15,11 @@ said, timed to the audio.
 ## Captions from the narration
 
 Nothing extra needs writing. Every line of the [Narration panel](/docs/guide/explainer-video/narration-panel) and
-every `sx.voiceover` gives its text, and its sound gives the word timing (word timestamps): exact for the neural
-voice, found by forced alignment for the system's voices and for recordings. Each line is cut into cues of one or
+every `sx.voiceover` gives its text, and its sound gives the word timing (word timestamps): for the neural voice,
+from its own phoneme durations, moved onto where each word is heard; for the system's voices and for recordings,
+found by forced alignment. These are the same word times that word markers use, which chapter 04 of the
+[video at the top of this section](/docs/guide/explainer-video#the-video) shows at
+[1:25](/docs/guide/explainer-video?t=85#the-video). Each line is cut into cues of one or
 two lines of at most 42 characters, at phrase breaks, and each cue shows from its first word's start to its last
 word's end.
 

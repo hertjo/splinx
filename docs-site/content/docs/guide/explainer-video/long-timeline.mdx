@@ -1,6 +1,6 @@
 ---
 title: "Long timelines"
-description: "Organise an explainer as labelled beats and slides on one timeline of up to 5,400 frames, jump between them in the Script panel, present it, and render the full video."
+description: "Organise a scripted explainer as labelled beats and slides on one timeline of up to 5,400 frames, jump between them in the Script panel, present it, and render the full video; and how a longer animated document is built and rendered."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -60,7 +60,27 @@ count stays that of the recording).
   screen, one scene per click, holding each scene's last frame: the same file serves as a recorded video and as
   live slides.
 
-## Render the full video
+## Long animated documents
+
+The 5,400-frame budget is the Script panel's: it holds the frames a script recorded. A document animated with keys
+and expressions on the Timeline stores no frames, so it has no such limit. The
+[video at the top of this section](/docs/guide/explainer-video#the-video) is one such document, 8,467 frames at
+30 fps; it explains why a stored document needs no frames from [0:09](/docs/guide/explainer-video?t=9#the-video).
+
+- **Structure.** Group the narration into chapters and keep each chapter's objects in their own groups. In the video
+  a chapter tag and a progress rail at the top show where the viewer is; both are ordinary objects driven by the
+  word markers.
+- **Work on a range.** Set the Timeline's [work area](/docs/guide/animation/timeline#work-area) to the chapter you are
+  changing: playback keeps to it, and `anim.export` renders only it (`from` and `to` do the same), so a 20-second check
+  of a 5-minute video takes 20 seconds of frames.
+- **Render.** <Click><Ui kind="button">Export…</Ui></Click> in the Timeline's header writes at most 1,000 frames;
+  render a longer document with `anim.export`, from Python, the command line or an agent
+  ([Exporting video](/docs/guide/animation/export-video#render-an-animated-document-without-the-app)). `threads` caps
+  how many threads it uses, which leaves the computer usable during a long render. Frames are rendered in parallel
+  and a frame in which nothing changed is written again without being drawn; chapter 08 of the video shows both from
+  [3:19](/docs/guide/explainer-video?t=199#the-video).
+
+## Render a scripted video
 
 <Steps>
 <Step>

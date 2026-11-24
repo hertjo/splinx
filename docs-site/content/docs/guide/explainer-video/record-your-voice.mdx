@@ -11,6 +11,13 @@ A recording is a **take** of a line. A line can keep any number of takes next to
 one is heard. Everything that depends on the line follows the take: its clip on the Narration track, the holds,
 the word timing, the captions and the cues on words.
 
+In a document animated on the Timeline, motion can be tied to the narration's words with `since('word')`. After you
+choose a take, make the word markers again (<Click><Ui kind="button">Markers ▾</Ui><Ui kind="option">Markers from Narration</Ui></Click>
+on the Timeline) and every beat, camera key, equation step and sound effect tied to the line's words moves to where
+the take says them. The video at the top of this section explains this at
+[1:45](/docs/guide/explainer-video?t=105#the-video); its narration is the neural voice throughout, so any of its
+lines could be replaced by a take this way.
+
 ## Record a take
 
 <Steps>
@@ -64,8 +71,9 @@ them directly. The chip being heard is filled.
 
 When the take is longer or shorter than the voice, the line's clip changes length and everything after it moves,
 as it does when a line is edited (see [When a line is longer than its segment](/docs/guide/explainer-video/narration-panel#when-a-line-is-longer-than-its-segment)).
-The word timing of a take is found by forced alignment against the neural voice, as for any recording (see
-[Word timing](/docs/guide/explainer-video/narration-panel#word-timing)).
+The word timing of a take is found by forced alignment against the neural voice reading the same text, as for any
+recording: the reference's word starts sit where its words are heard, and each is carried into the take along the
+alignment (see [Word timing](/docs/guide/explainer-video/narration-panel#word-timing)).
 
 Right-click a take for its menu:
 

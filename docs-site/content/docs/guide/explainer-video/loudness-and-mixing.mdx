@@ -18,6 +18,11 @@ The settings are in the **Mix and loudness** section of the
 [Narration panel](/docs/guide/explainer-video/narration-panel), below the lines and the captions. They are saved with
 the document and undo like any edit.
 
+The video at the top of this section is mixed this way: the voice evened out, the music bed 8 dB lower under every
+line, the whole at −16 LUFS. Chapter 09 shows each step from [3:56](/docs/guide/explainer-video?t=236#the-video):
+the voice and music meters with the music's gain dipping under speech at 3:58, and the loudness measurement, its
+gates and the gain to −16 LUFS at [4:05](/docs/guide/explainer-video?t=245#the-video).
+
 ## Read the loudness
 
 The tracks' bar, to the left of the snap button, shows the loudness in LUFS (loudness units relative to full
@@ -162,6 +167,10 @@ true-peak limiter applied.
 rendering of the mix: the cleaned takes, the normalised voice, the ducked and shaped music, the effects, the master
 gain and the limiter. The video sounds exactly as playback did. The export waits until that rendering is written, a
 few seconds for a long video.
+
+A document animated on the Timeline is exported with the same mix by `anim.export` (see
+[Exporting video › Sound under the video](/docs/guide/animation/export-video#sound-under-the-video)); the video at the
+top of this section was exported that way, with its sound, in one command.
 
 ## From scripts and agents
 

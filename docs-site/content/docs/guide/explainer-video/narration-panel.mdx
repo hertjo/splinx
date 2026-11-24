@@ -7,17 +7,20 @@ description: "Write narration as a list of lines in the app, hear it with the an
 
 The Narration panel keeps the narration as a script of lines. Each line is spoken in the background by the same
 voices `sx.voiceover` uses and placed on the **Narration** track under the canvas, next to the script's own sounds,
-its music bed and the captions. Press play and you hear the video while it plays. Playback is timed by the audio output, so the frame on
-the canvas is always the one that belongs to the sample you hear.
+its music bed and the captions. Press play and you hear the video while it plays. Playback is timed by the audio
+output: the frame on the canvas is the one that belongs to the sound you hear, and on a heavy document the Timeline
+poses each frame ahead of the sound by the time it takes to draw, so the picture does not trail the voice.
 
-<Clip name="guide/explainer-video-agent-narration" caption="A finished video made with the panel and its tracks, with sound (unmute it at its bottom right): two voices in dialogue, a recorded line, music ducked under the speech, effects, word-highlighted captions and chapters." />
-
-The clip below shows the panel at work on a smaller example.
+The 45 lines of the [video at the top of this section](/docs/guide/explainer-video#the-video) are lines of this panel.
+Chapter 04 of the video, from [1:22](/docs/guide/explainer-video?t=82#the-video), shows what the panel does with them:
+each line is a clip on the timeline, and its words become markers placed where the voice says them. The clip below
+shows the panel at work on a smaller example.
 
 <Clip name="guide-explainer-video-narration-panel" caption="Two lines pinned to their segments and a third added to the last one. The second runs past the end of spread: Extend segment holds the segment's last frame until it ends, and the line is played with the animation." />
 
-The panel and the tracks work on the animation the Script panel recorded. Lines written in the panel are saved with
-the document, undo like any edit, and go into the exported video with their captions.
+The panel and the tracks work on the animation the Script panel recorded, or on a document animated with keys and
+expressions on the Timeline. Lines written in the panel are saved with the document, undo like any edit, and go into
+the exported video with their captions.
 
 ## Open the panel and the tracks
 
@@ -167,6 +170,17 @@ a word again.
 On the tracks, zoom in (from about 45 points a second) and each spoken clip shows a tick where each word starts and,
 where there is room, the word; the word being spoken is lit while playing.
 
+### Motion on a word
+
+A word cue moves the line to the picture. In a document animated on the Timeline the other direction is usually more
+useful: the motion follows the word. <Click><Ui kind="button">Markers ▾</Ui><Ui kind="option">Markers from Narration</Ui></Click>
+on the Timeline puts a marker on every spoken word, and a key, an expression, an equation step, a camera key or a
+sound effect can be tied to one: `since('lambda')` is the time since "lambda" was said. Re-voice a line or choose
+another take, make the markers again, and everything tied to its words moves with them
+([Timeline › Markers](/docs/guide/animation/timeline#markers)). Press ▶ in the tracks' bar and the voice plays with
+the Timeline, each beat on its word. Every beat of the video at the top of this section is written this way; it says
+so at [1:40](/docs/guide/explainer-video?t=100#the-video).
+
 ### Cue on a word in a script
 
 Inside a `sx.voiceover` block, `sx.at_word` waits until a word is spoken, so the next animation starts on it:
@@ -198,6 +212,12 @@ What the bar plays depends on the document. With a script timeline, ▶ plays it
 loop button loops it (or the range). Without one, on a document with keyframes, ▶ plays the keyframe animation on
 the Timeline, the loop button turns on the animation's own **Loop**, and the clock, the frame count and the playhead
 follow the Timeline's playhead. With neither, ▶ is greyed out and its tooltip says why.
+
+On the Timeline the picture is posed a little ahead of the sound, by the time a frame takes from being posed to
+reaching the screen: about one and a half screen refreshes on a light document, a few hundred milliseconds on one
+with thousands of objects and a 3D stage. Each picture is then on screen around the moment its sound is heard
+([Timeline › Sound as the clock](/docs/guide/animation/timeline#sound-as-the-clock)). The Script panel's timeline
+keeps its own clock.
 
 The ruler counts seconds and, zoomed in far enough, frames. The meter at the right of the bar shows the level of
 the mix, left and right: RMS solid, the peak lighter beyond it, and a tick holding the recent peak. Next to the snap
@@ -402,6 +422,11 @@ interval holds it, $k = \lfloor t \cdot \text{fps} \rfloor$ for a looping animat
 never the other way round: a slow frame of the interface skips an animation frame, never a sample, and a long
 session cannot drift.
 
+A frame that takes long to draw would still show late: by the time it is on screen, the sound has moved on. The
+keyframe Timeline measures that delay for the pictures it puts up and poses each frame that much ahead of $\tau$; on
+a 4,000-object document the picture went from about 0.6 s behind the voice to within a few milliseconds of it on
+average (see [Timeline › Sound as the clock](/docs/guide/animation/timeline#sound-as-the-clock)).
+
 <Figure file="bg-audio-clock" caption="(a) Blocks of 512 samples as the audio thread writes them and as they reach the speakers 10 ms later. The position read at t_now is the start of the current block, plus the time since it was written, less the latency. (b) That position, as output time, mapped to animation time: during a hold the animation stands still, and the frame shown is the one whose interval contains t (10 fps here, so the steps are visible)." />
 
 ### Holds and the ripple
@@ -433,7 +458,7 @@ after its segment: the exported video and the app's playback have the same timin
 Captions, word highlight, the word strip and word cues all need to know when each written word is said. How that
 is found depends on where the sound comes from.
 
-**The neural voice reports it exactly.** The Kokoro model first predicts how long each phoneme lasts, as a whole
+**The neural voice reports it.** The Kokoro model first predicts how long each phoneme lasts, as a whole
 number of frames, and its decoder then makes the sound frame by frame from those durations: one frame is 600
 samples at 24 kHz, $\tfrac{1}{40}$ s. Splinx reads the durations out of the model (a copy of the model file is
 extended once, locally, to output them), so phoneme $p$ spans
@@ -572,9 +597,10 @@ line is the one edited.
   segment's duration in the script.
 - **Speed limits.** Lines are sped up at most twice and played back between half and twice the speed with their
   pitch kept; beyond that, speech stops being clear.
-- **Alignment is not exact.** Word times of the neural voice are exact; for recordings they are estimates, good to a
-  few hundredths of a second with the neural voice installed as the reference and to about a tenth without it. A
-  word cue on a recording can be off by that much.
+- **Alignment is not exact.** Word times of the neural voice come from its phoneme durations, moved onto where each
+  word is heard: most words start within 10 ms of their sound. For recordings they are estimates, good to a few
+  hundredths of a second with the neural voice installed as the reference and to about a tenth without it. A word
+  cue on a recording can be off by that much.
 - **Script edits wait for a run.** A card's edit changes the script's text at once but is heard only after the
   script runs again, because the script, not the panel, makes that line's sound and timing.
 - **Sounds stay files.** The document stores each line's text, voice and place, not its sound. The sound is made

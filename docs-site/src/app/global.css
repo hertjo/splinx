@@ -96,6 +96,14 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-video:hover .sx-sound, .sx-sound:focus-visible, .sx-sound[data-on] { opacity: 1; }
 .sx-sound:hover { background: rgb(11 10 31 / 0.72); }
 .sx-sound:focus-visible { outline: 2px solid var(--sx-accent); outline-offset: 2px; }
+/* a long clip's chapters: each time plays the clip from there */
+.sx-chapters { list-style: none; margin: 0.9rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.15rem 1rem; }
+.sx-chapters button { display: flex; align-items: baseline; gap: 0.6rem; width: 100%; padding: 0.3rem 0.45rem; border-radius: 6px; text-align: left;
+  font-size: 0.86rem; color: var(--sx-ink); background: none; border: 0; cursor: pointer; }
+.sx-chapters button:hover { background: color-mix(in srgb, var(--sx-accent) 9%, transparent); }
+.sx-chapters button:focus-visible { outline: 2px solid var(--sx-accent); outline-offset: 1px; }
+.sx-chapter-time { font-variant-numeric: tabular-nums; font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem; color: var(--sx-accent-strong); min-width: 2.6rem; }
+.sx-chapter-num { font-size: 0.74rem; color: var(--sx-dim); }
 @media (hover: none) { .sx-sound { opacity: 0.85; } }
 @media (prefers-reduced-motion: reduce) { .sx-sound { transition: none; } }
 .dark .sx-light { display: none; }

@@ -8,6 +8,11 @@ sample lands, a tone when a result appears, a soft bed that keeps silent stretch
 sounds are placed on the same clock as the animation, so they stay in sync when the narration is re-recorded or a
 beat is lengthened, and the export mixes everything into the video's single audio track.
 
+The video at the top of this section has 47 short effects (soft ticks as cards rise, a whoosh at each chapter, a
+click when a frame is crossed out), each tied to a spoken word, and one music bed under the whole video. Chapter 04
+explains how a sound is placed to the sample at [1:52](/docs/guide/explainer-video?t=112#the-video), and chapter 09
+how the voice, music and effects are mixed at [3:58](/docs/guide/explainer-video?t=238#the-video).
+
 ## Add a sound effect
 
 `sx.sound(path, volume=1.0, offset=0.0)` starts an audio file at the current moment of the sequence. Unlike a
@@ -15,6 +20,13 @@ voiceover it does not wait: the next animation starts at the same moment, so a s
 motion without changing the timing. `offset` skips into the file, and `volume` scales it (1 plays it as recorded).
 The panel's built-in effects work by name: `sx.sound("whoosh")`, or `"impact"`, `"chime"`, `"riser"`,
 `"click"`, `"tick"`; `sx.effect_sound(name)` returns the effect's WAV file.
+
+## Sounds on spoken words
+
+In an animated document, a sound effect can be tied to a word of the narration instead of a time:
+`markers.sound("chime", at="agent", offset=0.2)` starts it 0.2 s after "agent" is said (`n=2` for the second time).
+When the line is re-voiced and the word markers are made again, the sound moves with the word, together with the
+motion written as `since('agent')`. See [Timeline › Markers](/docs/guide/animation/timeline#markers).
 
 ## Add a music bed
 
