@@ -317,6 +317,28 @@ mod tests {
         assert!((b.rest.0[2] + 50.0).abs() < 1e-6, "its bottom stays at −50: {:?}", b.rest);
     }
 
+    /// A ray-traced scene goes through the scene's lens as the vector drawing does: twice the zoom, twice the size on
+    /// the page, the target shown at the view point.
+    #[test]
+    fn a_traced_scene_follows_the_camera_lens() {
+        let key = cube_key();
+        let job = |extra: Value| {
+            let mut params = json!({"stage": true, "render": "raytraced", "rotateX": 50, "rotateY": 0, "rotateZ": 20});
+            for (k, v) in extra.as_object().unwrap() {
+                params[k] = v.clone();
+            }
+            let mut g = Node::group(NodeId(1), vec![Arc::new(member(2, json!({"key": key, "unit": 100.0})))]);
+            g.appearance.effects.push(Effect { id: SCENE.into(), params, visible: true });
+            super::super::ray_job(&g).unwrap()
+        };
+        let plain = job(json!({}));
+        let zoomed = job(json!({"zoom": 200, "targetX": 200, "targetY": 300, "targetZ": 0, "viewX": 500, "viewY": 100}));
+        let (a, b) = (plain.bounds, zoomed.bounds);
+        assert!((b.width() / a.width() - 2.0).abs() < 0.02, "{a:?} {b:?}");
+        // the cube's centre (the target) is drawn at the view point
+        assert!(((b.x0 + b.x1) / 2.0 - 500.0).abs() < 0.05 * b.width(), "{b:?}");
+    }
+
     #[test]
     fn eye_distance_pins_the_perspective_eye() {
         let p = json!({"perspective": 40.0, "eyeDistance": 900.0});

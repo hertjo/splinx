@@ -1316,6 +1316,21 @@ with `pointer_gesture` (a click places at 100% with the top-left corner there, a
 {"name":"pointer_gesture","arguments":{"events":[{"kind":"down","x":40,"y":40},{"kind":"up","x":40,"y":40}]}}
 ```
 
+## 3D scenes from glTF (Blender)
+
+`threeD.importScene` reads a glTF 2.0 file (`.glb`, or `.gltf` with its buffers and textures beside it: Blender's
+File › Export › glTF 2.0) into a live 3D scene: one member per mesh, named after the file's objects and grouped by its
+hierarchy, metallic-roughness materials as Splinx materials, base colour textures laid on the surfaces, the file's
+camera as the stage camera, its brightest light as the key light and its animation as keys. `scale` is points per
+metre (default: the scene fits 360 pt across), `into` adds to an existing scene, `refresh` reads the file again into
+it keeping the members' ids. `file.place` and `document.open` of a `.glb`/`.gltf` file do the same.
+
+```json
+{"name":"run_command","arguments":{"command":"threeD.importScene","params":{"path":"/tmp/still_life.glb","scale":120}}}
+{"name":"run_command","arguments":{"command":"effect.setParams","params":{"ids":[42],"index":0,"params":{"material":"glass"}}}}
+{"name":"run_command","arguments":{"command":"threeD.importScene","params":{"into":40,"refresh":true}}}
+```
+
 ## Gaussian splat scenes
 
 `splats.import` places a 3D Gaussian Splatting scene (a `.ply` in the 3DGS layout or a `.splat` file) as one group:

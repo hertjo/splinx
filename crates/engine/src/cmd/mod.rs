@@ -267,6 +267,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(recolor::specs());
         v.extend(fileio::specs());
         v.extend(three_export::specs());
+        v.extend(three_import::specs());
         v.extend(three_boolean::specs());
         v.extend(three_map::specs());
         v.extend(three_kind::specs());

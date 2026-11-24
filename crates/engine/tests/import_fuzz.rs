@@ -5,7 +5,7 @@
 //! bitmaps, PDF and text pasted from other apps, nor EMF and WMF pictures (damaged files, records
 //! of every kind with random contents) opened, placed or pasted, nor EPS and PostScript files
 //! (damaged ones, hostile programs) read by the PostScript interpreter. Image Trace runs on arbitrary small
-//! images with arbitrary parameters.
+//! images with arbitrary parameters. glTF scenes (damaged, truncated) import as an error or a valid scene.
 //!
 //! `PROPTEST_CASES=20000 cargo test -p splinx-engine --test import_fuzz` runs a deeper search.
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
@@ -1333,5 +1333,45 @@ proptest! {
             }
         });
         prop_assert!(r.is_ok(), "{name}: panicked: {:?}", r.err());
+    }
+}
+
+// ---------- glTF scenes (threeD.importScene) ----------
+
+/// A small glTF scene written by Splinx itself (a block exported as GLB).
+fn gltf_sample() -> Vec<u8> {
+    let mut s = splinx_engine::Session::new();
+    s.execute("file.new", &json!({"width": 200, "height": 150})).unwrap();
+    s.execute("shape.rectangle", &json!({"x": 20, "y": 20, "width": 80, "height": 50})).unwrap();
+    s.execute("effect.apply", &json!({"effect": "threeD.extrude", "params": {"depth": 30}})).unwrap();
+    let r = s.execute("threeD.export", &json!({})).unwrap();
+    splinx_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()
+}
+
+proptest! {
+    #![proptest_config(config())]
+
+    /// Mutated and truncated glTF files never crash the import, and what imports leaves a valid document that
+    /// renders and exports.
+    #[test]
+    fn mutated_gltf_files_import_without_panics(cut in 0usize..4_000, edits in prop::collection::vec((0usize..3_000, any::<u8>()), 0..12),
+                                                faces in prop::sample::select(vec![100u64, 1_000, 200_000])) {
+        let mut bytes = gltf_sample();
+        for (at, b) in edits {
+            if let Some(x) = bytes.get_mut(at) {
+                *x = b;
+            }
+        }
+        bytes.truncate(cut.max(12));
+        let r = catch_quiet(|| {
+            let mut s = splinx_engine::Session::new();
+            s.execute("file.new", &json!({"width": 120, "height": 90})).unwrap();
+            let p = json!({"name": "scene.glb", "dataBase64": splinx_format::base64_encode(&bytes), "faces": faces});
+            if s.execute("threeD.importScene", &p).is_ok() {
+                splinx_testkit::invariants::check_session(&s).unwrap();
+                let _ = splinx_svg::export(&s.doc().unwrap().doc, &splinx_svg::ExportOptions::default());
+            }
+        });
+        prop_assert!(r.is_ok(), "panicked: {:?}", r.err());
     }
 }

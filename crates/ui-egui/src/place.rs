@@ -172,6 +172,19 @@ pub fn import_splats(app: &mut SplinxApp) -> Result<Value, String> {
     run(app, &json!({ "path": path }))
 }
 
+/// File › Import 3D Scene… without a file: a chooser for glTF files, then the scene built with its origin in the
+/// middle of the view (`threeD.importScene`).
+pub fn import_gltf(app: &mut SplinxApp) -> Result<Value, String> {
+    let Some(pick) = app.services.pick_open.as_mut() else { return Err("give path: no file chooser here".into()) };
+    let filters = vec![("3D scenes (glTF)", splinx_engine::cmd::three_import::GLTF_EXTS)];
+    let path = pick(&crate::FilePick { filters, ..Default::default() }).ok_or("cancelled")?;
+    let mut p = json!({ "path": path });
+    if let Some(v) = app.view() {
+        p["at"] = json!([v.center.x, v.center.y]);
+    }
+    engine(app, "threeD.importScene", &p)
+}
+
 /// Pick files to place: the Place dialog opens with them (on the web once they arrive).
 fn pick(app: &mut SplinxApp) -> Result<(), String> {
     if let Some(f) = app.services.place_async.as_mut() {

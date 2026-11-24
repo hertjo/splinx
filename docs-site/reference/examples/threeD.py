@@ -33,6 +33,9 @@ FIXTURE_NOTES = {"threeD-block": "a document with a blue extruded block, selecte
 EXAMPLES = {
     "threeD.export": {"title": "Write a solid as a glTF file", "fixture": "threeD-block", "picture": False, "calls": [
         ("threeD.export", {"path": "/tmp/sx-docs/threeD/block.glb", "ids": ["$block"]})]},
+    "threeD.importScene": {"title": "Import a glTF scene: a block written as GLB, read back as a 3D scene", "fixture": "threeD-block", "calls": [
+        ("threeD.export", {"path": "/tmp/sx-docs/threeD/import-block.glb", "ids": ["$block"]}),
+        ("threeD.importScene", {"path": "/tmp/sx-docs/threeD/import-block.glb", "scale": 2000, "at": [460, 220]})]},
     "threeD.boolean": {"title": "Drill a round hole through a block", "calls": [
         ("block", "shape.rectangle", {"x": 100, "y": 70, "width": 120, "height": 80}),
         ("paint.setFill", {"color": "#3B5BDB"}),

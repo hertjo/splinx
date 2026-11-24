@@ -1,0 +1,301 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use serde_json::{Value, json};
+use splinx_doc::NodeId;
+
+use crate::Session;
+
+/// A glTF document built in code: its binary data as a base64 data URI.
+#[derive(Default)]
+struct B {
+    bin: Vec<u8>,
+    views: Vec<Value>,
+    accessors: Vec<Value>,
+}
+
+impl B {
+    fn floats(&mut self, data: &[f32], ty: &str, minmax: bool) -> usize {
+        while !self.bin.len().is_multiple_of(4) {
+            self.bin.push(0);
+        }
+        self.views.push(json!({"buffer": 0, "byteOffset": self.bin.len(), "byteLength": data.len() * 4}));
+        self.bin.extend(data.iter().flat_map(|v| v.to_le_bytes()));
+        let width = match ty {
+            "SCALAR" => 1,
+            "VEC2" => 2,
+            "VEC3" => 3,
+            _ => 4,
+        };
+        let mut a = json!({"bufferView": self.views.len() - 1, "componentType": 5126, "count": data.len() / width, "type": ty});
+        if minmax {
+            let col = |k: usize| data.iter().skip(k).step_by(width).copied().collect::<Vec<f32>>();
+            a["min"] = json!((0..width).map(|k| col(k).into_iter().fold(f32::MAX, f32::min)).collect::<Vec<_>>());
+            a["max"] = json!((0..width).map(|k| col(k).into_iter().fold(f32::MIN, f32::max)).collect::<Vec<_>>());
+        }
+        self.accessors.push(a);
+        self.accessors.len() - 1
+    }
+
+    fn indices(&mut self, data: &[u16]) -> usize {
+        while !self.bin.len().is_multiple_of(4) {
+            self.bin.push(0);
+        }
+        self.views.push(json!({"buffer": 0, "byteOffset": self.bin.len(), "byteLength": data.len() * 2}));
+        self.bin.extend(data.iter().flat_map(|v| v.to_le_bytes()));
+        self.accessors.push(json!({"bufferView": self.views.len() - 1, "componentType": 5123, "count": data.len(), "type": "SCALAR"}));
+        self.accessors.len() - 1
+    }
+
+    fn gltf(&self, extra: Value) -> Vec<u8> {
+        let uri = format!("data:application/octet-stream;base64,{}", splinx_format::base64_encode(&self.bin));
+        let mut j = json!({"asset": {"version": "2.0"}, "buffers": [{"uri": uri, "byteLength": self.bin.len()}], "bufferViews": self.views, "accessors": self.accessors});
+        for (k, v) in extra.as_object().unwrap() {
+            j[k] = v.clone();
+        }
+        serde_json::to_vec(&j).unwrap()
+    }
+}
+
+/// A unit cube (counter-clockwise from outside).
+fn cube(b: &mut B) -> (usize, usize) {
+    let p: Vec<f32> = (0..8)
+        .flat_map(|i| [if i & 1 == 0 { -0.5 } else { 0.5 }, if i & 2 == 0 { -0.5 } else { 0.5 }, if i & 4 == 0 { -0.5 } else { 0.5 }])
+        .collect();
+    let quads = [[0u16, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
+    let idx: Vec<u16> = quads.iter().flat_map(|q| [q[0], q[1], q[2], q[0], q[2], q[3]]).collect();
+    (b.floats(&p, "VEC3", true), b.indices(&idx))
+}
+
+/// A small scene as Blender would export it: a table (a parent) with a red cube on it and a metal ball-ish cube
+/// beside it, a camera, a sun, and a clip that slides the cube 2 m along x and turns it 90° about its vertical.
+fn scene_file() -> Vec<u8> {
+    let mut b = B::default();
+    let (pos, idx) = cube(&mut b);
+    let times = b.floats(&[0.0, 2.0], "SCALAR", true);
+    let slide = b.floats(&[0.0, 0.5, 0.0, 2.0, 0.5, 0.0], "VEC3", false);
+    let (s, c) = (std::f32::consts::FRAC_PI_4.sin(), std::f32::consts::FRAC_PI_4.cos());
+    let turn = b.floats(&[0.0, 0.0, 0.0, 1.0, 0.0, s, 0.0, c], "VEC4", false);
+    // camera 6 m in front of the origin, 2 m up, looking at it (tilted down by atan(2/6))
+    let tilt = -(2.0f64 / 6.0).atan() / 2.0;
+    b.gltf(json!({
+        "scene": 0,
+        "scenes": [{"nodes": [0, 3, 4]}],
+        "nodes": [
+            {"name": "Table", "mesh": 0, "children": [1]},
+            {"name": "Cube", "mesh": 1, "translation": [0, 0.5, 0], "scale": [0.25, 2.5, 0.5]},
+            {"name": "unused"},
+            {"name": "Camera", "camera": 0, "translation": [0, 2, 6], "rotation": [tilt.sin(), 0, 0, tilt.cos()]},
+            {"name": "Sun", "rotation": [-0.5, 0.5, 0.0, 0.7], "extensions": {"KHR_lights_punctual": {"light": 0}}},
+        ],
+        "meshes": [
+            {"name": "TableMesh", "primitives": [{"attributes": {"POSITION": pos}, "indices": idx, "material": 1}]},
+            {"name": "CubeMesh", "primitives": [{"attributes": {"POSITION": pos}, "indices": idx, "material": 0}]},
+        ],
+        "materials": [
+            {"name": "Red", "pbrMetallicRoughness": {"baseColorFactor": [0.8, 0.05, 0.05, 1], "metallicFactor": 0, "roughnessFactor": 0.4}},
+            {"name": "Steel", "pbrMetallicRoughness": {"baseColorFactor": [0.6, 0.6, 0.62, 1], "metallicFactor": 1, "roughnessFactor": 0.25}},
+        ],
+        "cameras": [{"type": "perspective", "perspective": {"yfov": 0.6, "znear": 0.1}}],
+        "extensions": {"KHR_lights_punctual": {"lights": [{"type": "directional", "intensity": 3}]}},
+        "animations": [{"name": "Slide", "samplers": [{"input": times, "output": slide}, {"input": times, "output": turn}],
+            "channels": [{"sampler": 0, "target": {"node": 1, "path": "translation"}}, {"sampler": 1, "target": {"node": 1, "path": "rotation"}}]}],
+    }))
+}
+
+fn import(s: &mut Session, bytes: &[u8], extra: Value) -> Value {
+    let mut p = json!({"name": "room.gltf", "dataBase64": splinx_format::base64_encode(bytes)});
+    for (k, v) in extra.as_object().unwrap() {
+        p[k] = v.clone();
+    }
+    s.execute("threeD.importScene", &p).unwrap()
+}
+
+fn new_doc() -> Session {
+    let mut s = Session::new();
+    s.execute("file.new", &json!({"width": 800, "height": 600})).unwrap();
+    s
+}
+
+fn member<'a>(r: &'a Value, name: &str) -> &'a Value {
+    r["members"].as_array().unwrap().iter().find(|m| m["name"] == name).unwrap_or_else(|| panic!("no member {name}: {r}"))
+}
+
+fn params(s: &Session, id: u64) -> Value {
+    let d = &s.doc().unwrap().doc;
+    let n = d.node(NodeId(id)).unwrap();
+    n.appearance.effects.last().unwrap().params.clone()
+}
+
+#[test]
+fn a_scene_imports_as_named_members_with_materials_camera_and_light() {
+    let mut s = new_doc();
+    let r = import(&mut s, &scene_file(), json!({"scale": 100}));
+    assert_eq!(r["name"], "room");
+    assert_eq!(r["scale"], 100.0);
+    // the table holds the cube: a group named after it, the table's own mesh a member of it
+    assert_eq!(r["groups"].as_array().unwrap().len(), 1);
+    assert_eq!(r["groups"][0]["name"], "Table");
+    let table = member(&r, "Table");
+    let cube = member(&r, "Cube");
+    assert_eq!(cube["source"], "Table/Cube");
+    assert_eq!(cube["triangles"], 12);
+    let d = &s.doc().unwrap().doc;
+    let scene = d.node(NodeId(r["scene"].as_u64().unwrap())).unwrap();
+    let sp = &scene.appearance.effects[0].params;
+    assert_eq!(sp["stage"], true);
+    // the cube stands 0.5 m up at the file's origin
+    let origin = [r["origin"][0].as_f64().unwrap(), r["origin"][1].as_f64().unwrap()];
+    let cn = d.node(NodeId(cube["id"].as_u64().unwrap())).unwrap();
+    let c = cn.geometric_bounds().unwrap().center();
+    assert!((c.x - origin[0]).abs() < 1e-6 && (c.y - origin[1]).abs() < 1e-6, "the cube's frame centre is the origin: {c:?} {origin:?}");
+    assert!((cn.place3d.unwrap().z - 50.0).abs() < 1e-6, "0.5 m up = 50 pt: {:?}", cn.place3d);
+    // its scale (0.25, 2.5, 0.5) on the stage's axes (x, z → y, y → z)
+    let cp = params(&s, cube["id"].as_u64().unwrap());
+    for (k, want) in [("scaleX", 0.25), ("scaleY", 0.5), ("scaleZ", 2.5)] {
+        assert!((cp[k].as_f64().unwrap() - want).abs() < 1e-6, "{k}: {cp}");
+    }
+    assert_eq!(cp["unit"], 100.0);
+    assert_eq!(cp["material"], "plastic");
+    assert_eq!(cp["axes"], "stage");
+    assert!((cp["roughness"].as_f64().unwrap() - 40.0).abs() < 1e-6);
+    let tp = params(&s, table["id"].as_u64().unwrap());
+    assert_eq!(tp["material"], "metal");
+    // the fill: the base colour in sRGB
+    let fill = cn.appearance.fill().unwrap().paint.color().unwrap().to_rgb();
+    assert!((f64::from(fill[0]) - 0.906).abs() < 0.01, "{fill:?}");
+    // the camera: perspective 0.6 rad; the scene's centre (0, 0.5, 0) lies 1.5 sin a + 6 cos a = 6.17 m down its
+    // view (a = atan ⅓, its tilt): the eye that far from the target
+    assert!((sp["perspective"].as_f64().unwrap() - 0.6f64.to_degrees()).abs() < 1e-6, "{sp}");
+    let eye = sp["eyeDistance"].as_f64().unwrap();
+    let a = (1.0f64 / 3.0).atan();
+    assert!((eye - 100.0 * (1.5 * a.sin() + 6.0 * a.cos())).abs() < 1e-6, "{eye}");
+    // a stage seen straight from the front is tilted 90°; this camera looks down atan ⅓ = 18.4° more steeply
+    assert!((sp["rotateX"].as_f64().unwrap() - (90.0 - a.to_degrees())).abs() < 1e-6, "{sp}");
+    assert!(sp["rotateY"].as_f64().unwrap().abs() < 1e-6 && sp["rotateZ"].as_f64().unwrap().abs() < 1e-6, "{sp}");
+    assert!(sp["lightAngle"].is_number() && sp["lightColor"] == "#ffffff");
+    assert_eq!(r["cameras"], json!(["Camera"]));
+    assert_eq!(r["animations"], json!(["Slide"]));
+    // it draws
+    assert!(splinx_render::effects::three_d_art(scene).is_some());
+}
+
+/// The clip's keys put the cube where the file's sampler does, at its keys and between them.
+#[test]
+fn animation_keys_follow_the_files_samplers() {
+    let mut s = new_doc();
+    let r = import(&mut s, &scene_file(), json!({"scale": 100}));
+    assert_eq!(r["animation"]["name"], "Slide");
+    assert!(r["animation"]["keys"].as_u64().unwrap() > 0);
+    let cube = member(&r, "Cube")["id"].as_u64().unwrap();
+    let d = s.doc().unwrap().doc.clone();
+    let a = d.animation.as_deref().unwrap();
+    assert!(a.duration >= 2.0);
+    let rest = d.node(NodeId(cube)).unwrap().geometric_bounds().unwrap().center();
+    for t in [0.0, 0.5, 1.0, 1.7, 2.0] {
+        let posed = a.frame(&d, a.time(t));
+        let n = posed.node(NodeId(cube)).unwrap();
+        let c = n.geometric_bounds().unwrap().center();
+        // the slide: x from 0 to 2 m: 0 → 200 pt over 2 s
+        let want = 200.0 * t / 2.0;
+        assert!((c.x - rest.x - want).abs() < 0.05, "t {t}: x {} vs {want}", c.x - rest.x);
+        assert!((c.y - rest.y).abs() < 0.05);
+        // the turn: 90° about glTF's y (the stage's z) at the end; slerp: linear in angle
+        let p = &n.appearance.effects.last().unwrap().params;
+        let turn = p["turnZ"].as_f64().unwrap();
+        let want = 90.0 * t / 2.0;
+        // y up → z up mirrors the turn's sense: its size is what matters here
+        assert!((turn.abs() - want).abs() < 0.1, "t {t}: turn {turn} vs {want}");
+    }
+}
+
+#[test]
+fn refresh_keeps_ids_and_native_members() {
+    let mut s = new_doc();
+    let r = import(&mut s, &scene_file(), json!({"scale": 100}));
+    let scene = r["scene"].as_u64().unwrap();
+    let cube = member(&r, "Cube")["id"].as_u64().unwrap();
+    // a native member added in Splinx
+    s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap();
+    let label = s.doc().unwrap().selection.objects[0];
+    s.execute("object.moveTo", &json!({"ids": [label.0], "parent": scene})).ok();
+    let r2 = import(&mut s, &scene_file(), json!({"into": scene, "refresh": true}));
+    assert_eq!(r2["scene"].as_u64().unwrap(), scene);
+    assert_eq!(member(&r2, "Cube")["id"].as_u64().unwrap(), cube, "the cube keeps its id");
+    assert_eq!(r2["scale"], 100.0, "the scale the scene was imported at");
+    let d = &s.doc().unwrap().doc;
+    assert!(d.node(label).is_some(), "the native member stays");
+    let cubes = {
+        let mut n = 0;
+        d.node(NodeId(scene)).unwrap().walk(&mut |c: &splinx_doc::Node| n += usize::from(c.name.as_deref() == Some("Cube")));
+        n
+    };
+    assert_eq!(cubes, 1, "not imported twice");
+}
+
+#[test]
+fn bad_input_is_refused_cleanly() {
+    let mut s = new_doc();
+    let e = |s: &mut Session, p: Value| s.execute("threeD.importScene", &p).unwrap_err().to_string();
+    assert!(e(&mut s, json!({"name": "x.glb", "dataBase64": "AAAA"})).contains("x.glb"));
+    assert!(
+        e(&mut s, json!({"name": "x.gltf", "dataBase64": splinx_format::base64_encode(br#"{"asset":{"version":"2.0"}}"#)})).contains("no meshes")
+    );
+    assert!(e(&mut s, json!({"refresh": true})).contains("into"));
+    assert!(e(&mut s, json!({"name": "x.gltf", "dataBase64": "", "scale": -1})).contains("scale"));
+    assert!(e(&mut s, json!({"name": "x.gltf", "dataBase64": "", "bogus": 1})).contains("unknown parameter"));
+    let f = splinx_format::base64_encode(&scene_file());
+    assert!(e(&mut s, json!({"name": "a.gltf", "dataBase64": f, "cameras": "Nope"})).contains("no such camera"));
+    assert!(e(&mut s, json!({"name": "a.gltf", "dataBase64": f, "into": 99999})).contains("99999"));
+}
+
+/// A Splinx scene exported as glTF reads back: the same triangles, a solid's colour and material.
+#[test]
+fn an_exported_scene_imports_again() {
+    let mut s = new_doc();
+    s.execute("shape.rectangle", &json!({"x": 50, "y": 50, "width": 100, "height": 60})).unwrap();
+    s.execute("effect.apply", &json!({"effect": "threeD.extrude", "params": {"depth": 30, "material": "metal", "roughness": 20}})).unwrap();
+    let out = s.execute("threeD.export", &json!({})).unwrap();
+    let glb = splinx_format::base64_decode(out["dataBase64"].as_str().unwrap()).unwrap();
+    let r = s.execute("threeD.importScene", &json!({"name": "box.glb", "dataBase64": splinx_format::base64_encode(&glb)})).unwrap();
+    let m = &r["members"][0];
+    assert_eq!(m["triangles"].as_u64().unwrap(), out["triangles"].as_u64().unwrap());
+    assert_eq!(params(&s, m["id"].as_u64().unwrap())["material"], "metal");
+}
+
+/// The Khronos glTF samples (corpus/gltf; skipped when absent) import: textures laid on the surface (or averaged
+/// into colours when the mesh is simplified), cameras, animation, a skinned mesh at rest.
+#[test]
+fn khronos_samples_import() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/gltf");
+    if !root.is_dir() {
+        eprintln!("corpus/gltf absent: skipped");
+        return;
+    }
+    let path = |rel: &str| root.join(rel).to_string_lossy().to_string();
+    let mut s = new_doc();
+    let r = s.execute("threeD.importScene", &json!({"path": path("BoxTextured/glTF-Binary/BoxTextured.glb")})).unwrap();
+    assert_eq!(r["members"][0]["texture"], "image");
+    let id = r["members"][0]["id"].as_u64().unwrap();
+    let key = params(&s, id)["texture"]["image"].as_str().unwrap().to_string();
+    assert!(s.doc().unwrap().doc.images.contains_key(&key));
+    let r = s.execute("threeD.importScene", &json!({"path": path("Avocado/glTF-Binary/Avocado.glb"), "faces": 300})).unwrap();
+    assert_eq!(r["members"][0]["texture"], "colors", "simplified: the texture as colours");
+    let r = s.execute("threeD.importScene", &json!({"path": path("Box/glTF/Box.gltf")})).unwrap();
+    assert_eq!(r["members"][0]["triangles"], 12);
+    let r = s.execute("threeD.importScene", &json!({"path": path("AnimatedCube/glTF/AnimatedCube.gltf")})).unwrap();
+    assert!(r["animation"]["keys"].as_u64().unwrap() > 0, "{r}");
+    let r = s.execute("threeD.importScene", &json!({"path": path("Cameras/glTF/Cameras.gltf")})).unwrap();
+    assert_eq!(r["cameras"].as_array().unwrap().len(), 2);
+    assert!(r["camera"]["params"]["eyeDistance"].is_number() || r["camera"]["params"]["perspective"] == 0.0, "{r}");
+    let r = s.execute("threeD.importScene", &json!({"path": path("SimpleSkin/glTF/SimpleSkin.gltf")})).unwrap();
+    assert!(r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("rest pose")), "{r}");
+    for rel in [
+        "Lantern/glTF-Binary/Lantern.glb",
+        "InterpolationTest/glTF-Binary/InterpolationTest.glb",
+        "MetalRoughSpheres/glTF-Binary/MetalRoughSpheres.glb",
+    ] {
+        let r = s.execute("threeD.importScene", &json!({"path": path(rel)})).unwrap();
+        let scene = s.doc().unwrap().doc.node(NodeId(r["scene"].as_u64().unwrap())).unwrap().clone();
+        assert!(splinx_render::effects::three_d_art(&scene).is_some(), "{rel}");
+    }
+}

@@ -22,7 +22,7 @@ or fixed points, with a line that follows the members as they move. The engine c
 """
 from __future__ import annotations
 
-__all__ = ["place", "scene", "frame", "focus", "line"]
+__all__ = ["place", "scene", "frame", "focus", "line", "import_scene"]
 
 
 def _session():
@@ -36,6 +36,15 @@ def _session():
 def _ids(obj) -> list[int]:
     objs = obj if isinstance(obj, (list, tuple)) else [obj]
     return [o.id if hasattr(o, "id") else int(o) for o in objs]
+
+
+def import_scene(path: str, **opts):
+    """A glTF file (Blender's File › Export › glTF 2.0) built as a 3D scene: :func:`splinx.three.gltf.import_scene`.
+
+    Its members are ordinary scene members (``scene.member("Cube")``), so :func:`place`, :func:`frame`,
+    :func:`focus` and :func:`line` take them and the scene like any other."""
+    from ..three.gltf import import_scene as _import
+    return _import(path, **opts)
 
 
 def place(obj, z: float | None = None, face: bool | None = None) -> dict:

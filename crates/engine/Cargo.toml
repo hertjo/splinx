@@ -26,6 +26,7 @@ splinx-eps = { workspace = true }
 splinx-metafile = { workspace = true }
 splinx-plugins = { workspace = true }
 splinx-splat = { workspace = true }
+splinx-three = { workspace = true }
 splinx-cite = { workspace = true }
 splinx-spell = { workspace = true }
 # mixing the sound effects under a native export (no playback, so no audio device)

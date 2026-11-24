@@ -47,7 +47,12 @@ s.turn(-20, 45, 0)
 
 `effect.apply {effect, params, ids}` with `threeD.extrude`, `threeD.revolve`, `threeD.inflate` or `threeD.scene`
 (on a group); `effect.list` gives options and defaults, `effect.setParams` with `index` changes one. Models:
-`file.place` (`path`, or `name` + `dataBase64`, and `rect`). Live splats: `splats.import {path, style: "live",
+`file.place` (`path`, or `name` + `dataBase64`, and `rect`). Scenes from Blender or any glTF 2.0 file (`.glb`, `.gltf`):
+`threeD.importScene {path, scale?: pt per metre, into?: scene id, at?, cameras?, lights?, animation?, refresh?}` builds a
+stage scene, one `threeD.model` member per mesh named after the Blender object (groups for parents), the file's camera
+as the stage camera and its animation as keys; members take `effect.setParams` (`material`, `roughness`, `turnX/Y/Z`,
+`scaleX/Y/Z`) and keys (`x`, `y`, `z`, `effect:threeD.model:turnZ`); `{into, refresh: true}` reads the file again,
+keeping ids. Live splats: `splats.import {path, style: "live",
 width, height, at, camera}` (effect `threeD.splats`). `threeD.mapArt {symbol | art: [ids], island, ids}` prints art
 on faces; `threeD.expandWireframes {edges, hidden, color, width}` (Object › Expand as Wireframes) turns solids into
 edge paths.
