@@ -281,9 +281,9 @@ def highpass():
 # ---- Pronunciation
 
 def pronunciation():
-    line = "From DDPM to DDIM, the network stays the same."
+    line = "From Legendre to Alpöge, the zeros stay on the line."
     encode("lexicon-without", say(line, "af_heart", 160)[0])
-    lex = [{"written": "DDPM", "spoken": "D D P M"}, {"written": "DDIM", "spoken": "D D I M"}]
+    lex = [{"written": "Legendre", "spoken": "Le-zhahn-druh"}, {"written": "Alpöge", "spoken": "Alpuh-gay"}]
     encode("lexicon-with", say(line, "af_heart", 160, lex)[0])
 
     line = "The weight ᾱ shrinks at every step."
