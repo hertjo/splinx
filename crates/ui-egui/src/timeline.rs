@@ -1005,6 +1005,12 @@ fn clip_to_artboard(doc: &mut Document, anim: &Animation) {
     }
 }
 
+/// Is a timeline playing on the play clock ([`crate::play_clock`]): the Timeline's, or the Script panel's frames?
+/// The canvas then tells the clock when each picture reaches the screen.
+pub fn clocked(app: &SplinxApp) -> bool {
+    app.timeline.playing() || app.script.timeline.playing.is_some()
+}
+
 /// Each frame: move the playhead while playing.
 ///
 /// The playhead is where the picture should be when it reaches the screen: the clock (the sound heard, else the

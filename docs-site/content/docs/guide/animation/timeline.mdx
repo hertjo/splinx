@@ -714,7 +714,8 @@ while the render thread is still busy show the last picture and pose nothing new
 (the render thread only draws the newest), and it would hold up the refresh. When posing is the slower step, the
 next frame is posed while the last one is drawn, so both stay busy. Stopping at the end, or at the end of a line
 played on its own, follows $p$ itself, so the sound is never cut short; pausing leaves the playhead at $p$, where
-the sound stopped. `timeline.status` reports the lead as `leadMs`.
+the sound stopped. `timeline.status` reports the lead as `leadMs`. The Script panel's timeline uses the same clock:
+it shows the recorded frame due a lead ahead of the sound heard (or of the wall clock without sound).
 
 Measured on a 4,000-object explainer (3D stage, shadows, depth of field, about 1,900 expressions), playing 20 s
 offscreen with a stand-in sound card on the wall clock: a frame took about half a second from its refresh to the
