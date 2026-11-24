@@ -75,6 +75,28 @@ s.ex("equation.steps", id=eq, steps=[
 
 A number that is worked out (7 + 9 into 16) cross-fades: its digits do not fly out of the sum.
 
+## Steps on narration words
+
+A step can start on a word of the narration instead of at a time. Make the narration's words markers
+(on the Timeline <Click><Ui kind="button">Markers ▾</Ui><Ui kind="option">Markers from Narration</Ui></Click>, or `anim.marker.fromNarration`), then give
+the step a `word`: its transition starts when the word is said and the step is complete `duration` later. When the
+narration is voiced again, or a word marker is moved, every step on a word moves with it. `n` picks the second or a
+later time the word is said, and `offset` shifts the start. A step whose `t` is `{at: word}` is complete on the word
+instead.
+
+```python
+s.ex("anim.marker.fromNarration")
+s.ex("equation.steps", id=eq, steps=[
+    {"latex": "3x + 5 = 20", "t": 0},
+    {"latex": "3x = 20 - 5", "word": "subtract"},
+    {"latex": "3x = 15", "word": "simplify"},
+    {"latex": r"x = \frac{15}{3}", "word": "divide"},
+    {"latex": "x = 5", "word": "solve", "offset": -0.2},
+])
+```
+
+<Clip name="guide-animation-equation-steps-revoice" caption="One derivation on four words, subtract, simplify, divide and solve, voiced twice: above at the first pace, below 45 % slower. The steps were set once; in the slower take every step starts later, on its word." />
+
 ## Step options
 
 | Option | Default | What it does |
@@ -184,6 +206,14 @@ cancelled part, from below left to above right. Between 35 % and 65 % the parts 
 quarters of their size and fade. From 60 % the rest of the equation moves to its new places, closing the gap.
 
 <Figure file="bg-eq-steps-cancel" caption="(3(x + 2))/(3y) into (x + 2)/y. (a) Frames. (b) The phases: strike, go, close. (c) The share of each stroke drawn (orange), the opacity of the cancelled 3s and their strokes (purple), and the share of the way the x has travelled (blue)." />
+
+### Following the words
+
+A step on a word is a key tied to a marker, as sound cues are: the marker's time plus an offset gives the key's
+time, and whenever markers change (the narration voiced again, a word moved by hand) every tied key is moved to its
+marker's new time. For a step that starts on its word the offset includes the transition, so the key, which marks
+the end of the transition, sits at $t_\text{word} + \text{offset} + d$ for a duration $d$; changing $d$ later moves
+the key, not the start. A key moved by hand is no longer tied.
 
 ### Checking a step
 

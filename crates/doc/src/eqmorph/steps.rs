@@ -47,6 +47,10 @@ pub struct StepOptions {
     /// The colour of cancel strikes (`#rrggbb`; none: the equation's).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub strike_color: Option<String>,
+    /// The step's transition starts on a narration word or marker (its key is tied there, `duration` later): a new
+    /// duration keeps the start where it is.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub on_word: bool,
 }
 
 /// Where a step goes ([`StepOptions::mode`]).
@@ -85,6 +89,7 @@ impl Default for StepOptions {
             mode: StepMode::Rewrite,
             align: true,
             strike_color: None,
+            on_word: false,
         }
     }
 }

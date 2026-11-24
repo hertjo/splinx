@@ -8577,7 +8577,8 @@
     "mode": "rewrite",
     "stagger": 0.2
    },
-   "t": 2.0
+   "t": 2.0,
+   "word": null
   }
  },
  "equation.steps": {
