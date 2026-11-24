@@ -2,8 +2,8 @@
 
 One native document: every derivation is one live equation whose steps start on words of the narration; the
 figures are paths whose outlines are keyed frame by frame from the data (curves recomputed, never scaled),
-domain colourings recomputed for every frame of the zoom, and opacity keys. Each step is coloured after it lands
-by a coloured copy of its source laid over it.
+domain colourings recomputed for every frame of the zoom, and opacity keys. Colours are given in the step sources
+(\textcolor[HTML]{…}{…}): each glyph keeps its colour through a step, or changes it on the way.
 """
 import base64
 import io
@@ -29,7 +29,7 @@ HTML = lambda c: c.lstrip("#")
 
 
 def col(c, body):
-    return r"{\color[HTML]{%s}%s}" % (HTML(c), body)
+    return r"\textcolor[HTML]{%s}{%s}" % (HTML(c), body)
 
 
 s = Session()
@@ -206,7 +206,7 @@ s.ex("anim.settings", duration=round(END, 2), fps=FPS)
 bg = path([[0, 0], [W, 0], [W, H], [0, H]], stroke=None, fill=PAPER, closed=True)
 
 
-# ------------------------------------------------------------------ equations with steps, and their coloured copies
+# ------------------------------------------------------------------ equations with steps
 def glyph_layout(latex, size):
     """[(atom text, x, y, w, h)] of each glyph of `latex` set at `size`, relative to the anchor of a left-anchored
     equation at (0, 0)."""
@@ -262,7 +262,7 @@ def fix(latex):
 
 
 class Derivation:
-    """One live equation and its steps; each step may have a coloured copy laid over it once it has landed."""
+    """One live equation and its steps; colours come with the step sources."""
 
     def __init__(self, first, x, y, size, eq_at=None):
         first = DS + fix(first)
@@ -272,11 +272,9 @@ class Derivation:
         self.x = x
         self.id = eq(strip_tags(first).replace(r"\cancel", ""), x, y, size)
         self.steps = []           # dicts for equation.steps
-        self.copies = []          # (coloured latex, rest time, until)
 
-    def step(self, latex, word=None, t=None, coloured=None, **opts):
+    def step(self, latex, word=None, t=None, **opts):
         st = {"latex": DS + fix(latex), "copies": False}   # a glyph only travels to what it really is
-        coloured = DS + fix(coloured) if coloured else None
         if word is not None:
             st["word"] = word
         else:
@@ -284,11 +282,11 @@ class Derivation:
         if "hints" in opts:
             opts = dict(opts, hints=[{"a": fix(h["a"]), "b": fix(h["b"])} for h in opts["hints"]])
         st.update(opts)
-        self.steps.append((st, coloured))
+        self.steps.append(st)
         return self
 
     def commit(self, t_in, t_out=None):
-        steps = [st for st, _ in self.steps]
+        steps = self.steps
         ALL_STEPS.append(steps)
         r = s.ex("equation.steps", id=self.id, steps=steps)
         for a_, b_ in zip(steps, steps[1:]):   # how each step plays: shown as a replacement? glyphs colliding?
@@ -296,30 +294,6 @@ class Derivation:
             m = s.ex("equation.match", a=a_["latex"], b=b_["latex"], **o)
             print(f"  step carry {m['carry']:.2f} replace {m['replace']} collisions {m['collisions']}: {b_['latex'][14:60]}")
         life(self.id, t_in, t_out)
-        # rest times: where each step is complete
-        info = []
-        for st, coloured in self.steps:
-            if "word" in st:
-                t0 = MARKS[st["word"]] + st.get("offset", 0.0)
-                info.append((t0 + st.get("duration", 1.0), t0))
-            else:
-                t1 = st["t"]
-                info.append((t1, t1 - st.get("duration", 1.0)))
-        for i, (st, coloured) in enumerate(self.steps):
-            rest = info[i][0] if i else t_in + 0.4
-            until = info[i + 1][1] if i + 1 < len(info) else (t_out if t_out is not None else END)
-            if not coloured or until - rest < 0.9:   # colour only a step that stays long enough to be read
-                continue
-            src = coloured
-            cid = eq(strip_tags(src), self.x, self.y, self.size)
-            a = s.ex("anim.boundsAt", id=self.id, t=rest + 0.05)
-            b = s.ex("anim.boundsAt", id=cid, t=0)
-            s.ex("object.move", ids=[cid], dx=a["x"] - b["x"], dy=(a["y"] + a["height"]) - (b["y"] + b["height"]))
-            key(cid, "opacity", 0, 0.0, "hold")
-            key(cid, "opacity", rest, 0.0)
-            key(cid, "opacity", rest + 0.35, 100.0)
-            key(cid, "opacity", max(rest + 0.4, until - 0.2), 100.0)
-            key(cid, "opacity", max(rest + 0.45, until), 0.0)
         return r
 
 
@@ -432,38 +406,36 @@ A0 = r"\frac{\sin \pi x}{\pi x} = \prod_{n=1}^{\infty}\Bigl(1 - \frac{x^2}{n^2}\
 A1 = (r"\frac{\sin \pi x}{\pi x} = \Bigl(1 - \frac{x^2}{1}\Bigr)\Bigl(1 - \frac{x^2}{4}\Bigr)\Bigl(1 - \frac{x^2}{9}\Bigr)"
       r"\Bigl(1 - \frac{x^2}{16}\Bigr)\cdots")
 SUM = r"1 + \frac{1}{4} + \frac{1}{9} + \frac{1}{16} + \cdots"
-A2 = r"\frac{\sin \pi x}{\pi x} = 1 - \Bigl(%s\Bigr)x^2 + \cdots" % SUM
-A2c = r"\frac{\sin \pi x}{\pi x} = 1 - %s + \cdots" % col(ORANGE, r"\Bigl(%s\Bigr)x^2" % SUM)
+A2 = r"\frac{\sin \pi x}{\pi x} = 1 - %s + \cdots" % col(ORANGE, r"\Bigl(%s\Bigr)x^2" % SUM)
 T2 = r"1 - \frac{\pi^2}{6}x^2 + \cdots"
 A3 = r"\cancel{1 -} \frac{\pi^2}{6}\cancel{x^2 + \cdots} = \cancel{1 -} \Bigl(%s\Bigr)\cancel{x^2 + \cdots}" % SUM
 A4 = r"\frac{\pi^2}{6} = %s" % SUM
-A4c = r"%s = %s" % (col(ORANGE, r"\frac{\pi^2}{6}"), col(ORANGE, SUM))
 A5 = r"\frac{\pi^2}{6} = \sum_{n=1}^{\infty}\frac{1}{n^2}"
-A6 = r"\frac{\pi^2}{6} = \sum_{n=1}^{\infty}\frac{1}{n^2} = \zeta(2)"
-A6c = r"%s = \sum_{n=1}^{\infty}\frac{1}{n^2} = \zeta(2)" % col(ORANGE, r"\frac{\pi^2}{6}")
+A6 = r"%s = \sum_{n=1}^{\infty}\frac{1}{n^2} = \zeta(2)" % col(ORANGE, r"\frac{\pi^2}{6}")
 FACTOR = r"\Bigl(1 - \frac{x^2}{n^2}\Bigr)"
 dA = Derivation(A0, 0, 78, SIZE1, eq_at=EQX)
 dA.step(A0, t=0)
 dA.step(A1, word=mark("s1c", "Multiply"), duration=1.3, force=True)
-dA.step(A2, word=mark("s1c", "coefficient"), duration=1.3, coloured=A2c)
+dA.step(A2, word=mark("s1c", "coefficient"), duration=1.3,   # the product's tail becomes the sum's
+        hints=[{"a": r"\cdots", "b": r"\cdots"}])
 # substitute the Taylor series for the left side, then strike what both sides share
 dA.step(A3, word=mark("s1e", "Matching"), duration=1.2, copies=False,
         hints=[{"a": r"\frac{\sin \pi x}{\pi x}", "b": T2}])
-dA.step(A4, word=mark("s1e", "sum"), duration=1.3, strikeColor=ORANGE)
+dA.step(A4, word=mark("s1e", "sum"), duration=1.3, strikeColor=ORANGE, hints=[{"a": SUM, "b": SUM}])
 dA.step(A5, word=mark("s1e", "is"), duration=1.1, hints=[{"a": SUM, "b": r"\sum_{n=1}^{\infty}\frac{1}{n^2}"}])
-dA.step(A6, word=mark("s1e", "six"), duration=1.0, coloured=A6c)
+dA.step(A6, word=mark("s1e", "six"), duration=1.0)
 dA.commit(START["s1a"], S1_OUT)
 
 # equation B: the Taylor series
 B0 = r"\sin y = y - \frac{y^3}{6} + \frac{y^5}{120} - \cdots"
 B1 = r"\sin \pi x = \pi x - \frac{\pi^3 x^3}{6} + \frac{\pi^5 x^5}{120} - \cdots"
 B2 = r"\frac{\sin \pi x}{\pi x} = 1 - \frac{\pi^2}{6}x^2 + \frac{\pi^4}{120}x^4 - \cdots"
-B2c = r"\frac{\sin \pi x}{\pi x} = 1 - %s + \frac{\pi^4}{120}x^4 - \cdots" % col(ORANGE, r"\frac{\pi^2}{6}x^2")
+B2c = r"\frac{\sin \pi x}{\pi x} = 1 - %s + \frac{\pi^4}{120}x^4 - \cdots" % col(ORANGE, r"\frac{\pi^2}{6}x^2")   # as shown
 t_tay = at("s1d", "Taylor")
 dB = Derivation(B0, 0, 146, SIZE1, eq_at=EQX)
 dB.step(B0, t=0)
 dB.step(B1, word=mark("s1d", "sine"), duration=1.1)
-dB.step(B2, word=mark("s1d", "coefficient"), duration=1.3, coloured=B2c)
+dB.step(B2c, word=mark("s1d", "coefficient"), duration=1.3)
 t_go = at("s1e", "pi") - 0.2
 dB.commit(t_tay - 0.3, t_go + 0.9)
 
@@ -514,7 +486,7 @@ SIZE2 = 17
 EQX2 = 405
 PR = {2: BLUE, 3: SKY, 5: VIOLET, 7: TEAL}
 F2, F3, F5, F7 = (r"\morphid{f%d}{\bigl(1 - %d^{-s}\bigr)}" % (p, p) for p in (2, 3, 5, 7))
-F2c, F3c, F5c, F7c = (col(PR[p], r"\bigl(1 - %d^{-s}\bigr)" % p) for p in (2, 3, 5, 7))
+F2c, F3c, F5c, F7c = (r"\morphid{f%d}{%s}" % (p, col(PR[p], r"\bigl(1 - %d^{-s}\bigr)" % p)) for p in (2, 3, 5, 7))
 
 
 def series(ns, cancel=(), rest=False):
@@ -533,29 +505,26 @@ ZS = r"\zeta(s) = "
 S0 = ZS + series(range(1, 10))
 S1 = F2 + ZS + series(range(1, 10), cancel=(2, 4, 6, 8))
 S2 = F2 + ZS + series([1, 3, 5, 7, 9, 11, 13])
-S2c = F2c + ZS + series([1, 3, 5, 7, 9, 11, 13])
 S3 = F3 + F2 + ZS + series([1, 3, 5, 7, 9, 11, 13], cancel=(3, 9))
 S4 = F3 + F2 + ZS + series([1, 5, 7, 11, 13, 17, 19])
-S4c = F3c + F2c + ZS + series([1, 5, 7, 11, 13, 17, 19])
 S4x = F7 + F5 + F3 + F2 + ZS + series([1, 5, 7, 11, 13, 17, 19], cancel=(5, 7))
-S5 = F7 + F5 + F3 + F2 + ZS + series([1, 11, 13, 17, 19, 23], rest=True)
-S5c = F7c + F5c + F3c + F2c + ZS + series([1, 11, 13, 17, 19, 23])
+S5 = F7c + F5c + F3c + F2c + ZS + series([1, 11, 13, 17, 19, 23], rest=True)   # the factors in their primes' colours
 S6 = r"{\cdots}" + F7 + F5 + F3 + F2 + r"\zeta(s) = 1"
 S7 = r"\morphid{P}{\prod_{p}} \bigl(\morphid{q}{1 - p^{-s}}\bigr)\morphid{z}{\zeta(s)} = \morphid{one}{1}"
-S8 = r"\morphid{z}{\zeta(s)} = \morphid{P}{\prod_{p}} \frac{\morphid{one}{1}}{\morphid{q}{1 - p^{-s}}}"
-S8c = r"\zeta(s) = \prod_{p} %s" % col(ORANGE, r"\frac{1}{1 - p^{-s}}")
+S8 = (r"\morphid{z}{\zeta(s)} = \morphid{P}{\prod_{p}} "
+      + col(ORANGE, r"\frac{\morphid{one}{1}}{\morphid{q}{1 - p^{-s}}}"))
 dS = Derivation(S0, 0, 84, SIZE2, eq_at=EQX2)
 dS.step(S0, t=0)
 dS.step(S1, word=mark("s2b", "Multiply"), duration=1.2)
-dS.step(S2, word=mark("s2b", "cancels"), duration=1.4, strikeColor=BLUE, coloured=S2c)
+dS.step(S2, word=mark("s2b", "cancels"), duration=1.4, strikeColor=BLUE)
 dS.step(S3, word=mark("s2c", "Then"), duration=1.2)
-dS.step(S4, word=mark("s2c", "multiples"), duration=1.4, strikeColor=SKY, coloured=S4c)
+dS.step(S4, word=mark("s2c", "multiples"), duration=1.4, strikeColor=SKY)
 dS.step(S4x, word=mark("s2d", "Five"), duration=1.1)
-dS.step(S5, word=mark("s2d", "same"), duration=1.3, strikeColor=VIOLET, coloured=S5c)
+dS.step(S5, word=mark("s2d", "same"), duration=1.3, strikeColor=VIOLET)
 dS.step(S6, word=mark("s2d", "until"), duration=1.2, strikeColor=DIM)
 dS.step(S7, word=mark("s2e", "So"), duration=1.2,
         hints=[{"a": F2, "b": r"\bigl(\morphid{q}{1 - p^{-s}}\bigr)"}])
-dS.step(S8, word=mark("s2e", "product"), duration=1.3, coloured=S8c)
+dS.step(S8, word=mark("s2e", "product"), duration=1.3)
 S8_OUT = START["s4a"] + 0.2
 dS.commit(START["s2a"], S8_OUT)
 
@@ -754,28 +723,23 @@ G1 = r"\morphid{g1}{\Gamma\Bigl(\frac{1-s}{2}\Bigr)}"     # the factors that sur
 G2 = r"\Gamma\Bigl(1-\frac{s}{2}\Bigr)"
 Z1 = r"\morphid{z1}{\zeta(1-s)}"
 GS = r"\morphid{gs}{\Gamma(s/2)}"
-F0 = r"\zeta(s) = 2^{s}\pi^{s-1}\sin\frac{\pi s}{2}\,\Gamma(1-s)\," + Z1
-F0c = r"\zeta(s) = 2^{s}\pi^{s-1}\sin\frac{\pi s}{2}\,\Gamma(1-s)\,%s" % col(PLUM, r"\zeta(1-s)")
+F0c = r"\zeta(s) = 2^{s}\pi^{s-1}\sin\frac{\pi s}{2}\,\Gamma(1-s)\,\morphid{z1}{%s}" % col(PLUM, r"\zeta(1-s)")
 F1 = (r"\zeta(s) = \cancel{2^{s}}\pi^{s-1}\sin\frac{\pi s}{2}\,\cancel{2^{-s}}\pi^{-1/2}\," + G1 + G2 + Z1)
 DUP = r"\cancel{2^{-s}}\pi^{-1/2}\," + G1 + G2
 F2_ = r"\zeta(s) = \pi^{s-3/2}\sin\frac{\pi s}{2}\," + G2 + G1 + Z1
-F2c_ = (r"\zeta(s) = \pi^{s-3/2}%s" % col(PLUM, r"\sin\frac{\pi s}{2}\," + G2)) + G1 + Z1
 F3_ = r"\zeta(s) = \frac{\pi^{s-1/2}}{" + GS + r"}\," + G1 + Z1
 F4_ = GS + r"\zeta(s) = \pi^{s-1/2}\," + G1 + Z1
-F5_ = r"\pi^{-s/2}\," + GS + r"\zeta(s) = \pi^{-(1-s)/2}\," + G1 + Z1
-F5c_ = r"%s = %s" % (col(BLUE, r"\pi^{-s/2}\,\Gamma(s/2)\zeta(s)"),
-                     col(PLUM, r"\pi^{-(1-s)/2}\,\Gamma\Bigl(\frac{1-s}{2}\Bigr)\zeta(1-s)"))
-F6_ = r"\Lambda(s) = \Lambda(1-s)"
+F5c_ = r"%s = %s" % (col(BLUE, r"\pi^{-s/2}\," + GS + r"\zeta(s)"), col(PLUM, r"\pi^{-(1-s)/2}\," + G1 + Z1))
 F6c_ = r"%s = %s" % (col(BLUE, r"\Lambda(s)"), col(PLUM, r"\Lambda(1-s)"))
-dF = Derivation(F0, 0, 452, SIZE3, eq_at=330)
-dF.step(F0, t=0, coloured=F0c)
+dF = Derivation(F0c, 0, 452, SIZE3, eq_at=330)
+dF.step(F0c, t=0)
 dF.step(F1, word=mark("s3e", "duplication"), duration=1.3)
 dF.step(F2_, word=mark("s3e", "cancels"), duration=1.4, strikeColor=PLUM)
 dF.step(F3_, word=mark("s3f", "reflection"), duration=1.4, hints=[
     {"a": r"\pi^{s-3/2}", "b": r"\pi^{s-1/2}"}, {"a": r"\sin\frac{\pi s}{2}\," + G2, "b": GS}])
 dF.step(F4_, word=mark("s3g", "Moving"), duration=1.4)
-dF.step(F5_, word=mark("s3g", "replaced"), duration=1.3, coloured=F5c_)
-dF.step(F6_, word=mark("s3h", "completed"), duration=1.3, coloured=F6c_, hints=[
+dF.step(F5c_, word=mark("s3g", "replaced"), duration=1.3)
+dF.step(F6c_, word=mark("s3h", "completed"), duration=1.3, hints=[
     {"a": r"\pi^{-s/2}\," + GS + r"\zeta(s)", "b": r"\Lambda(s)"},
     {"a": r"\pi^{-(1-s)/2}\," + G1 + Z1, "b": r"\Lambda(1-s)"}])
 F_OUT = START["s4a"] + 0.2
@@ -927,11 +891,10 @@ print("explicit formula, mean |error| off the jumps:", {k: round(float(np.abs(ap
 
 E_ = Plot(PX + 10, 205, PW - 20, 285, (0, 100), (0, 27))
 S4C = START["s4c"] + 0.2
-EXP = (r"\pi(x) = R(x) - \sum_{\rho} R\bigl(x^{\rho}\bigr) - \frac{1}{\ln x} + \frac{1}{\pi}\arctan\frac{\pi}{\ln x}")
 EXPc = (r"\pi(x) = %s - %s - \frac{1}{\ln x} + \frac{1}{\pi}\arctan\frac{\pi}{\ln x}"
         % (col(SKY, "R(x)"), col(BLUE, r"\sum_{\rho} R\bigl(x^{\rho}\bigr)")))
-dE = Derivation(EXP, 70, 92, 21)
-dE.step(EXP, t=0, coloured=EXPc)
+dE = Derivation(EXPc, 70, 92, 21)
+dE.step(EXPc, t=0)
 # the close: the hypothesis as a bound on the prime count (Schoenfeld 1976: for x >= 2657, and equivalent to RH)
 BOUND = r"\bigl|\pi(x) - \operatorname{li}(x)\bigr| < \frac{1}{8\pi}\sqrt{x}\,\ln x"
 dE.step(BOUND, word=mark("s4e", "equivalent"), duration=1.4, mode="replace", align=False)
