@@ -713,6 +713,23 @@ in the background, then runs; `ui.inspect` reports `equations: {editor, settings
 - Saved in `.splinx` files (the node's `equation`, the document's `tex`); older files open with the default settings.
   SVG export writes the outlines with the source in `data-latex`; PDF writes the outlines.
 
+## Equation steps
+
+A derivation on the Timeline: a live equation's `latex` track holds one source per key, and before each key the
+equation rewrites itself from the step before, glyph by glyph (the pairs `equation.match` reports). The document keeps
+one equation; frames pose it (the glyphs that fade in or out are drawn by a group just above it, named `Equation
+step`, in frames only). Step sources are typeset with the equation's preamble: headless sessions and exports typeset
+them first, the app in the background (a frame holds the last step it can show until the next is ready).
+
+- `equation.steps {id?, steps: [{latex, t, duration?: 1, ease?, hints?, cancel?, stagger?: 0.2, arc?: 1, copies?:
+  true, force?: false}], keep?}` → `{id, steps, sources, waiting}`: the step at `t` is shown from `t`; its transition
+  takes `duration` seconds before it (0: a cut), shaped by its `ease`. Replaces the equation's steps unless `keep`; one
+  undo step. Before the first step the equation shows its own source.
+- `equation.stepOptions {id?, t, …}`: one step's options (as above, and `latex`); without options → `{t, latex, ease,
+  options}`.
+- `anim.setKey {ids, prop: "latex", t, value}` sets one step (its own source without `value`).
+- Saved with the animation: a key's options are its `step` (left out when all are defaults).
+
 ## TikZ figures
 
 `file.importTikz` compiles TikZ code with tectonic and places the figure as one group (named `TikZ figure`) at its

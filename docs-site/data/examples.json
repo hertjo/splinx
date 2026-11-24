@@ -281,11 +281,11 @@
   "result": {
    "audio": null,
    "drawn": 21,
-   "fps": 625.0,
+   "fps": 565.1,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.082,
+   "seconds": 0.09,
    "width": 320
   }
  },
@@ -566,6 +566,7 @@
       "lifeVar": 20.0,
       "opacity": 100.0,
       "opacityEnd": 0.0,
+      "prewarm": 0.0,
       "rate": 30.0,
       "seed": 0,
       "shape": "dot",
@@ -895,18 +896,18 @@
      "result": {
       "audio": null,
       "drawn": 31,
-      "fps": 302.0,
+      "fps": 292.5,
       "frames": 76,
       "height": 400,
       "path": "/tmp/splinx-ref-queue/ball.gif",
-      "seconds": 0.252,
+      "seconds": 0.26,
       "width": 640
      },
      "status": "done"
     }
    ],
    "rendered": 2,
-   "seconds": 0.252
+   "seconds": 0.26
   }
  },
  "anim.queue.savePreset": {
@@ -930,10 +931,10 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 2068.8,
+   "fps": 4519.7,
    "frames": 21,
    "height": 200,
-   "seconds": 0.01,
+   "seconds": 0.005,
    "width": 320
   }
  },
@@ -1042,10 +1043,13 @@
   "picture": false,
   "result": {
    "effects": 1,
+   "lines": 0,
    "loudness": -16.0,
+   "music": 0,
    "path": "/tmp/splinx-ref-ball.wav",
    "peak": -5.3,
-   "seconds": 5.0
+   "seconds": 5.0,
+   "unvoiced": 0
   }
  },
  "anim.span": {
@@ -8143,6 +8147,7 @@
     "y": 72.7311
    },
    "color": "#3b5bdb",
+   "colors": [],
    "id": 2,
    "latex": "$\\displaystyle\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$",
    "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n",
@@ -8392,6 +8397,7 @@
     "y": 75.9836
    },
    "color": "#000000",
+   "colors": [],
    "id": 2,
    "latex": "$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$",
    "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n",
@@ -8546,6 +8552,32 @@
    ],
    "head": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\\usepackage{eulervm}\n\\usepackage{xcolor}\n\\begin{document}\n",
    "preamble": ""
+  }
+ },
+ "equation.stepOptions": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "ease": "out",
+   "latex": "\\displaystyle\\left(\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx\\right)^2 = \\pi",
+   "options": {
+    "arc": 1.0,
+    "copies": true,
+    "duration": 0.6,
+    "force": false,
+    "stagger": 0.2
+   },
+   "t": 2.0
+  }
+ },
+ "equation.steps": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "id": 3,
+   "sources": 4,
+   "steps": 4,
+   "waiting": 0
   }
  },
  "eyedropper.setOptions": {

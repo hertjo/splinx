@@ -1,12 +1,12 @@
 ---
 name: splinx-math
-description: Mathematics figures and animations in Splinx (linear algebra, matrices, row operations, eigenvectors, SVD and other factorisations, linear maps of plane and space; complex analysis: conformal maps, domain colouring, the Riemann sphere, contour integrals; calculus: derivatives, limits, Taylor series, integrals, series, gradients). Use for matrices, linear maps, eigenvalues, complex functions, residues, calculus or a lecture-style math scene; probability, transport and diffusion: splinx-math-prob.
+description: Mathematics figures and animations in Splinx (linear algebra, matrices, row operations, eigenvectors, SVD and other factorisations, linear maps of plane and space; complex analysis: conformal maps, domain colouring, the Riemann sphere, contour integrals; calculus: derivatives, limits, Taylor series, integrals, series, gradients). Use for matrices, linear maps, eigenvalues, complex functions, residues, calculus or a lecture-style math scene; probability, transport and diffusion: splinx-math-prob; derivations on the Timeline: splinx-math-motion.
 ---
 
 # Mathematics in Splinx
 
 `import splinx.math as sm` (also `sx.math`; never `from splinx import math`). `python_help("math")` prints the
-full sheet; call `find_examples(pack="math")` first and adapt the closest example; run with `script_run`.
+full sheet; call `find_examples(pack="math")` first; run with `script_run`.
 
 ## Setup
 

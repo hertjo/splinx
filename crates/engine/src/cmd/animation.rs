@@ -19,7 +19,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe",
             [],
             None,
-            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"anchorX\"|\"anchorY\" (where it turns and scales: pt from its centre, object.anchor)|\"dashOffset\"|\"dash:<i>\" (a dashed stroke's shift along the path and its i-th length, pt)|\"gradientAngle\" (°)|\"gradientStop:<i>\" (%)|\"gradientColor:<i>\" (#rrggbb) (the fill gradient's direction and its i-th stop)|\"effectColor:<effect id>:<param>\" (an effect's #rrggbb colour)|\"pathStart\" (type on a path: % of the path; Objects on Path: pt to the first object)|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"text\" (a text object's text: hold keys, value the text)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\"|\"expoIn\"|\"expoOut\"|\"expo\" (back(overshoot), elastic(amplitude, period), spring(stiffness, damping): past the value and back, a plucked string, a dropped ball, a damped spring; expo: exponential, slow then fast, fast then slow, or both) (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
+            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"anchorX\"|\"anchorY\" (where it turns and scales: pt from its centre, object.anchor)|\"dashOffset\"|\"dash:<i>\" (a dashed stroke's shift along the path and its i-th length, pt)|\"gradientAngle\" (°)|\"gradientStop:<i>\" (%)|\"gradientColor:<i>\" (#rrggbb) (the fill gradient's direction and its i-th stop)|\"effectColor:<effect id>:<param>\" (an effect's #rrggbb colour)|\"pathStart\" (type on a path: % of the path; Objects on Path: pt to the first object)|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"text\" (a text object's text: hold keys, value the text)|\"latex\" (an equation step: value the LaTeX the equation rewrites itself into before t; equation.steps sets a whole derivation)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\"|\"expoIn\"|\"expoOut\"|\"expo\" (back(overshoot), elastic(amplitude, period), spring(stiffness, damping): past the value and back, a plucked string, a dropped ball, a damped spring; expo: exponential, slow then fast, fast then slow, or both) (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
             has_doc,
             set_key
         ),
@@ -174,7 +174,7 @@ fn time(c: &str, p: &Value, key: &str) -> Result<f64> {
     p.get(key).and_then(Value::as_f64).filter(|t| t.is_finite() && *t >= 0.0).ok_or_else(|| bad(c, format!("{key} must be a time in seconds (≥ 0)")))
 }
 
-fn ease_of(c: &str, p: &Value) -> Result<Option<Ease>> {
+pub(crate) fn ease_of(c: &str, p: &Value) -> Result<Option<Ease>> {
     match p.get("ease").and_then(Value::as_str) {
         None => Ok(None),
         Some(e) => Ease::parse(e).map(Some).ok_or_else(|| bad(c, format!("ease `{e}`: linear, smooth, in, out, hold, cubic-bezier(x1,y1,x2,y2), back, elastic, bounce, spring, expoIn, expoOut, expo (or back(overshoot), elastic(amplitude, period), spring(stiffness, damping))"))),
@@ -300,6 +300,37 @@ fn set_text_key(s: &mut Session, p: &Value, ids: &[NodeId], t: f64) -> Result<Va
     Ok(json!({"keys": n}))
 }
 
+/// An equation step key: the equation shows `value` (LaTeX; its own source when missing) from `t`, rewriting itself
+/// into it from the step before ([`splinx_doc::eqmorph::steps`]).
+fn set_latex_key(s: &mut Session, p: &Value, ids: &[NodeId], t: f64) -> Result<Value> {
+    const C: &str = "anim.setKey";
+    let ease = ease_of(C, p)?;
+    let given = match p.get("value") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(v)) if !v.trim().is_empty() && v.len() <= splinx_doc::equation::MAX_LATEX => Some(v.clone()),
+        Some(_) => return Err(bad(C, "an equation step's value is its LaTeX source")),
+    };
+    let mut values = vec![];
+    for id in ids {
+        let eq = s.doc()?.doc.node(*id).and_then(|n| n.equation.as_deref().cloned());
+        match eq {
+            Some(e) => values.push((*id, given.clone().unwrap_or(e.latex))),
+            None => return Err(bad(C, format!("object {} isn't an equation: only equations take latex keys", id.0))),
+        }
+    }
+    let n = values.len();
+    s.edit("Set Keyframe", |d, _| {
+        let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+        for (id, v) in values {
+            a.track_mut(id, &Prop::Latex).set(t, AnimValue::Text(v), ease);
+        }
+        a.duration = a.duration.max(t);
+        Ok(())
+    })?;
+    let waiting = s.sync_steps();
+    Ok(json!({"keys": n, "waiting": waiting}))
+}
+
 /// A key on clip instances' control `name` ([`super::anim_clips`]): its value checked against the control's kind;
 /// text and checkbox keys hold.
 fn set_control_key(s: &mut Session, p: &Value, ids: &[NodeId], t: f64, name: &str) -> Result<Value> {
@@ -335,6 +366,9 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
     let t = time(C, p, "t")?;
     if prop == Prop::Text {
         return set_text_key(s, p, &ids, t);
+    }
+    if prop == Prop::Latex {
+        return set_latex_key(s, p, &ids, t);
     }
     if let Prop::Control { name } = &prop {
         return set_control_key(s, p, &ids, t, name);

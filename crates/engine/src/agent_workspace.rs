@@ -21,6 +21,7 @@ pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-chemistry", include_str!("agent/skills/splinx-chemistry.md")),
     ("splinx-math", include_str!("agent/skills/splinx-math.md")),
     ("splinx-math-prob", include_str!("agent/skills/splinx-math-prob.md")),
+    ("splinx-math-motion", include_str!("agent/skills/splinx-math-motion.md")),
     ("splinx-slides", include_str!("agent/skills/splinx-slides.md")),
     ("splinx-3d", include_str!("agent/skills/splinx-3d.md")),
     ("splinx-narration", include_str!("agent/skills/splinx-narration.md")),

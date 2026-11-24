@@ -299,6 +299,19 @@ fn ready_requests(app: &mut SplinxApp, ctx: &egui::Context) -> Vec<ControlReques
     out
 }
 
+/// Equation steps: their sources typeset in the background, then put where frames find them (a frame holds the last
+/// step it can show until then).
+fn steps_frame(app: &mut SplinxApp, ctx: &egui::Context) {
+    let missing = app.session.step_keys_missing();
+    if !missing.is_empty() {
+        let ts = app.session.typesetter.clone();
+        app.equations.jobs.submit(&ts, ctx, missing);
+    }
+    if app.session.sync_steps_ready() > 0 {
+        ctx.request_repaint();
+    }
+}
+
 // ---------- the frame ----------
 
 /// Per frame, before the control channel and the canvas: finished typesetting, waiting requests,
@@ -323,6 +336,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     editor_frame(app, ctx);
     settings_frame(app);
     insert_frame(app);
+    steps_frame(app, ctx);
     let live = app.ui.equation_live;
     if !app.equations.jobs.inflight.is_empty() || app.equations.editor.as_ref().is_some_and(|e| live && e.text != e.shown || e.requested.is_some()) {
         ctx.request_repaint_after(std::time::Duration::from_millis(50));

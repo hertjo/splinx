@@ -436,6 +436,9 @@ pub enum Prop {
     MaskPath,
     /// A text object's text: hold keys, each showing its text until the next (counters, changing labels).
     Text,
+    /// A live equation's LaTeX source: each key is a step of a derivation, shown from its time on; before it the
+    /// equation rewrites itself from the step before, glyph by glyph ([`crate::eqmorph::steps`]).
+    Latex,
     /// How far its stroke's dashes are shifted along the path, points (marching ants, a flowing cable).
     DashOffset,
     /// One length of its stroke's dash pattern (dash, gap, dash, gap…), points.
@@ -521,6 +524,7 @@ impl Prop {
             "path" | "shape" => Prop::Path,
             "maskPath" => Prop::MaskPath,
             "text" => Prop::Text,
+            "latex" => Prop::Latex,
             "along" => Prop::Along,
             "dashOffset" => Prop::DashOffset,
             "gradientAngle" => Prop::GradientAngle,
@@ -564,6 +568,7 @@ impl Prop {
             Prop::Path => "path".into(),
             Prop::MaskPath => "maskPath".into(),
             Prop::Text => "text".into(),
+            Prop::Latex => "latex".into(),
             Prop::DashOffset => "dashOffset".into(),
             Prop::Dash { index } => format!("dash:{index}"),
             Prop::GradientAngle => "gradientAngle".into(),
@@ -876,6 +881,9 @@ pub struct Key {
     /// documents made before motion paths move along the straight lines they always did.
     #[serde(default = "corner", skip_serializing_if = "is_corner", with = "path_handles")]
     pub path: Option<[f64; 4]>,
+    /// An equation step's options (a [`Prop::Latex`] key): how the equation rewrites itself into this key's source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<Box<crate::eqmorph::steps::StepOptions>>,
 }
 
 /// The echo effect's id: copies of a moving object as it was a moment before, trailing behind it
@@ -1059,7 +1067,7 @@ impl Track {
             None => {
                 // new position keys are auto (a smooth path through them); other keys have no path
                 let path = if matches!(self.prop, Prop::X | Prop::Y) { None } else { CORNER };
-                self.keys.push(Key { t, value, ease: ease.unwrap_or_default(), path });
+                self.keys.push(Key { t, value, ease: ease.unwrap_or_default(), path, step: None });
                 self.keys.sort_by(|a, b| a.t.total_cmp(&b.t));
             }
         }
@@ -1551,7 +1559,7 @@ impl Animation {
         {
             return Some(AnimValue::Color(c));
         }
-        if prop.is_color() || prop.is_shape() || *prop == Prop::Text {
+        if prop.is_color() || prop.is_shape() || *prop == Prop::Text || *prop == Prop::Latex {
             return self.track(node, prop).and_then(|tr| tr.at(t)).or_else(|| rest_value(doc, node, prop));
         }
         doc.node(node)?;
@@ -1602,10 +1610,35 @@ impl Animation {
         let mut out = doc.clone();
         out.animation = None;
         let ev = Evaluator::new(self, doc);
+        let mut steps = vec![];
         for node in self.nodes() {
-            if let Some(n) = out.node_mut(node) {
-                self.pose_node(&ev, doc, node, n, t);
+            if let Some(n) = out.node_mut(node)
+                && let Some(extras) = self.pose_node(&ev, doc, node, n, t)
+            {
+                steps.push((node, extras));
             }
+        }
+        // glyphs of equation steps on their way in or out: a group just above the equation
+        for (node, extras) in steps {
+            let Some(n) = out.node(node) else { continue };
+            if !n.visible || extras.is_empty() {
+                continue;
+            }
+            let a = self.world_with(&ev, doc, node, t);
+            let kids: Vec<std::sync::Arc<crate::Node>> = extras
+                .into_iter()
+                .map(|r| {
+                    let mut k = crate::Node::path(NodeId(0), PathData::from_bezpath(&(a * r.path)), n.appearance.clone());
+                    k.opacity = (f64::from(n.opacity) * r.opacity) as f32;
+                    k.equation = None;
+                    std::sync::Arc::new(k)
+                })
+                .collect();
+            let Some((parent, at, _)) = out.position(node) else { continue };
+            let mut g = crate::Node::group(NodeId(0), kids);
+            g.name = Some("Equation step".into());
+            let g = out.reid(&g);
+            let _ = out.insert(parent, at + 1, g);
         }
         // outside its span an object is not there
         for sp in self.spans.iter().filter(|sp| !sp.shows(t)) {
@@ -1618,7 +1651,7 @@ impl Animation {
 
     /// Pose `n` (object `node` of the rest pose `doc`, or a copy of it) as it is at `t`: its transform, outline,
     /// text, paint, opacity and effect numbers.
-    fn pose_node(&self, ev: &Evaluator, doc: &Document, node: NodeId, n: &mut crate::Node, t: f64) {
+    fn pose_node(&self, ev: &Evaluator, doc: &Document, node: NodeId, n: &mut crate::Node, t: f64) -> Option<Vec<crate::eqmorph::pose::Run>> {
         let num = |p: Prop| ev.number(node, &p, t);
         let has = |p: Prop| self.track(node, &p).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
         let a = self.world_with(ev, doc, node, t);
@@ -1641,6 +1674,23 @@ impl Animation {
                     spec.set_param(param, ev.number(node, &tr.prop, t));
                 }
             }
+        }
+        // an equation step: the outline (and source) it shows at t, glyphs on their way in or out apart
+        let mut extras = None;
+        if let (Some(tr), Some(eq)) = (self.track(node, &Prop::Latex).filter(|tr| !tr.keys.is_empty()), n.equation.as_deref())
+            && let Some(lp) = crate::eqmorph::steps::latex_pose(tr, eq, t)
+        {
+            if let crate::NodeKind::Path { path, .. } = &mut n.kind {
+                *path = PathData::from_bezpath(&lp.outline);
+            }
+            if let Some(e) = n.equation.as_deref_mut() {
+                e.latex = lp.latex;
+                e.bx = lp.bx;
+                // the source's colour runs were read for the rest outline, not this one
+                e.colours.clear();
+                e.subpaths = 0;
+            }
+            extras = Some(lp.extras);
         }
         // the outline first: the transform then moves, turns and scales it
         if let Some(p) = outline {
@@ -1701,6 +1751,7 @@ impl Animation {
         if let Some(k) = crate::Scaling::factor(a) {
             scale_pin_moves(n, k);
         }
+        extras
     }
 
     /// `out` (this animation's frame at `t` of `rest`) with the echoes of every animated object that has a visible
@@ -1975,6 +2026,7 @@ pub fn rest_value(doc: &Document, node: NodeId, prop: &Prop) -> Option<AnimValue
             crate::NodeKind::Text(t) => AnimValue::Text(t.plain_text()),
             _ => return None,
         },
+        Prop::Latex => AnimValue::Text(n.equation.as_ref()?.latex.clone()),
         Prop::Effect { effect, param } => {
             let e = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == *effect)?;
             AnimValue::Number(e.params.pointer(param).and_then(serde_json::Value::as_f64).unwrap_or(0.0))

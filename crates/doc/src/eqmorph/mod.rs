@@ -11,10 +11,14 @@
 //!   each glyph of the page back to its atom.
 //! - [`correspond`]: which glyph of one equation becomes which glyph of the next.
 //! - [`pose`]: the in-between of two equations at any share of the way.
+//! - [`steps`]: steps on the timeline ([`crate::animation::Prop::Latex`] keys), posed from the typeset sources the
+//!   engine keeps in the [`store`].
 
 pub mod correspond;
 pub mod parse;
 pub mod pose;
+pub mod steps;
+pub mod store;
 
 use std::ops::Range;
 
