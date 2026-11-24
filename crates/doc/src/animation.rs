@@ -1682,18 +1682,26 @@ impl Animation {
         }
         // an equation step: the outline (and source) it shows at t, glyphs on their way in or out apart
         let mut extras = None;
+        // (the equation's colour at t: glyphs turning to or from a colour of their own pass through the colours between)
+        let base = || {
+            let c = ev.color(node, &Prop::Fill, t).or_else(|| n.appearance.fill_paint().color())?;
+            let [r, g, b] = c.to_rgb().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u32);
+            Some((r << 16) | (g << 8) | b)
+        };
         if let (Some(tr), Some(eq)) = (self.track(node, &Prop::Latex).filter(|tr| !tr.keys.is_empty()), n.equation.as_deref())
-            && let Some(lp) = crate::eqmorph::steps::latex_pose(tr, eq, t)
+            && let Some(lp) = crate::eqmorph::steps::latex_pose(tr, eq, t, base())
         {
+            let mut subpaths = 0;
             if let crate::NodeKind::Path { path, .. } = &mut n.kind {
                 *path = PathData::from_bezpath(&lp.outline);
+                subpaths = path.subpaths.len();
             }
             if let Some(e) = n.equation.as_deref_mut() {
                 e.latex = lp.latex;
                 e.bx = lp.bx;
-                // the source's colour runs were read for the rest outline, not this one
-                e.colours.clear();
-                e.subpaths = 0;
+                // the glyphs the sources colour, in the posed outline (the rest's runs were read for the rest outline)
+                (e.colours, e.subpaths) =
+                    if lp.subpaths as usize == subpaths && !lp.colours.is_empty() { (lp.colours, lp.subpaths) } else { (vec![], 0) };
             }
             extras = Some(lp.extras);
         }

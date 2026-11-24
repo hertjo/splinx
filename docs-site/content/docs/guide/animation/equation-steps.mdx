@@ -44,8 +44,8 @@ steps so the viewer can read each line. Bare maths is fine; environments such as
 
 ## Cancel a common factor
 
-Mark what cancels with `\cancel{…}` in the step **before** it goes. The step is shown without the strike; create
-the equation itself from the source without the marks. On the
+Mark what cancels with `\cancel{…}` in the step **before** it goes. The step is shown without the strike, and the
+equation itself can be created from the marked source too (the default preamble loads the `cancel` package). On the
 way to the next step, a diagonal strike draws across each marked part, the struck parts shrink and fade, and the
 rest closes up. `strikeColor` gives the strikes a colour of their own.
 
@@ -57,6 +57,25 @@ s.ex("equation.steps", id=eq, steps=[
     {"latex": r"\frac{x + 2}{y}", "t": 2.6, "duration": 1.8, "strikeColor": "#E8590C"},
 ])
 ```
+
+## Colour-code terms
+
+Colour a term in a step's source as in any equation, with `{\color[HTML]{E8590C} …}`, `\textcolor{teal}{…}` or
+`\color{red}` (see [colour-coding terms](/docs/guide/text/equations)). The term keeps its colour in every step that
+colours it, and it is matched exactly as without the colour: a coloured term that changes side still arcs over the
+equals sign with its sign flipped. A glyph coloured differently in two steps changes colour on its way; one coloured
+in only one of them turns from or into the equation's colour. Glyphs that fade keep their colour.
+
+```python
+eq = s.ex("equation.create", latex=r"{\color[HTML]{E8590C} x^2} + 1 = y", x=40, y=80, size=30, color="#16143C")["id"]
+s.ex("equation.steps", id=eq, steps=[
+    {"latex": r"{\color[HTML]{E8590C} x^2} + 1 = y", "t": 0},
+    {"latex": r"{\color[HTML]{E8590C} x^2} = y - 1", "t": 2},
+    {"latex": r"\textcolor[HTML]{1971C2}{x^2} = y - 1", "t": 4},
+])
+```
+
+Colours also work inside `\morphid{name}{…}`.
 
 ## Complete the square
 
@@ -110,7 +129,7 @@ s.ex("equation.steps", id=eq, steps=[
 | `strikeColor` | the equation's | The colour of cancel strikes. |
 | `stagger` | 0.2 | How much of the transition the glyphs' starts are spread over, left to right. |
 | `arc` | 1 | Scales every arc; 0 moves glyphs in straight lines. |
-| `copies` | on | A glyph that appears more often in the new step is copied out of one of the same symbol. |
+| `copies` | off | A glyph that appears more often in the new step is copied out of one of the same symbol (collected terms merge), instead of fading in (out). |
 | `force` | off | Rewrite glyph by glyph even when the two steps look like different statements. |
 
 `equation.stepOptions {id, t, …}` changes one step; `anim.setKey {prop: "latex", t, value}` adds one.
@@ -150,7 +169,8 @@ so every glyph knows its atom, the additive term it belongs to and the side of t
 then paired in three passes, most specific first:
 
 1. **Marks.** Parts named by `\morphid{name}{…}` in both sources, or by `hints`, pair with each other. Parts marked
-   `\cancel{…}` in the first source are struck out.
+   `\cancel{…}` in the first source are struck out. Colours the sources give are left out of all of this: a term
+   compares with its colour taken away.
 2. **Terms.** On each side of each relation, the terms of both sources are compared by their normalised text, and the
    longest common subsequence of the two term lists is kept in order. Terms left over are then matched across the
    relation: a term found on the other side has been *transposed*, and its sign pairs with the new sign. Inside each
@@ -158,7 +178,11 @@ then paired in three passes, most specific first:
 3. **Glyphs.** What is left pairs by symbol, again as a longest common subsequence: glyphs that are their atom's only
    glyph are compared by the atom's text (a 2 in an exponent and a 2 on the line are one symbol), others by their
    outlines scaled to unit size. Then the same symbol anywhere, a changed relation (`>` and `<`), a slash and a
-   fraction bar, and copies of a symbol that appears more often on one side. The rest fades.
+   fraction bar, and with `copies` on, copies of a symbol that appears more often on one side. The rest fades.
+   A leftover glyph pairs with the same symbol only where that is no guess: the symbol appears as often in both
+   sources, the two glyphs are within 1.5 em of each other, their bases (or fractions, roots) became each other, or
+   their terms did and they have the same role and place. Otherwise, a 1 of one factor would fly into an unrelated
+   term; it fades out where it is instead, and the new glyph fades in.
 
 For two lists $x_1 \dots x_n$ and $y_1 \dots y_m$, the length of their longest common subsequence comes from
 $L_{i,j} = L_{i+1,j+1} + 1$ when $x_i = y_j$ and $L_{i,j} = \max(L_{i+1,j}, L_{i,j+1})$ otherwise, with $L = 0$ past
@@ -211,6 +235,13 @@ Travelling glyphs use the whole step and start at once. Everything that stays on
 cross-fades at the top of its path. Glyphs that leave fade out in the first 55 % and new ones fade in from 45 %.
 
 <Figure file="bg-eq-steps-transpose" caption="3x + 5 = 20 into 3x = 20 − 5 over one step (the axis is the share of the step; = and 20 stay put). (a) Frames. (b) The 5's height above the line: it rises straight away, passes 1.3 em over = 20 at the middle and lands at 1. (c) The share of the way across of the 5 (orange) and of 3x (blue), which slides into the gap the term left; both are across by 0.8, before the 5 comes down. (d) The sign: plus, both fading around the top (0.35–0.65), minus." />
+
+### Colours
+
+Each glyph keeps the colour the page draws it in: the source's colour, or the equation's for glyphs the source leaves
+black. A glyph that stays changes colour along with its progress $u$, mixed in OKLab, where equal steps look like
+equal changes of colour: with $L_a, L_b$ its two colours in OKLab, it is drawn in $L_a + (L_b - L_a)\,u$, turned back
+into sRGB. Glyphs that fade in or out keep their own colour, and a cancelled part keeps its colour as it is struck.
 
 ### Cancelling
 

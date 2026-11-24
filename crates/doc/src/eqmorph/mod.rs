@@ -138,6 +138,27 @@ pub fn bbox_of(els: &[PathEl]) -> Rect {
     BezPath::from_vec(els.to_vec()).bounding_box()
 }
 
+/// How many subpaths [`splinx_geom::PathData::from_bezpath`] makes of `els` (without building them): one per move,
+/// and one for drawing that starts without a move. Outlines that each start with a move add up.
+pub fn subpath_count(els: &[PathEl]) -> u32 {
+    let mut n = 0u32;
+    let mut open = false;
+    for el in els {
+        match el {
+            PathEl::MoveTo(_) => {
+                n += u32::from(open);
+                open = true;
+            }
+            PathEl::ClosePath => {
+                n += u32::from(open);
+                open = false;
+            }
+            _ => open = true,
+        }
+    }
+    n + u32::from(open)
+}
+
 /// The figure package's outline hash (`splinx.tex._glyph_id`): SHA-1 of the path data with its numbers taken out,
 /// `|`, and the numbers rounded to 0.01 and joined by commas; the first 12 hex digits. `sha1` is the hex digest.
 pub fn outline_id(d: &str, sha1: impl Fn(&[u8]) -> String) -> u64 {
@@ -228,6 +249,21 @@ mod tests {
         assert_eq!(starts("M 1.5 -2 L .25 3. C 1e3 -4.5E-2 +7 1.e2"), ["1.5", "-2", ".25", "3.", "1e3", "-4.5E-2", "+7", "1.e2"]);
         assert_eq!(starts("M-1-2"), ["-1", "-2"]);
         assert_eq!(starts("e-.x 2e"), ["2"]);
+    }
+
+    #[test]
+    fn subpaths_are_counted_as_path_data_makes_them() {
+        for d in [
+            "M 0 0 L 1 0 L 1 1 Z M 2 0 L 3 0 Z",
+            "M 0 0 L 1 1 M 2 2 M 3 3 L 4 4",
+            "M 0 0 L 1 0 Z L 2 2 Z Z",
+            "",
+            "M 1 1",
+            "M 0 0 Q 1 1 2 0 C 3 1 4 1 5 0 Z",
+        ] {
+            let p = BezPath::from_svg(d).unwrap();
+            assert_eq!(subpath_count(p.elements()) as usize, splinx_geom::PathData::from_bezpath(&p).subpaths.len(), "{d}");
+        }
     }
 
     #[test]

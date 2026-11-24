@@ -31,6 +31,7 @@ PREAMBLE = r"""\documentclass[border=0pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}\usepackage{amsmath,amssymb,graphicx}
 \usepackage{xcolor}
+\usepackage{cancel}
 \begin{document}
 """
 NS = {"svg": "http://www.w3.org/2000/svg", "xlink": "http://www.w3.org/1999/xlink"}

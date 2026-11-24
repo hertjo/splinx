@@ -306,7 +306,8 @@ impl TexSettings {
         let font = tex_font(&self.font).unwrap_or(&TEX_FONTS[0]);
         let mut s = String::from("\\documentclass[border=0pt]{standalone}\n");
         s.push_str(font.lines);
-        s.push_str("\n\\usepackage{xcolor}\n");
+        // xcolor for colours the source gives; cancel for `\cancel{…}` (equation steps strike it out)
+        s.push_str("\n\\usepackage{xcolor}\n\\usepackage{cancel}\n");
         let extra = self.preamble.trim();
         if !extra.is_empty() {
             s.push_str(extra);
@@ -345,10 +346,10 @@ mod tests {
     fn the_default_head_is_the_figure_packages_preamble() {
         assert_eq!(
             default_head(),
-            "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n"
+            "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\usepackage{cancel}\n\\begin{document}\n"
         );
         let s = TexSettings { font: "stix".into(), preamble: "  \\newcommand{\\R}{\\mathbb{R}}\n".into() };
-        assert!(s.head().contains("stix2}\n\\usepackage{xcolor}\n\\newcommand{\\R}{\\mathbb{R}}\n\\begin{document}\n"));
+        assert!(s.head().contains("stix2}\n\\usepackage{xcolor}\n\\usepackage{cancel}\n\\newcommand{\\R}{\\mathbb{R}}\n\\begin{document}\n"));
         // An unknown font falls back to the default.
         assert_eq!(TexSettings { font: "nope".into(), preamble: String::new() }.head(), default_head());
     }

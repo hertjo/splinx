@@ -8,7 +8,8 @@
 //! A frame inside a transition looks both sources up in the [`super::store`] (the engine typesets them), pairs
 //! their glyphs ([`super::correspond`], once per pair) and poses them ([`super::pose`]). The pose is transient:
 //! the document keeps one equation object, whose outline the frame replaces; glyphs on their way in or out, which
-//! need opacities of their own, are drawn by a group the frame adds just above it.
+//! need opacities of their own, are drawn by a group the frame adds just above it. Glyphs the sources colour keep
+//! their colours: the pose says which subpaths of the outline are in which colour ([`LatexPose::colours`]).
 
 use serde::{Deserialize, Serialize};
 use splinx_geom::{Affine, BezPath};
@@ -18,7 +19,7 @@ use super::correspond::Hint;
 use super::pose::{PoseOptions, Run, banded, pose};
 use super::store::{self, PairKey};
 use crate::animation::{AnimValue, Key, Track};
-use crate::equation::{EqBox, Equation};
+use crate::equation::{EqBox, EqColour, Equation};
 
 /// How a step plays (stored on its key).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -36,7 +37,7 @@ pub struct StepOptions {
     pub stagger: f64,
     /// Arcs are multiplied by this (0: straight).
     pub arc: f64,
-    /// Glyphs left over pair with copies of the same symbol.
+    /// Glyphs left over pair with copies of the same symbol (off by default: they fade).
     pub copies: bool,
     /// Morph glyph by glyph even between different statements.
     pub force: bool,
@@ -84,7 +85,7 @@ impl Default for StepOptions {
             cancel: vec![],
             stagger: 0.2,
             arc: 1.0,
-            copies: true,
+            copies: false,
             force: false,
             mode: StepMode::Rewrite,
             align: true,
@@ -115,6 +116,7 @@ impl StepOptions {
             stagger: self.stagger.clamp(0.0, 0.9),
             arc: if self.arc.is_finite() { self.arc.clamp(-4.0, 4.0) } else { 1.0 },
             strike: self.strike_color.as_deref().and_then(hex),
+            base: None,
         }
     }
 }
@@ -175,6 +177,55 @@ pub struct LatexPose {
     pub extras: Vec<Run>,
     pub latex: String,
     pub bx: EqBox,
+    /// The outline's subpaths in colours of their own (as [`Equation::colours`]) and how many subpaths it has.
+    pub colours: Vec<EqColour>,
+    pub subpaths: u32,
+}
+
+/// An outline built piece by piece, with the colour of each piece (none: the equation's).
+#[derive(Default)]
+struct Painted {
+    outline: BezPath,
+    /// (subpaths, `0xRRGGBB` or 0 for the equation's colour) per piece, in order
+    pieces: Vec<(u32, u32)>,
+}
+
+impl Painted {
+    fn add(&mut self, path: &BezPath, color: Option<u32>) {
+        self.pieces.push((super::subpath_count(path.elements()), color.unwrap_or(0)));
+        self.outline.extend(path.elements().iter().copied());
+    }
+
+    /// A typeset line placed by `xf`, each glyph in its colour.
+    fn line(&mut self, l: &Line) {
+        let s = &l.s;
+        let els = s.path.elements();
+        if s.glyphs.iter().all(|g| g.fill == 0) {
+            self.pieces.push((super::subpath_count(els), 0));
+        } else {
+            let mut at = 0usize;
+            for g in &s.glyphs {
+                let (a, b) = ((g.elems.start as usize).clamp(at, els.len()), (g.elems.end as usize).clamp(at, els.len()));
+                // anything between glyphs is drawn in the equation's colour
+                if a > at {
+                    self.pieces.push((super::subpath_count(&els[at..a]), 0));
+                }
+                self.pieces.push((super::subpath_count(&els[a..b]), g.fill));
+                at = b;
+            }
+            if at < els.len() {
+                self.pieces.push((super::subpath_count(&els[at..]), 0));
+            }
+        }
+        self.outline.extend(l.outline().elements().iter().copied());
+    }
+
+    fn pose(self, extras: Vec<Run>, latex: String, bx: EqBox) -> LatexPose {
+        let subpaths = self.pieces.iter().map(|p| u64::from(p.0)).sum::<u64>();
+        let colours = crate::equation::colour_runs(self.pieces);
+        let subpaths = if colours.is_empty() { 0 } else { u32::try_from(subpaths).unwrap_or(u32::MAX) };
+        LatexPose { outline: self.outline, extras, latex, bx, colours, subpaths }
+    }
 }
 
 /// Where `s` (one step typeset) sits in the document for the equation `eq`: its anchor where the equation's is.
@@ -248,49 +299,51 @@ fn chain(track: &Track, eq: &Equation, upto: Option<usize>) -> Option<(Vec<Line>
     Some((kept, cur))
 }
 
-/// The equation `eq` with step track `track` at `t`, if the sources it needs are typeset.
-pub fn latex_pose(track: &Track, eq: &Equation, t: f64) -> Option<LatexPose> {
+/// The equation `eq` with step track `track` at `t`, if the sources it needs are typeset. `base` is the equation's
+/// colour (`0xRRGGBB`) at `t`, which glyphs changing colour between it and one of their own pass through.
+pub fn latex_pose(track: &Track, eq: &Equation, t: f64, base: Option<u32>) -> Option<LatexPose> {
     let keys = &track.keys;
     let i = keys.iter().rposition(|k| k.t <= t);
     let (kept, cur) = chain(track, eq, i)?;
-    let mut outline = BezPath::new();
+    let mut out = Painted::default();
     for l in &kept {
-        outline.extend(l.outline().elements().iter().copied());
+        out.line(l);
     }
-    let hold = |mut outline: BezPath, cur: &Line| {
-        outline.extend(cur.outline().elements().iter().copied());
-        Some(LatexPose { outline, extras: vec![], latex: cur.s.latex.clone(), bx: cur.s.bx })
+    let hold = |mut out: Painted, cur: &Line| {
+        out.line(cur);
+        Some(out.pose(vec![], cur.s.latex.clone(), cur.s.bx))
     };
     let rest_src = eq.latex.as_str();
     match at(track, rest_src, t) {
-        At::Hold(_) => hold(outline, &cur),
+        At::Hold(_) => hold(out, &cur),
         At::Between { to, s, options, .. } => {
-            let Some(next) = store::get(&eq.preamble, to) else { return hold(outline, &cur) };
+            let Some(next) = store::get(&eq.preamble, to) else { return hold(out, &cur) };
             let line = advance(eq, &cur, next, &options);
             let (a, b) = (&cur.s, &line.s);
             let c = store::correspondence(a, b, &options.pair_key());
             let below = options.mode == StepMode::Below;
+            let po = PoseOptions { base, ..options.pose_options() };
             let runs = if below {
                 // the line above stays; copies of its glyphs come down to build the new one
-                outline.extend(cur.outline().elements().iter().copied());
+                out.line(&cur);
                 let mut c2 = (*c).clone();
                 c2.pairs.retain(|p| {
                     !matches!(p.motion, super::correspond::Motion::FadeOut | super::correspond::Motion::Cancel | super::correspond::Motion::Merge)
                 });
-                pose(a, b, &c2, s, cur.xf, line.xf, &options.pose_options())
+                pose(a, b, &c2, s, cur.xf, line.xf, &po)
             } else {
-                pose(a, b, &c, s, cur.xf, line.xf, &options.pose_options())
+                pose(a, b, &c, s, cur.xf, line.xf, &po)
             };
             let mut extras = vec![];
             for r in banded(runs, 32) {
-                if r.opacity >= 1.0 && r.color.is_none() {
-                    outline.extend(r.path.elements().iter().copied());
+                if r.opacity >= 1.0 {
+                    out.add(&r.path, r.color);
                 } else {
                     extras.push(r);
                 }
             }
             let (latex, bx) = if s < 0.5 { (a.latex.clone(), a.bx) } else { (b.latex.clone(), b.bx) };
-            Some(LatexPose { outline, extras, latex, bx })
+            Some(out.pose(extras, latex, bx))
         }
     }
 }
@@ -405,14 +458,54 @@ mod tests {
         let eq = d.node(id).unwrap().equation.as_deref().unwrap();
         let mut eq2 = eq.clone();
         eq2.preamble = "steps-nothing-typeset".into();
-        assert!(latex_pose(tr, &eq2, 1.5).is_none(), "nothing typeset: the object stays as it is");
-        assert!(latex_pose(tr, eq, 1.5).is_some());
+        assert!(latex_pose(tr, &eq2, 1.5, None).is_none(), "nothing typeset: the object stays as it is");
+        assert!(latex_pose(tr, eq, 1.5, None).is_some());
         let mut t2 = tr.clone();
         t2.keys[1].value = AnimValue::Text("not typeset".into());
-        let p = latex_pose(&t2, eq, 1.5).unwrap();
+        let p = latex_pose(&t2, eq, 1.5, None).unwrap();
         assert_eq!(p.latex, "2x + 3 = 7", "the step before holds until the next is typeset");
         assert!(p.extras.is_empty());
         assert!(p.outline.bounding_box().width() > 0.0);
+    }
+
+    /// Glyphs the sources colour keep their colour through the steps: held (also the step that is the equation's own
+    /// source), on the way, and in the frame the renderer draws.
+    #[test]
+    fn coloured_glyphs_keep_their_colour() {
+        let head = "steps-colour";
+        let (mut d, id) = doc(head);
+        let tint = |src: &str| {
+            let mut s = fake(src);
+            for g in 0..s.glyphs.len() {
+                if s.atom(g).is_some_and(|at| s.text(at) == "3") {
+                    s.glyphs[g].fill = 0xE8590C;
+                }
+            }
+            Arc::new(s)
+        };
+        for src in ["2x + 3 = 7", "2x = 7 - 3"] {
+            store::put(head, tint(src));
+        }
+        if let Some(n) = d.node_mut(id) {
+            n.appearance = Appearance::basic(Paint::solid(splinx_color::Color::rgb8(0x16, 0x14, 0x3C)), Paint::None, 0.0);
+        }
+        let a = d.animation.as_deref().unwrap();
+        let tr = a.track(id, &Prop::Latex).unwrap();
+        let eq = d.node(id).unwrap().equation.as_deref().unwrap().clone();
+        for t in [0.0, 0.5, 1.5, 2.5] {
+            let lp = latex_pose(tr, &eq, t, Some(0x16143C)).unwrap();
+            assert_eq!(lp.subpaths, super::super::subpath_count(lp.outline.elements()), "at {t}");
+            assert!(lp.colours.iter().any(|c| c.rgb == 0xE8590C), "at {t}: {:?}", lp.colours);
+            // the frame draws them: the equation in its fill with the coloured runs on top
+            let f = a.frame(&d, t);
+            let n = f.node(id).unwrap();
+            assert_eq!(n.equation.as_ref().unwrap().colours, lp.colours, "at {t}");
+            let parts = crate::equation::coloured_parts(n).expect("drawn in parts");
+            assert!(parts.children().unwrap().len() >= 2, "at {t}");
+        }
+        // without colours: nothing stored, one path
+        let plain = latex_pose(tr, &eq, 4.5, None).unwrap();
+        assert!(plain.colours.is_empty() && plain.subpaths == 0);
     }
 
     #[test]
@@ -437,12 +530,12 @@ mod tests {
         let a = d.animation.as_deref().unwrap();
         let tr = a.track(id, &Prop::Latex).unwrap();
         let eq = d.node(id).unwrap().equation.as_deref().unwrap().clone();
-        let held = latex_pose(tr, &eq, 2.5).unwrap();
-        let one = latex_pose(tr, &eq, 0.5).unwrap();
+        let held = latex_pose(tr, &eq, 2.5, None).unwrap();
+        let one = latex_pose(tr, &eq, 0.5, None).unwrap();
         let (h1, h2) = (one.outline.bounding_box().height(), held.outline.bounding_box().height());
         assert!(h2 > 1.8 * h1, "two lines: {h1} → {h2}");
         // the next step rewrites the lower line; the upper one stays
-        let later = latex_pose(tr, &eq, 4.5).unwrap();
+        let later = latex_pose(tr, &eq, 4.5, None).unwrap();
         assert!((later.outline.bounding_box().y0 - held.outline.bounding_box().y0).abs() < 1e-9);
         // replace: no glyph pairs, the old line lifts away
         let o = StepOptions { mode: StepMode::Replace, ..Default::default() };

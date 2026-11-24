@@ -72,7 +72,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Match Equations",
             [],
             None,
-            "{a: LaTeX, b: LaTeX, preamble?, hints?: [{a: text of a, b: text of b}] parts that become each other, cancel?: [text of a] parts struck out (besides a's \\cancel{…}), copies?: bool (true: leftover glyphs pair with copies of the same symbol), force?: bool (morph even between different statements), stagger?, arc?, strikeColor?: how the step plays (as in equation.steps), sheet?: path of a PNG to write: the in-betweens at 0, ¼, ½, ¾ and 1, one under the other, frames?: [shares 0–1]: those in-betweens as outlines} which glyph of equation a becomes which glyph of b, as an equation step plays it → {pairs: [{a, b: glyph indices (null: none), aText, bText: their atoms' source, motion: move|morph|split|merge|fadeOut|fadeIn|cancel, reason: hint|tag|term|sign|order|symbol|fold|copy|none, arc: degrees, transposed, travel: arcs clear of the line, order: 0–1 start, group: cancel group}], counts: {motion: n}, carry: share of glyphs that keep their order or of variables both have, whichever is more, replace: shown as one statement replacing the other (carry under 0.5 without marks), advice, coded: [a, b] glyphs traced to the source, collisions: how often two solid glyphs of different terms overlap in 30 in-betweens (0 reads cleanly), firstCollisions: [{at, pairs}], frames: [{at, runs: [{d: SVG path data, opacity, color}]}] when frames: [shares 0–1] asks (typeset space, points at 10 pt, baseline at y = 0), sheet}",
+            "{a: LaTeX, b: LaTeX, preamble?, hints?: [{a: text of a, b: text of b}] parts that become each other, cancel?: [text of a] parts struck out (besides a's \\cancel{…}), copies?: bool (false; true: leftover glyphs pair with copies of the same symbol), force?: bool (morph even between different statements), stagger?, arc?, strikeColor?: how the step plays (as in equation.steps), sheet?: path of a PNG to write: the in-betweens at 0, ¼, ½, ¾ and 1, one under the other, frames?: [shares 0–1]: those in-betweens as outlines} which glyph of equation a becomes which glyph of b, as an equation step plays it → {pairs: [{a, b: glyph indices (null: none), aText, bText: their atoms' source, motion: move|morph|split|merge|fadeOut|fadeIn|cancel, reason: hint|tag|term|sign|order|symbol|fold|copy|none, arc: degrees, transposed, travel: arcs clear of the line, order: 0–1 start, group: cancel group}], counts: {motion: n}, carry: share of glyphs that keep their order or of variables both have, whichever is more, replace: shown as one statement replacing the other (carry under 0.5 without marks), advice, coded: [a, b] glyphs traced to the source, collisions: how often two solid glyphs of different terms overlap in 30 in-betweens (0 reads cleanly), firstCollisions: [{at, pairs}], frames: [{at, runs: [{d: SVG path data, opacity, color}]}] when frames: [shares 0–1] asks (typeset space, points at 10 pt, baseline at y = 0), sheet}",
             has_doc,
             match_eqs
         ),
@@ -552,8 +552,7 @@ fn match_eqs(s: &mut Session, p: &Value) -> Result<Value> {
     let cancel = strings(p, "cancel", C)?;
     let a = spanned(s, &TexKey::new(head.clone(), la), C)?;
     let b = spanned(s, &TexKey::new(head, lb), C)?;
-    let o =
-        MatchOptions { hints: &hints, cancel: &cancel, no_copies: !bool_or(p, "copies", true), force: bool_or(p, "force", false), replace: false };
+    let o = MatchOptions { hints: &hints, cancel: &cancel, copies: bool_or(p, "copies", false), force: bool_or(p, "force", false), replace: false };
     let c = correspond(&a, &b, &o);
     // how the step plays (for collisions, frames and the sheet): the step options that shape it
     let opts = super::eqsteps::options(p, C, splinx_doc::eqmorph::steps::StepOptions::default())?;
@@ -618,7 +617,10 @@ fn contact_sheet(
     let row = (a.bx.height.max(b.bx.height) + 2.0 * splinx_doc::eqmorph::correspond::CLEAR * 10.0) * K + M;
     let mut doc = Document::new(w.max(60.0), row * 5.0 + M);
     let layer = doc.default_layer();
-    let ink = Paint::solid(Color::rgb(0.086, 0.078, 0.235));
+    const INK: u32 = 0x16143C;
+    let ink = Paint::solid(Color::rgb8(0x16, 0x14, 0x3C));
+    // glyphs the sources colour turn from or into the ink
+    let po = &splinx_doc::eqmorph::pose::PoseOptions { base: Some(INK), ..*po };
     for (k, u) in [0.0, 0.25, 0.5, 0.75, 1.0].into_iter().enumerate() {
         let base = M + row * k as f64 + (a.bx.baseline.max(b.bx.baseline) + splinx_doc::eqmorph::correspond::CLEAR * 10.0) * K;
         let (xa, xb) = splinx_doc::eqmorph::pose::aligned(a, b);
@@ -862,8 +864,10 @@ mod tests {
             let a = ts.spanned(&head, la).unwrap();
             let b = ts.spanned(&head, lb).unwrap();
             assert!(a.coded && b.coded, "{la} / {lb}");
+            // copies (off by default) where the step is a copy or a collection
+            let copies = want.iter().any(|w| matches!(w.2, Split | Merge));
             let t0 = std::time::Instant::now();
-            let c = correspond(&a, &b, &MatchOptions::default());
+            let c = correspond(&a, &b, &MatchOptions { copies, ..Default::default() });
             times.push(t0.elapsed().as_secs_f64() * 1e6);
             let text = |e: &splinx_doc::eqmorph::Spanned, g: Option<u32>| {
                 g.and_then(|g| e.atom(g as usize)).map_or(String::new(), |at| e.text(at).to_string())
@@ -901,7 +905,127 @@ mod tests {
         }
         times.sort_by(f64::total_cmp);
         println!("correspond: median {:.1} us, max {:.1} us per pair of equations", times[times.len() / 2], times[times.len() - 1]);
+        // colour-coded: the first letter or digit of both sources in a colour of their own pairs exactly as plain
+        for (la, lb, want) in cases {
+            let copies = want.iter().any(|w| matches!(w.2, Split | Merge));
+            let plain = describe(&ts, &head, la, lb, copies);
+            for style in 0..2 {
+                let (ca, cb) = (colour_first(la, style), colour_first(lb, style));
+                let got = describe(&ts, &head, &ca, &cb, copies);
+                if got != plain {
+                    failures.push(format!("{ca} → {cb}: pairs as\n  {got:?}\nnot as plain\n  {plain:?}"));
+                }
+            }
+        }
         assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// `src` with its first letter or digit (outside command names) coloured: `{\color[HTML]{E8590C}x}` (style 0) or
+    /// `\textcolor{teal}{x}`.
+    fn colour_first(src: &str, style: usize) -> String {
+        let b = src.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            if b[i] == b'\\' {
+                i += 1;
+                let from = i;
+                while i < b.len() && b[i].is_ascii_alphabetic() {
+                    i += 1;
+                }
+                if i == from {
+                    i += 1;
+                }
+                continue;
+            }
+            if b[i].is_ascii_alphanumeric() {
+                let ch = &src[i..i + 1];
+                let w = if style == 0 { format!("{{\\color[HTML]{{E8590C}}{ch}}}") } else { format!("\\textcolor{{teal}}{{{ch}}}") };
+                // a script takes one argument: `x^\\textcolor{…}{2}` would not typeset
+                let w = if i > 0 && matches!(b[i - 1], b'^' | b'_') { format!("{{{w}}}") } else { w };
+                return format!("{}{w}{}", &src[..i], &src[i + 1..]);
+            }
+            i += 1;
+        }
+        src.to_string()
+    }
+
+    /// How `a` becomes `b`: (text in a, text in b, motion, reason, transposed) per pair, both traced.
+    fn describe(
+        ts: &crate::tex::Typesetter,
+        head: &str,
+        la: &str,
+        lb: &str,
+        copies: bool,
+    ) -> Vec<(String, String, &'static str, &'static str, bool)> {
+        use splinx_doc::eqmorph::correspond::{MatchOptions, correspond};
+        let a = ts.spanned(head, la).unwrap();
+        let b = ts.spanned(head, lb).unwrap();
+        assert!(a.coded && b.coded, "{la} / {lb}: {:?} {:?}", a.note, b.note);
+        let c = correspond(&a, &b, &MatchOptions { copies, ..Default::default() });
+        let text =
+            |e: &splinx_doc::eqmorph::Spanned, g: Option<u32>| g.and_then(|g| e.atom(g as usize)).map_or(String::new(), |at| e.text(at).to_string());
+        c.pairs.iter().map(|p| (text(&a, p.a), text(&b, p.b), p.motion.id(), p.reason.id(), p.transposed)).collect()
+    }
+
+    /// The coloured cases that broke (skipped without the tools): a coloured term still crosses the equals sign with
+    /// its sign flipped, coloured \morphid parts typeset and pair, and \cancel typesets in a plain equation.
+    #[test]
+    fn coloured_steps_trace_and_pair_like_plain_ones() {
+        if crate::tex::find_tool("tectonic").is_none() || crate::tex::find_tool("pdftocairo").is_none() {
+            return;
+        }
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 400, "height": 120})).unwrap();
+        let plain = s.execute("equation.match", &json!({"a": "x^2 + 1 = y", "b": "x^2 = y - 1"})).unwrap();
+        let col =
+            s.execute("equation.match", &json!({"a": r"{\color[HTML]{E8590C} x^2} + 1 = y", "b": r"{\color[HTML]{E8590C} x^2} = y - 1"})).unwrap();
+        assert_eq!(col["coded"], json!([true, true]));
+        let rows = |r: &Value| {
+            r["pairs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|q| (q["aText"].clone(), q["bText"].clone(), q["motion"].clone(), q["reason"].clone(), q["transposed"].clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(rows(&col), rows(&plain));
+        assert!(rows(&col).iter().any(|r| r.0 == "+" && r.1 == "-" && r.2 == "morph"), "{:?}", rows(&col));
+        assert!(rows(&col).iter().any(|r| r.0 == "1" && r.4 == true), "the 1 is transposed: {:?}", rows(&col));
+        assert_eq!(col["collisions"], 0);
+        // \morphid around coloured text
+        let r = s
+            .execute(
+                "equation.match",
+                &json!({"a": r"\morphid{q}{\textcolor[HTML]{E8590C}{x^2}} + 1 = y", "b": r"\morphid{q}{\textcolor[HTML]{E8590C}{x^2}} = y - 1"}),
+            )
+            .unwrap();
+        assert_eq!(r["coded"], json!([true, true]));
+        assert!(r["pairs"].as_array().unwrap().iter().any(|q| q["aText"] == "x" && q["reason"] == "tag"), "{r}");
+        // \cancel in an equation's own source: the default preamble loads the cancel package
+        let id =
+            s.execute("equation.create", &json!({"latex": r"\frac{\cancel{3}x}{\cancel{3}} = 5", "x": 10, "y": 60})).unwrap()["id"].as_u64().unwrap();
+        s.execute(
+            "equation.steps",
+            &json!({"id": id, "steps": [{"latex": r"\frac{\cancel{3}x}{\cancel{3}} = 5", "t": 0}, {"latex": "x = 5", "t": 2}]}),
+        )
+        .unwrap();
+        // a coloured step shows its colour, the one that is the equation's own source too
+        let id = s
+            .execute("equation.create", &json!({"latex": r"{\color[HTML]{E8590C} x^2} + 1 = y", "x": 10, "y": 100, "color": "#16143C"}))
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        s.execute(
+            "equation.steps",
+            &json!({"id": id, "steps": [{"latex": r"{\color[HTML]{E8590C} x^2} + 1 = y", "t": 0}, {"latex": r"{\color[HTML]{E8590C} x^2} = y - 1", "t": 2}]}),
+        )
+        .unwrap();
+        let doc = s.doc().unwrap().doc.clone();
+        for t in [0.0, 1.4, 3.0] {
+            let f = doc.animation.as_ref().unwrap().frame(&doc, t);
+            let colours = &f.node(NodeId(id)).unwrap().equation.as_ref().unwrap().colours;
+            assert!(colours.iter().any(|c| c.rgb == 0xE8590C), "at {t}: {colours:?}");
+        }
     }
 
     #[test]

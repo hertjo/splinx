@@ -11,6 +11,10 @@
 //!
 //! Each glyph has its own window inside the step (`stagger`): glyphs to the left of the second equation start
 //! first, so a rewrite reads left to right.
+//!
+//! Colours are the glyphs' own ([`super::Glyph::fill`]: what the source colours, black for the equation's colour): a
+//! glyph that stays turns from its colour in the first equation to its colour in the second as it goes (in OKLab);
+//! glyphs that leave or arrive keep theirs.
 
 use std::sync::Arc;
 
@@ -28,29 +32,60 @@ pub struct PoseOptions {
     pub arc: f64,
     /// The colour of cancel strikes (`0xRRGGBB`; none: the equation's).
     pub strike: Option<u32>,
+    /// The equation's colour (`0xRRGGBB`), which glyphs the source leaves black are drawn in: a glyph turning from it
+    /// into a colour of its own goes through the colours between. None: it changes colour half way.
+    pub base: Option<u32>,
 }
 
 impl Default for PoseOptions {
     fn default() -> Self {
-        Self { stagger: 0.2, arc: 1.0, strike: None }
+        Self { stagger: 0.2, arc: 1.0, strike: None, base: None }
     }
 }
 
-/// One piece of a posed frame: an outline in document space and its opacity (0–1), the pair it belongs to and, for
-/// cancel strikes, a colour of its own.
+/// The colour glyph `g` of `s` is drawn in: its own, or none for the equation's (black on the page).
+pub fn glyph_colour(s: &Spanned, g: Option<u32>) -> Option<u32> {
+    g.and_then(|g| s.glyphs.get(g as usize)).map(|x| x.fill).filter(|f| *f != 0)
+}
+
+/// The colour a share `u` of the way from colour `a` to colour `b` (none: the equation's, `base`), mixed in OKLab.
+pub fn mix_colour(a: Option<u32>, b: Option<u32>, u: f64, base: Option<u32>) -> Option<u32> {
+    if a == b || u <= 0.0 {
+        return a;
+    }
+    if u >= 1.0 {
+        return b;
+    }
+    let (Some(x), Some(y)) = (a.or(base), b.or(base)) else { return if u < 0.5 { a } else { b } };
+    let c = |v: u32| {
+        let [_, r, g, b] = v.to_be_bytes();
+        splinx_color::Color::rgb8(r, g, b)
+    };
+    let m = splinx_color::GradientMethod::Perceptual.mix(&c(x), &c(y), u as f32).to_rgb();
+    let [r, g, b] = m.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u32);
+    Some((r << 16) | (g << 8) | b)
+}
+
+/// One piece of a posed frame: an outline in document space, its opacity (0–1), the pair it belongs to and its colour
+/// (a glyph's own, a strike's).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Run {
     pub path: BezPath,
     pub opacity: f64,
     /// Its pair in the correspondence (none: a strike).
     pub pair: Option<u32>,
-    /// `0xRRGGBB` instead of the equation's colour.
+    /// `0xRRGGBB` instead of the equation's colour (none: the equation's).
     pub color: Option<u32>,
 }
 
 impl Run {
     fn new(path: BezPath, opacity: f64, pair: usize) -> Self {
         Self { path, opacity, pair: u32::try_from(pair).ok(), color: None }
+    }
+
+    /// The run in colour `color` (none: the equation's).
+    fn in_colour(self, color: Option<u32>) -> Self {
+        Self { color, ..self }
     }
 }
 
@@ -167,16 +202,20 @@ fn pair_at(e: &Ends, i: usize, p: &Pair, u: f64, out: &mut Vec<Run>) {
     let gb = p.b.and_then(|g| placed(b, g, xb));
     let place = |s: &Spanned, g: Option<u32>| g.and_then(|g| s.atom(g as usize)).map(|at| at.place);
     let script = place(a, p.a).is_some_and(|x| x.is_script()) != place(b, p.b).is_some_and(|x| x.is_script());
+    // its colour on the way (a glyph that leaves or arrives keeps its own)
+    let (ca, cb) = (glyph_colour(a, p.a), glyph_colour(b, p.b));
+    let colour = mix_colour(ca, cb, u, o.base);
+    let start = out.len();
     match (p.motion, ga, gb) {
         (Motion::FadeOut, Some((pa, _)), _) => {
             let k = 1.0 - u;
             if k > 0.0 {
-                out.push(Run::new(pa, k, i));
+                out.push(Run::new(pa, k, i).in_colour(ca));
             }
         }
         (Motion::FadeIn, _, Some((pb, _))) => {
             if u > 0.0 {
-                out.push(Run::new(pb, u, i));
+                out.push(Run::new(pb, u, i).in_colour(cb));
             }
         }
         (Motion::Move | Motion::Split | Motion::Merge, Some((pa, ba)), Some((pb, bb))) => {
@@ -187,7 +226,7 @@ fn pair_at(e: &Ends, i: usize, p: &Pair, u: f64, out: &mut Vec<Run>) {
             let path = if p.motion == Motion::Split { moved_by(&pb, bb, script, c, k / ratio) } else { moved_by(&pa, ba, script, c, k) };
             let opacity = if p.motion == Motion::Merge { 1.0 - ((u - 0.5) / 0.5).clamp(0.0, 1.0) } else { 1.0 };
             if opacity > 0.0 {
-                out.push(Run::new(path, opacity, i));
+                out.push(Run::new(path, opacity, i).in_colour(colour));
             }
         }
         (Motion::Morph, Some((pa, ba)), Some((pb, bb))) => {
@@ -209,6 +248,9 @@ fn pair_at(e: &Ends, i: usize, p: &Pair, u: f64, out: &mut Vec<Run>) {
                 if fade_in > 0.0 {
                     out.push(Run::new(moved(&pb, bb, c, k * size(ba) / size(bb)), fade_in, i));
                 }
+            }
+            for r in &mut out[start..] {
+                r.color = colour;
             }
         }
         _ => {}
@@ -246,7 +288,7 @@ pub fn pose(a: &Spanned, b: &Spanned, c: &Correspondence, s: f64, xa: Affine, xb
             if let Some((p, _)) = placed(a, g, xa) {
                 let op = 1.0 - (k / 0.6).clamp(0.0, 1.0);
                 if op > 0.0 {
-                    out.push(Run { path: Affine::translate((0.0, -lift * k)) * p, opacity: op, pair: None, color: None });
+                    out.push(Run { path: Affine::translate((0.0, -lift * k)) * p, opacity: op, pair: None, color: glyph_colour(a, Some(g)) });
                 }
             }
         }
@@ -254,7 +296,7 @@ pub fn pose(a: &Spanned, b: &Spanned, c: &Correspondence, s: f64, xa: Affine, xb
             if let Some((p, _)) = placed(b, g, xb) {
                 let op = ((k - 0.4) / 0.6).clamp(0.0, 1.0);
                 if op > 0.0 {
-                    out.push(Run { path: Affine::translate((0.0, lift * (1.0 - k))) * p, opacity: op, pair: None, color: None });
+                    out.push(Run { path: Affine::translate((0.0, lift * (1.0 - k))) * p, opacity: op, pair: None, color: glyph_colour(b, Some(g)) });
                 }
             }
         }
@@ -314,7 +356,8 @@ fn strikes(e: &Ends, c: &Correspondence, s: f64, out: &mut Vec<Run>) {
         let centre = bx.center();
         let shrink = Affine::translate(centre.to_vec2()) * Affine::scale(k) * Affine::translate(-centre.to_vec2());
         for (i, pa, _) in &placed_all {
-            out.push(Run::new(shrink * pa.clone(), opacity, *i));
+            let colour = glyph_colour(e.a, c.pairs.get(*i).and_then(|p| p.a));
+            out.push(Run::new(shrink * pa.clone(), opacity, *i).in_colour(colour));
         }
         if draw > 0.0 {
             // from below left to above right, a little beyond the glyphs
@@ -419,6 +462,66 @@ mod tests {
         assert!(m.y > 1.0, "{m:?}: down going left, so two glyphs swapping pass each other");
         assert!(arc_point(a, b, 0.0, 90.0).distance(a) < 1e-9 && arc_point(a, b, 1.0, 90.0).distance(b) < 1e-9);
         assert_eq!(arc_point(a, b, 0.25, 0.0), Point::new(2.5, 0.0));
+    }
+
+    #[test]
+    fn colours_mix_in_oklab_and_keep_their_ends() {
+        let (orange, blue) = (Some(0xE8590C), Some(0x1971C2));
+        assert_eq!(mix_colour(orange, blue, 0.0, None), orange);
+        assert_eq!(mix_colour(orange, blue, 1.0, None), blue);
+        assert_eq!(mix_colour(orange, orange, 0.5, None), orange);
+        assert_eq!(mix_colour(None, None, 0.5, Some(0xFF0000)), None, "the equation's colour stays the equation's");
+        // red to blue through OKLab's clear purple, not RGB's dark one
+        let m = mix_colour(Some(0xFF0000), Some(0x0000FF), 0.5, None).unwrap();
+        let (r, g, b) = (m >> 16, (m >> 8) & 0xFF, m & 0xFF);
+        assert!(r > 127 && b > 150 && g > 50 && g < 105, "{m:06X}");
+        // to and from the equation's colour
+        let ink = Some(0x16143C);
+        let m = mix_colour(None, orange, 0.5, ink).unwrap();
+        assert!(m != 0x16143C && m != 0xE8590C, "{m:06X}");
+        assert_eq!(mix_colour(orange, None, 0.25, None), orange, "no equation colour known: it changes half way");
+        assert_eq!(mix_colour(orange, None, 0.75, None), None);
+    }
+
+    /// A glyph that stays turns from its colour in one step to its colour in the next; glyphs that leave or arrive
+    /// keep theirs.
+    #[test]
+    fn glyphs_keep_their_colours_on_the_way() {
+        use crate::eqmorph::correspond::tests::fake;
+        use crate::eqmorph::correspond::{MatchOptions, correspond};
+        let tint = |mut s: Spanned, text: &str, rgb: u32| {
+            for g in 0..s.glyphs.len() {
+                if s.atom(g).is_some_and(|at| s.text(at) == text) {
+                    s.glyphs[g].fill = rgb;
+                }
+            }
+            s
+        };
+        let (a, b) = (tint(fake("2x = 7 - 3"), "x", 0xE8590C), tint(tint(fake("2x = 4"), "x", 0x1971C2), "4", 0x2F9E44));
+        let a = tint(a, "7", 0x7048E8);
+        let c = correspond(&a, &b, &MatchOptions::default());
+        let o = PoseOptions { base: Some(0x16143C), ..Default::default() };
+        let pair = |sa: &str, sb: &str| {
+            c.pairs
+                .iter()
+                .position(|p| {
+                    p.a.and_then(|g| a.atom(g as usize)).map(|at| a.text(at)).unwrap_or("") == sa
+                        && p.b.and_then(|g| b.atom(g as usize)).map(|at| b.text(at)).unwrap_or("") == sb
+                })
+                .unwrap() as u32
+        };
+        let colour =
+            |s: f64, i: u32| pose(&a, &b, &c, s, Affine::IDENTITY, Affine::IDENTITY, &o).into_iter().find(|r| r.pair == Some(i)).map(|r| r.color);
+        let x = pair("x", "x");
+        assert_eq!(colour(0.0, x), Some(Some(0xE8590C)));
+        assert_eq!(colour(1.0, x), Some(Some(0x1971C2)));
+        let mid = colour(0.5, x).unwrap().unwrap();
+        assert!(mid != 0xE8590C && mid != 0x1971C2, "between: {mid:06X}");
+        // the 2 stays in the equation's colour all the way
+        assert_eq!(colour(0.5, pair("2", "2")), Some(None));
+        // the 7 fades out in its colour, the 4 fades in in its own
+        assert_eq!(colour(0.3, pair("7", "")), Some(Some(0x7048E8)));
+        assert_eq!(colour(0.8, pair("", "4")), Some(Some(0x2F9E44)));
     }
 
     #[test]

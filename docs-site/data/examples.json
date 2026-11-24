@@ -8150,7 +8150,7 @@
    "colors": [],
    "id": 2,
    "latex": "$\\displaystyle\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$",
-   "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n",
+   "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\usepackage{cancel}\n\\begin{document}\n",
    "shownSize": 24.0,
    "size": 24.0,
    "usesDocumentPreamble": true,
@@ -8400,7 +8400,7 @@
    "colors": [],
    "id": 2,
    "latex": "$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$",
-   "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n",
+   "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\usepackage{cancel}\n\\begin{document}\n",
    "shownSize": 24.0,
    "size": 24.0,
    "usesDocumentPreamble": true,
@@ -8558,7 +8558,7 @@
      "label": "Euler maths"
     }
    ],
-   "head": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\\usepackage{eulervm}\n\\usepackage{xcolor}\n\\begin{document}\n",
+   "head": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\\usepackage{eulervm}\n\\usepackage{xcolor}\n\\usepackage{cancel}\n\\begin{document}\n",
    "preamble": ""
   }
  },
@@ -8571,7 +8571,7 @@
    "options": {
     "align": true,
     "arc": 1.0,
-    "copies": true,
+    "copies": false,
     "duration": 0.6,
     "force": false,
     "mode": "rewrite",
