@@ -1532,39 +1532,104 @@ fn affine_between(s: [Point; 3], d: [Point; 3]) -> Option<Affine> {
     a.is_finite().then_some(a)
 }
 
-/// Image `n` (`im`) pushed through the warp as a raster mesh warp: its frame cut into
-/// `w.cells`² cells of two triangles, each a clip group showing the image under the affine map
-/// that takes the triangle where the warp takes its corners. Each piece reaches a little past its
-/// edges (at most half a point) so neighbours overlap and no seams show.
+/// Image `n` (`im`) pushed through the warp as a raster mesh warp (see [`warp_image_by`]).
 fn warp_image(n: &Node, im: &ImageObject, w: &Warper) -> Node {
     warp_image_by(n, im, w.f, w.cells)
 }
 
-/// Image `n` (`im`) mapped by `f` (document point → point) as a raster mesh warp of `cells`² cells (see
-/// [`warp_image`]): one cell is exact for an affine `f`, more follow a curved or perspective map closer. A group with
-/// `n`'s transparency.
+/// How far (in points) a piece of a warped image reaches under the pieces drawn after it, and past the image's outer
+/// edges (where the outline clips it).
+const WARP_EDGE_REACH: f64 = 1.0;
+
+/// Triangle `t` (destination points) as a polygon with each edge `i` (from `t[i]` to `t[i + 1]`) moved outwards by
+/// `reach[i]`: corners where moved edges meet are mitred, unless the mitre runs past four reaches (then bevelled).
+fn reach_out(t: [Point; 3], reach: [f64; 3]) -> Vec<Point> {
+    let area = (t[1] - t[0]).cross(t[2] - t[0]);
+    let side = if area >= 0.0 { 1.0 } else { -1.0 };
+    let normal = |i: usize| {
+        let d = t[(i + 1) % 3] - t[i];
+        let len = d.hypot().max(1e-12);
+        // outwards: to the right of the edge for a counter-clockwise (positive) triangle in y-down space
+        Vec2::new(d.y, -d.x) * (side / len)
+    };
+    let mut out = Vec::with_capacity(6);
+    for v in 0..3 {
+        let (a, b) = ((v + 2) % 3, v);
+        let (ra, rb) = (reach[a], reach[b]);
+        if ra == 0.0 && rb == 0.0 {
+            out.push(t[v]);
+            continue;
+        }
+        let (na, nb) = (normal(a), normal(b));
+        let (pa, pb) = (t[v] + na * ra, t[v] + nb * rb);
+        let (da, db) = (t[v] - t[a], t[(v + 1) % 3] - t[v]);
+        let den = da.cross(db);
+        let mitre = (den.abs() > 1e-12).then(|| pa + da * ((pb - pa).cross(db) / den));
+        match mitre {
+            Some(m) if (m - t[v]).hypot() <= 4.0 * ra.max(rb) => out.push(m),
+            _ => {
+                out.push(pa);
+                out.push(pb);
+            }
+        }
+    }
+    out
+}
+
+/// Image `n` (`im`) mapped by `f` (document point → point) as a raster mesh warp: its frame cut into `cells`² cells of
+/// two triangles, each a clip group showing the image under the affine map that takes the triangle where `f` takes its
+/// corners. One cell is exact for an affine `f` (then the image is simply placed under that map); more follow a
+/// curved or perspective map closer.
+///
+/// The pieces sit in a clip group clipped by the warped frame's outline and marked as a knockout group (see
+/// [`is_tiled_warp`]). Each piece reaches [`WARP_EDGE_REACH`] under the pieces drawn after it, so where a piece's
+/// smooth edge only partly covers a pixel, the piece below already shows the same picture there in full. Drawn as a
+/// knockout group (each piece replacing what is below it by its coverage), neighbours meet without the hairline seams
+/// two smooth edges leave between them, and see-through pixels aren't painted twice. A group with `n`'s transparency.
 pub fn warp_image_by(n: &Node, im: &ImageObject, f: &dyn Fn(Point) -> Point, cells: usize) -> Node {
     let k = cells.clamp(1, 64);
     let (pw, ph) = (im.width as f64, im.height as f64);
     let at = |i: usize, j: usize| Point::new(pw * i as f64 / k as f64, ph * j as f64 / k as f64);
-    let mut pieces = Vec::with_capacity(2 * k * k);
+    let to = |p: Point| f(im.xf * p);
+    if k == 1 {
+        let s = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
+        let d = s.map(to);
+        let size = d[0].distance(d[2]).max(d[1].distance(d[3])).max(1.0);
+        if (d[1] + (d[3] - d[0]) - d[2]).hypot() <= 1e-9 * size
+            && let Some(xf) = affine_between([s[0], s[1], s[3]], [d[0], d[1], d[3]])
+        {
+            let mut g = n.clone();
+            g.kind = NodeKind::Image(ImageObject { xf, ..im.clone() });
+            return g;
+        }
+    }
+    // the warped frame: along the top, down the right, back along the bottom and up the left
+    let ring: Vec<Point> = (0..k)
+        .map(|i| at(i, 0))
+        .chain((0..k).map(|j| at(k, j)))
+        .chain((1..=k).rev().map(|i| at(i, k)))
+        .chain((1..=k).rev().map(|j| at(0, j)))
+        .map(to)
+        .collect();
+    let mut outline = Node::path(n.id, PathData::single(SubPath::polyline(&ring, true)), Appearance::default());
+    if let NodeKind::Path { clipping, .. } = &mut outline.kind {
+        *clipping = true;
+    }
+    let mut pieces = Vec::with_capacity(2 * k * k + 1);
+    pieces.push(Arc::new(outline));
+    let edge = |outer: bool| if outer { WARP_EDGE_REACH } else { 0.0 };
     for j in 0..k {
         for i in 0..k {
             let s = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
-            let d = s.map(|p| f(im.xf * p));
-            for t in [[0, 1, 2], [0, 2, 3]] {
+            let d = s.map(to);
+            // each piece reaches under the pieces drawn after it: the top right triangle under the bottom left one
+            // and under the next cell's, the bottom left one under the row below's (and both past the outer edges)
+            let first = [edge(j == 0), WARP_EDGE_REACH, WARP_EDGE_REACH];
+            let second = [0.0, WARP_EDGE_REACH, edge(i == 0)];
+            for (t, reach) in [([0, 1, 2], first), ([0, 2, 3], second)] {
                 let (st, dt) = (t.map(|v| s[v]), t.map(|v| d[v]));
                 let Some(xf) = affine_between(st, dt) else { continue };
-                let c = Point::new((dt[0].x + dt[1].x + dt[2].x) / 3.0, (dt[0].y + dt[1].y + dt[2].y) / 3.0);
-                let grow = (dt[0].distance(dt[1]).max(dt[1].distance(dt[2])) * 0.02).min(0.5);
-                let tri: Vec<Point> = dt
-                    .iter()
-                    .map(|p| {
-                        let v = *p - c;
-                        let len = v.hypot();
-                        if len > 1e-12 { *p + v * (grow / len) } else { *p }
-                    })
-                    .collect();
+                let tri = reach_out(dt, reach);
                 let mut clip = Node::path(n.id, PathData::single(SubPath::polyline(&tri, true)), Appearance::default());
                 if let NodeKind::Path { clipping, .. } = &mut clip.kind {
                     *clipping = true;
@@ -1575,8 +1640,26 @@ pub fn warp_image_by(n: &Node, im: &ImageObject, f: &dyn Fn(Point) -> Point, cel
         }
     }
     let mut g = n.clone();
-    g.kind = NodeKind::Group { children: pieces, clip: false };
+    g.kind = NodeKind::Group { children: pieces, clip: true };
+    g.knockout = crate::Knockout::On;
     g
+}
+
+/// Whether `n` is an image warp from [`warp_image_by`] cut into pieces: a knockout clip group, clipped by an outline,
+/// of at least two clip groups that each show the same image (and nothing else) in a clipping path.
+pub fn is_tiled_warp(n: &Node) -> bool {
+    let NodeKind::Group { children, clip: true } = &n.kind else { return false };
+    if n.knockout != crate::Knockout::On || children.len() < 3 {
+        return false;
+    }
+    let mut key = None;
+    children[1..].iter().all(|c| match &c.kind {
+        NodeKind::Group { children: kids, clip: true } if kids.len() == 2 && c.visible => {
+            matches!(kids[0].kind, NodeKind::Path { clipping: true, .. })
+                && matches!(&kids[1].kind, NodeKind::Image(im) if *key.get_or_insert(im.key.as_str()) == im.key.as_str())
+        }
+        _ => false,
+    })
 }
 
 /// Distort Pattern Fills: path or compound path `n` with each visible pattern fill turned into the
