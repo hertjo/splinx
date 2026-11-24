@@ -909,7 +909,8 @@ impl Renderer {
         let template_dim = matches!(n.kind, NodeKind::Layer { template: true, .. }) && f.opts.dim_templates;
         let opacity = if template_dim { self.opacity_of(n) * 0.5 } else { self.opacity_of(n) };
         // Whether this container's children knock each other out.
-        let knockout = !outline && n.knocks_out(self.knockout);
+        // (an image warp's pieces don't overlap: its knockout only marks it, see `splinx_doc::live::is_tiled_warp`)
+        let knockout = !outline && n.knocks_out(self.knockout) && !splinx_doc::live::is_tiled_warp(n);
         let enclosing = std::mem::replace(&mut self.knockout, knockout);
         if !outline && (opacity < 1.0 || n.blend != splinx_color::BlendMode::Normal || n.isolate || knockout) {
             let blends = self.blends_through(n);
@@ -942,6 +943,15 @@ impl Renderer {
                     && let Some(region) = self.clip_of(clip)
                 {
                     let (fill, stroke) = self.clip_paint_of(clip);
+                    // An image cut into pieces by a warp: drawn as a knockout group of the pieces' coverage, so
+                    // neighbours meet without a seam, inside the outline's smooth edge.
+                    if let (None, None) = (&fill, &stroke)
+                        && splinx_doc::live::is_tiled_warp(n)
+                    {
+                        let comp = Composite { clip: Some((&region.0, region.1)), ..Default::default() };
+                        self.group(ctx, f, comp, &mut |r, c, fr| r.draw_tiles(c, fr, rest));
+                        return;
+                    }
                     // An image inside its own frame painted straight into the clipping path, without
                     // a clip layer (envelopes cut distorted images into many such pieces).
                     if let ([image], None, None) = (rest, &fill, &stroke)
@@ -1000,6 +1010,39 @@ impl Renderer {
                 }
             }
             NodeKind::Blend { .. } | NodeKind::Envelope { .. } | NodeKind::Mesh(_) | NodeKind::Repeat(_) => self.draw_live_node(ctx, f, n),
+        }
+    }
+
+    /// The pieces of an image warp ([`splinx_doc::live::is_tiled_warp`]) as the elements of a knockout group with
+    /// their coverage as knockout shape: each first erases what the pieces below drew by its coverage, then adds its
+    /// image by it. Where its smooth edge half covers a pixel, the piece below (which reaches under it) fills the
+    /// other half with the same picture, so neighbours meet without a seam and see-through pixels aren't doubled.
+    fn draw_tiles(&mut self, ctx: &mut RenderContext, f: &Frame, pieces: &[Arc<Node>]) {
+        for p in pieces {
+            if let NodeKind::Group { children, .. } = &p.kind
+                && let [clip, image] = &children[..]
+                && let NodeKind::Image(im) = &image.kind
+                && image.visible
+                && image.has_default_transparency()
+                && image.appearance.items.is_empty()
+                && image.appearance.effects.is_empty()
+                && self.dim_images.is_none()
+                && let Some(region) = self.clip_of(clip)
+            {
+                ctx.set_transform(Affine::IDENTITY);
+                ctx.push_layer(None, Some(BlendMode::new(Mix::Normal, Compose::DestOut)), None, None, None);
+                ctx.set_transform(f.view);
+                ctx.set_paint(f.ink.fixed([0, 0, 0, 255]));
+                ctx.set_fill_rule(fill_rule(region.1));
+                ctx.fill_path(&region.0);
+                ctx.pop_layer();
+                ctx.set_transform(Affine::IDENTITY);
+                ctx.push_layer(None, Some(BlendMode::new(Mix::Normal, Compose::Plus)), None, None, None);
+                self.draw_image_in(ctx, f, im, Some(&region));
+                ctx.pop_layer();
+            } else {
+                self.draw_arc(ctx, f, p);
+            }
         }
     }
 
@@ -1758,3 +1801,5 @@ mod tests_setup;
 mod tests_strokegradient;
 #[cfg(test)]
 mod tests_tileedge;
+#[cfg(test)]
+mod tests_warpseams;

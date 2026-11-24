@@ -3188,12 +3188,14 @@ mod tests {
             assert_eq!(pos.len(), 1, "perspective {perspective}: drawn once");
             let g = &art.children().unwrap()[pos[0]];
             assert!((g.opacity - 0.6).abs() < 1e-6);
-            let pieces = g.children().unwrap();
-            let images = |c: &Arc<Node>| c.children().unwrap().iter().filter(|k| matches!(k.kind, NodeKind::Image(_))).count();
-            assert!(pieces.iter().all(|c| images(c) == 1));
             if perspective == 0.0 {
-                assert_eq!(pieces.len(), 2, "affine: one cell of two triangles");
+                assert!(matches!(g.kind, NodeKind::Image(_)), "affine: the image itself under one map");
             } else {
+                // a mesh of pieces in the warped frame's outline
+                assert!(splinx_doc::live::is_tiled_warp(g));
+                let pieces = &g.children().unwrap()[1..];
+                let images = |c: &Arc<Node>| c.children().unwrap().iter().filter(|k| matches!(k.kind, NodeKind::Image(_))).count();
+                assert!(pieces.iter().all(|c| images(c) == 1));
                 assert!(pieces.len() >= 32, "perspective: a mesh ({} pieces)", pieces.len());
             }
             // turned: no longer the upright 64 x 32 box, and drawn after the block it lies on
