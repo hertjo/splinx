@@ -34,6 +34,7 @@ pub struct PairKey {
     pub cancel: Vec<String>,
     pub copies: bool,
     pub force: bool,
+    pub replace: bool,
 }
 
 fn store() -> &'static Mutex<Store> {
@@ -92,7 +93,11 @@ pub fn correspondence(a: &Arc<Spanned>, b: &Arc<Spanned>, key: &PairKey) -> Arc<
             return e.3.clone();
         }
     }
-    let c = Arc::new(correspond(a, b, &MatchOptions { hints: &key.hints, cancel: &key.cancel, no_copies: !key.copies, force: key.force }));
+    let c = Arc::new(correspond(
+        a,
+        b,
+        &MatchOptions { hints: &key.hints, cancel: &key.cancel, no_copies: !key.copies, force: key.force, replace: key.replace },
+    ));
     let mut st = lock();
     if st.pairs.len() >= PAIRS
         && let Some(old) = st.pairs.iter().min_by_key(|(_, e)| e.4).map(|(k, _)| *k)

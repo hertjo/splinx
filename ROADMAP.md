@@ -104,7 +104,7 @@ grade by behaviour against `plan/illustrator/`, not by whether a menu item exist
   - Headless CLI (`splinx-cli run`, `convert`, `info`, `bench`, `perf`, `mcp`).
   - Per-request document targeting: control requests, batches, MCP tools and the Python client name the document they act on (`doc`: id or name) while the active one stays active, so scripts draw into several documents at once.
   - Actions panel that records and plays back commands.
-  - Live equations: LaTeX labels stay editable objects (double-click to edit inline, re-typeset in the background with the last good render kept, Inspector section, a per-document preamble and font preset that re-typesets every equation as one undo step); `equation.*` commands, and `sx.tex` makes them in live mode. A large Edit Equation window (multi-line source beside a fitted live preview, Live preview toggle, Render) for long and aligned equations.
+  - Live equations: LaTeX labels stay editable objects (double-click to edit inline, re-typeset in the background with the last good render kept, Inspector section, a per-document preamble and font preset that re-typesets every equation as one undo step); `equation.*` commands, and `sx.tex` makes them in live mode. A large Edit Equation window (multi-line source beside a fitted live preview, Live preview toggle, Render) for long and aligned equations. Equation steps: a derivation keyed on the Timeline (`equation.steps`), each step rewriting the equation glyph by glyph: glyphs traced to their source, terms paired across the equals sign with their signs flipping, cancels struck out and closed up, travelling glyphs lifted clear (no overlapping glyphs, checked on 40 classic steps), posed natively for the app, export and the agent.
 - **UI:** a canvas-first Studio layout by default: a slim top bar (brand mark, document name, a centred command search, workspace switcher, theme toggle; the menus behind one button without a native menu bar), the tools in a floating dock at the bottom of the canvas (flyouts open upwards), one Inspector (Inspector | Layers | Libraries) with panels reached from the palette and the Window menu, and a quiet status bar. Each difference is a UI flag (`window.toolDock`, `window.iconColumn`, `window.compactMenu`, `window.quietChrome`) captured by workspaces; Classic (formerly Essentials) keeps the reference layout:
   - Categorized and Advanced toolbars, 35 pt document tabs, 33 pt panel tabs.
   - Hint bar, contextual task bar, 19 dock panels with ≡ menus.
@@ -256,7 +256,7 @@ command, gesture and dialog drivable by agents (MCP, CLI, control channel).
 - **Robustness:** exact curve booleans (no "cannot perform operation"), property-tested undo/redo and file round trips.
 - **Openness:** a documented native format, first-class SVG, and the same app in the browser.
 - **Automation:** every command, gesture, dialog and widget is drivable by agents (JSON channel + MCP), with headless batch mode.
-- **Maths that stays editable:** LaTeX labels are live equations, re-typeset in place, with a document preamble and font switch for all of them.
+- **Maths that stays editable:** LaTeX labels are live equations, re-typeset in place, with a document preamble and font switch for all of them; derivations play as equation steps that rewrite them glyph by glyph.
 - **Radiance fields as art:** Gaussian splat scenes import as editable vector ellipses and soft renders, coloured by learned features (`docs/splats.md`).
 
 ## How to update this file

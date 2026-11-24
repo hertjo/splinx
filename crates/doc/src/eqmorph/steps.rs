@@ -40,11 +40,52 @@ pub struct StepOptions {
     pub copies: bool,
     /// Morph glyph by glyph even between different statements.
     pub force: bool,
+    /// Where the step goes: rewrite the equation where it stands, continue on the line below, or replace it.
+    pub mode: StepMode,
+    /// Keep the first relation (`=`, `<`) where it was, so a derivation lines up on it.
+    pub align: bool,
+    /// The colour of cancel strikes (`#rrggbb`; none: the equation's).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub strike_color: Option<String>,
+}
+
+/// Where a step goes ([`StepOptions::mode`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StepMode {
+    /// The equation rewrites itself where it stands.
+    #[default]
+    Rewrite,
+    /// The new step is built on the line below, from copies of the glyphs above, which stay.
+    Below,
+    /// The old statement lifts away and the new one rises in (no glyph pairs).
+    Replace,
+}
+
+impl StepMode {
+    pub const ALL: [(StepMode, &'static str); 3] = [(StepMode::Rewrite, "rewrite"), (StepMode::Below, "below"), (StepMode::Replace, "replace")];
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.iter().find(|(_, n)| n.eq_ignore_ascii_case(s)).map(|(m, _)| *m)
+    }
+    pub fn id(self) -> &'static str {
+        Self::ALL.iter().find(|(m, _)| *m == self).map_or("rewrite", |(_, n)| n)
+    }
 }
 
 impl Default for StepOptions {
     fn default() -> Self {
-        Self { duration: DURATION, hints: vec![], cancel: vec![], stagger: 0.2, arc: 1.0, copies: true, force: false }
+        Self {
+            duration: DURATION,
+            hints: vec![],
+            cancel: vec![],
+            stagger: 0.2,
+            arc: 1.0,
+            copies: true,
+            force: false,
+            mode: StepMode::Rewrite,
+            align: true,
+            strike_color: None,
+        }
     }
 }
 
@@ -55,13 +96,31 @@ pub const MAX_STEPS: usize = 256;
 
 impl StepOptions {
     pub fn pair_key(&self) -> PairKey {
-        PairKey { hints: self.hints.clone(), cancel: self.cancel.clone(), copies: self.copies, force: self.force }
+        PairKey {
+            hints: self.hints.clone(),
+            cancel: self.cancel.clone(),
+            copies: self.copies,
+            force: self.force,
+            replace: self.mode == StepMode::Replace,
+        }
     }
 
     pub fn pose_options(&self) -> PoseOptions {
-        PoseOptions { stagger: self.stagger.clamp(0.0, 0.9), arc: if self.arc.is_finite() { self.arc.clamp(-4.0, 4.0) } else { 1.0 } }
+        PoseOptions {
+            stagger: self.stagger.clamp(0.0, 0.9),
+            arc: if self.arc.is_finite() { self.arc.clamp(-4.0, 4.0) } else { 1.0 },
+            strike: self.strike_color.as_deref().and_then(hex),
+        }
     }
 }
+
+/// `#rrggbb` → `0xRRGGBB`.
+pub fn hex(s: &str) -> Option<u32> {
+    let h = s.trim().strip_prefix('#')?;
+    (h.len() == 6).then(|| u32::from_str_radix(h, 16).ok()).flatten()
+}
+
+impl StepOptions {}
 
 /// The source a key shows.
 pub fn key_latex(k: &Key) -> Option<&str> {
@@ -118,32 +177,115 @@ pub fn placement(eq: &Equation, s: &Spanned) -> Affine {
     eq.placement_for(eq.size, eq.anchor, eq.valign, s.bx)
 }
 
+/// One line of a derivation: a typeset step and where it is.
+#[derive(Clone, Debug)]
+struct Line {
+    s: std::sync::Arc<Spanned>,
+    xf: Affine,
+}
+
+impl Line {
+    /// The centre of its first relation on the line, in the document.
+    fn rel_x(&self) -> Option<f64> {
+        let g = (0..self.s.glyphs.len()).find(|g| self.s.atom(*g).is_some_and(|at| at.role == super::parse::Role::Rel && at.depth == 0))?;
+        Some(self.xf.transform_rect_bbox(self.s.glyphs[g].bbox).center().x)
+    }
+
+    fn rect(&self) -> splinx_geom::Rect {
+        self.xf.transform_rect_bbox(splinx_geom::Rect::new(0.0, 0.0, self.s.bx.width, self.s.bx.height))
+    }
+
+    fn outline(&self) -> BezPath {
+        self.xf * self.s.path.clone()
+    }
+}
+
+/// The line `next` (typeset) goes to after `cur` with options `o`: rewritten in place with its first relation where
+/// `cur` has it, or on the line below.
+fn advance(eq: &Equation, cur: &Line, next: std::sync::Arc<Spanned>, o: &StepOptions) -> Line {
+    let base = placement(eq, &next);
+    let mut line = Line { s: next, xf: base };
+    // how far the current line sits from where its own source would (an earlier alignment)
+    let (cb, cx) = (placement(eq, &cur.s).as_coeffs(), cur.xf.as_coeffs());
+    let (ox, oy) = (cx[4] - cb[4], cx[5] - cb[5]);
+    let dx = match (o.align, cur.rel_x(), line.rel_x()) {
+        (true, Some(x0), Some(x1)) => x0 - x1,
+        _ if o.mode == StepMode::Below => cur.rect().x0 - line.rect().x0,
+        _ => ox,
+    };
+    // one line further down, a quarter of the size apart
+    let dy = if o.mode == StepMode::Below { cur.rect().y1 - line.rect().y0 + 0.25 * eq.shown_size() } else { oy };
+    line.xf = Affine::translate((dx, dy)) * base;
+    line
+}
+
+/// The derivation up to key `upto` (none: before the first key): the lines kept above (steps that continued below
+/// them) and the current one. None when the first source isn't typeset; a later source that isn't stops there.
+fn chain(track: &Track, eq: &Equation, upto: Option<usize>) -> Option<(Vec<Line>, Line)> {
+    let head = eq.preamble.as_str();
+    let rest = store::get(head, &eq.latex)?;
+    let mut cur = Line { xf: placement(eq, &rest), s: rest };
+    let mut kept = vec![];
+    let Some(upto) = upto else { return Some((kept, cur)) };
+    for k in track.keys.iter().take(upto + 1) {
+        let Some(src) = key_latex(k) else { continue };
+        if src == cur.s.latex.as_str() && k.step.as_deref().is_none_or(|o| o.mode != StepMode::Below) {
+            continue;
+        }
+        let Some(next) = store::get(head, src) else { break };
+        let o = k.step.as_deref().cloned().unwrap_or_default();
+        let line = advance(eq, &cur, next, &o);
+        if o.mode == StepMode::Below {
+            kept.push(cur);
+        }
+        cur = line;
+    }
+    Some((kept, cur))
+}
+
 /// The equation `eq` with step track `track` at `t`, if the sources it needs are typeset.
 pub fn latex_pose(track: &Track, eq: &Equation, t: f64) -> Option<LatexPose> {
-    let head = eq.preamble.as_str();
-    match at(track, &eq.latex, t) {
-        At::Hold(src) => {
-            let s = store::get(head, src)?;
-            Some(LatexPose { outline: placement(eq, &s) * s.path.clone(), extras: vec![], latex: src.to_string(), bx: s.bx })
-        }
-        At::Between { from, to, s, options } => {
-            let a = store::get(head, from)?;
-            let Some(b) = store::get(head, to) else {
-                return Some(LatexPose { outline: placement(eq, &a) * a.path.clone(), extras: vec![], latex: from.to_string(), bx: a.bx });
+    let keys = &track.keys;
+    let i = keys.iter().rposition(|k| k.t <= t);
+    let (kept, cur) = chain(track, eq, i)?;
+    let mut outline = BezPath::new();
+    for l in &kept {
+        outline.extend(l.outline().elements().iter().copied());
+    }
+    let hold = |mut outline: BezPath, cur: &Line| {
+        outline.extend(cur.outline().elements().iter().copied());
+        Some(LatexPose { outline, extras: vec![], latex: cur.s.latex.clone(), bx: cur.s.bx })
+    };
+    let rest_src = eq.latex.as_str();
+    match at(track, rest_src, t) {
+        At::Hold(_) => hold(outline, &cur),
+        At::Between { to, s, options, .. } => {
+            let Some(next) = store::get(&eq.preamble, to) else { return hold(outline, &cur) };
+            let line = advance(eq, &cur, next, &options);
+            let (a, b) = (&cur.s, &line.s);
+            let c = store::correspondence(a, b, &options.pair_key());
+            let below = options.mode == StepMode::Below;
+            let runs = if below {
+                // the line above stays; copies of its glyphs come down to build the new one
+                outline.extend(cur.outline().elements().iter().copied());
+                let mut c2 = (*c).clone();
+                c2.pairs.retain(|p| {
+                    !matches!(p.motion, super::correspond::Motion::FadeOut | super::correspond::Motion::Cancel | super::correspond::Motion::Merge)
+                });
+                pose(a, b, &c2, s, cur.xf, line.xf, &options.pose_options())
+            } else {
+                pose(a, b, &c, s, cur.xf, line.xf, &options.pose_options())
             };
-            let c = store::correspondence(&a, &b, &options.pair_key());
-            let runs = banded(pose(&a, &b, &c, s, placement(eq, &a), placement(eq, &b), &options.pose_options()), 32);
-            let mut outline = BezPath::new();
             let mut extras = vec![];
-            for r in runs {
-                if r.opacity >= 1.0 {
+            for r in banded(runs, 32) {
+                if r.opacity >= 1.0 && r.color.is_none() {
                     outline.extend(r.path.elements().iter().copied());
                 } else {
                     extras.push(r);
                 }
             }
-            let (latex, bx) = if s < 0.5 { (from, a.bx) } else { (to, b.bx) };
-            Some(LatexPose { outline, extras, latex: latex.to_string(), bx })
+            let (latex, bx) = if s < 0.5 { (a.latex.clone(), a.bx) } else { (b.latex.clone(), b.bx) };
+            Some(LatexPose { outline, extras, latex, bx })
         }
     }
 }
@@ -227,11 +369,13 @@ mod tests {
             NodeKind::Path { path, .. } => path.to_bezpath(),
             _ => panic!(),
         };
-        // held: the step's own outlines, placed at the equation's anchor
         let f = a.frame(&d, 2.5);
         let eq = d.node(id).unwrap().equation.as_deref().unwrap().clone();
         let b = fake("2x = 7 - 3");
-        assert_eq!(outline(&f), PathData::from_bezpath(&(placement(&eq, &b) * b.path.clone())).to_bezpath());
+        // held: the step's own outlines, placed so its = stays where the = of the step before was (the fake sets a
+        // glyph per atom 5 pt apart at 10 pt: = moves from the fifth place to the third, 2 × 10 pt at size 20)
+        let aligned = Affine::translate((20.0, 0.0)) * placement(&eq, &b);
+        assert_eq!(outline(&f), PathData::from_bezpath(&(aligned * b.path.clone())).to_bezpath());
         assert_eq!(f.node(id).unwrap().equation.as_ref().unwrap().latex, "2x = 7 - 3");
         // mid-way: glyphs between their places; no group while nothing fades
         let mid = a.frame(&d, 1.5);
@@ -276,5 +420,72 @@ mod tests {
         let json = serde_json::to_string(d.animation.as_ref().unwrap()).unwrap();
         assert!(!json.contains("\"step\""), "{json}");
         assert!(json.contains("\"latex\""));
+    }
+
+    #[test]
+    fn below_keeps_the_line_above_and_replace_lifts_it_away() {
+        let (mut d, id) = doc("steps-below");
+        {
+            let tr = d.animation.as_mut().unwrap().track_mut(id, &Prop::Latex);
+            tr.keys[1].step = Some(Box::new(StepOptions { mode: StepMode::Below, ..Default::default() }));
+        }
+        let a = d.animation.as_deref().unwrap();
+        let tr = a.track(id, &Prop::Latex).unwrap();
+        let eq = d.node(id).unwrap().equation.as_deref().unwrap().clone();
+        let held = latex_pose(tr, &eq, 2.5).unwrap();
+        let one = latex_pose(tr, &eq, 0.5).unwrap();
+        let (h1, h2) = (one.outline.bounding_box().height(), held.outline.bounding_box().height());
+        assert!(h2 > 1.8 * h1, "two lines: {h1} → {h2}");
+        // the next step rewrites the lower line; the upper one stays
+        let later = latex_pose(tr, &eq, 4.5).unwrap();
+        assert!((later.outline.bounding_box().y0 - held.outline.bounding_box().y0).abs() < 1e-9);
+        // replace: no glyph pairs, the old line lifts away
+        let o = StepOptions { mode: StepMode::Replace, ..Default::default() };
+        let c = store::correspondence(&Arc::new(fake("2x + 3 = 7")), &Arc::new(fake("2x = 7 - 3")), &o.pair_key());
+        assert!(c.replace);
+    }
+
+    #[test]
+    fn a_cancel_strikes_then_the_rest_closes_up() {
+        use crate::eqmorph::correspond::{MatchOptions, correspond};
+        use crate::eqmorph::pose::{PoseOptions, pose};
+        let (a, b) = (fake("\\frac{\\cancel{3}x}{\\cancel{3}} = 5"), fake("x = 5"));
+        let c = correspond(&a, &b, &MatchOptions::default());
+        let o = PoseOptions { strike: Some(0xE8590C), ..Default::default() };
+        let x = Affine::IDENTITY;
+        let strikes = |s: f64| pose(&a, &b, &c, s, x, x, &o).into_iter().filter(|r| r.color == Some(0xE8590C)).collect::<Vec<_>>();
+        assert!(strikes(0.0).is_empty(), "nothing drawn yet");
+        assert_eq!(strikes(0.2).len(), 2, "one strike per \\cancel");
+        let (w1, w2) = (strikes(0.15)[0].path.bounding_box().width(), strikes(0.3)[0].path.bounding_box().width());
+        assert!(w2 > w1, "drawing on: {w1} → {w2}");
+        assert!(strikes(0.7).is_empty(), "gone with the struck parts");
+        // the rest holds still while the strike draws, then closes up
+        let xpos = |s: f64| {
+            let r = pose(&a, &b, &c, s, x, x, &o);
+            let i = c.pairs.iter().position(|p| p.a.and_then(|g| a.atom(g as usize)).is_some_and(|at| a.text(at) == "x")).unwrap() as u32;
+            r.iter().find(|r| r.pair == Some(i)).unwrap().path.bounding_box().x0
+        };
+        assert_eq!(xpos(0.0), xpos(0.5));
+        assert_ne!(xpos(0.5), xpos(0.9));
+    }
+
+    #[test]
+    fn terms_crossing_the_equals_sign_lift_clear_and_the_line_makes_room_first() {
+        use crate::eqmorph::correspond::{MatchOptions, correspond};
+        use crate::eqmorph::pose::{PoseOptions, aligned, collisions, pose};
+        let (a, b) = (fake("2x + 3 = 7"), fake("2x = 7 - 3"));
+        let c = correspond(&a, &b, &MatchOptions::default());
+        let three = c.pairs.iter().position(|p| p.transposed && p.a.and_then(|g| a.atom(g as usize)).is_some_and(|at| a.text(at) == "3")).unwrap();
+        assert!(c.pairs[three].travel);
+        let (xa, xb) = aligned(&a, &b);
+        let o = PoseOptions::default();
+        let y_of =
+            |s: f64, i: usize| pose(&a, &b, &c, s, xa, xb, &o).into_iter().find(|r| r.pair == Some(i as u32)).unwrap().path.bounding_box().center().y;
+        let base = y_of(0.0, three);
+        assert!(base - y_of(0.5, three) > 1.2 * 10.0, "over the line by more than an em at the top");
+        let seven = c.pairs.iter().position(|p| p.a.and_then(|g| a.atom(g as usize)).is_some_and(|at| a.text(at) == "7")).unwrap();
+        let x7 = |s: f64| pose(&a, &b, &c, s, xa, xb, &o).into_iter().find(|r| r.pair == Some(seven as u32)).unwrap().path.bounding_box().x0;
+        assert!((x7(0.85) - x7(1.0)).abs() < 1e-9, "the 7 has made room before the 3 lands");
+        assert!(collisions(&a, &b, &c, xa, xb, &o, 30).is_empty());
     }
 }

@@ -72,7 +72,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Match Equations",
             [],
             None,
-            "{a: LaTeX, b: LaTeX, preamble?, hints?: [{a: text of a, b: text of b}] parts that become each other, cancel?: [text of a] parts struck out (besides a's \\cancel{…}), copies?: bool (true: leftover glyphs pair with copies of the same symbol), force?: bool (morph even between different statements), sheet?: path of a PNG to write: the in-betweens at 0, ¼, ½, ¾ and 1, one under the other} which glyph of equation a becomes which glyph of b, as an equation step plays it → {pairs: [{a, b: glyph indices (null: none), aText, bText: their atoms' source, motion: move|morph|split|merge|fadeOut|fadeIn|cancel, reason: hint|tag|term|sign|order|symbol|fold|copy|none, arc: degrees, transposed, order: 0–1 start, group: cancel group}], counts: {motion: n}, carry: share of glyphs that keep their order or of variables both have, whichever is more, replace: shown as one statement replacing the other (carry under 0.5 without marks), advice, coded: [a, b] glyphs traced to the source, sheet}",
+            "{a: LaTeX, b: LaTeX, preamble?, hints?: [{a: text of a, b: text of b}] parts that become each other, cancel?: [text of a] parts struck out (besides a's \\cancel{…}), copies?: bool (true: leftover glyphs pair with copies of the same symbol), force?: bool (morph even between different statements), stagger?, arc?, strikeColor?: how the step plays (as in equation.steps), sheet?: path of a PNG to write: the in-betweens at 0, ¼, ½, ¾ and 1, one under the other, frames?: [shares 0–1]: those in-betweens as outlines} which glyph of equation a becomes which glyph of b, as an equation step plays it → {pairs: [{a, b: glyph indices (null: none), aText, bText: their atoms' source, motion: move|morph|split|merge|fadeOut|fadeIn|cancel, reason: hint|tag|term|sign|order|symbol|fold|copy|none, arc: degrees, transposed, travel: arcs clear of the line, order: 0–1 start, group: cancel group}], counts: {motion: n}, carry: share of glyphs that keep their order or of variables both have, whichever is more, replace: shown as one statement replacing the other (carry under 0.5 without marks), advice, coded: [a, b] glyphs traced to the source, collisions: how often two solid glyphs of different terms overlap in 30 in-betweens (0 reads cleanly), firstCollisions: [{at, pairs}], frames: [{at, runs: [{d: SVG path data, opacity, color}]}] when frames: [shares 0–1] asks (typeset space, points at 10 pt, baseline at y = 0), sheet}",
             has_doc,
             match_eqs
         ),
@@ -552,24 +552,50 @@ fn match_eqs(s: &mut Session, p: &Value) -> Result<Value> {
     let cancel = strings(p, "cancel", C)?;
     let a = spanned(s, &TexKey::new(head.clone(), la), C)?;
     let b = spanned(s, &TexKey::new(head, lb), C)?;
-    let o = MatchOptions { hints: &hints, cancel: &cancel, no_copies: !bool_or(p, "copies", true), force: bool_or(p, "force", false) };
+    let o =
+        MatchOptions { hints: &hints, cancel: &cancel, no_copies: !bool_or(p, "copies", true), force: bool_or(p, "force", false), replace: false };
     let c = correspond(&a, &b, &o);
+    // how the step plays (for collisions, frames and the sheet): the step options that shape it
+    let opts = super::eqsteps::options(p, C, splinx_doc::eqmorph::steps::StepOptions::default())?;
+    let po = opts.pose_options();
     let text = |e: &splinx_doc::eqmorph::Spanned, g: Option<u32>| g.and_then(|g| e.atom(g as usize)).map(|at| e.text(at).to_string());
     let pairs: Vec<Value> = c
         .pairs
         .iter()
         .map(|q| {
             json!({"a": q.a, "b": q.b, "aText": text(&a, q.a), "bText": text(&b, q.b), "motion": q.motion.id(), "reason": q.reason.id(),
-                   "arc": (q.arc * 10.0).round() / 10.0, "transposed": q.transposed, "order": (q.order * 1000.0).round() / 1000.0, "group": q.group})
+                   "arc": (q.arc * 10.0).round() / 10.0, "transposed": q.transposed, "travel": q.travel, "order": (q.order * 1000.0).round() / 1000.0, "group": q.group})
         })
         .collect();
     let mut counts = serde_json::Map::new();
     for (m, n) in c.counts() {
         counts.insert(m.id().to_string(), json!(n));
     }
-    let mut out = json!({"pairs": pairs, "counts": counts, "carry": c.carry, "replace": c.replace, "advice": c.advice, "coded": [a.coded, b.coded]});
+    // glyphs of different terms that run into each other on the way (30 in-betweens, at 10 pt)
+    let (xa, xb) = splinx_doc::eqmorph::pose::aligned(&a, &b);
+    let hits = splinx_doc::eqmorph::pose::collisions(&a, &b, &c, xa, xb, &po, 30);
+    let collisions: Vec<Value> = hits.iter().take(8).map(|(s, i, j)| json!({"at": (s * 100.0).round() / 100.0, "pairs": [i, j]})).collect();
+    let mut out = json!({"pairs": pairs, "counts": counts, "carry": c.carry, "replace": c.replace, "advice": c.advice, "coded": [a.coded, b.coded],
+                         "collisions": hits.len(), "firstCollisions": collisions});
+    // in-betweens as outlines (typeset space: points at 10 pt, the baseline at y = 0), for figures and checks
+    if let Some(Value::Array(shares)) = p.get("frames") {
+        if shares.len() > 64 {
+            return Err(bad(C, "`frames` holds up to 64 shares"));
+        }
+        let mut frames = vec![];
+        for v in shares {
+            let u = v.as_f64().filter(|u| (0.0..=1.0).contains(u)).ok_or_else(|| bad(C, "`frames` holds shares 0–1"))?;
+            let runs = splinx_doc::eqmorph::pose::pose(&a, &b, &c, u, xa, xb, &po);
+            let runs: Vec<Value> = runs
+                .iter()
+                .map(|r| json!({"d": r.path.to_svg(), "opacity": (r.opacity * 1000.0).round() / 1000.0, "pair": r.pair, "color": r.color.map(|c| format!("#{c:06X}"))}))
+                .collect();
+            frames.push(json!({"at": u, "runs": runs}));
+        }
+        out["frames"] = json!(frames);
+    }
     if let Some(path) = str_param(p, "sheet") {
-        let png = contact_sheet(&a, &b, &c)?;
+        let png = contact_sheet(&a, &b, &c, &po)?;
         std::fs::write(path, png).map_err(|e| bad(C, format!("{path}: {e}")))?;
         out["sheet"] = json!(path);
     }
@@ -581,21 +607,34 @@ fn contact_sheet(
     a: &splinx_doc::eqmorph::Spanned,
     b: &splinx_doc::eqmorph::Spanned,
     c: &splinx_doc::eqmorph::correspond::Correspondence,
+    po: &splinx_doc::eqmorph::pose::PoseOptions,
 ) -> Result<Vec<u8>> {
-    use splinx_doc::eqmorph::pose::{PoseOptions, banded, pose};
+    use splinx_doc::eqmorph::pose::{banded, pose};
     const K: f64 = 3.0;
     const M: f64 = 24.0;
-    let w = a.bx.width.max(b.bx.width) * K + 2.0 * M;
-    let row = a.bx.height.max(b.bx.height) * K + M;
+    let (_, xb0) = splinx_doc::eqmorph::pose::aligned(a, b);
+    let w = (a.bx.width.max(b.bx.width) + xb0.as_coeffs()[4].abs()) * K + 2.0 * M;
+    // room for glyphs travelling over and under the line
+    let row = (a.bx.height.max(b.bx.height) + 2.0 * splinx_doc::eqmorph::correspond::CLEAR * 10.0) * K + M;
     let mut doc = Document::new(w.max(60.0), row * 5.0 + M);
     let layer = doc.default_layer();
     let ink = Paint::solid(Color::rgb(0.086, 0.078, 0.235));
     for (k, u) in [0.0, 0.25, 0.5, 0.75, 1.0].into_iter().enumerate() {
-        let base = M + row * k as f64 + a.bx.baseline.max(b.bx.baseline) * K;
-        let place = |e: &splinx_doc::eqmorph::Spanned| Affine::translate((M, base)) * Affine::scale(K) * Affine::translate((0.0, -e.bx.baseline));
-        for r in banded(pose(a, b, c, u, place(a), place(b), &PoseOptions::default()), 32) {
+        let base = M + row * k as f64 + (a.bx.baseline.max(b.bx.baseline) + splinx_doc::eqmorph::correspond::CLEAR * 10.0) * K;
+        let (xa, xb) = splinx_doc::eqmorph::pose::aligned(a, b);
+        // room on the left for a step whose relation moves right
+        let shift = -(xb.as_coeffs()[4].min(0.0));
+        let page = Affine::translate((M, base)) * Affine::scale(K) * Affine::translate((shift, 0.0));
+        for r in banded(pose(a, b, c, u, page * xa, page * xb, po), 32) {
             let id = doc.alloc_id();
-            let mut n = Node::path(id, PathData::from_bezpath(&r.path), Appearance::basic(ink.clone(), Paint::None, 0.0));
+            let paint = match r.color {
+                Some(c) => {
+                    let ch = |v: u32| ((v & 0xFF) as f32) / 255.0;
+                    Paint::solid(Color::rgb(ch(c >> 16), ch(c >> 8), ch(c)))
+                }
+                None => ink.clone(),
+            };
+            let mut n = Node::path(id, PathData::from_bezpath(&r.path), Appearance::basic(paint, Paint::None, 0.0));
             n.opacity = r.opacity as f32;
             doc.insert(layer, usize::MAX, n).map_err(|e| EngineError::Other(format!("contact sheet: {e:?}")))?;
         }
@@ -838,6 +877,20 @@ mod tests {
                 if !got.iter().any(|(p, q, n)| p == x && q == y && n == m) {
                     failures.push(format!("{la} → {lb}: no ({x}, {y}, {m:?}) in {got:?}"));
                 }
+            }
+            // nothing runs into anything else on the way
+            let (xa, xb) = splinx_doc::eqmorph::pose::aligned(&a, &b);
+            let hits = splinx_doc::eqmorph::pose::collisions(&a, &b, &c, xa, xb, &Default::default(), 30);
+            if !hits.is_empty() {
+                let what: Vec<String> = hits
+                    .iter()
+                    .take(4)
+                    .map(|(s, i, j)| {
+                        let d = |k: u32| got.get(k as usize).map_or(String::new(), |(x, y, _)| format!("{x}→{y}"));
+                        format!("{s:.2}: {} × {}", d(*i), d(*j))
+                    })
+                    .collect();
+                failures.push(format!("{la} → {lb}: {} collisions, {}", hits.len(), what.join(", ")));
             }
             if c.replace && !la.contains("cancel") {
                 failures.push(format!("{la} → {lb}: replaced (carry {:?})", c.carry));

@@ -33,8 +33,12 @@ use super::{GlyphKind, Spanned};
 pub const CARRY_MIN: f64 = 0.5;
 /// The arc, in degrees, of a glyph that travels [`AUTO_REACH`] em or more (shorter trips arc less).
 pub const AUTO_ARC: f64 = 90.0;
-/// The arc of a term that changes side, degrees: high enough to clear the glyphs it passes.
-pub const TRANSPOSE_ARC: f64 = 150.0;
+/// The most a term that changes side arcs, degrees (a short hop arcs this much to rise high enough).
+pub const TRANSPOSE_ARC: f64 = 220.0;
+/// How high above (or below) its line a travelling glyph passes, em.
+pub const CLEAR: f64 = 1.3;
+/// Glyphs that move farther than this, em, travel ([`Pair::travel`]).
+pub const TRAVEL: f64 = 2.2;
 pub const AUTO_REACH: f64 = 3.0;
 /// One em in typeset space (outlines are typeset at 10 pt).
 const EM: f64 = 10.0;
@@ -117,6 +121,11 @@ pub struct Pair {
     pub arc: f64,
     /// Its term moved across a relation.
     pub transposed: bool,
+    /// It travels far (a transposed term, or more than [`TRAVEL`] em): it arcs clear of the line, starts at once and
+    /// lands last, while what stays on the line makes room.
+    pub travel: bool,
+    /// How high a travelling glyph passes, in [`CLEAR`] (1, more when another traveller crosses its way).
+    pub lift: f64,
     /// When it starts within the step, 0–1 (left to right in the second equation).
     pub order: f64,
     /// For cancels: which `\cancel{…}` (each is struck as one).
@@ -162,6 +171,8 @@ pub struct MatchOptions<'a> {
     pub no_copies: bool,
     /// Never replace, whatever the carry.
     pub force: bool,
+    /// Always replace: one statement giving way to the next.
+    pub replace: bool,
 }
 
 // ---------------------------------------------------------------- outline signatures
@@ -424,7 +435,18 @@ impl M<'_> {
         self.used_a[i] = true;
         self.used_b[j] = true;
         let motion = if self.ca[i] == self.cb[j] { Motion::Move } else { Motion::Morph };
-        self.pairs.push(Pair { a: Some(i as u32), b: Some(j as u32), motion, reason, arc: 0.0, transposed, order: 0.0, group: None });
+        self.pairs.push(Pair {
+            a: Some(i as u32),
+            b: Some(j as u32),
+            motion,
+            reason,
+            arc: 0.0,
+            transposed,
+            travel: false,
+            lift: 1.0,
+            order: 0.0,
+            group: None,
+        });
     }
 
     /// Pair the unused glyphs of `ga` with those of `gb`: in order by class, then the same class out of order.
@@ -568,9 +590,17 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
         }
     }
 
-    // 4. glyphs: in order, then the same symbol anywhere
+    // 4. glyphs: in order, then the same symbol anywhere. A number worked out (20 − 5 into 15) is new: its digits
+    // don't come from the digits of the sum, which fades out as the result fades in.
+    let numbers_a: Vec<&str> = a.parsed.display.split(|c: char| !(c.is_ascii_digit() || c == '.')).filter(|n| !n.is_empty()).collect();
+    let worked_out = |j: usize| {
+        b.atom(j)
+            .and_then(|at| at.term)
+            .and_then(|t| b.parsed.terms.get(t as usize))
+            .is_some_and(|t| t.norm.bytes().all(|c| c.is_ascii_digit() || c == b'.') && !numbers_a.contains(&t.norm.as_str()))
+    };
     let ga: Vec<usize> = (0..na).collect();
-    let gb: Vec<usize> = (0..nb).collect();
+    let gb: Vec<usize> = (0..nb).filter(|j| !(a.coded && b.coded && worked_out(*j))).collect();
     m.pair_lists(&ga, &gb, Reason::Order, false);
     // a relation that changes (an inequality turning round, = into ≤) stays a relation
     let rel = |s: &Spanned, g: usize| s.atom(g).is_some_and(|at| at.role == Role::Rel && at.depth == 0);
@@ -603,7 +633,8 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
     // copies: a leftover glyph splits from (merges into) the nearest glyph of the same symbol
     if !o.no_copies {
         for j in 0..nb {
-            if m.used_b[j] {
+            // copies are of symbols (a coefficient multiplied out), not of operators: a new + or = fades in
+            if m.used_b[j] || b.atom(j).is_some_and(|at| operator(at.role)) || (a.coded && b.coded && worked_out(j)) {
                 continue;
             }
             let cj = b.glyphs[j].bbox.center();
@@ -619,20 +650,23 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
                     reason: Reason::Copy,
                     arc: 0.0,
                     transposed: false,
+                    travel: false,
+                    lift: 1.0,
                     order: 0.0,
                     group: None,
                 });
             }
         }
         for i in 0..na {
-            if m.used_a[i] {
+            if m.used_a[i] || a.atom(i).is_some_and(|at| operator(at.role)) {
                 continue;
             }
             let ci = a.glyphs[i].bbox.center();
             let dst = (0..nb)
-                .filter(|j| m.cb[*j] == m.ca[i])
+                .filter(|j| m.cb[*j] == m.ca[i] && !(a.coded && b.coded && worked_out(*j)))
                 .min_by(|x, y| b.glyphs[*x].bbox.center().distance(ci).total_cmp(&b.glyphs[*y].bbox.center().distance(ci)));
-            if let Some(j) = dst {
+            // a glyph far from its kind fades where it is rather than fly across to merge
+            if let Some(j) = dst.filter(|j| b.glyphs[*j].bbox.center().distance(ci) < TRAVEL * EM) {
                 m.used_a[i] = true;
                 m.pairs.push(Pair {
                     a: Some(i as u32),
@@ -641,6 +675,8 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
                     reason: Reason::Copy,
                     arc: 0.0,
                     transposed: false,
+                    travel: false,
+                    lift: 1.0,
                     order: 0.0,
                     group: None,
                 });
@@ -659,6 +695,8 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
             reason: Reason::None,
             arc: 0.0,
             transposed: false,
+            travel: false,
+            lift: 1.0,
             order: 0.0,
             group: Some(*c),
         });
@@ -672,6 +710,8 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
                 reason: Reason::None,
                 arc: 0.0,
                 transposed: false,
+                travel: false,
+                lift: 1.0,
                 order: 0.0,
                 group: None,
             });
@@ -686,38 +726,87 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
                 reason: Reason::None,
                 arc: 0.0,
                 transposed: false,
+                travel: false,
+                lift: 1.0,
                 order: 0.0,
                 group: None,
             });
         }
     }
 
-    // arcs and order
+    // arcs and order, with b where a step puts it (its first relation where a's is): glyphs that travel far (and
+    // terms that change side) arc clear of the line, the rest arc a little more the farther they go
+    let shift = splinx_geom::Vec2::new(rel_shift(a, b), 0.0);
+    let at_b = |j: u32| b.glyphs[j as usize].bbox.center() + shift;
+    let dist = |p: &Pair| p.a.zip(p.b).map(|(i, j)| a.glyphs[i as usize].bbox.center().distance(at_b(j)));
+    // the relations on b's line (where a step puts them): a glyph that passes one travels over (or under) it
+    let rels: Vec<f64> = (0..nb).filter(|g| b.atom(*g).is_some_and(|at| at.role == Role::Rel && at.depth == 0)).map(|g| at_b(g as u32).x).collect();
+    for p in &mut pairs {
+        let crosses = p.a.zip(p.b).is_some_and(|(i, j)| {
+            let (x0, x1) = (a.glyphs[i as usize].bbox.center().x, at_b(j).x);
+            let (lo, hi) = (x0.min(x1), x0.max(x1));
+            rels.iter().any(|r| *r > lo + 0.2 * EM && *r < hi - 0.2 * EM)
+        });
+        p.travel = p.transposed || crosses || dist(p).is_some_and(|d| d > TRAVEL * EM);
+    }
+    // two glyphs that change places on the line (one going left past one going right): the one going left travels
+    let span = |p: &Pair| p.a.zip(p.b).map(|(i, j)| (a.glyphs[i as usize].bbox.center().x, at_b(j).x));
+    let swaps: Vec<usize> = (0..pairs.len())
+        .filter(|&i| {
+            let Some((x0, x1)) = span(&pairs[i]).filter(|(x0, x1)| x1 < &(x0 - 0.3 * EM)) else { return false };
+            !pairs[i].travel
+                && pairs.iter().enumerate().any(|(k, q)| {
+                    k != i
+                        && span(q)
+                            .is_some_and(|(y0, y1)| y1 > y0 + 0.3 * EM && y0 < x0 && y1 > x1 && !matches!(q.motion, Motion::FadeIn | Motion::FadeOut))
+                })
+        })
+        .collect();
+    for i in swaps {
+        pairs[i].travel = true;
+    }
+    let dir = |p: &Pair| p.a.zip(p.b).map(|(i, j)| at_b(j).x >= a.glyphs[i as usize].bbox.center().x);
+    let both_ways = pairs.iter().filter(|p| p.travel).filter_map(dir).collect::<std::collections::BTreeSet<bool>>().len() == 2;
     let bw = b.bx.width.max(1e-6);
     let aw = a.bx.width.max(1e-6);
     for p in &mut pairs {
-        let (pa, pb) = (p.a.map(|i| a.glyphs[i as usize].bbox.center()), p.b.map(|j| b.glyphs[j as usize].bbox.center()));
+        let (pa, pb) = (p.a.map(|i| a.glyphs[i as usize].bbox.center()), p.b.map(at_b));
         if let (Some(pa), Some(pb)) = (pa, pb) {
             let d = pa.distance(pb);
-            // a term crossing a relation swings high over (or under) what stays
-            let mut arc = if p.transposed { TRANSPOSE_ARC } else { AUTO_ARC * (d / (AUTO_REACH * EM)).min(1.0) };
             // a fraction's denominator travels under the line, its numerator over it
             let place = |s: &Spanned, g: Option<u32>| g.and_then(|g| s.atom(g as usize)).map(|at| at.place);
             use super::parse::Place;
             let below = matches!(place(a, p.a), Some(Place::Den)) || matches!(place(b, p.b), Some(Place::Den));
             let above = matches!(place(a, p.a), Some(Place::Num)) || matches!(place(b, p.b), Some(Place::Num));
             let rightward = pb.x >= pa.x;
-            if below && !above {
-                arc = if rightward { -arc } else { arc };
-            } else if above && !below {
-                arc = if rightward { arc } else { -arc };
-            }
-            p.arc = arc;
+            // a positive arc passes over going right and under going left
+            let over = |deg: f64| if rightward { deg } else { -deg };
+            p.arc = if p.travel {
+                // the apex CLEAR em off the line, whatever the distance
+                let deg = (4.0 * (2.0 * CLEAR * EM / d.max(1e-6)).atan()).to_degrees().min(TRANSPOSE_ARC);
+                if below && !above {
+                    -over(deg)
+                } else if both_ways && !rightward {
+                    // glyphs crossing both ways: the ones going left pass under
+                    deg
+                } else {
+                    over(deg)
+                }
+            } else {
+                let deg = AUTO_ARC * (d / (AUTO_REACH * EM)).min(1.0);
+                if below && !above {
+                    -over(deg)
+                } else if above && !below {
+                    over(deg)
+                } else {
+                    deg
+                }
+            };
         }
-        // a term changing side lifts off first; the rest follows left to right
+        // what travels lifts off first; the rest follows left to right
         p.order = match (pa, pb) {
-            _ if p.transposed => 0.0,
-            (_, Some(pb)) => (pb.x / bw).clamp(0.0, 1.0),
+            _ if p.travel => 0.0,
+            (_, Some(pb)) => ((pb.x - shift.x) / bw).clamp(0.0, 1.0),
             (Some(pa), None) => (pa.x / aw).clamp(0.0, 1.0),
             _ => 0.0,
         };
@@ -733,14 +822,75 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
         let shared = if union == 0 { 0.0 } else { va.intersection(&vb).count() as f64 / union as f64 };
         order.max(shared)
     });
-    let replace = !marked && !o.force && carry.is_some_and(|c| c < CARRY_MIN);
-    let advice = replace.then(|| {
+    let replace = o.replace || (!marked && !o.force && carry.is_some_and(|c| c < CARRY_MIN));
+    let advice = (replace && !o.replace).then(|| {
         format!(
             "only {} % of the glyphs carry over: shown as one statement replacing the other. If it rewrites the first, pair the parts that become each other (hints, or \\morphid in both sources); force: true morphs anyway",
             (100.0 * carry.unwrap_or(0.0)).round()
         )
     });
-    Correspondence { pairs, carry, replace, advice }
+    let mut c = Correspondence { pairs, carry, replace, advice };
+    if !c.replace {
+        settle(a, b, &mut c);
+    }
+    c
+}
+
+/// Turn travelling glyphs to the other side of the line where that makes fewer glyphs run into each other on the way
+/// ([`super::pose::collisions`], 12 in-betweens): two travellers crossing, or one passing through what moves on the
+/// line. Greedy, one traveller at a time, at most twice over.
+fn settle(a: &Spanned, b: &Spanned, c: &mut Correspondence) {
+    let travellers: Vec<usize> = c.pairs.iter().enumerate().filter(|(_, p)| p.travel && p.arc.abs() > 1e-9).map(|(i, _)| i).collect();
+    if travellers.is_empty() || travellers.len() > 24 {
+        return;
+    }
+    let (xa, xb) = super::pose::aligned(a, b);
+    let o = super::pose::PoseOptions::default();
+    let count = |c: &Correspondence| super::pose::collisions(a, b, c, xa, xb, &o, 12).len();
+    let mut best = count(c);
+    for _ in 0..2 {
+        if best == 0 {
+            return;
+        }
+        for &i in &travellers {
+            c.pairs[i].arc = -c.pairs[i].arc;
+            let n = count(c);
+            if n < best {
+                best = n;
+            } else {
+                c.pairs[i].arc = -c.pairs[i].arc;
+            }
+        }
+    }
+    // two travellers on one side of the line: one passes farther out
+    for &i in &travellers {
+        if best == 0 {
+            return;
+        }
+        c.pairs[i].lift = 2.0;
+        let n = count(c);
+        if n < best {
+            best = n;
+        } else {
+            c.pairs[i].lift = 1.0;
+        }
+    }
+}
+
+/// How far a step moves `b` sideways so its first relation (on the line) is where `a`'s is; 0 when either has none.
+pub fn rel_shift(a: &Spanned, b: &Spanned) -> f64 {
+    let rel = |s: &Spanned| {
+        (0..s.glyphs.len()).find(|g| s.atom(*g).is_some_and(|at| at.role == Role::Rel && at.depth == 0)).map(|g| s.glyphs[g].bbox.center().x)
+    };
+    match (rel(a), rel(b)) {
+        (Some(x0), Some(x1)) => x0 - x1,
+        _ => 0.0,
+    }
+}
+
+/// Operators, relations, punctuation and brackets: never copied or merged.
+fn operator(r: Role) -> bool {
+    matches!(r, Role::Bin | Role::Rel | Role::Punct | Role::Open | Role::Close)
 }
 
 /// The variables of an equation: the texts of its ordinary letters and symbol commands (`x`, `\\theta`, `\\pi`).
@@ -779,6 +929,8 @@ fn split_merge(m: &mut M, ga: &[usize], gb: &[usize], reason: Reason) {
                 reason,
                 arc: 0.0,
                 transposed: false,
+                travel: false,
+                lift: 1.0,
                 order: 0.0,
                 group: None,
             });
@@ -797,6 +949,8 @@ fn split_merge(m: &mut M, ga: &[usize], gb: &[usize], reason: Reason) {
                 reason,
                 arc: 0.0,
                 transposed: false,
+                travel: false,
+                lift: 1.0,
                 order: 0.0,
                 group: None,
             });
@@ -927,7 +1081,7 @@ pub(crate) mod tests {
 
     #[test]
     fn expansions_copy_and_collections_merge() {
-        let (a, b) = (fake("2(x + 3)"), fake("2x + 2 3"));
+        let (a, b) = (fake("2(x + 3)"), fake("2x + 2 \\cdot 3"));
         let c = correspond(&a, &b, &MatchOptions::default());
         let d = described(&a, &b, &c);
         assert!(has(&d, "2", "2", Motion::Split), "{d:?}");

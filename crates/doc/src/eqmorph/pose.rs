@@ -26,20 +26,44 @@ pub struct PoseOptions {
     pub stagger: f64,
     /// Arcs are multiplied by this (0: straight lines).
     pub arc: f64,
+    /// The colour of cancel strikes (`0xRRGGBB`; none: the equation's).
+    pub strike: Option<u32>,
 }
 
 impl Default for PoseOptions {
     fn default() -> Self {
-        Self { stagger: 0.2, arc: 1.0 }
+        Self { stagger: 0.2, arc: 1.0, strike: None }
     }
 }
 
-/// One piece of a posed frame: an outline in document space and its opacity (0–1).
+/// One piece of a posed frame: an outline in document space and its opacity (0–1), the pair it belongs to and, for
+/// cancel strikes, a colour of its own.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Run {
     pub path: BezPath,
     pub opacity: f64,
+    /// Its pair in the correspondence (none: a strike).
+    pub pair: Option<u32>,
+    /// `0xRRGGBB` instead of the equation's colour.
+    pub color: Option<u32>,
 }
+
+impl Run {
+    fn new(path: BezPath, opacity: f64, pair: usize) -> Self {
+        Self { path, opacity, pair: u32::try_from(pair).ok(), color: None }
+    }
+}
+
+/// The phases of a step with cancels: the strike draws on, then the struck parts go, then the rest closes up.
+pub const STRIKE: f64 = 0.35;
+pub const STRUCK: f64 = 0.65;
+/// The rest starts closing up a little before the struck parts are quite gone.
+const CLOSE: f64 = 0.6;
+/// Glyphs that stay on the line finish this share of the way through a step with a term crossing a relation, so
+/// the gap is ready before the term lands.
+const MAKE_ROOM: f64 = 0.8;
+/// ... and start once the travelling glyphs have lifted off.
+const ROOM_FROM: f64 = 0.3;
 
 /// Smooth start and end (C¹).
 pub fn smooth(u: f64) -> f64 {
@@ -63,11 +87,28 @@ pub fn arc_point(a: Point, b: Point, s: f64, deg: f64) -> Point {
     o + Vec2::new(c * r.x - sn * r.y, sn * r.x + c * r.y)
 }
 
-/// The share of its own window a glyph is at when the step is at `s`.
-fn local(s: f64, order: f64, stagger: f64) -> f64 {
+/// Where pair `p`'s glyph is at its share `u`: on its arc, or for a glyph that travels, lifted `lift` (document units)
+/// clear of the line: it rises first, glides across and lands, over the line or under it as its arc says.
+fn travel_point(p: &Pair, a: Point, b: Point, u: f64, arc_scale: f64, lift: f64) -> Point {
+    if !p.travel || arc_scale.abs() < 1e-9 {
+        return arc_point(a, b, u, p.arc * arc_scale);
+    }
+    let across = smooth((u - 0.12) / 0.76);
+    let up = (std::f64::consts::PI * u.clamp(0.0, 1.0)).sin().max(0.0).sqrt();
+    // a positive arc passes over going right and under going left
+    let over = (p.arc >= 0.0) == (b.x >= a.x);
+    let dy = lift * p.lift.clamp(0.5, 3.0) * arc_scale.abs().min(2.0) * up * if over { -1.0 } else { 1.0 };
+    Point::new(a.x + (b.x - a.x) * across, a.y + (b.y - a.y) * across + dy)
+}
+
+/// The share of its own window a glyph is at when the step is at `s`: the window `[w0, w1]` of the step, with
+/// starts spread over `stagger` of it by `order`.
+fn local(s: f64, order: f64, stagger: f64, w0: f64, w1: f64) -> f64 {
     let st = stagger.clamp(0.0, 0.9);
+    let span = (w1 - w0).max(1e-9);
+    let v = (s - w0) / span;
     let start = order.clamp(0.0, 1.0) * st;
-    smooth((s - start) / (1.0 - st))
+    smooth((v - start) / (1.0 - st))
 }
 
 /// Glyph `g` of `e` placed by `xf`: its outline and box in document space.
@@ -103,61 +144,95 @@ struct Ends<'a> {
     xa: Affine,
     xb: Affine,
     o: &'a PoseOptions,
+    /// How high travelling glyphs pass, in document units.
+    lift: f64,
 }
 
-/// One pair at step share `s`: its runs.
-fn pair_at(e: &Ends, p: &Pair, s: f64, out: &mut Vec<Run>) {
-    let Ends { a, b, xa, xb, o } = *e;
-    let u = local(s, p.order, o.stagger);
+/// The point a glyph travels by: its box's centre, or for a glyph that changes size between a script and the line,
+/// the middle of its bottom edge (it grows and shrinks on its baseline).
+fn anchor(r: Rect, script: bool) -> Point {
+    if script { Point::new(r.center().x, r.y1) } else { r.center() }
+}
+
+/// `path` (with box `from`) moved and scaled so its anchor is at `c`, `k` times its own size.
+fn moved_by(path: &BezPath, from: Rect, script: bool, c: Point, k: f64) -> BezPath {
+    let o = anchor(from, script);
+    Affine::translate(c.to_vec2()) * Affine::scale(k) * Affine::translate(-o.to_vec2()) * path.clone()
+}
+
+/// One pair at its own share `u` of the way: its runs.
+fn pair_at(e: &Ends, i: usize, p: &Pair, u: f64, out: &mut Vec<Run>) {
+    let Ends { a, b, xa, xb, o, .. } = *e;
     let ga = p.a.and_then(|g| placed(a, g, xa));
     let gb = p.b.and_then(|g| placed(b, g, xb));
+    let place = |s: &Spanned, g: Option<u32>| g.and_then(|g| s.atom(g as usize)).map(|at| at.place);
+    let script = place(a, p.a).is_some_and(|x| x.is_script()) != place(b, p.b).is_some_and(|x| x.is_script());
     match (p.motion, ga, gb) {
-        (Motion::FadeOut | Motion::Cancel, Some((pa, _)), _) => {
-            let k = 1.0 - (u / 0.6).clamp(0.0, 1.0);
+        (Motion::FadeOut, Some((pa, _)), _) => {
+            let k = 1.0 - u;
             if k > 0.0 {
-                out.push(Run { path: pa, opacity: k });
+                out.push(Run::new(pa, k, i));
             }
         }
         (Motion::FadeIn, _, Some((pb, _))) => {
-            let k = ((u - 0.4) / 0.6).clamp(0.0, 1.0);
-            if k > 0.0 {
-                out.push(Run { path: pb, opacity: k });
+            if u > 0.0 {
+                out.push(Run::new(pb, u, i));
             }
         }
         (Motion::Move | Motion::Split | Motion::Merge, Some((pa, ba)), Some((pb, bb))) => {
-            let c = arc_point(ba.center(), bb.center(), u, p.arc * o.arc);
+            let c = travel_point(p, anchor(ba, script), anchor(bb, script), u, o.arc, e.lift);
             let ratio = size(bb) / size(ba);
             let k = 1.0 + (ratio - 1.0) * u;
             // a split copy is the new glyph from the start (the same symbol): drawn from b's outline
-            let path = if p.motion == Motion::Split { moved(&pb, bb, c, k / ratio) } else { moved(&pa, ba, c, k) };
+            let path = if p.motion == Motion::Split { moved_by(&pb, bb, script, c, k / ratio) } else { moved_by(&pa, ba, script, c, k) };
             let opacity = if p.motion == Motion::Merge { 1.0 - ((u - 0.5) / 0.5).clamp(0.0, 1.0) } else { 1.0 };
             if opacity > 0.0 {
-                out.push(Run { path, opacity });
+                out.push(Run::new(path, opacity, i));
             }
         }
         (Motion::Morph, Some((pa, ba)), Some((pb, bb))) => {
-            let c = arc_point(ba.center(), bb.center(), u, p.arc * o.arc);
+            let c = travel_point(p, ba.center(), bb.center(), u, o.arc, e.lift);
             let rule = |e: &Spanned, g: Option<u32>| g.and_then(|g| e.glyphs.get(g as usize)).is_some_and(|x| x.kind == super::GlyphKind::Rule);
             if rule(a, p.a) || rule(b, p.b) {
                 // a slash and a bar (simple outlines): one outline becomes the other
                 let m = morph_of(&pa, ba, &pb, bb);
-                out.push(Run { path: Affine::translate(c.to_vec2()) * m.at(u).to_bezpath(), opacity: 1.0 });
+                out.push(Run::new(Affine::translate(c.to_vec2()) * m.at(u).to_bezpath(), 1.0, i));
             } else {
-                // two glyphs (+ and −, > and <): their outlines cross-fade as one travels; an outline morph between
-                // letters goes through shapes that are neither
+                // two glyphs (+ and −, > and <): their outlines cross-fade at the top of the way; an outline morph
+                // between letters goes through shapes that are neither
                 let k = 1.0 + (size(bb) / size(ba) - 1.0) * u;
-                let fade_out = 1.0 - ((u - 0.25) / 0.4).clamp(0.0, 1.0);
-                let fade_in = ((u - 0.35) / 0.4).clamp(0.0, 1.0);
+                let fade_out = 1.0 - ((u - 0.35) / 0.2).clamp(0.0, 1.0);
+                let fade_in = ((u - 0.45) / 0.2).clamp(0.0, 1.0);
                 if fade_out > 0.0 {
-                    out.push(Run { path: moved(&pa, ba, c, k), opacity: fade_out });
+                    out.push(Run::new(moved(&pa, ba, c, k), fade_out, i));
                 }
                 if fade_in > 0.0 {
-                    out.push(Run { path: moved(&pb, bb, c, k * size(ba) / size(bb)), opacity: fade_in });
+                    out.push(Run::new(moved(&pb, bb, c, k * size(ba) / size(bb)), fade_in, i));
                 }
             }
         }
         _ => {}
     }
+}
+
+/// A stroke from `p` to `q`, `w` wide, as a filled outline with round ends.
+fn stroke(p: Point, q: Point, w: f64) -> BezPath {
+    let d = q - p;
+    let len = d.hypot().max(1e-9);
+    let n = Vec2::new(-d.y, d.x) / len * (w / 2.0);
+    let t = d / len * (w / 2.0);
+    // a K of 0.5523 makes quarter circles of the ends
+    let k = 0.5523;
+    let mut b = BezPath::new();
+    b.move_to(p + n);
+    b.line_to(q + n);
+    b.curve_to(q + n + t * k, q + t + n * k, q + t);
+    b.curve_to(q + t - n * k, q - n + t * k, q - n);
+    b.line_to(p - n);
+    b.curve_to(p - n - t * k, p - t - n * k, p - t);
+    b.curve_to(p - t + n * k, p + n - t * k, p + n);
+    b.close_path();
+    b
 }
 
 /// The step from `a` to `b` at share `s` (0: `a`, 1: `b`), each equation placed in the document by its affine.
@@ -171,7 +246,7 @@ pub fn pose(a: &Spanned, b: &Spanned, c: &Correspondence, s: f64, xa: Affine, xb
             if let Some((p, _)) = placed(a, g, xa) {
                 let op = 1.0 - (k / 0.6).clamp(0.0, 1.0);
                 if op > 0.0 {
-                    out.push(Run { path: Affine::translate((0.0, -lift * k)) * p, opacity: op });
+                    out.push(Run { path: Affine::translate((0.0, -lift * k)) * p, opacity: op, pair: None, color: None });
                 }
             }
         }
@@ -179,19 +254,133 @@ pub fn pose(a: &Spanned, b: &Spanned, c: &Correspondence, s: f64, xa: Affine, xb
             if let Some((p, _)) = placed(b, g, xb) {
                 let op = ((k - 0.4) / 0.6).clamp(0.0, 1.0);
                 if op > 0.0 {
-                    out.push(Run { path: Affine::translate((0.0, lift * (1.0 - k))) * p, opacity: op });
+                    out.push(Run { path: Affine::translate((0.0, lift * (1.0 - k))) * p, opacity: op, pair: None, color: None });
                 }
             }
         }
         return out;
     }
-    // leaving glyphs under the rest
-    let e = Ends { a, b, xa, xb, o };
-    for p in c.pairs.iter().filter(|p| matches!(p.motion, Motion::FadeOut | Motion::Cancel | Motion::Merge)) {
-        pair_at(&e, p, s, &mut out);
+    let lift = super::correspond::CLEAR * EM_DOC * xa.determinant().abs().sqrt();
+    let e = Ends { a, b, xa, xb, o, lift };
+    // with cancels: strike, let the struck parts go, then close up
+    let cancels = c.pairs.iter().any(|p| p.motion == Motion::Cancel);
+    let rest = if cancels { ((s - CLOSE) / (1.0 - CLOSE)).clamp(0.0, 1.0) } else { s };
+    if cancels {
+        strikes(&e, c, s, &mut out);
     }
-    for p in c.pairs.iter().filter(|p| !matches!(p.motion, Motion::FadeOut | Motion::Cancel | Motion::Merge)) {
-        pair_at(&e, p, s, &mut out);
+    // a term crossing a relation travels the whole step; what stays on the line makes room first
+    let crossing = c.pairs.iter().any(|p| p.travel);
+    let window = |p: &Pair| -> (f64, f64) {
+        match p.motion {
+            Motion::FadeOut => (0.0, 0.55),
+            Motion::FadeIn => (0.45, 1.0),
+            _ if p.travel => (0.0, 1.0),
+            _ if crossing => (ROOM_FROM, MAKE_ROOM),
+            _ => (0.0, 1.0),
+        }
+    };
+    let leaving = |p: &Pair| matches!(p.motion, Motion::FadeOut | Motion::Merge);
+    // leaving glyphs under the rest
+    for (i, p) in c.pairs.iter().enumerate().filter(|(_, p)| leaving(p)) {
+        let (w0, w1) = window(p);
+        pair_at(&e, i, p, local(rest, p.order, o.stagger, w0, w1), &mut out);
+    }
+    for (i, p) in c.pairs.iter().enumerate().filter(|(_, p)| !leaving(p) && p.motion != Motion::Cancel) {
+        let (w0, w1) = window(p);
+        let stagger = if p.travel { 0.0 } else { o.stagger };
+        pair_at(&e, i, p, local(rest, p.order, stagger, w0, w1), &mut out);
+    }
+    out
+}
+
+/// Cancelled glyphs: each `\\cancel{…}` is struck by a rising diagonal that draws on, then the glyphs and the strike
+/// shrink a little and fade.
+fn strikes(e: &Ends, c: &Correspondence, s: f64, out: &mut Vec<Run>) {
+    let mut groups: Vec<u16> = c.pairs.iter().filter(|p| p.motion == Motion::Cancel).filter_map(|p| p.group).collect();
+    groups.sort_unstable();
+    groups.dedup();
+    let draw = smooth(s / STRIKE);
+    let gone = smooth((s - STRIKE) / (STRUCK - STRIKE));
+    let opacity = 1.0 - gone;
+    if opacity <= 0.0 {
+        return;
+    }
+    let k = 1.0 - 0.25 * gone;
+    for g in groups {
+        let members: Vec<(usize, &Pair)> = c.pairs.iter().enumerate().filter(|(_, p)| p.motion == Motion::Cancel && p.group == Some(g)).collect();
+        let placed_all: Vec<(usize, BezPath, Rect)> =
+            members.iter().filter_map(|(i, p)| placed(e.a, p.a?, e.xa).map(|(pa, ba)| (*i, pa, ba))).collect();
+        let Some(bx) = placed_all.iter().map(|(_, _, r)| *r).reduce(|x, y| x.union(y)) else { continue };
+        let centre = bx.center();
+        let shrink = Affine::translate(centre.to_vec2()) * Affine::scale(k) * Affine::translate(-centre.to_vec2());
+        for (i, pa, _) in &placed_all {
+            out.push(Run::new(shrink * pa.clone(), opacity, *i));
+        }
+        if draw > 0.0 {
+            // from below left to above right, a little beyond the glyphs
+            let h = bx.height().max(bx.width() * 0.6);
+            let pad = 0.18 * h;
+            let p0 = Point::new(bx.x0 - pad * 0.6, bx.y1 + pad * 0.4);
+            let p1 = Point::new(bx.x1 + pad * 0.6, bx.y0 - pad * 0.4);
+            let q = p0.lerp(p1, draw);
+            let w = (0.1 * h).max(0.6);
+            out.push(Run { path: shrink * stroke(p0, q, w), opacity, pair: None, color: e.o.strike });
+        }
+    }
+}
+
+/// Where to put `a` and `b` (typeset) to look at a step: baselines on y = 0, `b` moved sideways so its first relation is
+/// where `a`'s is (as steps align them), or both left-aligned when either has none.
+pub fn aligned(a: &Spanned, b: &Spanned) -> (Affine, Affine) {
+    let dx = super::correspond::rel_shift(a, b);
+    (Affine::translate((0.0, -a.bx.baseline)), Affine::translate((dx, -b.bx.baseline)))
+}
+
+/// The term a glyph belongs to (its sign included), if any.
+fn term_of(s: &Spanned, g: u32) -> Option<u32> {
+    let i = (*s.atom_of.get(g as usize)?)?;
+    let at = s.parsed.atoms.get(i as usize)?;
+    at.term.or_else(|| s.parsed.terms.iter().position(|t| t.sign_atom == Some(i)).map(|k| k as u32))
+}
+
+/// Glyphs that collide in the in-betweens: at each of `samples` shares of the step, two solid glyphs (opacity over
+/// 0.95) of different terms (a relation is a term of its own) whose boxes overlap by more than a tenth of their size
+/// → `(share, pair, pair)`. A step with none reads cleanly: nothing passes through anything else.
+pub fn collisions(a: &Spanned, b: &Spanned, c: &Correspondence, xa: Affine, xb: Affine, o: &PoseOptions, samples: usize) -> Vec<(f64, u32, u32)> {
+    // a copy flies out of its source: the two start together
+    let source = |i: u32| -> u32 {
+        match c.pairs.get(i as usize) {
+            Some(p) if p.motion == Motion::Split => c.pairs.iter().position(|q| q.motion != Motion::Split && q.a == p.a).map_or(i, |k| k as u32),
+            _ => i,
+        }
+    };
+    let group = |i: u32| -> u64 {
+        let i = source(i);
+        let Some(p) = c.pairs.get(i as usize) else { return u64::MAX };
+        match p.b.and_then(|g| term_of(b, g)).or_else(|| p.a.and_then(|g| term_of(a, g))) {
+            Some(t) => u64::from(t),
+            None => (1 << 40) + u64::from(i),
+        }
+    };
+    let mut out = vec![];
+    for k in 1..samples {
+        let s = k as f64 / samples as f64;
+        let boxes: Vec<(u32, Rect)> = pose(a, b, c, s, xa, xb, o)
+            .into_iter()
+            .filter(|r| r.opacity > 0.95)
+            .filter_map(|r| {
+                let bb = r.path.bounding_box();
+                let inset = 0.1 * bb.width().min(bb.height());
+                Some((r.pair?, bb.inset(-inset)))
+            })
+            .collect();
+        for (x, (i, bi)) in boxes.iter().enumerate() {
+            for (j, bj) in boxes.iter().skip(x + 1) {
+                if i != j && group(*i) != group(*j) && bi.intersect(*bj).area() > 0.0 {
+                    out.push((s, *i, *j));
+                }
+            }
+        }
     }
     out
 }
@@ -202,19 +391,19 @@ const EM_DOC: f64 = 10.0;
 /// Runs with about the same opacity merged into one path each (`bands` steps of opacity): what a frame draws.
 pub fn banded(runs: Vec<Run>, bands: u32) -> Vec<Run> {
     let bands = bands.max(1);
-    let mut by: Vec<(u32, BezPath)> = vec![];
+    let mut by: Vec<((u32, Option<u32>), BezPath)> = vec![];
     for r in runs {
         let q = (r.opacity.clamp(0.0, 1.0) * f64::from(bands)).round() as u32;
         if q == 0 {
             continue;
         }
-        match by.iter_mut().find(|(k, _)| *k == q) {
+        match by.iter_mut().find(|(k, _)| *k == (q, r.color)) {
             Some((_, p)) => p.extend(r.path.elements().iter().copied()),
-            None => by.push((q, r.path)),
+            None => by.push(((q, r.color), r.path)),
         }
     }
     by.sort_by_key(|(k, _)| *k);
-    by.into_iter().map(|(k, path)| Run { path, opacity: f64::from(k) / f64::from(bands) }).collect()
+    by.into_iter().map(|((k, color), path)| Run { path, opacity: f64::from(k) / f64::from(bands), pair: None, color }).collect()
 }
 
 #[cfg(test)]
@@ -243,10 +432,10 @@ mod tests {
             p
         };
         let runs = vec![
-            Run { path: sq(0.0), opacity: 1.0 },
-            Run { path: sq(2.0), opacity: 0.99 },
-            Run { path: sq(4.0), opacity: 0.5 },
-            Run { path: sq(6.0), opacity: 0.001 },
+            Run { path: sq(0.0), opacity: 1.0, pair: None, color: None },
+            Run { path: sq(2.0), opacity: 0.99, pair: None, color: None },
+            Run { path: sq(4.0), opacity: 0.5, pair: None, color: None },
+            Run { path: sq(6.0), opacity: 0.001, pair: None, color: None },
         ];
         let b = banded(runs, 32);
         assert_eq!(b.len(), 2);

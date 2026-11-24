@@ -20,7 +20,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Equation Steps",
             [],
             None,
-            "{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (true), force?: bool}], keep?: bool} a derivation on an equation (the selected one by default): each step rewrites the equation into its source, glyph by glyph (equation.match shows how); \\cancel{…} in a step strikes that part out in the next; replaces the equation's steps unless keep; one undo step → {id, steps, sources, waiting: sources still typesetting (the app typesets them in the background)}",
+            "{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (true), force?: bool, mode?: rewrite|below|replace (rewrite: in place; below: built on the next line from copies, the line above stays; replace: the old statement gives way), align?: bool (true: the first relation stays where it was), strikeColor?: #rrggbb (cancel strikes; the equation's colour by default)}], keep?: bool} a derivation on an equation (the selected one by default): each step rewrites the equation into its source, glyph by glyph (equation.match shows how); \\cancel{…} in a step strikes that part out in the next; replaces the equation's steps unless keep; one undo step → {id, steps, sources, waiting: sources still typesetting (the app typesets them in the background)}",
             has_doc,
             set_steps
         ),
@@ -29,7 +29,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Equation Step Options",
             [],
             None,
-            "{id?, t: the step's time, duration?, ease?, hints?, cancel?, stagger?, arc?, copies?, force?, latex?} change one step of an equation (the selected one by default); no options → the step → {t, latex, options}",
+            "{id?, t: the step's time, duration?, ease?, hints?, cancel?, stagger?, arc?, copies?, force?, mode?, align?, strikeColor?, latex?} change one step of an equation (the selected one by default); no options → the step → {t, latex, options}",
             has_doc,
             step_options
         ),
@@ -42,7 +42,7 @@ fn target(s: &Session, p: &Value, cmd: &str) -> Result<NodeId> {
 }
 
 /// A step's options from `p` over `base`.
-fn options(p: &Value, cmd: &str, mut o: StepOptions) -> Result<StepOptions> {
+pub(crate) fn options(p: &Value, cmd: &str, mut o: StepOptions) -> Result<StepOptions> {
     let num = |k: &str, lo: f64, hi: f64| -> Result<Option<f64>> {
         match p.get(k) {
             None | Some(Value::Null) => Ok(None),
@@ -69,6 +69,20 @@ fn options(p: &Value, cmd: &str, mut o: StepOptions) -> Result<StepOptions> {
     }
     if p.get("force").is_some() {
         o.force = bool_or(p, "force", false);
+    }
+    if let Some(v) = p.get("mode").filter(|v| !v.is_null()) {
+        o.mode = v.as_str().and_then(steps::StepMode::parse).ok_or_else(|| bad(cmd, "`mode` is rewrite, below or replace"))?;
+    }
+    if p.get("align").is_some() {
+        o.align = bool_or(p, "align", true);
+    }
+    match p.get("strikeColor") {
+        None => {}
+        Some(Value::Null) => o.strike_color = None,
+        Some(v) => {
+            let c = v.as_str().filter(|c| steps::hex(c).is_some()).ok_or_else(|| bad(cmd, "`strikeColor` is #rrggbb"))?;
+            o.strike_color = Some(c.to_string());
+        }
     }
     Ok(o)
 }
@@ -153,7 +167,9 @@ fn step_options(s: &mut Session, p: &Value) -> Result<Value> {
         let tr = d.animation.as_ref().and_then(|a| a.track(id, &Prop::Latex)).ok_or_else(|| bad(C, "the equation has no steps"))?;
         tr.keys.iter().find(|k| (k.t - t).abs() < 1e-3).cloned().ok_or_else(|| bad(C, format!("no step at {t} s")))?
     };
-    let asks = ["duration", "ease", "hints", "cancel", "stagger", "arc", "copies", "force", "latex"].iter().any(|k| p.get(*k).is_some());
+    let asks = ["duration", "ease", "hints", "cancel", "stagger", "arc", "copies", "force", "mode", "align", "strikeColor", "latex"]
+        .iter()
+        .any(|k| p.get(*k).is_some());
     if !asks {
         return Ok(step_json(&key));
     }
