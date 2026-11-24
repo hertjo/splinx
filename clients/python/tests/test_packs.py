@@ -54,7 +54,7 @@ def test_every_pack_name_is_also_on_sx():
                 "write_trr", "write_xtc", "MDAtoms", "box_vectors", "unwrap",
                 "engine", "engines", "voices",  # speech's: sx.narrator(engine=...) and splinx.anim.speech.voices()
                 # speech's word timing and the pronunciation module: splinx.anim.speech.words(), splinx.anim.lexicon.respell()
-                "words", "align", "lexicon", "wpm", "GREEK", "SYMBOLS", "is_maths", "read_maths", "respell",
+                "words", "onset_times", "align", "lexicon", "wpm", "GREEK", "SYMBOLS", "is_maths", "read_maths", "respell",
                 # qualified names: splinx.chem.cartoon.Ribbon, splinx.anim.export.contact_sheet / parse_frames and
                 # the live solids' booleans splinx.three.union / subtract / intersect (sx.union is the flat one)
                 "Ribbon", "contact_sheet", "parse_frames", "subtract", "intersect"}

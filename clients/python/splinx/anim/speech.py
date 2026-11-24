@@ -65,8 +65,8 @@ KOKORO_NAME = re.compile(r"^[abefhijpz][fm]_[a-z]+$")
 _KOKORO = None
 _KOKORO_LOCK = threading.Lock()
 # the cache tag of the neural voice's lines: a new one when how they are made changes (now: timed, with the pauses
-# the timings place after each comma and full stop)
-KOKORO_TAG = "kokoro-v1.0t"
+# the timings place after each comma and full stop, words matched by their phonemes when the line's split differs)
+KOKORO_TAG = "kokoro-v1.0t2"
 
 
 def narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None,
@@ -575,6 +575,9 @@ def voices() -> list[str]:
     return sorted(_kokoro().get_voices())
 
 
+_MARKS = ",.;:!?…—-\"'()"
+
+
 def _phoneme_words(timing) -> list[tuple[float, float]]:
     """The phoneme timings grouped into words (split at spaces), each (start, end) without trailing punctuation."""
     groups, cur = [], []
@@ -589,41 +592,66 @@ def _phoneme_words(timing) -> list[tuple[float, float]]:
         groups.append(cur)
     out = []
     for g in groups:
-        sounding = [t for t in g if t.phoneme not in ",.;:!?…—-\"'()"] or g
+        sounding = [t for t in g if t.phoneme not in _MARKS] or g
         out.append((sounding[0].start, sounding[-1].end))
     return out
 
 
-def _word_times(k, lang: str, written: list[dict], groups: list[tuple[float, float]]):
-    """Each written word's (start, end) from the spoken words' phoneme groups (a respelling may say several)."""
-    counts = []
-    for w in written:
-        said = w["spoken"].strip()
-        if w.get("ipa"):
-            counts.append(len(w["ipa"].split()))
-        elif said:
-            counts.append(len(k.tokenizer.phonemize(said, lang).split()) or 1)
-        else:
-            counts.append(0)
-    if sum(counts) != len(groups) or not groups:
-        # the phonemizer split differently: share the groups out by the spoken text's length
-        lens = [len(w["spoken"]) for w in written]
-        total = sum(lens) or 1
-        a, b = groups[0][0] if groups else 0.0, groups[-1][1] if groups else 0.0
-        out, t = [], a
-        for n in lens:
-            d = (b - a) * n / total
-            out.append((t, t + d))
-            t += d
+def _said(k, lang: str, w: dict) -> str:
+    """The phonemes of one written word as the voice reads it (empty when it says nothing)."""
+    if w.get("ipa"):
+        return w["ipa"]
+    said = w["spoken"].strip()
+    return k.tokenizer.phonemize(said, lang) if said else ""
+
+
+def _word_times(k, lang: str, written: list[dict], timing):
+    """Each written word's (start, end) from the spoken phonemes' timing (a respelling may say several words).
+
+    The line is phonemized as a whole, so its words can differ from the written ones read one by one ("on the" is
+    said as one word ``ɔnðə``, "a" as ``ɐ`` rather than ``ˈeɪ``). When the counts agree, word k is spoken word k;
+    otherwise the words' phonemes are matched to the line's in order (longest matching runs) and each word spans the
+    phonemes matched to it, a word with none matched filling the gap between its neighbours."""
+    groups = _phoneme_words(timing)
+    said = [_said(k, lang, w) for w in written]
+    counts = [len(p.split()) or (1 if w["spoken"].strip() else 0) for p, w in zip(said, written)]
+    if sum(counts) == len(groups) and groups:
+        out, i = [], 0
+        for n in counts:
+            if n == 0:
+                at = out[-1][1] if out else groups[0][0]
+                out.append((at, at))
+                continue
+            out.append((groups[i][0], groups[i + n - 1][1]))
+            i += n
         return out
-    out, i = [], 0
-    for n in counts:
-        if n == 0:
-            at = out[-1][1] if out else (groups[0][0] if groups else 0.0)
-            out.append((at, at))
-            continue
-        out.append((groups[i][0], groups[i + n - 1][1]))
-        i += n
+    import difflib
+    line = [t for t in timing if t.phoneme != " " and t.phoneme not in _MARKS]
+    if not line:
+        return [(0.0, 0.0)] * len(written)
+    chars, owner = [], []
+    for n, p in enumerate(said):
+        for c in p:
+            if c != " " and c not in _MARKS:
+                chars.append(c)
+                owner.append(n)
+    hit: list[list[int]] = [[] for _ in written]
+    m = difflib.SequenceMatcher(None, "".join(chars), "".join(t.phoneme for t in line), autojunk=False)
+    for a, b, size in m.get_matching_blocks():
+        for d in range(size):
+            hit[owner[a + d]].append(b + d)
+    spans: list[tuple[float, float] | None] = [(line[h[0]].start, line[h[-1]].end) if h else None for h in hit]
+    out = []
+    for n, sp in enumerate(spans):
+        prev = out[-1][1] if out else line[0].start
+        if sp is None:
+            if not said[n].strip():
+                out.append((prev, prev))
+                continue
+            nxt = next((x[0] for x in spans[n + 1:] if x is not None), line[-1].end)
+            sp = (prev, max(prev, nxt))
+        a = max(prev, sp[0])
+        out.append((a, max(a, sp[1])))
     return out
 
 
@@ -652,4 +680,4 @@ def _kokoro_say(text: str, written: list[dict], voice: str, rate: float | None, 
         w.setsampwidth(2)
         w.setframerate(sr)
         w.writeframes(pcm.tobytes())
-    return _word_times(k, lang, written, _phoneme_words(timing)) if timing else None
+    return _word_times(k, lang, written, timing) if timing else None

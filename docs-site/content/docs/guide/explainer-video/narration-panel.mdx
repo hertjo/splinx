@@ -445,8 +445,13 @@ $$
 for durations $d_q$ in frames, shifted by the silence trimmed from the start. The phonemes are split into words at
 the spaces between them, a word's span runs from its first sounding phoneme to its last (a comma's pause belongs to
 no word), and the spoken words are mapped back to the written ones (see
-[Pronunciation](/docs/guide/explainer-video/pronunciation#background)). The times sit next to the sound in
-`<file>.words.json`.
+[Pronunciation](/docs/guide/explainer-video/pronunciation#background)). The line is phonemized as a whole, and that
+can split it differently from its words read one by one: "on the" is said as the single word ɔnðə, and "a" as ɐ
+where on its own it is ˈeɪ. When the counts differ, each written word's own phonemes are matched to the line's in
+order (the longest runs that agree, then the longest in what is left on either side), a word spans the phonemes
+matched to it, and a word with none matched fills the gap between its neighbours. Sharing the line out by letters
+instead, as before, put words after a pause up to a fifth of a second early; 8 of the 45 lines of one narration
+were split this way. The times sit next to the sound in `<file>.words.json`.
 
 **Where the word is heard.** These are the times the sound was made from, but not quite where it is heard: the
 decoder starts shaping a phoneme's sound a little before the frames it was given, so the sound rises earlier than

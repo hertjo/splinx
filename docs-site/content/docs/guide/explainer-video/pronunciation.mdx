@@ -262,8 +262,10 @@ $$
 $$
 
 A written word that says nothing ($c_i = 0$, the rest of a phrase) gets an empty span where the one before it ends.
-When the counts do not add up (the phonemizer split a word differently in context), the span of the whole line is
-shared out by the length of each spoken form instead. Either way the result has exactly one span per written word.
+When the counts do not add up (the phonemizer split a word differently in context, "on the" as one word ɔnðə), the
+phonemes of each spoken form are matched to the line's in order instead (the longest agreeing runs) and $w_i$ spans
+the phonemes matched to it; one with none matched takes the gap between its neighbours. Either way the result has
+exactly one span per written word.
 
 <Figure file="bg-respell-words" caption="A line with one entry (DDPM) and three formulas, respelled by the package's own rule and read by the neural voice. Each written word (top, orange where respelled) has one spoken form (middle) and one start time (bottom), measured on the speech: the formula under a square root takes 2.4 s to say and is still one word of the caption." />
 
