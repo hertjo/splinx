@@ -735,8 +735,13 @@ them first, the app in the background (a frame holds the last step it can show u
   start at once and land last, its sign cross-fading at the top; what stays on the line moves between 30 % and 80 %;
   `\cancel{…}` parts of the step before are struck (in `strikeColor`) in the first 35 %, fade by 65 %, and the rest
   closes up after.
-- `equation.stepOptions {id?, t, …}`: one step's options (as above, and `latex`); without options → `{t, latex, ease,
-  options}`.
+- A step's time is `t` in seconds, or `t: {at: word, n?, offset?}` (complete on a narration word or marker), or
+  `word` (with `n?`, `offset?`): the transition starts on the word. Either way the key is tied to the marker and moves
+  with it when the narration is re-voiced or the word is moved (`anim.marker.fromNarration`, `anim.marker.moveWord`,
+  `anim.marker.set`).
+- `equation.stepOptions {id?, t, …}`: one step's options (as above, and `latex`); a step that starts on a word keeps
+  starting there when its `duration` changes. Without options → `{t, latex, ease, options, word: {at, n, offset,
+  start}}`.
 - `anim.setKey {ids, prop: "latex", t, value}` sets one step (its own source without `value`).
 - Saved with the animation: a key's options are its `step` (left out when all are defaults).
 

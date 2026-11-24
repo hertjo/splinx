@@ -9,6 +9,7 @@ Without --export it only renders frames and sheets (into --frames, default a tem
 import glob
 import os
 import shutil
+import subprocess
 import sys
 
 from PIL import Image
@@ -64,6 +65,30 @@ def build(s, name):
     return eq, r
 
 
+# The same derivation on narration words, voiced at two paces: each step starts on its word.
+WORDS = [("subtract", 1.0), ("simplify", 3.2), ("divide", 5.0), ("solve", 7.4)]
+REVOICE = [
+    ("3x + 5 = 20", None),
+    ("3x = 20 - 5", "subtract"),
+    ("3x = 15", "simplify"),
+    (r"x = \frac{15}{3}", "divide"),
+    ("x = 5", "solve"),
+]
+
+
+def revoice(s, pace, path):
+    """The derivation with its words at `pace` times their first timing, exported to `path`."""
+    s.ex("file.new", width=W, height=H // 2)
+    end = WORDS[-1][1] * pace + 2.4
+    s.ex("anim.settings", duration=end, fps=30)
+    for word, t in WORDS:
+        s.ex("anim.marker.set", name=word, t=round(t * pace, 3))
+    eq = s.ex("equation.create", latex=REVOICE[0][0], x=W / 2, y=H / 4 + 14, size=40, anchor="center", color=INK)["id"]
+    steps = [{"latex": REVOICE[0][0], "t": 0}] + [{"latex": l, "word": w} for l, w in REVOICE[1:]]
+    s.ex("equation.steps", id=eq, steps=steps)
+    s.ex("anim.export", path=path)
+
+
 def sheet(name, frames_dir, out, cols=6, every=3):
     files = sorted(glob.glob(os.path.join(frames_dir, "f-*.png")))[::every]
     ims = [Image.open(f).convert("RGB") for f in files]
@@ -86,6 +111,19 @@ def main():
         k = args.index("--frames")
         out = args[k + 1]
         del args[k:k + 2]
+        os.makedirs(out, exist_ok=True)
+    if "revoice" in args:
+        # one clip: the first voicing above, a slower one below, both following their words
+        s = Session()
+        a, b = os.path.join(out, "pace-a.mp4"), os.path.join(out, "pace-b.mp4")
+        revoice(s, 1.0, a)
+        revoice(s, 1.45, b)
+        dest = os.path.join(MEDIA, "guide-animation-equation-steps-revoice.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a, "-i", b, "-filter_complex",
+                        "[0:v]tpad=stop_mode=clone:stop_duration=4[a];[a][1:v]vstack=shortest=1", "-pix_fmt", "yuv420p",
+                        "-c:v", "libx264", "-crf", "20", dest], check=True)
+        print("exported", dest)
+        return
     names = [a for a in args if not a.startswith("--")] or list(CLIPS)
     export = "--export" in args
     s = Session()

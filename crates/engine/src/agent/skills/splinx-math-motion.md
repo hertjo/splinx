@@ -12,7 +12,8 @@ them. No script runs per frame.
 
 1. `equation.create {latex, x, y, size, anchor: "center"}` → `{id}`: the first line.
 2. `equation.steps {id, steps: [{latex, t}, …]}`: each step is shown from `t` on; its transition (default 1 s) ends
-   at `t`. One undo step; it replaces the equation's steps (`keep: true` adds).
+   at `t`. With narration, `word: "subtract"` (after `anim.marker.fromNarration`) starts the step on that word and
+   follows it when re-voiced. One undo step; replaces the equation's steps (`keep: true` adds).
 3. Review before committing a step that looks risky: `equation.match {a, b}` lists which glyph becomes which
    (`motion`), `carry` and `collisions` (keep it 0); `sheet: "/path.png"` writes the in-betweens at 0, ¼, ½, ¾,
    1. Look at it.

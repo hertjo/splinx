@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use splinx_doc::NodeId;
-use splinx_doc::animation::{AnimValue, Animation, Ease, Prop};
+use splinx_doc::animation::{AnimValue, Animation, Ease, Prop, Tied};
 use splinx_doc::eqmorph::steps::{self, MAX_STEPS, StepOptions};
 use splinx_doc::eqmorph::store;
 
@@ -20,7 +20,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Equation Steps",
             [],
             None,
-            "{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (true), force?: bool, mode?: rewrite|below|replace (rewrite: in place; below: built on the next line from copies, the line above stays; replace: the old statement gives way), align?: bool (true: the first relation stays where it was), strikeColor?: #rrggbb (cancel strikes; the equation's colour by default)}], keep?: bool} a derivation on an equation (the selected one by default): each step rewrites the equation into its source, glyph by glyph (equation.match shows how); \\cancel{…} in a step strikes that part out in the next; replaces the equation's steps unless keep; one undo step → {id, steps, sources, waiting: sources still typesetting (the app typesets them in the background)}",
+            "{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there) or {at: a narration word or marker, n?, offset?} (complete on the word), or word: a narration word or marker (n?, offset?: the transition starts on it), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (true), force?: bool, mode?: rewrite|below|replace (rewrite: in place; below: built on the next line from copies, the line above stays; replace: the old statement gives way), align?: bool (true: the first relation stays where it was), strikeColor?: #rrggbb (cancel strikes; the equation's colour by default)}], keep?: bool} a derivation on an equation (the selected one by default): each step rewrites the equation into its source, glyph by glyph (equation.match shows how); \\cancel{…} in a step strikes that part out in the next; replaces the equation's steps unless keep; one undo step → {id, steps, sources, waiting: sources still typesetting (the app typesets them in the background)}",
             has_doc,
             set_steps
         ),
@@ -29,7 +29,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Equation Step Options",
             [],
             None,
-            "{id?, t: the step's time, duration?, ease?, hints?, cancel?, stagger?, arc?, copies?, force?, mode?, align?, strikeColor?, latex?} change one step of an equation (the selected one by default); no options → the step → {t, latex, options}",
+            "{id?, t: the step's time, duration?, ease?, hints?, cancel?, stagger?, arc?, copies?, force?, mode?, align?, strikeColor?, latex?} change one step of an equation (the selected one by default); a step that starts on a word keeps starting there (a longer duration ends it later); no options → the step → {t, latex, ease, options, word: {at, n, offset, start} when it follows a narration word or marker}",
             has_doc,
             step_options
         ),
@@ -101,9 +101,36 @@ struct Step {
     latex: String,
     ease: Option<Ease>,
     options: StepOptions,
+    /// The marker (a narration word) the step's time follows.
+    cue: Option<splinx_doc::mix::Cue>,
 }
 
-fn parse_steps(p: &Value, cmd: &str) -> Result<Vec<Step>> {
+/// A step's time: `t` (seconds, or `{at, n?, offset?}`: when the step is complete, at a marker), or `word` (with
+/// `n?`, `offset?`): the transition starts on that narration word or marker. → (key time, cue, starts on the word)
+fn step_time(s: &Session, st: &Value, o: &StepOptions, cmd: &str) -> Result<(f64, Option<splinx_doc::mix::Cue>, bool)> {
+    if let Some(w) = st.get("word").filter(|w| !w.is_null()) {
+        let word = w.as_str().map(str::trim).filter(|w| !w.is_empty()).ok_or_else(|| bad(cmd, "`word` is a narration word or a marker's name"))?;
+        let mut cue = json!({"at": word});
+        for k in ["n", "offset"] {
+            if let Some(v) = st.get(k) {
+                cue[k] = v.clone();
+            }
+        }
+        let (start, cue) = super::anim_markers::time_param(s, cmd, "word", &cue)?;
+        let mut cue = cue.ok_or_else(|| bad(cmd, "`word` needs a marker"))?;
+        // the key is where the transition ends: the word, then the transition
+        cue.offset += o.duration;
+        return Ok((start + o.duration, Some(cue), true));
+    }
+    let v = st.get("t").ok_or_else(|| bad(cmd, "each step needs a time: `t` (seconds or {at: word}) or `word`"))?;
+    let (t, cue) = super::anim_markers::time_param(s, cmd, "t", v)?;
+    if t > 86_400.0 {
+        return Err(bad(cmd, "a step's time is at most a day"));
+    }
+    Ok((t, cue, false))
+}
+
+fn parse_steps(s: &Session, p: &Value, cmd: &str) -> Result<Vec<Step>> {
     let list = p.get("steps").and_then(Value::as_array).ok_or_else(|| bad(cmd, "`steps` (a list of {latex, t}) is required"))?;
     if list.is_empty() || list.len() > MAX_STEPS {
         return Err(bad(cmd, format!("`steps` holds 1 to {MAX_STEPS} steps")));
@@ -111,13 +138,11 @@ fn parse_steps(p: &Value, cmd: &str) -> Result<Vec<Step>> {
     let mut out = vec![];
     for st in list {
         let latex = latex_of(st.get("latex").unwrap_or(&Value::Null), cmd)?;
-        let t = st
-            .get("t")
-            .and_then(Value::as_f64)
-            .filter(|t| t.is_finite() && (0.0..=86_400.0).contains(t))
-            .ok_or_else(|| bad(cmd, "each step needs a time `t` in seconds"))?;
         let ease = super::animation::ease_of(cmd, st)?;
-        out.push(Step { t, latex, ease, options: options(st, cmd, StepOptions::default())? });
+        let mut options = options(st, cmd, StepOptions::default())?;
+        let (t, cue, on_word) = step_time(s, st, &options, cmd)?;
+        options.on_word = on_word;
+        out.push(Step { t, latex, ease, options, cue });
     }
     out.sort_by(|a, b| a.t.total_cmp(&b.t));
     if out.windows(2).any(|w| (w[1].t - w[0].t).abs() < 1e-4) {
@@ -129,20 +154,26 @@ fn parse_steps(p: &Value, cmd: &str) -> Result<Vec<Step>> {
 fn set_steps(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "equation.steps";
     let id = target(s, p, C)?;
-    let steps = parse_steps(p, C)?;
+    let steps = parse_steps(s, p, C)?;
     let keep = bool_or(p, "keep", false);
     let n = steps.len();
     let last = steps.last().map_or(0.0, |s| s.t);
     s.edit("Equation Steps", |d, _| {
         let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
-        let tr = a.track_mut(id, &Prop::Latex);
+        let latex = Tied::Key(Prop::Latex);
         if !keep {
-            tr.keys.clear();
+            a.track_mut(id, &Prop::Latex).keys.clear();
+            a.ties.retain(|x| !(x.node == id && x.what == latex));
         }
         for st in steps {
+            let tr = a.track_mut(id, &Prop::Latex);
             tr.set(st.t, AnimValue::Text(st.latex), Some(st.ease.unwrap_or_default()));
             if let Some(k) = tr.keys.iter_mut().find(|k| (k.t - st.t).abs() < 1e-4) {
                 k.step = (st.options != StepOptions::default()).then(|| Box::new(st.options));
+            }
+            // a step on a word follows it when the narration is re-voiced or the word moved
+            if let Some(cue) = st.cue {
+                a.tie(id, latex.clone(), st.t, cue);
             }
         }
         a.duration = a.duration.max(last);
@@ -153,9 +184,15 @@ fn set_steps(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"id": id.0, "steps": n, "sources": sources, "waiting": waiting}))
 }
 
-fn step_json(k: &splinx_doc::animation::Key) -> Value {
+fn step_json(a: &Animation, id: NodeId, k: &splinx_doc::animation::Key) -> Value {
     let o = k.step.as_deref().cloned().unwrap_or_default();
-    json!({"t": k.t, "latex": steps::key_latex(k), "ease": k.ease.name(), "options": serde_json::to_value(&o).unwrap_or(Value::Null)})
+    let tie = a.ties.iter().find(|x| x.node == id && x.what == Tied::Key(Prop::Latex) && (x.t - k.t).abs() < 1e-4);
+    let cue = tie.map(|x| {
+        // a step on a word reports the word and the offset of its start
+        let offset = if o.on_word { x.cue.offset - o.duration } else { x.cue.offset };
+        json!({"at": x.cue.marker, "n": x.cue.n, "offset": (offset * 1e6).round() / 1e6, "start": o.on_word})
+    });
+    json!({"t": k.t, "latex": steps::key_latex(k), "ease": k.ease.name(), "options": serde_json::to_value(&o).unwrap_or(Value::Null), "word": cue})
 }
 
 fn step_options(s: &mut Session, p: &Value) -> Result<Value> {
@@ -171,20 +208,33 @@ fn step_options(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .any(|k| p.get(*k).is_some());
     if !asks {
-        return Ok(step_json(&key));
+        let a = s.doc()?.doc.animation.as_deref().cloned().unwrap_or_default();
+        return Ok(step_json(&a, id, &key));
     }
-    let o = options(p, C, key.step.as_deref().cloned().unwrap_or_default())?;
+    let before = key.step.as_deref().cloned().unwrap_or_default();
+    let o = options(p, C, before.clone())?;
     let ease = super::animation::ease_of(C, p)?;
     let latex = match p.get("latex") {
         Some(v) => Some(latex_of(v, C)?),
         None => None,
     };
-    s.edit("Equation Step Options", |d, _| {
-        let tr = d
+    // a step that starts on a word keeps starting there: a longer transition ends later
+    let shift = if o.on_word { o.duration - before.duration } else { 0.0 };
+    let new_t = (key.t + shift).max(0.0);
+    {
+        let d = &s.doc()?.doc;
+        let clash = d
             .animation
-            .as_mut()
-            .and_then(|a| a.tracks.iter_mut().find(|tr| tr.node == id && tr.prop == Prop::Latex))
-            .ok_or(EngineError::NoNode(id))?;
+            .as_ref()
+            .and_then(|a| a.track(id, &Prop::Latex))
+            .is_some_and(|tr| tr.keys.iter().any(|k| (k.t - key.t).abs() > 1e-9 && (k.t - new_t).abs() < 1e-4));
+        if clash {
+            return Err(bad(C, "the step would end on another step: move one first"));
+        }
+    }
+    s.edit("Equation Step Options", |d, _| {
+        let a = d.animation.as_mut().ok_or(EngineError::NoNode(id))?;
+        let tr = a.tracks.iter_mut().find(|tr| tr.node == id && tr.prop == Prop::Latex).ok_or(EngineError::NoNode(id))?;
         if let Some(k) = tr.keys.iter_mut().find(|k| (k.t - key.t).abs() < 1e-9) {
             k.step = (o != StepOptions::default()).then(|| Box::new(o));
             if let Some(e) = ease {
@@ -193,18 +243,22 @@ fn step_options(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(l) = latex {
                 k.value = AnimValue::Text(l);
             }
+            k.t = new_t;
         }
+        tr.keys.sort_by(|x, y| x.t.total_cmp(&y.t));
+        if shift != 0.0 {
+            for tie in a.ties.iter_mut().filter(|x| x.node == id && x.what == Tied::Key(Prop::Latex) && (x.t - key.t).abs() < 1e-4) {
+                tie.t = new_t;
+                tie.cue.offset += shift;
+            }
+        }
+        a.duration = a.duration.max(new_t);
         Ok(())
     })?;
     s.sync_steps();
-    let d = &s.doc()?.doc;
-    let k = d
-        .animation
-        .as_ref()
-        .and_then(|a| a.track(id, &Prop::Latex))
-        .and_then(|tr| tr.keys.iter().find(|k| (k.t - key.t).abs() < 1e-9))
-        .ok_or(EngineError::NoNode(id))?;
-    Ok(step_json(k))
+    let a = s.doc()?.doc.animation.as_deref().cloned().unwrap_or_default();
+    let k = a.track(id, &Prop::Latex).and_then(|tr| tr.keys.iter().find(|k| (k.t - new_t).abs() < 1e-9)).ok_or(EngineError::NoNode(id))?;
+    Ok(step_json(&a, id, k))
 }
 
 impl Session {
@@ -373,5 +427,43 @@ mod tests {
         let m = std::fs::read(dir.join(format!("f-{:05}.png", n / 2 + 1))).unwrap();
         assert!(a != m, "the equation changes");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn steps_on_words_follow_the_narration() {
+        let (mut s, id) = session();
+        s.execute("anim.marker.set", &json!({"name": "subtract", "t": 2.0})).unwrap();
+        s.execute("anim.marker.set", &json!({"name": "solve", "t": 5.0})).unwrap();
+        s.execute(
+            "equation.steps",
+            &json!({"id": id, "steps": [
+                {"latex": "ab = c", "t": 0},
+                {"latex": "b = c", "word": "subtract", "duration": 1},
+                {"latex": "c = b", "t": {"at": "solve", "offset": 0.5}},
+            ]}),
+        )
+        .unwrap();
+        let times = |s: &Session| track(s, id).keys.iter().map(|k| k.t).collect::<Vec<_>>();
+        assert_eq!(times(&s), [0.0, 3.0, 5.5], "on the word plus its transition; at the marker plus the offset");
+        let r = s.execute("equation.stepOptions", &json!({"id": id, "t": 3.0})).unwrap();
+        assert_eq!(r["word"]["at"], "subtract");
+        assert_eq!(r["word"]["start"], true);
+        assert_eq!(r["word"]["offset"], 0.0);
+        // re-voiced: the words come later, the steps with them
+        s.execute("anim.marker.set", &json!({"name": "subtract", "t": 4.0})).unwrap();
+        s.execute("anim.marker.set", &json!({"name": "solve", "t": 8.0})).unwrap();
+        assert_eq!(times(&s), [0.0, 5.0, 8.5]);
+        // a quicker transition still starts on its word
+        s.execute("equation.stepOptions", &json!({"id": id, "t": 5.0, "duration": 0.5})).unwrap();
+        assert_eq!(times(&s), [0.0, 4.5, 8.5]);
+        s.execute("anim.marker.set", &json!({"name": "subtract", "t": 1.0})).unwrap();
+        assert_eq!(times(&s), [0.0, 1.5, 8.5]);
+        // a word that isn't there says so
+        let e = s.execute("equation.steps", &json!({"id": id, "steps": [{"latex": "x", "word": "nowhere"}]})).unwrap_err().to_string();
+        assert!(e.contains("nowhere"), "{e}");
+        // replacing the steps drops their ties
+        s.execute("equation.steps", &json!({"id": id, "steps": [{"latex": "ab = c", "t": 0}, {"latex": "b = c", "t": 2}]})).unwrap();
+        s.execute("anim.marker.set", &json!({"name": "subtract", "t": 6.0})).unwrap();
+        assert_eq!(times(&s), [0.0, 2.0]);
     }
 }
