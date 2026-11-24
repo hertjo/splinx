@@ -403,7 +403,8 @@ found by ear. <Click><Ui kind="canvas">click a lane</Ui></Click> to move the pla
 </Step>
 </Steps>
 
-`timeline.status` lists the lanes shown (`sound`) and whether playback follows the sound (`audioClock`). A
+`timeline.status` lists the lanes shown (`sound`), whether playback follows the sound (`audioClock`) and how far the
+picture is posed ahead of it to make up for drawing time (`leadMs`, see [Sound as the clock](#sound-as-the-clock)). A
 document played from the Script panel's timeline plays its sound there instead.
 
 ## Shape the easing
@@ -694,6 +695,31 @@ accurate to some tens of parts per million, and the difference $\varepsilon$ gro
 $\Delta t = \varepsilon\, t$, so at 50 ppm a ten-minute take is off by $50 \cdot 10^{-6} \times 600\ \text{s} =
 30\ \text{ms}$, and by a minute an hour. Reading the position from the samples themselves makes the drift zero
 by construction.
+
+**Posing ahead of the screen.** The position heard is right when it is read, but a heavy frame takes a while to
+reach the screen: the document is posed at that time, the render thread draws it, and the next screen refresh shows
+it. On a document with thousands of objects, a 3D stage and depth of field that is a few hundred milliseconds, and
+the sound has moved on by then. So the app measures, for every picture that reaches the canvas, its latency $L$:
+from the refresh that posed it to the refresh after it went up. It also measures the interval $I$ between pictures.
+Both are smoothed with an exponential moving average, $\bar x \leftarrow \bar x + 0.25\,(x - \bar x)$, and the
+playhead poses
+
+$$
+t = p + \bar L + \tfrac{1}{2}\,\bar I \qquad (\bar L + \tfrac12 \bar I \le 1\ \text{s}),
+$$
+
+which centres each picture's time on screen on the moment it shows. A light document's frame takes one refresh,
+so it leads by about one and a half refreshes. When drawing a frame takes longer than posing one, the refreshes
+while the render thread is still busy show the last picture and pose nothing new: a pose made then would be dropped
+(the render thread only draws the newest), and it would hold up the refresh. When posing is the slower step, the
+next frame is posed while the last one is drawn, so both stay busy. Stopping at the end, or at the end of a line
+played on its own, follows $p$ itself, so the sound is never cut short; pausing leaves the playhead at $p$, where
+the sound stopped. `timeline.status` reports the lead as `leadMs`.
+
+Measured on a 4,000-object explainer (3D stage, shadows, depth of field, about 1,900 expressions), playing 20 s
+offscreen with a stand-in sound card on the wall clock: a frame took about half a second from its refresh to the
+screen, and posing the time heard left the picture 570 to 630 ms behind the sound. With the lead it is within 6 ms
+on average and within 50 ms for 80 % of the time, at the same four pictures a second.
 
 Past the end of the sound, or without an output device, the playhead runs on the wall clock from the last position
 heard. The same clock drives the Script panel's timeline; [Narration panel](/docs/guide/explainer-video/narration-panel#keeping-picture-and-sound-in-sync)

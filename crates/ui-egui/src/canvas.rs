@@ -324,6 +324,9 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
     {
         upload(app, ui.ctx(), &enlarged(done.img, &done.key));
         app.canvas.key = Some(done.key);
+        if app.timeline.playing() {
+            app.timeline.clock.shown(done.stamp);
+        }
         app.perf.render_ms = done.ms;
         app.canvas.last_ms = done.ms;
         if done.refining {
@@ -373,6 +376,9 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
                 upload(app, ui.ctx(), img);
             }
             app.canvas.key = Some(key.clone());
+            if app.timeline.playing() {
+                app.timeline.clock.shown(app.timeline.clock.tick_ms);
+            }
         }
     } else if (app.canvas.key.as_ref() != Some(&key) || app.canvas.texture.is_none()) && !(frozen && app.canvas.texture.is_some()) {
         let (w, h, opts) = (rw, rh, opts.clone());
@@ -381,12 +387,18 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
         let same_doc = app.canvas.key.as_ref().is_some_and(|k| k.doc == key.doc);
         let heavy = app.canvas.last_ms > 8.0 && app.canvas.texture.is_some() && same_doc;
         match (&mut app.canvas.worker, heavy) {
-            (Some(worker), true) => worker.submit(crate::render_worker::Job { key: key.clone(), doc: doc.clone(), w, h, view, opts }),
+            (Some(worker), true) => {
+                let stamp = if app.timeline.playing() { app.timeline.clock.tick_ms } else { 0.0 };
+                worker.submit(crate::render_worker::Job { key: key.clone(), doc: doc.clone(), w, h, view, opts, stamp })
+            }
             _ => {
                 let t0 = now_ms();
                 let img = app.canvas.renderer.render(&doc, w, h, view, &opts);
                 upload(app, ui.ctx(), &enlarged(img, &key));
                 app.canvas.key = Some(key.clone());
+                if app.timeline.playing() {
+                    app.timeline.clock.shown(app.timeline.clock.tick_ms);
+                }
                 app.perf.render_ms = now_ms() - t0;
                 app.canvas.last_ms = app.perf.render_ms;
                 if app.canvas.renderer.stats.refining {

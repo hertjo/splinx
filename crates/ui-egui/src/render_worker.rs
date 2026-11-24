@@ -18,6 +18,8 @@ pub struct Job {
     pub h: u32,
     pub view: Affine,
     pub opts: RenderOptions,
+    /// While the Timeline plays: the tick (wall-clock ms) the frame was posed at, else 0.
+    pub stamp: f64,
 }
 
 pub struct Done {
@@ -26,6 +28,8 @@ pub struct Done {
     pub ms: f64,
     /// A ray-traced solid is still refining: render again.
     pub refining: bool,
+    /// The job's stamp.
+    pub stamp: f64,
 }
 
 pub struct Worker {
@@ -53,7 +57,7 @@ impl Worker {
                     }
                     let t0 = crate::now_ms();
                     let img = r.render(&job.doc, job.w, job.h, job.view, &job.opts);
-                    if done_tx.send(Done { key: job.key, img, ms: crate::now_ms() - t0, refining: r.stats.refining }).is_err() {
+                    if done_tx.send(Done { key: job.key, img, ms: crate::now_ms() - t0, refining: r.stats.refining, stamp: job.stamp }).is_err() {
                         break;
                     }
                     ctx.request_repaint();

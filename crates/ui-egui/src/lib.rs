@@ -40,6 +40,7 @@ pub mod narration;
 pub mod palette;
 pub mod panels;
 pub mod place;
+pub mod play_clock;
 pub mod prefs_dialog;
 pub mod present;
 pub mod print;
@@ -129,6 +130,8 @@ mod tests_pastechords;
 mod tests_pdfoutput;
 #[cfg(test)]
 mod tests_place;
+#[cfg(test)]
+mod tests_playsync;
 #[cfg(test)]
 mod tests_plugins;
 #[cfg(test)]
