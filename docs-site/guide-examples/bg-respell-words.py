@@ -3,12 +3,12 @@ from splinx import plaintext
 from splinx.anim import speech
 from splinx.anim.lexicon import respell
 
-# A maths-heavy line read through one document entry (DDPM said as letters) and the maths reading table, with
+# A maths-heavy line read through one document entry (Alpöge, as in the zeta video) and the maths reading table, with
 # the package's own respell: one spoken form per written word. The neural voice reads the spoken text; its word
 # timing (from speak's .words.json) is reported per written word, so each column's time belongs to what was written.
 INK, DIM, BLUE, ORANGE, FAINT = "#16143C", "#6B6F86", "#3B5BDB", "#E8590C", "#C9CCDA"
-LEX = [{"written": "DDPM", "spoken": "D D P M"}]
-TEXT = r"In DDPM the signal shrinks by \sqrt{\bar\alpha_t}, while $\frac{dN}{dt} = -\lambda N$ keeps the decay exponential."
+LEX = [{"written": "Alpöge", "spoken": "Alpuh-gay"}]
+TEXT = r"Alpöge proved that the zeros of $\zeta(s)$ lie on \sigma=\tfrac12, so the error stays below \frac{\sqrt{x}\log{x}}{8\pi}."
 _, words = respell(TEXT, LEX)
 times = speech.words(speech.speak(TEXT, lexicon=LEX))
 assert [t["text"] for t in times] == [w["written"] for w in words]

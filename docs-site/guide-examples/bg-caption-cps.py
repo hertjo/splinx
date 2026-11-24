@@ -7,8 +7,7 @@ from splinx.anim.export import _cues
 # second, line breaks not counted); the dashed line is the default limit of 17. Over it the bar is amber, as on the
 # app's Captions track. Slowing the line makes the same cues longer and brings them under the limit.
 INK, DIM, FAINT, BLUE, AMBER = "#16143C", "#6B6F86", "#C9CCDA", "#3B5BDB", "#E8A10C"
-TEXT = ("To undo the noise we need the score of every blurred version of the data, which a network learns by "
-        "guessing the noise that was added.")
+TEXT = "Raised by the size of zeta, the pole at one becomes a peak, and every zero a pit that reaches the floor."
 LIMIT = 17.0
 ROWS = []
 for rate, label in ((None, "the voice's own pace"), (165, "165 words a minute"), (150, "150 words a minute")):

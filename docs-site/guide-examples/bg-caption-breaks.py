@@ -6,8 +6,7 @@ from splinx.anim.export import CAPTION_LINE, _break_cost, _cues, _len, _two_line
 # Each line's end is tagged with the break cost of the gap it ends at; each cue's cost is 2 + the break cost of its
 # last gap + the shape cost of its two lines (balance and the line break), summed for the whole sentence.
 INK, DIM, BLUE, ORANGE, PLATE = "#16143C", "#6B6F86", "#3B5BDB", "#E8590C", "#16143C"
-TEXT = ("To undo the noise we need the score of every blurred version of the data, which a network learns by "
-        "guessing the noise that was added.")
+TEXT = "Raised by the size of zeta, the pole at one becomes a peak, and every zero a pit that reaches the floor."
 WS = TEXT.split()
 
 

@@ -68,7 +68,7 @@ a ▶ to hear it and × to remove it.
 <Steps>
 <Step>
 In the row at the bottom of the section, type the word as written (<Click><Ui kind="field">written</Ui></Click>) and
-how it is said (<Click><Ui kind="field">how it is said</Ui></Click>), for example `DDPM` and `D D P M`.
+how it is said (<Click><Ui kind="field">how it is said</Ui></Click>), for example `Alpöge` and `Alpuh-gay`.
 </Step>
 <Step>
 Choose its kind: <Click><Ui kind="option">word</Ui></Click> for a word or a phrase of several words,
@@ -90,10 +90,10 @@ with a dotted underline. Click a word and choose <Click><Ui kind="option">Hear �
 voice reads it, or <Click><Ui kind="option">Pronunciation…</Ui></Click>, which puts the word into the add row and
 the cursor into <Click><Ui kind="field">how it is said</Ui></Click>.
 
-<AudioCompare label="two abbreviations" variants={[
+<AudioCompare label="two names" variants={[
   { src: "lexicon-without", label: "No entries" },
-  { src: "lexicon-with", label: "DDPM and DDIM entries" },
-]} caption="“From DDPM to DDIM, the network stays the same.” without entries, and with DDPM said “D D P M” and DDIM “D D I M”. The voice already spells DDPM letter by letter, but reads DDIM as a word, “dee-dim”: listen to the second name. An entry costs nothing where the voice is right, so give every abbreviation of a video one." />
+  { src: "lexicon-with", label: "Legendre and Alpöge entries" },
+]} caption="“From Legendre to Alpöge, the zeros stay on the line.”, two names from the ζ video, without entries, and with Legendre said “Le-zhahn-druh” and Alpöge “Alpuh-gay”. Without entries the voice reads Legendre the English way, “LEJ-en-der”, and Alpöge as two syllables, “AL-purj”. The entry for Alpöge is the one the ζ video uses. Give every name and abbreviation of a video an entry: one costs nothing where the voice is already right." />
 
 After a change, the lines are spoken again through the new list. A line whose spoken text is the same as before
 comes straight from the speech cache, so only the lines the entry touches are made again.
@@ -178,7 +178,7 @@ export.
 
 | Kind | Written | Spoken | Matches |
 | --- | --- | --- | --- |
-| word | `DDPM` | `D D P M` | the whole word, punctuation around it aside, in any case |
+| word | `Alpöge` | `Alpuh-gay` | the whole word, punctuation around it aside, in any case |
 | word (phrase) | `Monte Carlo` | `mon tee carlo` | the words in a row |
 | regex | `v(\d+)` | `version \1` | a whole word by a regular expression; `\1` puts back what the brackets matched |
 | latex | `\mathcal{L}` | `the loss` | the formula, `$` and spaces aside; before the reading table |
@@ -206,7 +206,7 @@ A script run from the Script panel reads through both lists too: the app passes 
 the app's and win for the same written form:
 
 ```python
-sx.pronounce("DDPM", "D D P M")
+sx.pronounce("Alpöge", "Alpuh-gay")
 sx.pronounce("Kokoro", ipa="kˈOkəɹO")         # a phoneme spelling for the neural voice
 sx.pronounce(r"v(\d+)", r"version \1", kind="regex")
 ```
@@ -215,8 +215,8 @@ A single call can also take its list directly:
 
 ```python
 from splinx.anim import speech
-path = speech.speak("In DDPM the noise shrinks.", lexicon=[{"written": "DDPM", "spoken": "D D P M"}])
-speech.words(path)   # [{"text": "In", …}, {"text": "DDPM", "start": 0.23, "end": 0.93, "spoken": "D D P M"}, …]
+path = speech.speak("Levent Alpöge released a proof.", lexicon=[{"written": "Alpöge", "spoken": "Alpuh-gay"}])
+speech.words(path)   # [{"text": "Levent", …}, {"text": "Alpöge", "start": 0.49, "end": 1.09, "spoken": "Alpuh-gay"}, …]
 ```
 
 ## From scripts and agents
@@ -273,10 +273,10 @@ phonemes of each spoken form are matched to the line's in order instead (the lon
 the phonemes matched to it; one with none matched takes the gap between its neighbours. Either way the result has
 exactly one span per written word.
 
-<Figure file="bg-respell-words" caption="A line with one entry (DDPM) and three formulas, respelled by the package's own rule and read by the neural voice. Each written word (top, orange where respelled) has one spoken form (middle) and one start time (bottom), measured on the speech: the formula under a square root takes 2.4 s to say and is still one word of the caption." />
+<Figure file="bg-respell-words" caption="A line with one entry (Alpöge, as in the ζ video) and three formulas, respelled by the package's own rule and read by the neural voice. Each written word (top, orange where respelled) has one spoken form (middle) and one start time (bottom), measured on the speech: the fraction with the square root takes 2.8 s to say and is still one word of the caption." />
 
-Because every timing is per written word, the captions show `\sqrt{\bar\alpha_t},` as one word lit for as long as
-its spoken form lasts, a word cue on `DDPM` falls where "D" starts, and edits to the respelling never change the
+Because every timing is per written word, the captions show `\sigma=\tfrac12,` as one word lit for as long as
+its spoken form lasts, a word cue on `Alpöge` falls where "Alpuh-gay" starts, and edits to the respelling never change the
 word indices that anchors and caption edits refer to.
 
 ### From a recording to phonemes

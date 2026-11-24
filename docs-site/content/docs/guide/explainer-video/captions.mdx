@@ -39,7 +39,7 @@ The **Captions** section of the Narration panel sets the style for the whole doc
 | **Plate** | a translucent plate behind the text, and its colour |
 | **Reading speed** | the limit in characters a second (cps), 17 by default; the panel counts the cues over it |
 
-<Figure file="bg-caption-modes" caption="One line at three moments in each display mode, computed with the export's own rule from the neural voice's word timing. Pop-on shows the cue whole; word highlight lights the word being spoken; roll-up keeps the last two lines begun; paint-on shows only the words already said, keeping the room of the others." />
+<Figure file="bg-caption-modes" caption="One line of the ζ video at three moments in each display mode, computed with the export's own rule from the neural voice's word timing. Pop-on shows the cue whole; word highlight lights the word being spoken; roll-up keeps the last two lines begun; paint-on shows only the words already said, keeping the room of the others." />
 
 Roll-up and paint-on follow the speech word by word, as live captions do; pop-on reads most calmly and is the usual
 choice for recorded video.
@@ -174,7 +174,7 @@ balanced lines with the top one no longer, at a phrase break $k$; one line of up
 whole search is quadratic in the words of a line at worst, and in practice linear, since a cue holds at most
 $2L + 1$ characters.
 
-<Figure file="bg-caption-breaks" caption="One sentence cut both ways, with the break cost at each line's end and each cue's cost. Left: lines filled greedily to 42 characters and paired, as captions were cut before; three lines end on a dangling word. Right: the cheapest cut, at the comma and before phrases, at well under half the cost." />
+<Figure file="bg-caption-breaks" caption="One sentence cut both ways, with the break cost at each line's end and each cue's cost. The line is from the ζ video. Left: lines filled greedily to 42 characters and paired, as captions were cut before; the first line ends on the dangling word “at”. Right: the cheapest cut, at the two commas and before a phrase, at 5.70 against 7.67." />
 
 ### Timing from the words
 
@@ -197,7 +197,7 @@ Subtitling guidelines put a comfortable limit between 15 and 20 characters a sec
 over 17 by default. Since cues follow the words, the reading speed is set by how fast the line is spoken: a
 narrator at 180 words a minute speaks about 17 characters a second, right at the limit.
 
-<Figure file="bg-caption-cps" caption="The reading speed of each cue of one line read by the neural voice at three rates, with the same cut. At the voice's own pace both cues are just over 17 characters a second (amber); at 165 and 150 words a minute the same cues last longer and read comfortably." />
+<Figure file="bg-caption-cps" caption="The reading speed of each cue of one line read by the neural voice at three rates, with the same cut. The line is from the ζ video. At the voice's own pace the second cue reads at 18 characters a second (amber); at 165 words a minute it is at the limit of 17, and at 150 both cues read comfortably." />
 
 Splitting a cue does not change its speed, since both parts keep the pace of the speech; lengthening a cue into the
 pause after it, or slowing the line, does.
