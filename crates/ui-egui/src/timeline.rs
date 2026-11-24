@@ -107,6 +107,10 @@ pub struct Timeline {
     solo_cache: Option<(u64, Vec<Arc<splinx_doc::Node>>, Arc<Document>)>,
     /// Rendered frames over the work area, drawn ahead of the playhead ([`crate::frame_cache`]).
     pub frames: crate::frame_cache::FrameCache,
+    /// How far ahead of the sound to pose while playing, from how long frames take to reach the screen.
+    pub clock: crate::play_clock::PlayClock,
+    /// While playing, the clock's own time (the sound heard): the playhead is this plus the lead.
+    heard: f64,
     /// The last picture with track mattes applied: (the layers of the picture it came from) and it.
     matte_cache: Option<(Vec<Arc<splinx_doc::Node>>, Arc<Document>)>,
     /// The still view with clip instances' control values ([`controls`]): (the layers it came from, the rest pose
@@ -944,9 +948,24 @@ pub fn frame(app: &mut SplinxApp, doc: &Arc<Document>, uid: u64, revision: u64) 
     {
         return Some(f.clone());
     }
+    // playing while the render thread is still drawing the last frame, and drawing is the slower step: posing another
+    // now would be thrown away (only the newest job is drawn) and would hold up this frame; the next one is posed
+    // when the thread is free
+    if tl.playing.is_some()
+        && tl.clock.skip_pose(app.canvas.last_ms)
+        && app.canvas.worker.as_ref().is_some_and(|w| w.pending.is_some())
+        && let Some(((u, r, _), f)) = &tl.cache
+        && (*u, *r) == (uid, revision)
+    {
+        return Some(f.clone());
+    }
     let camera = app.timeline.through_camera && anim.camera.is_some();
     app.poses.camera = camera;
+    let t0 = crate::now_ms();
     let mut posed = app.poses.pose(anim, doc, t).doc;
+    if app.timeline.playing.is_some() {
+        app.timeline.clock.posed(crate::now_ms() - t0);
+    }
     if camera {
         clip_to_artboard(&mut posed, anim);
     }
@@ -981,11 +1000,16 @@ fn clip_to_artboard(doc: &mut Document, anim: &Animation) {
 }
 
 /// Each frame: move the playhead while playing.
+///
+/// The playhead is where the picture should be when it reaches the screen: the clock (the sound heard, else the
+/// wall clock) plus the lead the frames take to get there ([`crate::play_clock`]). Stopping at the end or at a
+/// line's end follows the clock, so the sound isn't cut short.
 pub fn tick(app: &mut SplinxApp, ctx: &egui::Context) {
     let Some((since, from)) = app.timeline.playing else { return };
     let ((wa, wb), looping) =
         app.session.active().and_then(|s| s.doc.animation.as_deref().map(|a| (a.range(), a.looping))).unwrap_or(((0.0, 5.0), false));
     let now = crate::now_ms();
+    app.timeline.clock.tick(now);
     // with sound the audio is the clock (the sample heard); after it, the wall clock from the last place heard
     let t = match crate::timeline_sound::position(app, now) {
         Some(heard) => {
@@ -1015,7 +1039,9 @@ pub fn tick(app: &mut SplinxApp, ctx: &egui::Context) {
             crate::timeline_sound::stop(app);
             crate::timeline_sound::start(app, wrapped);
         }
-        app.timeline.t = wrapped;
+        app.timeline.heard = wrapped;
+        let ahead = wrapped + app.timeline.clock.lead();
+        app.timeline.t = if looping && ahead >= wb { wa + (ahead - wa).rem_euclid((wb - wa).max(1e-3)) } else { ahead.min(wb) };
         ctx.request_repaint();
     }
 }
@@ -1209,9 +1235,14 @@ fn play(app: &mut SplinxApp, on: bool) {
         }
         app.timeline.open = true;
         app.timeline.playing = Some((crate::now_ms(), app.timeline.t));
+        app.timeline.clock.start(crate::now_ms());
+        app.timeline.heard = app.timeline.t;
         crate::timeline_sound::start(app, app.timeline.t);
     } else {
-        app.timeline.playing = None;
+        // paused where the sound stopped, not where the picture was heading
+        if app.timeline.playing.take().is_some() {
+            app.timeline.t = app.timeline.heard.clamp(from.min(app.timeline.t), app.timeline.t);
+        }
         crate::timeline_sound::stop(app);
     }
 }
@@ -1219,6 +1250,7 @@ fn play(app: &mut SplinxApp, on: bool) {
 fn seek(app: &mut SplinxApp, t: f64) {
     unpose(app);
     app.timeline.t = t.max(0.0);
+    app.timeline.heard = app.timeline.t;
     if app.timeline.playing.is_some() {
         app.timeline.playing = Some((crate::now_ms(), app.timeline.t));
     }
@@ -1447,6 +1479,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 "record": app.timeline.record,
                 "sound": sound,
                 "audioClock": app.narration.audio.keyframes && app.narration.audio.driving,
+                "leadMs": (app.timeline.clock.lead() * 1000.0).round(),
                 "cached": app.timeline.frames.size().0,
             }))
         }
