@@ -4,7 +4,7 @@ use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
 use super::bvh::{Bvh, Hit};
 use super::media::{Media, priority};
-use super::texture::Texture;
+use super::texture::{SurfaceImage, Texture};
 use super::{Ray, cross, linear};
 use crate::mesh::inside;
 use crate::{Island, MapArt, Material, Mesh, P2, V3, dot, newell, sub, unit};
@@ -17,6 +17,8 @@ pub struct TraceSolid {
     pub color: [f64; 3],
     pub material: Material,
     pub maps: Vec<MapArt>,
+    /// An image on its surface through its UVs, multiplying its colour (an imported model's texture).
+    pub image: Option<SurfaceImage>,
 }
 
 /// How a solid looks: its colour (linear), material, how its body absorbs (see-through ones), and its maps.
@@ -26,6 +28,7 @@ pub(crate) struct Look {
     pub material: Material,
     pub absorb: [f64; 3],
     pub textures: Vec<Texture>,
+    pub image: Option<SurfaceImage>,
 }
 
 impl Look {
@@ -37,7 +40,16 @@ impl Look {
     }
 
     pub fn color_at(&self, island: Island, uv: P2) -> [f64; 3] {
-        let mut c = self.base;
+        self.surface_at(None, island, uv)
+    }
+
+    /// The colour at UV point `uv`, starting from `own` (a vertex colour, linear) instead of the solid's colour when
+    /// given: times the surface image, then the maps over it.
+    pub fn surface_at(&self, own: Option<[f64; 3]>, island: Island, uv: P2) -> [f64; 3] {
+        let mut c = own.unwrap_or(self.base);
+        if let Some(t) = self.image.as_ref().and_then(|i| i.sample(uv)) {
+            c = [0, 1, 2].map(|k| c[k] * t[k]);
+        }
         for t in self.textures.iter().filter(|t| t.island.is_none_or(|i| i == island)) {
             let s = t.sample(uv);
             if s[3] > 0.0 {
@@ -242,6 +254,7 @@ impl TraceScene {
                 material: s.material,
                 absorb: absorb(s),
                 textures: s.maps.iter().filter_map(Texture::paint).collect(),
+                image: s.image.clone(),
             })
             .collect();
         // the glowing triangles, each weighted by its area × its brightness

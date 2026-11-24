@@ -42,7 +42,7 @@ fn main() -> std::io::Result<()> {
     let opaque = std::env::var_os("OPAQUE").is_some();
     let solid = |mesh, color, material: Material| {
         let material = if opaque && material.transparent() { Material::default() } else { material };
-        TraceSolid { mesh, color, material, maps: vec![] }
+        TraceSolid { mesh, color, material, maps: vec![], image: None }
     };
     let scene = TraceScene::new(&[
         solid(floor, [0.85, 0.85, 0.82], Material::of(MaterialKind::Matte)),

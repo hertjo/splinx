@@ -11,10 +11,12 @@ use splinx_doc::{Appearance, AppearanceItem, FillLayer, Node, NodeKind, StrokeLa
 use splinx_geom::{FillRule, PathData, Point, SubPath};
 use splinx_three::{Bevel, Camera, Light, Lighting, Material, MaterialKind, Mesh, P2};
 
+mod imported;
 pub mod line;
 mod presets;
 mod splats;
 mod trace;
+pub use imported::{eye_size, has_texture, register_texture};
 pub use presets::{MaterialPreset, material_preset, material_presets, preset_params};
 pub use splats::{
     MIME_PLY as SPLATS_MIME_PLY, MIME_SPLAT as SPLATS_MIME_SPLAT, SPLATS, SplatJob, camera_of as splat_camera, filter_of as splat_filter, has_splats,
@@ -419,11 +421,21 @@ fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
     let limit = if traced { TRACED_MODEL_DETAIL } else { splinx_three::MAX_FACES };
     let detail = (asked.filter(|d| d.is_finite()).unwrap_or(default as f64) as usize).clamp(100, limit);
     let smooth = smoothed(p);
+    // an anchored model (an imported scene's member) keeps the file's size and place: built once about its origin,
+    // then turned, scaled and moved to its frame's centre on every call
+    let anchor = imported::anchor_of(p);
+    let finish = |m: Mesh| match &anchor {
+        Some(a) => imported::place(m, a, [(frame.x0 + frame.x1) / 2.0, (frame.y0 + frame.y1) / 2.0, 0.0]),
+        None => m,
+    };
     let sig = {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         (key, detail, method.name(), smooth, charts).hash(&mut h);
-        [frame.x0, frame.y0, frame.x1, frame.y1].map(f64::to_bits).hash(&mut h);
+        match &anchor {
+            Some(a) => (a.unit.to_bits(), a.axes.name()).hash(&mut h),
+            None => [frame.x0, frame.y0, frame.x1, frame.y1].map(f64::to_bits).hash(&mut h),
+        }
         h.finish()
     };
     let Ok(mut r) = models().lock() else { return Mesh::default() };
@@ -431,7 +443,7 @@ fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
     let now = r.clock;
     if let Some(hit) = r.solids.get_mut(&sig) {
         hit.0 = now;
-        return (*hit.1).clone();
+        return finish((*hit.1).clone());
     }
     let Some(full) = r.parsed.get(key).cloned() else { return Mesh::default() };
     let model = match r.simplified.get(&(key.to_string(), detail)) {
@@ -445,9 +457,13 @@ fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
         }
     };
     let Some((lo, hi)) = model.bounds() else { return Mesh::default() };
-    let scale = (frame.width() / (hi[0] - lo[0]).max(1e-12)).min(frame.height() / (hi[1] - lo[1]).max(1e-12));
-    let center = [(frame.x0 + frame.x1) / 2.0, (frame.y0 + frame.y1) / 2.0, 0.0];
-    let mut mesh = model.mesh(scale, center);
+    let mut mesh = match &anchor {
+        Some(a) => model.mesh_anchored(a.axes, a.unit),
+        None => {
+            let scale = (frame.width() / (hi[0] - lo[0]).max(1e-12)).min(frame.height() / (hi[1] - lo[1]).max(1e-12));
+            model.mesh(scale, [(frame.x0 + frame.x1) / 2.0, (frame.y0 + frame.y1) / 2.0, 0.0])
+        }
+    };
     let own = model.uvs.is_some() && method == splinx_three::Unwrap::Auto;
     if !own {
         mesh.unwrap(match method {
@@ -467,7 +483,7 @@ fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
         r.solids.remove(&oldest);
     }
     r.solids.insert(sig, (now, Arc::new(mesh.clone())));
-    mesh
+    finish(mesh)
 }
 
 /// Faces meeting at less than this (degrees) are shaded as one smooth surface.
@@ -860,7 +876,15 @@ fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: 
         let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
         return water_nodes(n, &[WaterSource { node: n, p: &b.p, faces }], camera, (c, size), lighting, b.time);
     }
-    face_nodes(n, faces, b.material.see_through())
+    solid_face_nodes(n, b, faces)
+}
+
+/// A built solid's drawn faces as art: [`face_nodes`], with its texture (an imported model's) multiplied over them.
+fn solid_face_nodes(n: &Node, b: &Built, faces: Vec<splinx_three::DrawnFace>) -> Vec<Arc<Node>> {
+    let layer = imported::texture_of(&b.p).and_then(|t| imported::texture_layer(n, &b.mesh, &faces, &t));
+    let mut out = face_nodes(n, faces, b.material.see_through());
+    out.extend(layer);
+    out
 }
 
 /// Does this 3D effect draw the edges of its faces (Render › Wireframe, `render: "wireframe"`)?
@@ -1041,7 +1065,8 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
                 Some(fx) if fx.id == SPLATS => {}
                 Some(fx) if fx.id != SCENE && (fx.id != ROTATE || traced) => {
                     let mut b = Box::new(build(c, fx, traced));
-                    if stage {
+                    // (an imported member keeps the file's height)
+                    if stage && !(fx.id == MODEL && imported::is_anchored(&b.p)) {
                         // on a stage it stands on the floor: from its offset up, its front face (the art) on top
                         let up = num(&b.p, "offsetZ", 0.0) - b.rest.0[2];
                         lift(&mut b, up);
@@ -1213,7 +1238,7 @@ pub fn faces_on_page(root: &Node, solid: splinx_doc::NodeId, faces: &[usize]) ->
         }) else {
             return vec![];
         };
-        (b.mesh, view(&p).0, frame)
+        (b.mesh, view(&p).0, (frame.0, eye_size(&p, frame.1)))
     } else if root.id == solid && fx.id != ROTATE && fx.id != SPLATS {
         let b = build(root, fx, false);
         let frame = pivot_of(&b.p).unwrap_or((b.mesh.center(), b.mesh.size()));
@@ -1237,6 +1262,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
         return None;
     }
     let (center, size) = scene_frame(&members)?;
+    let size = eye_size(p, size);
     // the camera: turned about its target, which is shown at the view point, enlarged by the zoom
     let lens = Lens::of(p, center);
     let target = lens.target;
@@ -1340,9 +1366,8 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 let (near, far) = (inner.iter().copied().fold(f64::NEG_INFINITY, f64::max), inner.iter().copied().fold(f64::INFINITY, f64::min));
                 let faces = drawn_faces(b, &camera, &lighting, pivot);
                 let (back, front): (Vec<_>, Vec<_>) = faces.into_iter().partition(|f| f.depth < split);
-                let see = b.material.see_through();
-                layers.push((far - 1e-6, fade(face_nodes(c, back, see)), Some(mi)));
-                layers.push((near + 1e-6, fade(face_nodes(c, front, see)), Some(mi)));
+                layers.push((far - 1e-6, fade(solid_face_nodes(c, b, back)), Some(mi)));
+                layers.push((near + 1e-6, fade(solid_face_nodes(c, b, front)), Some(mi)));
             }
             Member::Flat(c) => {
                 let place = c.place3d.unwrap_or_default();
@@ -1619,7 +1644,7 @@ pub fn member_depth(n: &Node, p: &Value, ids: &[splinx_doc::NodeId]) -> Option<f
     let members = scene_members(n, false);
     let (center, size) = scene_frame(&members)?;
     let (camera, _) = view(p);
-    let pr = camera.projector(Lens::of(p, center).target, size);
+    let pr = camera.projector(Lens::of(p, center).target, eye_size(p, size));
     let mut chosen = std::collections::HashSet::new();
     n.walk(&mut |c: &Node| {
         if ids.contains(&c.id) {
@@ -1679,6 +1704,7 @@ pub fn member_bounds(n: &Node, p: &Value, id: splinx_doc::NodeId) -> Option<kurb
     let (center, size) = scene_frame(&members)?;
     let lens = Lens::of(p, center);
     let (camera, _) = view(p);
+    let size = eye_size(p, size);
     let pr = camera.projector(lens.target, size);
     let pivot = Some((lens.target, size));
     // `id` and everything inside it
@@ -1734,6 +1760,7 @@ pub fn member_bounds(n: &Node, p: &Value, id: splinx_doc::NodeId) -> Option<kurb
 pub fn scene_fit(n: &Node, p: &Value, ids: &[splinx_doc::NodeId], margin: f64, area: Option<[f64; 4]>) -> Option<Lens> {
     let members = scene_members(n, false);
     let (center, size) = scene_frame(&members)?;
+    let size = eye_size(p, size);
     let (camera, _) = view(p);
     // the ids and everything inside them
     let mut chosen = std::collections::HashSet::new();

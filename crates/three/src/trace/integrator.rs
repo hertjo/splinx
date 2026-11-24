@@ -338,7 +338,7 @@ fn follow(
             alpha = 1.0;
         }
         let look = &scene.solids[surf.solid];
-        let (mut base, mut material) = (surf.rgb.unwrap_or_else(|| look.color_at(surf.island, surf.uv)), look.material);
+        let (mut base, mut material) = (look.surface_at(surf.rgb, surf.island, surf.uv), look.material);
         // fine surface detail: the shading normal tilted by the pattern's slope (kept facing out), the colour
         // deeper in its low parts, the roughness varied (high parts worn glossier)
         if let Some(d) = material.detail {

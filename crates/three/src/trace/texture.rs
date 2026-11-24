@@ -132,3 +132,48 @@ impl Texture {
         })
     }
 }
+
+/// An image on a solid's surface through its UVs (an imported model's texture): linear RGB texels, rows top to
+/// bottom, the image spanning `span` UV points each way and repeated past them by `wrap`. It multiplies the solid's
+/// colour (a glTF base colour texture times its factor).
+#[derive(Clone, Debug)]
+pub struct SurfaceImage {
+    pub width: usize,
+    pub height: usize,
+    pub texels: std::sync::Arc<Vec<[f32; 3]>>,
+    pub span: f64,
+    pub wrap: [crate::gltf::Wrap; 2],
+}
+
+impl SurfaceImage {
+    /// The image's colour at UV point `uv` (bilinear, linear RGB); `None` for an empty image.
+    pub fn sample(&self, uv: P2) -> Option<[f64; 3]> {
+        let (w, h) = (self.width, self.height);
+        if w == 0 || h == 0 || self.texels.len() < w * h || self.span.is_nan() || self.span <= 0.0 {
+            return None;
+        }
+        let u = self.wrap[0].apply(uv[0] / self.span) * w as f64 - 0.5;
+        let v = self.wrap[1].apply(uv[1] / self.span) * h as f64 - 0.5;
+        let (x0, y0) = (u.floor(), v.floor());
+        let (tx, ty) = (u - x0, v - y0);
+        let wrap_i = |i: f64, n: usize, mode: crate::gltf::Wrap| -> usize {
+            let n_i = n as i64;
+            let i = i as i64;
+            let k = match mode {
+                crate::gltf::Wrap::Repeat => i.rem_euclid(n_i),
+                _ => i.clamp(0, n_i - 1),
+            };
+            k as usize
+        };
+        let at = |x: f64, y: f64| -> [f32; 3] {
+            let (x, y) = (wrap_i(x, w, self.wrap[0]), wrap_i(y, h, self.wrap[1]));
+            self.texels.get(y * w + x).copied().unwrap_or([0.0; 3])
+        };
+        let (a, b, c, d) = (at(x0, y0), at(x0 + 1.0, y0), at(x0, y0 + 1.0), at(x0 + 1.0, y0 + 1.0));
+        Some([0, 1, 2].map(|k| {
+            let top = f64::from(a[k]) * (1.0 - tx) + f64::from(b[k]) * tx;
+            let bottom = f64::from(c[k]) * (1.0 - tx) + f64::from(d[k]) * tx;
+            top * (1.0 - ty) + bottom * ty
+        }))
+    }
+}

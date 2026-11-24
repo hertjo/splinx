@@ -226,6 +226,8 @@ pub struct DrawnFace {
     /// For mapped art on a face that isn't convex (a cap): the face's outline, which clips it (fill
     /// even-odd).
     pub clip: Option<Vec<Vec<P2>>>,
+    /// The face of the mesh it draws (its index in [`crate::Mesh::faces`]); `None` for mapped art.
+    pub face: Option<usize>,
 }
 
 /// A linear gradient across a face: from `start` (colour `from`) to `end` (colour `to`).
@@ -450,7 +452,10 @@ pub fn draw_mapped_with(
         // art covering all of the face, opaque, hides it: only the art is drawn
         let hidden = !see_through && pieces.first().is_some_and(|p| p.covers && p.alpha >= 1.0);
         if !hidden {
-            out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: false, clip: None }));
+            out.push((
+                rank,
+                DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: false, clip: None, face: Some(fi) },
+            ));
             owner.push(fi);
         }
         // art is lit like a printed (plastic) surface, opaque whatever the solid's material
@@ -475,7 +480,7 @@ pub fn draw_mapped_with(
             };
             let vertex_alpha = vertex_rgb.as_ref().map(|v: &Vec<Vec<[f64; 3]>>| v.iter().map(|r| vec![alpha; r.len()]).collect());
             let clip = if piece.clipped { host.clone() } else { None };
-            out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: true, clip }));
+            out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: true, clip, face: None }));
             owner.push(fi);
         }
     }
