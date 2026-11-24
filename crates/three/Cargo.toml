@@ -9,8 +9,8 @@ description = "Splinx 3D: solids from flat art (extrude, revolve), a camera, lig
 workspace = true
 
 [dependencies]
+serde_json = { workspace = true }
 spade = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
-serde_json = { workspace = true }

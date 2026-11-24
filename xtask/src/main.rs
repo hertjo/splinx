@@ -231,6 +231,9 @@ Tests that use a corpus skip cleanly when it is absent.
   corpus/tiff/       libtiff pics (optional)
   corpus/exr/        OpenEXR sample images (optional)
   corpus/raw/        raw.pixls.us samples, CC0 (optional)
+  corpus/gltf/       Khronos glTF sample assets (CC0 / CC-BY 4.0), pinned to one commit and
+                     checked by SHA-256 — splinx-three and the glTF import read them.
+                     Fetch: cargo xtask corpus --download
 ",
         corpus.display()
     );
@@ -249,5 +252,74 @@ Tests that use a corpus skip cleanly when it is absent.
     let _ = std::fs::remove_file(&tgz);
     let n = std::fs::read_dir(&dest).map(|d| d.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "png")).count()).unwrap_or(0);
     println!("PngSuite: {n} PNG files in {}", dest.display());
-    if n == 0 { Err("no PNG files extracted".into()) } else { Ok(()) }
+    if n == 0 {
+        return Err("no PNG files extracted".into());
+    }
+    gltf_samples(&corpus.join("gltf"))
+}
+
+/// The Khronos glTF-Sample-Assets commit the glTF corpus is pinned to.
+const GLTF_SAMPLES_COMMIT: &str = "e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea";
+
+/// The glTF sample files read by the tests (path under Models/, SHA-256). Licences (each model's metadata.json):
+/// CC0 1.0 or CC-BY 4.0; credited in ASSETS.md where a figure in the docs shows one.
+const GLTF_SAMPLES: &[(&str, &str)] = &[
+    ("AnimatedCube/glTF/AnimatedCube_BaseColor.png", "0750d5a03c1bebc640571e309f66c6e88efbff2ef4c120619466a7014551bb9a"),
+    ("AnimatedCube/glTF/AnimatedCube.bin", "82de770fc82b48a77a33bb26abd4d7e75620491b36ddf98e8dca69fa73dd798c"),
+    ("AnimatedCube/glTF/AnimatedCube.gltf", "59a3c451a5167b8ac4b59d61d4b94b2b7a215ee827efaed75629677a1217b552"),
+    ("AnimatedTriangle/glTF/AnimatedTriangle_animation.bin", "ec3bdaac71a222034affffef8a9ec531563bc02a3720e513cd8bf852e270f99b"),
+    ("AnimatedTriangle/glTF/AnimatedTriangle_geometry.bin", "898ed7f560dca9907a80c98be57fbbc0f3a092d2e3683b964ffcfa75c549ac62"),
+    ("AnimatedTriangle/glTF/AnimatedTriangle.gltf", "d326af21f8d2ae6b3853f1f3e4e0d673053b1c5938659dfefe5d28c7a9f42f76"),
+    ("Avocado/glTF-Binary/Avocado.glb", "ccc9c3ce56423720b09399c2351537207cd5a65f859f9e6e2f30922762f3abd4"),
+    ("BoomBox/glTF-Binary/BoomBox.glb", "f8b918445ebdd006768232205a62f5182d2208ca57f84c6ccc084943c0bc8f15"),
+    ("Box/glTF-Binary/Box.glb", "ed52f7192b8311d700ac0ce80644e3852cd01537e4d62241b9acba023da3d54e"),
+    ("Box/glTF-Embedded/Box.gltf", "f98a369e29ffc754cc897f78d695754ac6812ba7ddcd23705dd8d4e258f5f13b"),
+    ("Box/glTF/Box.gltf", "4a0d69eecfce0672a50b71dc218cbacec6c53fe2445040c235c6314b1b2c41b9"),
+    ("Box/glTF/Box0.bin", "3266a8e39b9f425b3341cbe5eec7849f44310256bfa651e6b8b40c85ce0ccafb"),
+    ("BoxAnimated/glTF-Binary/BoxAnimated.glb", "ad0d18d9a21df0d7c2bd3890e60ce69d60d39a55d9b82bacea7e77ac9e583839"),
+    ("BoxTextured/glTF-Binary/BoxTextured.glb", "b510eca2e2ef33f62f9ed57d6e7ce2d10ebb2bdebc4a8e59d347719ba81abdf4"),
+    ("Cameras/glTF/Cameras.bin", "2d73fc484aab11784e8773862e69b28cb7e0d7d1aadac6032ceea7c490cfd15e"),
+    ("Cameras/glTF/Cameras.gltf", "5ca6b0ebf70411edd8a11427adeff23b1a2211ea7145f0964a95ac6573df9abc"),
+    ("InterpolationTest/glTF-Binary/InterpolationTest.glb", "a86eb331b4a083715e75fe19a1f747eac5692d5b9ff120f1eaa457c23ba72bca"),
+    ("Lantern/glTF-Binary/Lantern.glb", "a79458c4b02d695187a952f23a63b8bf278e7bc3d316a3c2a314f2d6974181f1"),
+    ("MetalRoughSpheres/glTF-Binary/MetalRoughSpheres.glb", "450c05557b0823a10835e32c05caf77a7b175eba94516555c1c9bb084f563f01"),
+    ("OrientationTest/glTF-Binary/OrientationTest.glb", "a91cf448f37de06ab61bc615e123692dd29ac185e6c69e1fdbf1cf53e41045b2"),
+    ("SimpleSkin/glTF/SimpleSkin_animation.bin", "ff21b1bc3d0abbe53f7665060ec6c22d873b6e85a7669171a2b6b8ae01c39347"),
+    ("SimpleSkin/glTF/SimpleSkin_geometry.bin", "35f0ca6bc07976c0aadc163d4737758989cfcc9870a99800004c4478fe698b63"),
+    ("SimpleSkin/glTF/SimpleSkin_inverseBindMatrices.bin", "5844ab221cd2ad367420a248f6387b46e5f8498604427730a37ee96b4d4ec599"),
+    ("SimpleSkin/glTF/SimpleSkin_skinningData.bin", "413bc8a8c0da673df767874e6f05f0b00c9261756a08586b9d555bd5535414b5"),
+    ("SimpleSkin/glTF/SimpleSkin.gltf", "8d92e9888340eb98e82a65a1f8b037d9a1d9f09e5fd0b6ba6d40fd93700b3239"),
+    ("SimpleSparseAccessor/glTF/SimpleSparseAccessor.bin", "8b01fde2d485b480626115ff804f972edb4ef87f23d2600054bcc859cee38f92"),
+    ("SimpleSparseAccessor/glTF/SimpleSparseAccessor.gltf", "852cea1ab8665caca6bee912422ed246feb42819c9905ba17a542937e058825a"),
+    ("TextureCoordinateTest/glTF-Binary/TextureCoordinateTest.glb", "fe75a63a0423c9a682bf46c3045b6328ae9c55abefc9a50adf3ec1d6dc6ea3b9"),
+    ("TransmissionTest/glTF-Binary/TransmissionTest.glb", "dd9732dae5517f8605ad4324d78b077b969c3e8357c056280d0a4e4b67797d15"),
+    ("Triangle/glTF/Triangle.bin", "898ed7f560dca9907a80c98be57fbbc0f3a092d2e3683b964ffcfa75c549ac62"),
+    ("Triangle/glTF/Triangle.gltf", "6f4a8a1fbefbac2d0adde0800864279fd98c3f119077380e6840810ed62b6cfc"),
+    ("TriangleWithoutIndices/glTF/TriangleWithoutIndices.bin", "d8b87038ed2ace74ed183166f6b0a541eab77f7184d50e65edc4bca5ccb5445a"),
+    ("TriangleWithoutIndices/glTF/TriangleWithoutIndices.gltf", "b273d61fdbde2b2cd3aeadaae524776a9703c8354d5dfb5fd0da636724c4a62c"),
+    ("WaterBottle/glTF-Binary/WaterBottle.glb", "b337e526fd6a162013c2984aeec163f5fbb4f717252724dfc3f3458bd51df94b"),
+];
+
+/// Download the glTF samples (pinned commit) into `dest`, each checked against its SHA-256.
+fn gltf_samples(dest: &Path) -> Result<(), String> {
+    for (rel, sha) in GLTF_SAMPLES {
+        let path = dest.join(rel);
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+        }
+        let url = format!("https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/{GLTF_SAMPLES_COMMIT}/Models/{rel}");
+        let mut curl = Command::new("curl");
+        curl.args(["-fsSL", "-o"]).arg(&path).arg(&url);
+        run(curl, &format!("curl {url}"))?;
+        let mut sum = Command::new("shasum");
+        sum.args(["-a", "256"]).arg(&path);
+        let out = sum.output().map_err(|e| format!("shasum: {e}"))?;
+        let got = String::from_utf8_lossy(&out.stdout).split_whitespace().next().unwrap_or_default().to_string();
+        if got != *sha {
+            let _ = std::fs::remove_file(&path);
+            return Err(format!("{rel}: SHA-256 {got}, expected {sha}"));
+        }
+    }
+    println!("glTF samples: {} files in {}", GLTF_SAMPLES.len(), dest.display());
+    Ok(())
 }
