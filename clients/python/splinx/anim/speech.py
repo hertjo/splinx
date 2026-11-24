@@ -19,7 +19,8 @@ made once and kept in the cache (by its engine, text, voice and rate).
 (:func:`words`). The neural voice reports it exactly: its model predicts how many frames each phoneme lasts, and those
 durations, summed over each word's phonemes, place the word (the model file is extended once, locally, to output them;
 this needs the ``onnx`` package of ``splinx[voice]``). For the system's voices and recordings, ``splinx-cli align``
-finds the words in the sound by forced alignment.
+finds the words in the sound by forced alignment. Either way each start is then moved onto where the word is heard
+(:func:`onset_times`): the model's phoneme times sit about 40 ms after the sound rises.
 
 **Pronunciation.** ``speak(text, lexicon=[…])`` reads the text through :func:`splinx.anim.lexicon.respell` first:
 the voice says the respelling ("D D P M"), the word timings stay on the written words ("DDPM")."""
@@ -38,7 +39,7 @@ import warnings
 
 from .. import storage
 
-__all__ = ["speak", "narrator", "engine", "engines", "voices", "words", "align", "lexicon", "pronounce", "wpm"]
+__all__ = ["speak", "narrator", "engine", "engines", "voices", "words", "onset_times", "align", "lexicon", "pronounce", "wpm"]
 
 KIND = "voice"
 # the default engine, voice and rate (words a minute) of narration; sx.narrator sets them
@@ -294,13 +295,20 @@ _pick = engine  # speak() takes an argument named engine
 
 
 def _write_words(path: str, written: list[dict], times: list | None):
-    """Keep the written words' times next to the sound: ``[{"text", "start", "end", "spoken"?}]`` (``spoken``: what
-    the voice read for a respelled word; none when the times are unknown)."""
+    """Keep the written words' times next to the sound: ``[{"text", "start", "end", "spoken"?, "model"}]``
+    (``spoken``: what the voice read for a respelled word; ``model``: the start before it was moved onto the heard
+    onset, see :func:`onset_times`; none when the times are unknown)."""
     if not times or len(times) != len(written):
         return
+    heard = _heard_times(path, times)
     data = [{"text": w["written"], "start": round(a, 4), "end": round(b, 4),
-             **({"spoken": w["spoken"]} if w.get("spoken") is not None and w["spoken"] != w["written"] else {})}
-            for w, (a, b) in zip(written, times)]
+             **({"spoken": w["spoken"]} if w.get("spoken") is not None and w["spoken"] != w["written"] else {}),
+             "model": round(float(m[0]), 4)}
+            for w, (a, b), m in zip(written, heard, times)]
+    _save_words(path, data)
+
+
+def _save_words(path: str, data: list[dict]):
     tmp = f"{path}.words.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f)
@@ -309,13 +317,134 @@ def _write_words(path: str, written: list[dict], times: list | None):
 
 def words(path: str) -> list[dict]:
     """When each written word of a spoken line is said: ``[{"text", "start", "end"}]`` in seconds from the start of
-    the file at ``path`` (empty when it isn't known)."""
+    the file at ``path`` (empty when it isn't known). The starts are where each word is heard (:func:`onset_times`);
+    a line made before that was done is moved once, here."""
     try:
         with open(path + ".words.json", encoding="utf-8") as f:
             v = json.load(f)
-        return v if isinstance(v, list) else []
     except (OSError, ValueError):
         return []
+    if not isinstance(v, list):
+        return []
+    if v and not all(isinstance(w, dict) and "model" in w for w in v) and _in_cache(path):
+        try:
+            times = [(float(w["start"]), float(w["end"])) for w in v]
+        except (KeyError, TypeError, ValueError):
+            return v
+        v = [{**w, "start": round(a, 4), "end": round(b, 4), "model": round(m[0], 4)}
+             for w, (a, b), m in zip(v, _heard_times(path, times), times)]
+        try:
+            _save_words(path, v)
+        except OSError:
+            pass
+    return v
+
+
+def _in_cache(path: str) -> bool:
+    """Is `path` one of the voice cache's lines (whose word files speak() writes, and so may rewrite)?"""
+    try:
+        folder = os.path.realpath(storage.cache_dir(KIND))
+        return os.path.commonpath([folder, os.path.realpath(path)]) == folder
+    except (OSError, ValueError):
+        return False
+
+
+# ---------------------------------------------------------------- where each word is heard
+ONSET_HOP = 0.005    # the loudness envelope's step, seconds
+ONSET_LEVEL = 0.06   # a word is heard from where the loudness first passes this share of the line's peak …
+ONSET_QUIET = 0.05   # … after at least this long below 0.6 of that level
+ONSET_RISE = 0.02    # (the rise from below 0.6 of the level to above it may take this long)
+ONSET_PAIR = 0.15    # an onset belongs to the nearest word's start within this many seconds
+ONSET_CLEAN = 0.05   # and is taken only within this many seconds of the line's median offset
+
+
+def onset_times(samples, rate: int, times: list) -> list[tuple[float, float]]:
+    """Move word times (start, end) onto where the words are heard in ``samples`` (mono, any scale) at ``rate``.
+
+    The voice's own word times are where its model puts each phoneme, which is a few hundredths of a second after
+    the sound actually rises (about 40 ms for the neural voice). The loudness envelope e (root mean square over 5 ms
+    steps) finds the rises: an onset is the first step with e > 0.06·max(e) that comes within 20 ms of at least 50 ms
+    below 0.6 of that level.
+    Each onset is paired with the nearest word start within 0.15 s; d = onset − start for each pair and m is their
+    median. A word whose pair is within 0.05 s of m (a clean onset after a pause) starts at its onset; every other
+    start and every end moves by m. Starts stay in order and each end at or after its start and at or before the
+    next start. With no onset found (silence, a sound starting mid-word) the times are kept."""
+    import numpy as np
+    times = [(float(a), float(b)) for a, b in times]
+    onsets = _onsets(samples, rate)
+    if not times or not len(onsets):
+        return times
+    x = np.asarray(samples).ravel()
+    starts = np.array([a for a, _ in times])
+    best: dict[int, float] = {}
+    for on in onsets:
+        k = int(np.argmin(np.abs(starts - on)))
+        d = float(on - starts[k])
+        if abs(d) <= ONSET_PAIR and (k not in best or abs(d) < abs(best[k])):
+            best[k] = d
+    if not best:
+        return times
+    m = float(np.median(list(best.values())))
+    dur = len(x) / rate
+    out = []
+    for k, (a, b) in enumerate(times):
+        d = best.get(k)
+        s = a + (d if d is not None and abs(d - m) <= ONSET_CLEAN else m)
+        s = min(dur, max(0.0, s, out[-1][0] if out else 0.0))
+        if out and out[-1][1] > s:
+            out[-1] = (out[-1][0], s)
+        out.append((s, min(dur, max(s, b + m))))
+    return out
+
+
+def _onsets(samples, rate: int):
+    """Where the sound rises after a pause (seconds): see :func:`onset_times`."""
+    import numpy as np
+    x = np.asarray(samples, dtype=np.float64).ravel()
+    hop = max(1, round(ONSET_HOP * rate))
+    n = len(x) // hop
+    if n < 2:
+        return np.zeros(0)
+    e = np.sqrt(np.mean(x[: n * hop].reshape(n, hop) ** 2, axis=1))
+    level = ONSET_LEVEL * float(e.max())
+    if level <= 0:
+        return np.zeros(0)
+    q = max(1, round(ONSET_QUIET / ONSET_HOP))
+    # quiet[i]: how many steps up to i in a row are below 0.6 of the level (before the sound counts as quiet)
+    quiet = np.zeros(n, dtype=np.int64)
+    run = q
+    for i, low in enumerate(e < 0.6 * level):
+        run = run + 1 if low else 0
+        quiet[i] = run
+    up = np.flatnonzero((e > level) & (np.concatenate([[0.0], e[:-1]]) <= level))
+    rise = max(1, round(ONSET_RISE / ONSET_HOP))
+    ok = [j for j in up if quiet[max(0, j - rise):j].max(initial=q if j == 0 else 0) >= q]
+    return np.array(ok, dtype=np.float64) * (hop / rate)
+
+
+def _heard_times(path: str, times: list) -> list[tuple[float, float]]:
+    """:func:`onset_times` for the sound at `path` (a WAV file; other files keep their times)."""
+    import wave
+
+    import numpy as np
+    times = [(float(a), float(b)) for a, b in times]
+    try:
+        with wave.open(path, "rb") as w:
+            ch, width, rate = w.getnchannels(), w.getsampwidth(), w.getframerate()
+            raw = w.readframes(w.getnframes())
+    except (OSError, EOFError, wave.Error):
+        return times
+    if width == 2:
+        x = np.frombuffer(raw, "<i2").astype(np.float64)
+    elif width == 4:
+        x = np.frombuffer(raw, "<i4").astype(np.float64)
+    elif width == 1:
+        x = np.frombuffer(raw, np.uint8).astype(np.float64) - 128
+    else:
+        return times
+    if ch > 1:
+        x = x[: len(x) // ch * ch].reshape(-1, ch).mean(axis=1)
+    return onset_times(x, rate, times)
 
 
 def align(path: str, written: list[str], start: float | None = None, end: float | None = None) -> list[tuple[float, float]] | None:

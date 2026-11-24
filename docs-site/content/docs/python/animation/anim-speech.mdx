@@ -26,7 +26,8 @@ made once and kept in the cache (by its engine, text, voice and rate).
 (`words`). The neural voice reports it exactly: its model predicts how many frames each phoneme lasts, and those
 durations, summed over each word's phonemes, place the word (the model file is extended once, locally, to output them;
 this needs the `onnx` package of `splinx[voice]`). For the system's voices and recordings, `splinx-cli align`
-finds the words in the sound by forced alignment.
+finds the words in the sound by forced alignment. Either way each start is then moved onto where the word is heard
+(`onset_times`): the model's phoneme times sit about 40 ms after the sound rises.
 
 **Pronunciation.** `speak(text, lexicon=[…])` reads the text through `respell` first:
 the voice says the respelling ("D D P M"), the word timings stay on the written words ("DDPM").
@@ -218,6 +219,44 @@ with sx.doc("narration-timing", 380, 130):
 
 </Example>
 
+### onset_times [#onset_times]
+
+Move word times (start, end) onto where the words are heard in `samples` (mono, any scale) at `rate`.
+
+```python
+splinx.anim.speech.onset_times(samples, rate: int, times: list) -> list[tuple[float, float]]
+```
+
+The voice's own word times are where its model puts each phoneme, which is a few hundredths of a second after
+the sound actually rises (about 40 ms for the neural voice). The loudness envelope e (root mean square over 5 ms
+steps) finds the rises: an onset is the first step with e &gt; 0.06·max(e) that comes within 20 ms of at least 50 ms
+below 0.6 of that level.
+Each onset is paired with the nearest word start within 0.15 s; d = onset − start for each pair and m is their
+median. A word whose pair is within 0.05 s of m (a clean onset after a pause) starts at its onset; every other
+start and every end moves by m. Starts stay in order and each end at or after its start and at or before the
+next start. With no onset found (silence, a sound starting mid-word) the times are kept.
+
+<Example title="onset_times">
+
+```python
+import numpy as np
+from splinx.anim import speech
+
+rate = 24000
+t = np.arange(rate) / rate
+x = np.where((t > 0.2) & (t < 0.5) | (t > 0.7), np.sin(2 * np.pi * 180 * t), 0.0)   # two words after pauses
+model = [(0.24, 0.54), (0.74, 0.98)]                       # reported 40 ms after the sound rises
+print([(round(a, 3), round(b, 3)) for a, b in speech.onset_times(x, rate, model)])  # starts on the rises, ends moved too
+```
+
+Prints:
+
+```text
+[(0.2, 0.5), (0.7, 0.94)]
+```
+
+</Example>
+
 ### pronounce [#pronounce]
 
 Say `written` as `spoken` (or the phoneme spelling `ipa`, for the neural voice) in this script's
@@ -325,7 +364,8 @@ with sx.doc("voices", 380, 150):
 ### words [#words]
 
 When each written word of a spoken line is said: `[{"text", "start", "end"}]` in seconds from the start of
-the file at `path` (empty when it isn't known).
+the file at `path` (empty when it isn't known). The starts are where each word is heard (`onset_times`);
+a line made before that was done is moved once, here.
 
 ```python
 splinx.anim.speech.words(path: str) -> list[dict]

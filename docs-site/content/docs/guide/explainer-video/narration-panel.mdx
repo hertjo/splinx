@@ -446,7 +446,37 @@ for durations $d_q$ in frames, shifted by the silence trimmed from the start. Th
 the spaces between them, a word's span runs from its first sounding phoneme to its last (a comma's pause belongs to
 no word), and the spoken words are mapped back to the written ones (see
 [Pronunciation](/docs/guide/explainer-video/pronunciation#background)). The times sit next to the sound in
-`<file>.words.json`. These are the times the sound was made from, so they are exact to the frame.
+`<file>.words.json`.
+
+**Where the word is heard.** These are the times the sound was made from, but not quite where it is heard: the
+decoder starts shaping a phoneme's sound a little before the frames it was given, so the sound rises earlier than
+the reported start. Measured over the 695 words of a 45-line narration (voice af_sarah), the reported starts sat a
+median 44 ms after the audible onset, enough for anything tied to a word to show about two frames late at 30 fps.
+So each start is moved onto the onset in the sound itself. The sound's loudness envelope is the root mean square
+over steps of 5 ms,
+
+$$
+e_j = \sqrt{\tfrac{1}{H}\textstyle\sum_{i=0}^{H-1} x_{jH+i}^2}, \qquad H = 0.005\,f_s,
+$$
+
+for samples $x$ at rate $f_s$. With the level $\ell = 0.06\,\max_j e_j$, an onset is a step $j$ where $e$ first
+rises above $\ell$ within 20 ms of a stretch of at least 50 ms below $0.6\,\ell$: the voice coming in after a pause.
+Each onset $o$ is paired with the nearest word start $s_k$ if $|o - s_k| \le 0.15$ s, giving offsets
+$d_k = o - s_k$ and their median $m$. A word with an offset close to the median, $|d_k - m| \le 0.05$ s, starts at its
+onset; every other start, and every end, moves by $m$:
+
+$$
+s_k' = \begin{cases} s_k + d_k & \text{a clean onset}, \\ s_k + m & \text{otherwise}, \end{cases} \qquad e_k' = e_k + m.
+$$
+
+Words that run on from the one before have no pause, so no onset of their own; they take the line's typical offset.
+An onset far from the median (the release of a stop consonant after its closure, say) is not trusted. The starts are
+then kept in order and each end between its start and the next start. On that narration, after the move 79 % of the
+paired starts are within 10 ms of their onset (5 % before the move), the median offset is 0 ms, and words land on the frame
+they are heard in. It takes a few milliseconds a line, and the same sound gives the same times. The model's own start
+is kept in the file as `model`. A line made before this was added is moved the first time its words are read.
+
+<Figure file="bg-word-onsets" caption="A line of the neural voice: its loudness in 5 ms steps, the onsets after a pause (dots on the 6 % level), the starts the model reports (grey) and where each word is heard (blue)." />
 
 <AudioExample src="word-timing" words label="a line with its word times" caption="A line of the neural voice with the word times it reports: each word lights while it is spoken, and a tick under the waveform marks where it starts. Click a word to hear the line from there." />
 
