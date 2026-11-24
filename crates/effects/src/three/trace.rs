@@ -76,6 +76,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     let (solids, (center, size)) = if fx.id == SCENE {
         let members = scene_members(n, true);
         let frame = scene_frame(&members)?;
+        let frame = (frame.0, super::eye_size(&p, frame.1));
         bodies = members
             .iter()
             .filter_map(|m| match m {
@@ -86,9 +87,16 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         let solids: Vec<(TraceSolid, Option<Value>)> = members
             .iter()
             .filter_map(|m| match m {
-                Member::Solid(_, b) if !b.water => {
-                    Some((TraceSolid { mesh: b.mesh.clone(), color: b.base, material: b.material, maps: vec![] }, b.p.get("maps").cloned()))
-                }
+                Member::Solid(_, b) if !b.water => Some((
+                    TraceSolid {
+                        mesh: b.mesh.clone(),
+                        color: b.base,
+                        material: b.material,
+                        maps: vec![],
+                        image: super::imported::surface_image(&b.p),
+                    },
+                    b.p.get("maps").cloned(),
+                )),
                 // (a line in space has no surface: vector scenes draw it)
                 Member::Solid(..) | Member::Line(_) => None,
                 // flat art in the scene: a thin matte sheet of its colour (it catches and casts shadows)
@@ -99,8 +107,9 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
                         .map(|r| r.iter().map(|q| [q.x, q.y]).collect())
                         .collect();
                     let mesh = splinx_three::flat(&rings);
-                    (!mesh.faces.is_empty())
-                        .then(|| (TraceSolid { mesh, color: base_color(c), material: Material::of(MaterialKind::Matte), maps: vec![] }, None))
+                    (!mesh.faces.is_empty()).then(|| {
+                        (TraceSolid { mesh, color: base_color(c), material: Material::of(MaterialKind::Matte), maps: vec![], image: None }, None)
+                    })
                 }
             })
             .collect();
@@ -113,7 +122,8 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
             bodies.push((b.mesh, b.base, b.time));
             (vec![], frame)
         } else {
-            (vec![(TraceSolid { mesh: b.mesh, color: b.base, material: b.material, maps: vec![] }, b.p.get("maps").cloned())], frame)
+            let image = super::imported::surface_image(&b.p);
+            (vec![(TraceSolid { mesh: b.mesh, color: b.base, material: b.material, maps: vec![], image }, b.p.get("maps").cloned())], frame)
         }
     };
     bodies.retain(|(m, _, _)| !m.faces.is_empty());
@@ -222,6 +232,8 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         format!("{:?}", s.material).hash(&mut h);
         // the maps follow from their parameters and the mesh
         maps.as_ref().map(Value::to_string).hash(&mut h);
+        // and its texture (its texels, by their buffer: a texture registered again is a new one)
+        s.image.as_ref().map(|i| (Arc::as_ptr(&i.texels) as usize, i.width, i.height, i.wrap.map(|w| w.name()))).hash(&mut h);
     }
     let scene_key = h.finish();
     let focusing =
@@ -257,7 +269,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
             let mut all = with_maps(solids);
             let mesh = splinx_three::liquid_surface(&pos, water.spacing);
             if !mesh.faces.is_empty() {
-                all.push(TraceSolid { mesh, color, material: Material::of(MaterialKind::Water), maps: vec![] });
+                all.push(TraceSolid { mesh, color, material: Material::of(MaterialKind::Water), maps: vec![], image: None });
             }
             TraceScene::new(&all)
         })
@@ -751,7 +763,7 @@ mod pour_tests {
     fn cup() -> TraceScene {
         let wall: Vec<[f64; 2]> = vec![[0.0, 100.0], [40.0, 100.0], [42.0, 96.0], [42.0, 0.0], [38.0, 0.0], [38.0, 92.0], [0.0, 92.0]];
         let mesh = splinx_three::revolve(&wall, true, 0.0, 360.0, 64);
-        TraceScene::new(&[TraceSolid { mesh, color: [1.0; 3], material: Material::of(MaterialKind::Glass), maps: vec![] }])
+        TraceScene::new(&[TraceSolid { mesh, color: [1.0; 3], material: Material::of(MaterialKind::Glass), maps: vec![], image: None }])
     }
 
     #[test]

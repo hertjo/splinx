@@ -1316,6 +1316,13 @@ impl Session {
                 let _ = splinx_render::effects::register_model(key, &blob.bytes);
             }
         }
+        // the textures of imported 3D models, decoded for the ray tracer (vector drawings show the blob as an image)
+        for (key, blob) in d.doc.images.iter().filter(|(k, _)| k.starts_with(cmd::three_import::TEXTURE_PREFIX)) {
+            if !splinx_render::effects::has_texture(key) {
+                // an unreadable texture leaves the traced surface its plain colour
+                let _ = cmd::three_import::register_texture(key, &blob.bytes);
+            }
+        }
         // and the live Gaussian splat scenes
         for (key, blob) in d.doc.images.iter().filter(|(_, b)| b.mime.starts_with("splats/")) {
             if !splinx_render::effects::has_splats(key) {

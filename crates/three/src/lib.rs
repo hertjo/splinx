@@ -42,7 +42,7 @@ pub use liquid::{fill_volume, liquid_surface};
 pub use map::{MapArt, MapPieces, MapShape, map_pieces};
 pub use material::{Material, MaterialKind, shade_material};
 pub use mesh::{Bevel, Face, Island, MAX_FACES, Mesh, Part, cast_shadow, extrude, extrude_bevelled, flat, inflate, newell, revolve};
-pub use model::{MAX_READ, Model};
+pub use model::{MAX_READ, Model, UV_SPAN};
 pub use shadow::{ShadowPlane, cast_shadow_on};
 pub use unwrap::Unwrap;
 pub use view::{Camera, DrawnFace, FaceGradient, Light, Lighting, Projector, draw, draw_about, draw_mapped, draw_mapped_with, draw_with, shade};

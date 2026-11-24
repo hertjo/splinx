@@ -97,6 +97,30 @@ impl Mesh {
         }
     }
 
+    /// Every point p moved to `m` p + `t` (a turn and a scale, then a move); normals follow as (m⁻¹)ᵀ n, so they
+    /// stay at right angles to the faces and pointing out. A singular or non-finite `m` changes nothing.
+    pub fn transform(&mut self, m: [[f64; 3]; 3], t: V3) {
+        let Some(inv) = crate::gltf::space::inverse3(&m) else { return };
+        if !m.iter().flatten().chain(&t).all(|v| v.is_finite()) {
+            return;
+        }
+        let apply = |p: V3| [0, 1, 2].map(|r| m[r][0] * p[0] + m[r][1] * p[1] + m[r][2] * p[2] + t[r]);
+        // (m⁻¹)ᵀ n: row r is column r of m⁻¹
+        let normal = |n: V3| {
+            let v = [0, 1, 2].map(|r| inv[0][r] * n[0] + inv[1][r] * n[1] + inv[2][r] * n[2]);
+            crate::unit(v).unwrap_or(n)
+        };
+        for f in &mut self.faces {
+            for p in f.contours.iter_mut().flatten() {
+                *p = apply(*p);
+            }
+            f.normal = normal(f.normal);
+        }
+        for n in self.vertex_normals.iter_mut().flatten().flatten() {
+            *n = normal(*n);
+        }
+    }
+
     /// Move the solid by `d` (e.g. towards the viewer, to stand on another solid's face).
     pub fn translate(&mut self, d: V3) {
         if !d.iter().all(|v| v.is_finite()) {

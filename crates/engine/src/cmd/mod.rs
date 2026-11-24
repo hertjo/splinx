@@ -123,6 +123,7 @@ pub(crate) mod textwrap;
 pub(crate) mod threads;
 mod three_boolean;
 mod three_export;
+pub mod three_import;
 mod three_kind;
 mod three_line;
 mod three_map;

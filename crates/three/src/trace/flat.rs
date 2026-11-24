@@ -91,10 +91,9 @@ pub fn supported(scene: &TraceScene, options: &TraceOptions) -> bool {
     options.catcher.is_none()
         && options.caustics.is_none()
         && !scene.is_empty()
-        && scene
-            .solids
-            .iter()
-            .all(|l| l.textures.is_empty() && l.material.detail.is_none() && !l.material.dispersive() && l.material.translucent() <= 0.0)
+        && scene.solids.iter().all(|l| {
+            l.textures.is_empty() && l.image.is_none() && l.material.detail.is_none() && !l.material.dispersive() && l.material.translucent() <= 0.0
+        })
 }
 
 /// The scene's arrays (they don't change as the view turns: built once per scene and lights).

@@ -18,7 +18,7 @@ fn main() {
     let mut plate = extrude(&[vec![[0.0, 300.0], [600.0, 300.0], [600.0, 316.0], [0.0, 316.0]]], 320.0, true);
     plate.translate([0.0, 0.0, 160.0]);
     plate.smooth(40.0);
-    solids.push(TraceSolid { mesh: plate, color: [0.86, 0.87, 0.9], material: Material::default(), maps: vec![] });
+    solids.push(TraceSolid { mesh: plate, color: [0.86, 0.87, 0.9], material: Material::default(), maps: vec![], image: None });
     if let Some(path) = args.get(2) {
         let mut m = Model::parse(&std::fs::read(path).unwrap()).unwrap();
         m.simplify(8000);
@@ -26,7 +26,7 @@ fn main() {
         let s = 220.0 / (hi[1] - lo[1]);
         let mut mesh = m.mesh(s, [180.0, 300.0 - 110.0, 0.0]);
         mesh.smooth(40.0);
-        solids.push(TraceSolid { mesh, color: [0.85, 0.42, 0.32], material: Material::default(), maps: vec![] });
+        solids.push(TraceSolid { mesh, color: [0.85, 0.42, 0.32], material: Material::default(), maps: vec![], image: None });
     }
     // a vase: an open profile turned about its left edge (x = 0 of the profile, here x = 430)
     let profile: Vec<[f64; 2]> = [(0.0, 300.0), (60.0, 300.0), (70.0, 260.0), (40.0, 180.0), (22.0, 140.0), (26.0, 110.0), (0.0, 110.0)]
@@ -41,6 +41,7 @@ fn main() {
         color: [0.55, 0.75, 0.95],
         material: Material::of(kind("VASE").unwrap_or(splinx_three::MaterialKind::Glass)),
         maps: vec![],
+        image: None,
     });
     // a ball: a half circle turned about its flat side
     let ball: Vec<[f64; 2]> = (0..=32)
@@ -57,6 +58,7 @@ fn main() {
         color: [0.95, 0.75, 0.35],
         material: Material::of(kind("BALL").unwrap_or(splinx_three::MaterialKind::Metal)),
         maps: vec![],
+        image: None,
     });
     let scene = TraceScene::new(&solids);
 

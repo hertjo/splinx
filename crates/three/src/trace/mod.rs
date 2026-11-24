@@ -46,6 +46,7 @@ pub use light::TraceLights;
 pub use photons::PhotonMap;
 pub(crate) use scene::triangles as face_triangles;
 pub use scene::{TraceScene, TraceSolid};
+pub use texture::SurfaceImage;
 pub use view::TraceView;
 
 use crate::V3;

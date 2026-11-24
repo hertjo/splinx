@@ -113,6 +113,39 @@ impl Model {
     }
 }
 
+/// The texture space of an anchored model ([`Model::mesh_anchored`]): its file's 0–1 texture coordinates span this
+/// many points (Map Art placed on it, and an image texture, use it).
+pub const UV_SPAN: f64 = 512.0;
+
+impl Model {
+    /// The model as a solid at its own place and size: each point p becomes `points_per_unit` · A p, A the map of the file's axes
+    /// onto the scene's ([`crate::gltf::space::Axes`]), with nothing centred or fitted (a glTF scene's member, its
+    /// local origin at the scene's origin). The file's triangles are front-facing counter-clockwise in its right-handed
+    /// space, so each face's outward normal is A n with n = (b − a) × (c − a) worked out in the file's space (exact for
+    /// open surfaces too). Texture coordinates span [`UV_SPAN`] points, v down as in the file's image.
+    pub fn mesh_anchored(&self, axes: crate::gltf::space::Axes, points_per_unit: f64) -> Mesh {
+        let k = if points_per_unit.is_finite() && points_per_unit > 0.0 { points_per_unit } else { 1.0 };
+        let pts: Vec<V3> = self.positions.iter().map(|p| axes.map(*p).map(|v| v * k)).collect();
+        let colors = self.colors.as_ref().filter(|c| c.len() == self.positions.len());
+        let mut faces = Vec::with_capacity(self.triangles.len());
+        let mut vertex_colors = vec![];
+        for (k, t) in self.triangles.iter().enumerate() {
+            let (Some(a), Some(b), Some(c)) = (self.positions.get(t[0]), self.positions.get(t[1]), self.positions.get(t[2])) else { continue };
+            let Some(n) = unit(cross(sub(*b, *a), sub(*c, *a))) else { continue };
+            let contour = t.iter().filter_map(|i| pts.get(*i).copied()).collect();
+            let uv = match self.uvs.as_ref().and_then(|u| u.get(k)) {
+                Some(q) => vec![q.iter().map(|q| [q[0] * UV_SPAN, (1.0 - q[1]) * UV_SPAN]).collect()],
+                None => vec![vec![[0.0; 2]; 3]],
+            };
+            faces.push(Face { contours: vec![contour], normal: axes.map(n), part: Part::Side, uv, island: Island::Surface });
+            if let Some(c) = colors {
+                vertex_colors.push(vec![t.iter().map(|i| c.get(*i).copied().unwrap_or([0.8; 3])).collect()]);
+            }
+        }
+        Mesh { faces, closed: true, vertex_normals: vec![], vertex_colors, concave: false }
+    }
+}
+
 /// Vertex colours as read, made 0–1: bytes (any above 1) are divided by 255; non-finite ones are grey.
 fn unit_colors(mut c: Vec<[f64; 3]>) -> Vec<[f64; 3]> {
     let bytes = c.iter().flatten().any(|v| *v > 1.0 + 1e-9);
