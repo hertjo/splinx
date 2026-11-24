@@ -23,6 +23,7 @@ pub mod csg;
 mod detail;
 pub mod dof;
 mod export;
+pub mod gltf;
 mod liquid;
 mod map;
 mod material;
