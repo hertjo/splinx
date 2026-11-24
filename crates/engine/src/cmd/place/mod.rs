@@ -403,6 +403,12 @@ fn is_splat_capture(p: &Value) -> bool {
     }
 }
 
+/// Does `p` name a glTF file (by its extension)?
+fn is_gltf_file(p: &Value) -> bool {
+    let name = p.get("path").or_else(|| p.get("name")).and_then(Value::as_str).unwrap_or_default();
+    super::three_import::GLTF_EXTS.contains(&fileio::extension(name).as_str())
+}
+
 fn place(s: &mut Session, p: &Value) -> Result<Value> {
     // A TikZ file (.tikz, .tex) is compiled with LaTeX and placed as File › Import TikZ places it.
     if tikz::is_tikz_file(p) {
@@ -413,6 +419,22 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         return s.execute(tikz::IMPORT, &Value::Object(q));
+    }
+    // A glTF scene (Blender's export) is placed as a native 3D scene, its origin at `at`.
+    if is_gltf_file(p) {
+        let mut q = serde_json::Map::new();
+        for k in ["path", "name", "dataBase64", "at"] {
+            if let Some(v) = p.get(k) {
+                q.insert(k.into(), v.clone());
+            }
+        }
+        if let Some(r) = rect_param(p, PLACE)? {
+            q.insert("at".into(), json!([r.center().x, r.center().y]));
+        }
+        let mut r = s.execute(super::three_import::IMPORT, &Value::Object(q))?;
+        r["format"] = json!("gltf");
+        r["ids"] = json!([r["scene"].clone()]);
+        return Ok(r);
     }
     // A splat capture is placed as a live splat scene (orbit it with the canvas's puck and the 3D panel), not as a
     // mesh: the same file through File › Place as through splats.import.

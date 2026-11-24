@@ -289,6 +289,19 @@ pub(crate) fn source<'a>(p: &'a Value, cmd: &str) -> Result<Source<'a>> {
 }
 
 pub(super) fn open(s: &mut Session, p: &Value) -> Result<Value> {
+    // a glTF scene opens as a new 16:9 document holding it as a native 3D scene
+    let name = str_param(p, "path").or_else(|| str_param(p, "name")).unwrap_or_default();
+    if crate::cmd::three_import::GLTF_EXTS.contains(&super::extension(name).as_str()) {
+        let doc = s.execute("file.new", &json!({"width": 1280, "height": 720}))?;
+        let mut q = serde_json::Map::new();
+        for k in ["path", "name", "dataBase64"] {
+            if let Some(v) = p.get(k) {
+                q.insert(k.into(), v.clone());
+            }
+        }
+        let r = s.execute(crate::cmd::three_import::IMPORT, &Value::Object(q))?;
+        return Ok(super::merge(doc, json!({"format": "gltf", "scene": r["scene"], "warnings": r["warnings"]})));
+    }
     let src = source(p, "document.open")?;
     open_bytes_with(s, src.name, &src.bytes, src.path.map(str::to_string), p)
 }

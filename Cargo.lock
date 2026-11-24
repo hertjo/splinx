@@ -5487,6 +5487,7 @@ dependencies = [
  "splinx-svg",
  "splinx-testkit",
  "splinx-text",
+ "splinx-three",
  "splinx-tools",
  "splinx-trace",
  "tempfile",

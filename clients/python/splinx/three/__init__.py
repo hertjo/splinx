@@ -22,6 +22,7 @@ from .axes3d import ThreeDAxes  # noqa: F401
 from .live import (Solid, checker, decal, expand_wireframes, export_3d, extrude, inflate, intersect, material_presets, model, obj_text, plane,  # noqa: F401
                    revolve, solids, splat_scene, subtract, union)
 from .video import render_video, turntable  # noqa: F401
+from .gltf import ImportedScene, Member, import_scene  # noqa: F401
 
 # Earlier versions had the scene in the module splinx.three: its private helpers stay here.
 globals().update({k: v for k, v in vars(_scene).items() if k.startswith("_") and not k.startswith("__")})

@@ -2205,15 +2205,26 @@ type SolidAt = ([f64; 3], [f64; 3], f64);
 /// A solid's box: its member, its corners in space, and its extent on the page (x0, y0, x1, y1).
 type SolidBox = (usize, [f64; 3], [f64; 3], [f64; 4]);
 
+/// A solid at most this thick (points) lies level as a plane ([`order_planes`]).
+const LEVEL: f64 = 1e-3;
+
 /// Flat members lying in the scene (not facing the camera) are planes parallel to the page at their depth z, so
 /// their order needs no depth estimate: between two of them the one farther along the side the viewer looks from is
 /// drawn first (at the same z, in the order they have on the page), and a plane is drawn before every solid standing
 /// wholly on the viewer's side of it and after every solid wholly beyond it. The rest keep their order by mean depth,
-/// which for a large plane (a floor) would put it over the solids standing behind its middle.
+/// which for a large plane (a floor) would put it over the solids standing behind its middle. A solid with no
+/// thickness lying level (a floor imported from a 3D file) is such a plane too.
 fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_three::Projector) {
     // the planes' z, by member
+    // a solid with no thickness lying level (an imported floor, a sheet) is a plane too
+    let level = |b: &Built| {
+        let zs = b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| q[2]);
+        let (lo, hi) = zs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(z), b.max(z)));
+        (lo <= hi && hi - lo <= LEVEL).then_some(lo)
+    };
     let plane_z = |mi: usize| match members.get(mi) {
         Some(Member::Flat(c)) if !c.place3d.unwrap_or_default().face => Some(c.place3d.unwrap_or_default().z),
+        Some(Member::Solid(_, b)) if !b.water => level(b),
         _ => None,
     };
     if !layers.iter().any(|l| l.2.is_some_and(|mi| plane_z(mi).is_some())) {
@@ -2232,7 +2243,7 @@ fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_th
     };
     // each solid's extent in z
     let span = |mi: usize| match members.get(mi) {
-        Some(Member::Solid(_, b)) if !b.water => {
+        Some(Member::Solid(_, b)) if !b.water && level(b).is_none() => {
             let zs = b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| q[2]);
             let (lo, hi) = zs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(z), b.max(z)));
             (lo <= hi).then_some((lo, hi))

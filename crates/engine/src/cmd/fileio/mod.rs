@@ -590,6 +590,8 @@ pub const OPEN_EXTS: &[&str] = &[
     "emf",
     "wmf",
     "eps",
+    "glb",
+    "gltf",
 ];
 
 /// The extension that picks each writable format when exporting (the format's first; PNG-8 shares
@@ -637,6 +639,8 @@ pub const PLACE_EXTS: &[&str] = &[
     "sog",
     "tikz",
     "tex",
+    "glb",
+    "gltf",
 ];
 
 /// 3D model files, placed as a 3D Model solid (File › Place).
@@ -673,6 +677,7 @@ pub fn place_filters() -> impl Iterator<Item = (&'static str, &'static [&'static
         .chain(std::iter::once(("Text", TEXT_EXTS)))
         .chain(std::iter::once(("3D models", MODEL_EXTS)))
         .chain(std::iter::once(("Gaussian splats", SPLAT_EXTS)))
+        .chain(std::iter::once(("3D scenes (glTF)", crate::cmd::three_import::GLTF_EXTS)))
         .chain(std::iter::once(("TikZ figures", TIKZ_EXTS)))
 }
 

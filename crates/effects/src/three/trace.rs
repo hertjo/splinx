@@ -73,7 +73,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     let p = crate::merged_params(&fx.id, &fx.params);
     // the solids (with their colours and materials), what they turn about, and the wall shadows may fall on
     let mut bodies: Vec<(splinx_three::Mesh, [f64; 3], f64)> = vec![];
-    let (solids, (center, size)) = if fx.id == SCENE {
+    let (mut solids, (mut center, mut size)) = if fx.id == SCENE {
         let members = scene_members(n, true);
         let frame = scene_frame(&members)?;
         let frame = (frame.0, super::eye_size(&p, frame.1));
@@ -131,6 +131,30 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         return None;
     }
     let pours = pours_of(&p);
+    // a scene's camera lens (target, view point, zoom; as the vector drawing's, `camera.frame`): the scene is turned
+    // about its target and enlarged about it, the target shown at the view point. Moving and scaling the solids by
+    // q ↦ v + zoom (q − t) (the view point at the target's depth) and the eye's distance with them gives the same
+    // picture: page = v + zoom · d / (d − z) · q is unchanged when q, z and d are all scaled by the zoom.
+    if fx.id == SCENE && pours.is_empty() {
+        let lens = super::Lens::of(&p, center);
+        let (t, v, k) = (lens.target, lens.view, lens.zoom);
+        if (k - 1.0).abs() > 1e-12
+            || (v[0] - t[0]).abs() > 1e-9
+            || (v[1] - t[1]).abs() > 1e-9
+            || t.iter().zip(&center).any(|(a, b)| (a - b).abs() > 1e-9)
+        {
+            let m = [[k, 0.0, 0.0], [0.0, k, 0.0], [0.0, 0.0, k]];
+            let shift = [v[0] - k * t[0], v[1] - k * t[1], t[2] - k * t[2]];
+            for (sol, _) in &mut solids {
+                sol.mesh.transform(m, shift);
+            }
+            for (mesh, _, _) in &mut bodies {
+                mesh.transform(m, shift);
+            }
+            center = [v[0], v[1], t[2]];
+            size *= k;
+        }
+    }
     let (camera, lighting) = view(&p);
     let pr = camera.projector(center, size);
     let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);

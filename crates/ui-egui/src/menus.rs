@@ -1822,6 +1822,8 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         // From the menu (no file given): a file chooser for splat captures, then placed as File ›
         // Place places them.
         "splats.import" if ["path", "dataBase64", "key"].iter().all(|k| p.get(*k).is_none_or(Value::is_null)) => crate::place::import_splats(app),
+        // From the menu (no file given): a file chooser for glTF scenes.
+        "threeD.importScene" if ["path", "dataBase64", "into"].iter().all(|k| p.get(*k).is_none_or(Value::is_null)) => crate::place::import_gltf(app),
         "object.editTikz" => crate::tikz::edit_command(app, p),
         // From the menu (no file given): a file chooser for an SVG file with filters.
         "svgFilter.import" if ["path", "svg"].iter().all(|k| p.get(*k).is_none_or(Value::is_null)) => import_svg_filters(app),
@@ -2982,6 +2984,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Place…", "file.place"),
                 c("Import TikZ…", "file.importTikz"),
                 c("Import Gaussian Splats…", "splats.import"),
+                c("Import 3D Scene…", "threeD.importScene"),
                 Sep,
                 sub(
                     "Export",
