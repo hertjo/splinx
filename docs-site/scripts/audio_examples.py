@@ -286,9 +286,7 @@ def pronunciation():
     lex = [{"written": "Legendre", "spoken": "Le-zhahn-druh"}, {"written": "Alpöge", "spoken": "Alpuh-gay"}]
     encode("lexicon-with", say(line, "af_heart", 160, lex)[0])
 
-    line = "The weight ᾱ shrinks at every step."
-    encode("alphabar-raw", say_raw(line, "af_heart", 160))
-    encode("alphabar-table", say(line, "af_heart", 160)[0])
+    greek_letter()
 
     line = r"So \frac{dN}{dt} = -\lambda N gives the decay."
     encode("formula-raw", say_raw(line, "af_heart", 160))
@@ -299,6 +297,12 @@ def pronunciation():
     encode("ipa-without", say(line, "af_heart", 160)[0])
     lex = [{"written": "Hermite", "spoken": "air meet", "ipa": "ɛɹmˈiːt"}]
     encode("ipa-with", say(line, "af_heart", 160, lex)[0])
+
+
+def greek_letter():
+    line = "With every zero ρ, its mirror ρ̄ is a zero too."
+    encode("rhobar-raw", say_raw(line, "af_heart", 160))
+    encode("rhobar-table", say(line, "af_heart", 160)[0])
 
 
 # ---- Pronunciation from a recording: the comparison table
@@ -419,7 +423,7 @@ def voice_table():
 
 
 JOBS = {"lufs": lufs_vs_peak, "kweight": kweighting, "normalise": normalise, "duck": ducking, "limiter": limiter,
-        "denoise": denoise, "trim": trim, "highpass": highpass, "pronunciation": pronunciation,
+        "denoise": denoise, "trim": trim, "highpass": highpass, "pronunciation": pronunciation, "greek": greek_letter,
         "words": word_timing, "rates": rates, "pause": pause, "loop": music_loop, "--voices": voice_table,
         "--pronounce": pronounce_table}
 

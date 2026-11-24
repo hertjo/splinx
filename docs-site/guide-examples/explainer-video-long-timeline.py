@@ -1,10 +1,12 @@
+import math
+
 from splinx import draw as sx
 
 primes = [p for p in range(2, 100) if all(p % q for q in range(2, p))]   # the 25 primes below 100
-x_of = lambda p: 40 + 3.3 * p                       # a prime's place on the x axis
+x_of = lambda p: 16 + 3.2 * p + 14 * math.log(p)    # a prime's place on the x axis; 2, 3, 5, 7 get room
 
 title = lambda: sx.text("Counting primes", 200, 100, 26, "#16143C", anchor="center")
-dots = [lambda p=p: sx.circle(x_of(p), 176, 4, fill="#3B5BDB", stroke=None) for p in primes]
+dots = [lambda p=p: sx.circle(x_of(p), 176, 3, fill="#3B5BDB", stroke=None) for p in primes]
 
 sx.slide("title")                                   # a scene: a label on the timeline and a stop in Present mode
 sx.play(sx.FadeIn(title, shift=(0, 8)), duration=0.8, label="title in")
