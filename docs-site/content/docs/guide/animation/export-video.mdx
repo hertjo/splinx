@@ -42,7 +42,9 @@ the GPU** on. Click <Click><Ui kind="button">OK</Ui></Click>.
 
 The render runs in the background; the status bar counts the frames and the time left, and the 3D panel's
 **Stop Video** ends it after the current frame. The frames arrive in a new document as its Timeline, and, where
-`ffmpeg` is installed, as a video file (by default on the Desktop). One video holds at most 1,000 frames.
+`ffmpeg` is installed, as a video file (by default on the Desktop). A video of more than 1,000 frames (up to two
+hours at 30 fps) goes straight to the file, each frame piped to `ffmpeg` as it is drawn: it needs `ffmpeg`, keeps no
+frames on disk and opens no new document.
 
 An MP4 of keyframes carries the document's sound when the Timeline shows sound lanes (narration, effects, music;
 see [Timeline › Sound](/docs/guide/animation/timeline#sound)): the mix as it plays there, padded with silence or cut

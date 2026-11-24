@@ -10,8 +10,10 @@
 //! bar counts the frames and the time left; `threeD.cancelVideo` stops it), on the GPU where there is one (`gpu`,
 //! default on: many times faster than the CPU). `resolution` "720p", "1080p", "1440p" or "4k" sets the frame's width
 //! in pixels (else `ppi`, else 1080p). When the frames are done, they go into a new document as the frames of its
-//! Timeline and, where `ffmpeg` is installed, into an H.264 MP4 (by default on the Desktop).
+//! Timeline and, where `ffmpeg` is installed, into an H.264 MP4 (by default on the Desktop). A video of more than
+//! [`TIMELINE_FRAMES`] frames goes straight into the file instead, each frame piped to `ffmpeg` as it is drawn.
 
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,8 +25,11 @@ use splinx_doc::{Document, NodeId};
 
 use crate::SplinxApp;
 
-/// At most this many frames in one video.
-const MAX_FRAMES: usize = 1000;
+/// At most this many frames go into the new document's Timeline; a longer video goes straight to the file, frame by
+/// frame (the frames aren't kept).
+const TIMELINE_FRAMES: usize = 1000;
+/// At most this many frames in one video (two hours at 30 fps).
+const MAX_FRAMES: usize = 216_000;
 /// The Timeline's frames are at most this wide (the MP4 keeps the full resolution).
 const TIMELINE_WIDTH: u32 = 2560;
 
@@ -59,6 +64,8 @@ struct Job {
     format: String,
     /// The narration's mix to put under an MP4 of keyframes (a temporary WAV, deleted when muxed).
     sound: Option<PathBuf>,
+    /// Too long for the Timeline: the frames went straight to the file as they were drawn.
+    streamed: bool,
 }
 
 enum Msg {
@@ -167,7 +174,7 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
             Some((*id, k, n.appearance.effects[k].params.clone()))
         })
         .collect();
-    let seconds = num(p, "seconds", keys.as_ref().map_or(6.0, |a| a.duration)).clamp(0.1, 600.0);
+    let seconds = num(p, "seconds", keys.as_ref().map_or(6.0, |a| a.duration)).clamp(0.1, MAX_FRAMES as f64 / 30.0);
     let fps = num(p, "fps", keys.as_ref().map_or(24.0, |a| a.fps)).clamp(1.0, 120.0);
     let degrees = num(p, "degrees", 360.0);
     let motion = p.get("motion").and_then(Value::as_str).map(str::to_ascii_lowercase);
@@ -231,9 +238,27 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     static RENDERS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let dir = std::env::temp_dir().join(format!("splinx-video-{}-{}", std::process::id(), RENDERS.fetch_add(1, Ordering::Relaxed)));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // keyframes with narration, effects or music on the Timeline: the MP4 carries that mix, as heard
+    let sound = (format == "mp4" && keyed && crate::timeline_sound::audible(app))
+        .then(|| std::env::temp_dir().join(format!("splinx-video-sound-{}.wav", crate::now_ms() as u64)))
+        .filter(|f| crate::narration::render::write_mixdown_now(app, &f.to_string_lossy()).is_ok());
+    // longer than the Timeline takes: the frames are piped to ffmpeg as they are drawn
+    let streamed = n > TIMELINE_FRAMES;
+    let mut encoder = if streamed {
+        let args = Encode { format: format.clone(), looping, sound: sound.clone() };
+        Some(
+            args.command("pipe", fps, &path)
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+                .map_err(|e| format!("install ffmpeg to write a video this long: {e}"))?,
+        )
+    } else {
+        None
+    };
     let cancel = Arc::new(AtomicBool::new(false));
     let (tx, rx) = channel();
     let (frames_dir, stop) = (dir.clone(), cancel.clone());
+    let video = path.clone();
     std::thread::spawn(move || {
         let mut renderer = splinx_render::Renderer::new();
         let opts = splinx_render::RenderOptions {
@@ -248,6 +273,12 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         let mut last_png: Option<Vec<u8>> = None;
         for k in 0..n {
             if stop.load(Ordering::Relaxed) {
+                if let Some(mut c) = encoder.take() {
+                    let _ = c.kill();
+                    let _ = c.wait();
+                    // no half a video
+                    let _ = std::fs::remove_file(&video);
+                }
                 let _ = tx.send(Msg::Failed("stopped".into()));
                 return;
             }
@@ -285,6 +316,12 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
                 (_, _, Some(img)) => match img.to_png() {
                     Ok(b) => b,
                     Err(e) => {
+                        if let Some(mut c) = encoder.take() {
+                            let _ = c.kill();
+                            let _ = c.wait();
+                            // no half a video
+                            let _ = std::fs::remove_file(&video);
+                        }
                         let _ = tx.send(Msg::Failed(e));
                         return;
                     }
@@ -292,29 +329,53 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
                 _ => match renderer.render_region_with(&shown, page_rect, scale, &opts).to_png() {
                     Ok(b) => b,
                     Err(e) => {
+                        if let Some(mut c) = encoder.take() {
+                            let _ = c.kill();
+                            let _ = c.wait();
+                            // no half a video
+                            let _ = std::fs::remove_file(&video);
+                        }
                         let _ = tx.send(Msg::Failed(e));
                         return;
                     }
                 },
             };
             last_png = Some(png.clone());
-            if let Err(e) = std::fs::write(frames_dir.join(format!("f-{:05}.png", k + 1)), png) {
-                let _ = tx.send(Msg::Failed(e.to_string()));
+            let written = match encoder.as_mut().and_then(|c| c.stdin.as_mut()) {
+                Some(pipe) => pipe.write_all(&png).map_err(|e| format!("ffmpeg stopped reading frames: {e}")),
+                None => std::fs::write(frames_dir.join(format!("f-{:05}.png", k + 1)), png).map_err(|e| e.to_string()),
+            };
+            if let Err(e) = written {
+                if let Some(mut c) = encoder.take() {
+                    let _ = c.kill();
+                    let _ = c.wait();
+                    // no half a video
+                    let _ = std::fs::remove_file(&video);
+                }
+                let _ = tx.send(Msg::Failed(e));
                 return;
             }
             if tx.send(Msg::Frame(k + 1, n, t0.elapsed().as_secs_f64())).is_err() {
                 return;
             }
         }
+        // the file finished: ffmpeg encodes what it still holds once its input closes
+        if let Some(mut c) = encoder.take() {
+            drop(c.stdin.take());
+            match c.wait() {
+                Ok(st) if st.success() => {}
+                _ => {
+                    let _ = std::fs::remove_file(&video);
+                    let _ = tx.send(Msg::Failed("ffmpeg couldn't write the video".into()));
+                    return;
+                }
+            }
+        }
         let _ = tx.send(Msg::Done(n));
     });
-    // keyframes with narration, effects or music on the Timeline: the MP4 carries that mix, as heard
-    let sound = (format == "mp4" && keyed && crate::timeline_sound::audible(app))
-        .then(|| std::env::temp_dir().join(format!("splinx-video-sound-{}.wav", crate::now_ms() as u64)))
-        .filter(|f| crate::narration::render::write_mixdown_now(app, &f.to_string_lossy()).is_ok());
     app.video = Render {
         rx: Some(rx),
-        job: Some(Job { name: name.clone(), fps, seconds, looping, path: path.clone(), page, dir, format: format.clone(), sound }),
+        job: Some(Job { name: name.clone(), fps, seconds, looping, path: path.clone(), page, dir, format: format.clone(), sound, streamed }),
         cancel,
     };
     let w = (page[2] * scale).round();
@@ -366,6 +427,12 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
 
 /// The frames into a new document's Timeline, and the MP4.
 fn finish(app: &mut SplinxApp, n: usize, job: &Job) -> Result<String, String> {
+    if job.streamed {
+        if let Some(f) = &job.sound {
+            let _ = std::fs::remove_file(f);
+        }
+        return Ok(format!("{}: {n} frames saved as {} (too many for the Timeline)", job.name, job.path.display()));
+    }
     let frame = |k: usize| job.dir.join(format!("f-{k:05}.png"));
     app.run("file.new", json!({"name": job.name, "width": job.page[2], "height": job.page[3]}))?;
     app.run("script.timeline.begin", json!({"name": job.name, "frames": n, "fps": job.fps, "duration": job.seconds, "loop": job.looping}))?;
@@ -395,43 +462,8 @@ fn finish(app: &mut SplinxApp, n: usize, job: &Job) -> Result<String, String> {
     app.run("script.timeline.end", json!({}))?;
     app.run("select.none", json!({})).ok();
     app.run("window.panel", json!({"panel": "script"})).ok();
-    // the file, over white where a frame is see-through: an H.264 MP4 (its size made even), a GIF with a palette of
-    // its own, or an animated WebP; looping where the animation loops
-    let white = "[0:v]split[a][b];[b]drawbox=c=white:t=fill[w];[w][a]overlay=format=auto";
-    let (filter, codec): (String, Vec<&str>) = match job.format.as_str() {
-        "gif" => (
-            format!("{white},split[p][q];[p]palettegen=stats_mode=diff[pal];[q][pal]paletteuse=dither=sierra2_4a"),
-            vec!["-loop", if job.looping { "0" } else { "-1" }],
-        ),
-        "webp" => (white.to_string(), vec!["-c:v", "libwebp", "-quality", "90", "-loop", if job.looping { "0" } else { "1" }]),
-        _ => (
-            format!("{white},scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p"),
-            vec!["-c:v", "libx264", "-crf", "16", "-preset", "slow", "-movflags", "+faststart"],
-        ),
-    };
-    // the sound under it, padded with silence or cut to the video's length
-    let (filter, sound): (String, Vec<String>) = match &job.sound {
-        Some(f) if job.format == "mp4" => (
-            format!("{filter}[v]"),
-            ["-i", &f.to_string_lossy(), "-map", "[v]", "-map", "1:a", "-af", "apad", "-shortest", "-c:a", "aac", "-b:a", "192k"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect(),
-        ),
-        _ => (filter, vec![]),
-    };
-    let (inputs, outputs) = sound.split_at(sound.len().min(2));
-    let made = std::process::Command::new("ffmpeg")
-        .args(["-y", "-loglevel", "error", "-framerate"])
-        .arg(format!("{}", job.fps))
-        .arg("-i")
-        .arg(job.dir.join("f-%05d.png"))
-        .args(inputs)
-        .arg("-filter_complex")
-        .arg(&filter)
-        .args(outputs)
-        .args(&codec)
-        .arg(&job.path)
+    let made = Encode { format: job.format.clone(), looping: job.looping, sound: job.sound.clone() }
+        .command(&job.dir.join("f-%05d.png").to_string_lossy(), job.fps, &job.path)
         .status();
     if let Some(f) = &job.sound {
         let _ = std::fs::remove_file(f);
@@ -444,12 +476,104 @@ fn finish(app: &mut SplinxApp, n: usize, job: &Job) -> Result<String, String> {
     })
 }
 
+/// How the frames become the file: its format, whether it loops, the sound under an MP4.
+struct Encode {
+    format: String,
+    looping: bool,
+    sound: Option<PathBuf>,
+}
+
+impl Encode {
+    /// ffmpeg reading PNG frames from `input` (a numbered file pattern, or "pipe": one after another on its input) at
+    /// `fps` and writing `path`: over white where a frame is see-through, an H.264 MP4 (its size made even), a GIF
+    /// with a palette of its own, or an animated WebP; looping where the animation loops; the sound under an MP4,
+    /// padded with silence or cut to the video's length.
+    fn command(&self, input: &str, fps: f64, path: &std::path::Path) -> std::process::Command {
+        let white = "[0:v]split[a][b];[b]drawbox=c=white:t=fill[w];[w][a]overlay=format=auto";
+        let (filter, codec): (String, Vec<&str>) = match self.format.as_str() {
+            "gif" => (
+                format!("{white},split[p][q];[p]palettegen=stats_mode=diff[pal];[q][pal]paletteuse=dither=sierra2_4a"),
+                vec!["-loop", if self.looping { "0" } else { "-1" }],
+            ),
+            "webp" => (white.to_string(), vec!["-c:v", "libwebp", "-quality", "90", "-loop", if self.looping { "0" } else { "1" }]),
+            _ => (
+                format!("{white},scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p"),
+                vec!["-c:v", "libx264", "-crf", "16", "-preset", "slow", "-movflags", "+faststart"],
+            ),
+        };
+        let (filter, sound): (String, Vec<String>) = match &self.sound {
+            Some(f) if self.format == "mp4" => (
+                format!("{filter}[v]"),
+                ["-i", &f.to_string_lossy(), "-map", "[v]", "-map", "1:a", "-af", "apad", "-shortest", "-c:a", "aac", "-b:a", "192k"]
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect(),
+            ),
+            _ => (filter, vec![]),
+        };
+        let (inputs, outputs) = sound.split_at(sound.len().min(2));
+        let mut c = std::process::Command::new("ffmpeg");
+        c.args(["-y", "-loglevel", "error"]);
+        if input == "pipe" {
+            c.args(["-f", "image2pipe", "-c:v", "png"]);
+        }
+        c.arg("-framerate").arg(format!("{fps}")).arg("-i").arg(if input == "pipe" { "-" } else { input });
+        c.args(inputs).arg("-filter_complex").arg(&filter).args(outputs).args(&codec).arg(path);
+        c
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
     use splinx_engine::Session;
 
     use crate::SplinxApp;
+
+    /// A video longer than the Timeline takes goes straight to the file, frame by frame: no new document, no frames
+    /// kept, every frame in the file.
+    #[test]
+    fn a_long_video_streams_to_the_file() {
+        if !which_ffmpeg() {
+            return;
+        }
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        for (id, p) in [
+            ("file.new", json!({"width": 40, "height": 30})),
+            ("shape.rectangle", json!({"x": 5, "y": 5, "width": 10, "height": 10})),
+            ("anim.setKey", json!({"prop": "x", "t": 0, "value": 0})),
+            ("anim.setKey", json!({"prop": "x", "t": 42, "value": 20})),
+            ("anim.settings", json!({"duration": 42, "fps": 24})),
+        ] {
+            app.session.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"));
+        }
+        let uid = app.session.active().unwrap().uid;
+        let out = std::env::temp_dir().join(format!("splinx-video-long-{}.mp4", std::process::id()));
+        let r = app.run("threeD.renderVideo", json!({"ppi": 72, "path": out})).unwrap();
+        let n = r["frames"].as_u64().unwrap() as usize;
+        assert!(n > super::TIMELINE_FRAMES, "{r}");
+        let ctx = egui::Context::default();
+        let t0 = std::time::Instant::now();
+        while app.video.rx.is_some() && t0.elapsed().as_secs() < 300 {
+            super::poll(&mut app, &ctx);
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(app.video.rx.is_none(), "the render finished");
+        assert!(app.ui.status.contains("too many for the Timeline"), "{}", app.ui.status);
+        assert!(std::fs::metadata(&out).is_ok_and(|m| m.len() > 1000), "the video at {}", out.display());
+        assert_eq!(app.session.active().unwrap().uid, uid, "no new document for the frames");
+        let count = std::process::Command::new("ffprobe")
+            .args(["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0"])
+            .arg(&out)
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+        if let Ok(c) = count.as_deref()
+            && !c.is_empty()
+        {
+            assert_eq!(c.parse::<usize>().ok(), Some(n), "every frame in the file");
+        }
+        let _ = std::fs::remove_file(&out);
+    }
 
     #[test]
     fn render_video_fills_the_timeline_with_the_traced_frames_and_writes_an_mp4() {
