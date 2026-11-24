@@ -1,0 +1,211 @@
+---
+title: "Equation steps"
+description: "Write a derivation as a list of LaTeX steps on a live equation: each step rewrites the equation glyph by glyph, terms change side with their signs, cancelled factors are struck out and the rest closes up."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+**Equation steps** turn a live equation into a derivation. Each step is a LaTeX source at a time on the Timeline.
+Before a step's time, the equation rewrites itself into that source. Glyphs that stay slide to their new places. A
+term that changes side of the equals sign arcs over the others, and its sign turns from plus to minus at the top of
+the arc. Factors marked with `\cancel{…}` are struck out and leave, and the rest closes the gap. The document keeps
+one equation object, and the steps play in the app, in video export and for the agent.
+
+<Clip name="guide-animation-equation-steps-linear" caption="Solving 3x + 5 = 20 in four steps. The + 5 lifts over = 20 while 3x slides up to the equals sign, and its plus turns into a minus at the top of its path. 20 − 5 is worked out to 15, the 3 dives under the line into the denominator, and 15/3 becomes 5. The equals sign stays where it is throughout." />
+
+## Write a derivation
+
+<Steps>
+<Step>
+Insert an equation with the first line, for example `3x + 5 = 20` (<Click><Ui kind="menu">Type</Ui><Ui icon="dt-equation">Insert Equation</Ui></Click>), and give it its place and size.
+</Step>
+<Step>
+Set the steps, one LaTeX source per step with the time at which it should be complete. From Python or the agent this
+is one command, and one undo step:
+
+```python
+s.ex("equation.steps", id=eq, steps=[
+    {"latex": "3x + 5 = 20", "t": 0},
+    {"latex": "3x = 20 - 5", "t": 2},
+    {"latex": "3x = 15", "t": 4},
+    {"latex": r"x = \frac{15}{3}", "t": 6},
+    {"latex": "x = 5", "t": 8},
+])
+```
+</Step>
+<Step>
+Play the Timeline. Each transition takes a second before its step's time by default (`duration`), shaped by the
+step's ease.
+</Step>
+</Steps>
+
+Write one idea per step: move one term, divide both sides, cancel one factor. Leave a second or two between
+steps so the viewer can read each line. Bare maths is fine; environments such as `aligned` need `$…$`.
+
+## Cancel a common factor
+
+Mark what cancels with `\cancel{…}` in the step **before** it goes. The step is shown without the strike; create
+the equation itself from the source without the marks. On the
+way to the next step, a diagonal strike draws across each marked part, the struck parts shrink and fade, and the
+rest closes up. `strikeColor` gives the strikes a colour of their own.
+
+<Clip name="guide-animation-equation-steps-cancel" caption="(3(x + 2))/(3y) becomes (x + 2)/y. An orange strike draws across each 3, both shrink and fade, and the fraction closes up around x + 2 and y." />
+
+```python
+s.ex("equation.steps", id=eq, steps=[
+    {"latex": r"\frac{\cancel{3}(x + 2)}{\cancel{3}y}", "t": 0},
+    {"latex": r"\frac{x + 2}{y}", "t": 2.6, "duration": 1.8, "strikeColor": "#E8590C"},
+])
+```
+
+## Complete the square
+
+<Clip name="guide-animation-equation-steps-square" caption="x² + 6x = 7 completed to (x + 3)² = 16 and solved: + 9 appears on both sides; x, the plus and the square go into (x + 3)² while 6x and 9 fade, and 7 + 9 is worked out to 16; the square root brings ± 4, and the 3 crosses the equals sign as −3." />
+
+```python
+s.ex("equation.steps", id=eq, steps=[
+    {"latex": "x^2 + 6x = 7", "t": 0},
+    # \morphid names the parts that become each other when one side folds into a square
+    {"latex": r"\morphid{x}{x}^{\morphid{s}{2}} \morphid{p}{+} 6x + 9 = 7 + 9", "t": 2},
+    {"latex": r"(\morphid{x}{x} \morphid{p}{+} 3)^{\morphid{s}{2}} = 16", "t": 4.4, "duration": 1.4},
+    {"latex": r"x + 3 = \pm 4", "t": 6.6},
+    {"latex": r"x = -3 \pm 4", "t": 8.6},
+])
+```
+
+A number that is worked out (7 + 9 into 16) cross-fades: its digits do not fly out of the sum.
+
+## Step options
+
+| Option | Default | What it does |
+|---|---|---|
+| `duration` | 1 | Seconds of transition before the step's time; 0 is a cut. |
+| `ease` | smooth | The transition's ease: any of the Timeline's eases, springs included. |
+| `mode` | rewrite | `rewrite`: the equation changes where it stands. `below`: the step is built on the next line from copies of the line above, which stays. `replace`: the old line lifts away and the new one rises in. |
+| `align` | on | Keeps the first relation (`=`, `<`, `\le`) where it was, so the derivation lines up on it. |
+| `hints` | none | `[{a, b}]`: text of the step before and text of this step that become each other. |
+| `cancel` | none | Text of the step before to strike out, besides its `\cancel{…}`. |
+| `strikeColor` | the equation's | The colour of cancel strikes. |
+| `stagger` | 0.2 | How much of the transition the glyphs' starts are spread over, left to right. |
+| `arc` | 1 | Scales every arc; 0 moves glyphs in straight lines. |
+| `copies` | on | A glyph that appears more often in the new step is copied out of one of the same symbol. |
+| `force` | off | Rewrite glyph by glyph even when the two steps look like different statements. |
+
+`equation.stepOptions {id, t, …}` changes one step; `anim.setKey {prop: "latex", t, value}` adds one.
+`\morphid{name}{…}` around parts of two steps pairs those parts, as in [`sx.tex`](/docs/python/core/tex).
+
+## Check a step before using it
+
+`equation.match {a, b}` reports which glyph becomes which: each pair's motion (move, morph, split, merge, fade in,
+fade out, cancel), the reason (a hint, a term, the term's sign, glyph order, the same symbol, a fraction fold, a
+copy), the arc, and `collisions`, how often two glyphs of different terms would overlap on the way. `sheet` writes
+the in-betweens at 0, ¼, ½, ¾ and 1 as a picture. The agent uses it before committing a step.
+
+<Background>
+
+## Background
+
+A step is computed in three stages: the two sources are traced to glyphs, the glyphs are paired, and every frame
+places each pair somewhere between its two ends. Pairing happens once per step; a frame only moves outlines.
+
+### Which glyph becomes which
+
+Both sources are typeset with their structure (see [tracing glyphs back to the source](/docs/guide/text/equations)),
+so every glyph knows its atom, the additive term it belongs to and the side of the relation it stands on. Glyphs are
+then paired in three passes, most specific first:
+
+1. **Marks.** Parts named by `\morphid{name}{…}` in both sources, or by `hints`, pair with each other. Parts marked
+   `\cancel{…}` in the first source are struck out.
+2. **Terms.** On each side of each relation, the terms of both sources are compared by their normalised text, and the
+   longest common subsequence of the two term lists is kept in order. Terms left over are then matched across the
+   relation: a term found on the other side has been *transposed*, and its sign pairs with the new sign. Inside each
+   pair of terms the glyphs pair in order.
+3. **Glyphs.** What is left pairs by symbol, again as a longest common subsequence: glyphs that are their atom's only
+   glyph are compared by the atom's text (a 2 in an exponent and a 2 on the line are one symbol), others by their
+   outlines scaled to unit size. Then the same symbol anywhere, a changed relation (`>` and `<`), a slash and a
+   fraction bar, and copies of a symbol that appears more often on one side. The rest fades.
+
+For two lists $x_1 \dots x_n$ and $y_1 \dots y_m$, the length of their longest common subsequence comes from
+$L_{i,j} = L_{i+1,j+1} + 1$ when $x_i = y_j$ and $L_{i,j} = \max(L_{i+1,j}, L_{i,j+1})$ otherwise, with $L = 0$ past
+either end; following the choices from $L_{1,1}$ gives the pairs. It costs $O(nm)$, a few microseconds for an
+equation.
+
+<Figure file="bg-eq-steps-match" caption="(a) 2x + 3 = 7 into 2x = 7 − 3: 2x and 7 pair as terms on their side and = by symbol order; 3 is found on the other side, so it is transposed (blue), and its plus pairs with the minus (orange). (b) x² + 6x + 9 = 7 + 9 into (x + 3)² = 16 with x, the square and the first plus named by \morphid in both sources (purple); = pairs in order; 6x + 9 and 7 + 9 fade out (grey above) while the brackets, 3 and 16 fade in (grey below)." />
+
+A number that is worked out (20 − 5 into 15) is not built from the digits of the sum: its glyphs fade in while the
+sum fades out. Operators are never copied or merged, and a glyph merges into another of its kind only nearby.
+
+Two different statements should not be morphed into each other glyph by glyph. The **carry** measures how much of
+the first equation survives: with $\ell$ the length of the longest common subsequence of glyph symbols, $n_a, n_b$
+the glyph counts and $V_a, V_b$ the sets of variables,
+
+$$
+c = \max\left(\frac{\ell}{\max(n_a, n_b)},\ \frac{|V_a \cap V_b|}{|V_a \cup V_b|}\right).
+$$
+
+Below $c = 0.5$, and without marks, the step is shown as one statement replacing the other. The second term keeps a
+genuine rewrite of a short equation, `4x \le 12` into `x \le 3`, from being replaced.
+
+### Paths and timing
+
+A pair's glyph keeps its outline and is moved and resized from its first place to its second; glyphs that change
+between a script and the line grow on their baseline. Short moves follow a circular arc: for a chord of length $d$
+and an arc that turns $\theta$, the centre sits $d / (2 \tan(\theta/2))$ from the chord's midpoint, and the arc turns
+more the farther the glyph goes, up to $90°$ for three em.
+
+A glyph that **travels**, because its term changes side, it passes a relation or it goes more than 2.2 em, must
+clear everything on the way. It lifts straight away, glides across and lands: with $u$ its progress,
+
+$$
+x(u) = x_0 + (x_1 - x_0)\, S\!\left(\frac{u - 0.12}{0.76}\right), \qquad
+y(u) = y_0 + (y_1 - y_0)\, S\!\left(\frac{u - 0.12}{0.76}\right) \mp h \sqrt{\sin \pi u}, \qquad h = 1.3\ \text{em},
+$$
+
+over the line, or under it for a denominator. Where two travellers would meet, Splinx tries each on the other side
+of the line, and then one twice as far out, and keeps what collides least.
+
+Each glyph has its own window inside the step. With $v$ the share of the window, $\sigma$ the stagger and $o_i \in
+[0, 1]$ the glyph's place from left to right in the new equation, its progress is
+
+$$
+u_i = S\!\left(\frac{v - \sigma\, o_i}{1 - \sigma}\right), \qquad S(x) = 3x^2 - 2x^3 \text{ on } [0, 1].
+$$
+
+Travelling glyphs use the whole step and start at once. Everything that stays on the line moves between 30 % and
+80 % of the step, after the travellers have lifted off and before they land, so the gap is ready for them. A sign
+cross-fades at the top of its path. Glyphs that leave fade out in the first 55 % and new ones fade in from 45 %.
+
+<Figure file="bg-eq-steps-transpose" caption="3x + 5 = 20 into 3x = 20 − 5 over one step (the axis is the share of the step; = and 20 stay put). (a) Frames. (b) The 5's height above the line: it rises straight away, passes 1.3 em over = 20 at the middle and lands at 1. (c) The share of the way across of the 5 (orange) and of 3x (blue), which slides into the gap the term left; both are across by 0.8, before the 5 comes down. (d) The sign: plus, both fading around the top (0.35–0.65), minus." />
+
+### Cancelling
+
+A step with cancels plays in three overlapping phases. In the first 35 % a diagonal stroke draws across each
+cancelled part, from below left to above right. Between 35 % and 65 % the parts and their strokes shrink to three
+quarters of their size and fade. From 60 % the rest of the equation moves to its new places, closing the gap.
+
+<Figure file="bg-eq-steps-cancel" caption="(3(x + 2))/(3y) into (x + 2)/y. (a) Frames. (b) The phases: strike, go, close. (c) The share of each stroke drawn (orange), the opacity of the cancelled 3s and their strokes (purple), and the share of the way the x has travelled (blue)." />
+
+### Checking a step
+
+`equation.match` also counts **collisions**: at 30 shares of the step, with the relations aligned as a step aligns
+them, the boxes of every two solid glyphs (opacity above 0.95) of different terms are compared, each shrunk by a
+tenth of its size, and every overlap is counted. A relation counts as a term of its own, and a copy starts on its
+source without counting. Forty classic derivation steps (moving terms, dividing, expanding, factoring, cancelling,
+substituting, inequalities) are kept at zero collisions by Splinx's tests.
+
+### Trade-offs
+
+- **One equation object.** Glyphs that fade or strokes that draw are drawn by a group added to each frame; the
+  document stays one equation, which is simpler to edit but means a glyph cannot be selected on its own mid-step.
+- **Sources are typeset ahead.** A step's source is typeset twice (shown and colour-coded) the first time it is
+  used; until then the app shows the step before it.
+- **Short equations are guessed at.** With few glyphs, symbol order says little; marks (`\morphid`, `hints`) make
+  any pairing exact.
+
+</Background>
+
+## See also
+
+- [Equations](/docs/guide/text/equations): live equations and how glyphs are traced to their source.
+- [Shape keys](/docs/guide/animation/shape-keys): outlines that morph between keys.
+- Command reference: [equation](/docs/reference/commands/equation).

@@ -8433,82 +8433,90 @@
     true,
     true
    ],
+   "collisions": 0,
    "counts": {
     "morph": 1,
     "move": 5
    },
+   "firstCollisions": [],
    "pairs": [
     {
      "a": 0,
      "aText": "2",
-     "arc": 0.0,
+     "arc": 50.7,
      "b": 0,
      "bText": "2",
      "group": null,
      "motion": "move",
      "order": 0.06,
      "reason": "term",
-     "transposed": false
+     "transposed": false,
+     "travel": false
     },
     {
      "a": 1,
      "aText": "x",
-     "arc": 0.0,
+     "arc": 50.7,
      "b": 1,
      "bText": "x",
      "group": null,
      "motion": "move",
      "order": 0.173,
      "reason": "term",
-     "transposed": false
+     "transposed": false,
+     "travel": false
     },
     {
      "a": 4,
      "aText": "=",
-     "arc": 50.7,
+     "arc": 0.0,
      "b": 2,
      "bText": "=",
      "group": null,
      "motion": "move",
      "order": 0.377,
      "reason": "order",
-     "transposed": false
+     "transposed": false,
+     "travel": false
     },
     {
      "a": 5,
      "aText": "7",
-     "arc": 50.8,
+     "arc": 0.0,
      "b": 3,
      "bText": "7",
      "group": null,
      "motion": "move",
      "order": 0.577,
      "reason": "term",
-     "transposed": false
+     "transposed": false,
+     "travel": false
     },
     {
      "a": 2,
      "aText": "+",
-     "arc": 150.0,
+     "arc": 146.6,
      "b": 4,
      "bText": "-",
      "group": null,
      "motion": "morph",
      "order": 0.0,
      "reason": "sign",
-     "transposed": true
+     "transposed": true,
+     "travel": true
     },
     {
      "a": 3,
      "aText": "3",
-     "arc": 150.0,
+     "arc": 146.6,
      "b": 5,
      "bText": "3",
      "group": null,
      "motion": "move",
      "order": 0.0,
      "reason": "term",
-     "transposed": true
+     "transposed": true,
+     "travel": true
     }
    ],
    "replace": false
@@ -8561,10 +8569,12 @@
    "ease": "out",
    "latex": "\\displaystyle\\left(\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx\\right)^2 = \\pi",
    "options": {
+    "align": true,
     "arc": 1.0,
     "copies": true,
     "duration": 0.6,
     "force": false,
+    "mode": "rewrite",
     "stagger": 0.2
    },
    "t": 2.0

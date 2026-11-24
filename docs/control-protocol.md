@@ -696,7 +696,11 @@ in the background, then runs; `ui.inspect` reports `equations: {editor, settings
   changed relation, a slash and a fraction bar, copies), the rest fades. → `{pairs: [{a, b, aText, bText, motion:
   move|morph|split|merge|fadeOut|fadeIn|cancel, reason, arc, transposed, order, group}], counts, carry, replace,
   advice, coded}`; `carry` is the share of glyphs that keep their order or of variables both have (whichever is more), `replace` true below 0.5 without marks (the
-  step then shows one statement replacing the other). `sheet` writes a PNG of the in-betweens at 0, ¼, ½, ¾ and 1., `terms: [{i, row, side, sign, signAtom, atoms: [first, end], norm}]` and `tags` (the `\morphid` names).
+  step then shows one statement replacing the other). `collisions` counts, over 30 in-betweens with the relations
+  aligned, how often two solid glyphs of different terms overlap (0 reads cleanly); `travel` marks glyphs that lift
+  clear of the line. `frames: [shares]` returns those in-betweens as outlines (`{at, runs: [{d, opacity, pair,
+  color}]}`, typeset space). `sheet` writes a PNG of the in-betweens at 0, ¼, ½, ¾ and 1. `stagger`, `arc`,
+  `strikeColor` shape them as in a step., `terms: [{i, row, side, sign, signAtom, atoms: [first, end], norm}]` and `tags` (the `\morphid` names).
 - In the app: double-click an equation (or press Enter with it selected) to edit its source in a field next to it
   (`ui.equationEdit {id?, place?: canvas|inspector}`); typing typesets ~0.35 s after it pauses and the canvas shows
   each result (the last good one stays while LaTeX works or fails, the error shows under the field). Enter or a click
@@ -722,9 +726,15 @@ step`, in frames only). Step sources are typeset with the equation's preamble: h
 them first, the app in the background (a frame holds the last step it can show until the next is ready).
 
 - `equation.steps {id?, steps: [{latex, t, duration?: 1, ease?, hints?, cancel?, stagger?: 0.2, arc?: 1, copies?:
-  true, force?: false}], keep?}` → `{id, steps, sources, waiting}`: the step at `t` is shown from `t`; its transition
-  takes `duration` seconds before it (0: a cut), shaped by its `ease`. Replaces the equation's steps unless `keep`; one
-  undo step. Before the first step the equation shows its own source.
+  true, force?: false, mode?: rewrite|below|replace, align?: true, strikeColor?}], keep?}` → `{id, steps, sources,
+  waiting}`: the step at `t` is shown from `t`; its transition takes `duration` seconds before it (0: a cut), shaped by
+  its `ease`. Replaces the equation's steps unless `keep`; one undo step. Before the first step the equation shows its
+  own source (write it without `\cancel` marks). `mode: below` builds the step on the next line from copies of the
+  line above, which stays; `replace` lifts the old line away. `align` keeps the first relation where it was. A step
+  plays as: glyphs that travel far or pass a relation (a term changing side) lift about 1.3 em clear of the line,
+  start at once and land last, its sign cross-fading at the top; what stays on the line moves between 30 % and 80 %;
+  `\cancel{…}` parts of the step before are struck (in `strikeColor`) in the first 35 %, fade by 65 %, and the rest
+  closes up after.
 - `equation.stepOptions {id?, t, …}`: one step's options (as above, and `latex`); without options → `{t, latex, ease,
   options}`.
 - `anim.setKey {ids, prop: "latex", t, value}` sets one step (its own source without `value`).

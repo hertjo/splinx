@@ -1631,6 +1631,11 @@ impl Animation {
                     let mut k = crate::Node::path(NodeId(0), PathData::from_bezpath(&(a * r.path)), n.appearance.clone());
                     k.opacity = (f64::from(n.opacity) * r.opacity) as f32;
                     k.equation = None;
+                    // a cancel strike in a colour of its own
+                    if let Some(c) = r.color {
+                        let ch = |v: u32| ((v & 0xFF) as f32) / 255.0;
+                        k.appearance.set_fill(Paint::solid(Color::rgb(ch(c >> 16), ch(c >> 8), ch(c))));
+                    }
                     std::sync::Arc::new(k)
                 })
                 .collect();
