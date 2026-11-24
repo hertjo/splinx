@@ -15,7 +15,7 @@ struct B {
 
 impl B {
     fn view(&mut self, bytes: &[u8]) -> usize {
-        while self.bin.len() % 4 != 0 {
+        while !self.bin.len().is_multiple_of(4) {
             self.bin.push(0);
         }
         self.views.push(json!({"buffer": 0, "byteOffset": self.bin.len(), "byteLength": bytes.len()}));
@@ -61,11 +61,11 @@ impl B {
 
 fn glb(j: &Value, bin: &[u8]) -> Vec<u8> {
     let mut js = serde_json::to_vec(j).unwrap();
-    while js.len() % 4 != 0 {
+    while !js.len().is_multiple_of(4) {
         js.push(b' ');
     }
     let mut b = bin.to_vec();
-    while b.len() % 4 != 0 {
+    while !b.len().is_multiple_of(4) {
         b.push(0);
     }
     let total = 12 + 8 + js.len() + 8 + b.len();
@@ -88,9 +88,7 @@ fn none(_: &str) -> Option<Vec<u8>> {
 
 /// A unit cube's 8 corners and 12 triangles, wound counter-clockwise seen from outside (glTF's front faces).
 fn cube() -> (Vec<f32>, Vec<u16>) {
-    let p = vec![
-        -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5,
-    ];
+    let p = vec![-0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5];
     let i = vec![0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 6, 2, 3, 7, 6, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5];
     (p, i)
 }
@@ -263,7 +261,7 @@ fn hierarchies_must_be_trees_and_not_too_deep() {
     let ok: Vec<Value> = (0..40).map(|i| if i < 39 { json!({"children": [i + 1], "translation": [1, 0, 0]}) } else { json!({}) }).collect();
     let g = mk(Value::Array(ok)).unwrap();
     assert_eq!(g.roots, vec![0]);
-    assert!((g.nodes[39].world[12] - 40.0).abs() < 1e-9, "world = the chain's translations summed");
+    assert!((g.nodes[39].world[12] - 39.0).abs() < 1e-9, "world = the chain's translations summed");
     assert!(Gltf::parse(br#"{"asset": {"version": "1.0"}}"#, &none).is_err());
     assert!(Gltf::parse(b"glTF\x01\0\0\0", &none).is_err());
 }
@@ -355,7 +353,10 @@ fn a_gltf_camera_becomes_the_stage_camera() {
     assert!((up[1] + 1.0).abs() < 1e-9, "up is up the picture (view y down): {up:?}");
     assert!((towards[2] - 1.0).abs() < 1e-9, "glTF's +Z comes towards the viewer: {towards:?}");
     // a camera turned 30° about Y and tilted down 20°: every scene direction lands where the glTF camera sees it
-    let r = space::mul3(&space::quat_m3([0.0, (15f64).to_radians().sin(), 0.0, (15f64).to_radians().cos()]), &space::quat_m3([(-10f64).to_radians().sin(), 0.0, 0.0, (-10f64).to_radians().cos()]));
+    let r = space::mul3(
+        &space::quat_m3([0.0, (15f64).to_radians().sin(), 0.0, (15f64).to_radians().cos()]),
+        &space::quat_m3([(-10f64).to_radians().sin(), 0.0, 0.0, (-10f64).to_radians().cos()]),
+    );
     let q = space::m3_quat(&r);
     let world = space::Trs { t: [2.0, 3.0, 4.0], r: q, s: [1.0; 3] }.matrix();
     let c = space::stage_camera(&world, Axes::Stage, 1.0, [0.0; 3], 3.0);
@@ -436,7 +437,7 @@ fn an_animation_moves_a_node_and_its_children() {
 fn a_skinned_mesh_is_posed_at_rest_and_morph_weights_apply() {
     let mut b = B::default();
     let pos = b.f32s(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0], "VEC3");
-    let j = b.view(&[0u8, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
+    let j = b.view(&[0u8, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
     b.accessors.push(json!({"bufferView": j, "componentType": 5121, "count": 3, "type": "VEC4"}));
     let joints = b.accessors.len() - 1;
     let weights = b.f32s(&[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0], "VEC4");
@@ -491,7 +492,11 @@ fn cameras_lights_and_materials_with_extensions() {
 
 #[test]
 fn texture_transforms_map_uvs() {
-    let t = texture_ref(&json!({"index": 0, "extensions": {"KHR_texture_transform": {"offset": [0.5, 0], "scale": [2, 2], "rotation": std::f64::consts::FRAC_PI_2}}}), 1).unwrap();
+    let t = texture_ref(
+        &json!({"index": 0, "extensions": {"KHR_texture_transform": {"offset": [0.5, 0], "scale": [2, 2], "rotation": std::f64::consts::FRAC_PI_2}}}),
+        1,
+    )
+    .unwrap();
     // scaled (2, 0), turned 90° as the extension turns ([cos sin; −sin cos]: (2, 0) → (0, −2)), moved by (0.5, 0)
     let q = t.map([1.0, 0.0]);
     assert!((q[0] - 0.5).abs() < 1e-12 && (q[1] + 2.0).abs() < 1e-12, "{q:?}");

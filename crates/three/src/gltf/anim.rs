@@ -6,7 +6,7 @@
 use super::space::{quat_unit, slerp};
 
 /// How a sampler interpolates.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Interpolation {
     #[default]
     Linear,

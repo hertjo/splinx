@@ -21,7 +21,9 @@ pub fn ply(positions: &[V3], triangles: &[[usize; 3]], uvs: Option<&[P2]>, color
     let n = positions.len();
     let uvs = uvs.filter(|u| u.len() == n);
     let colors = colors.filter(|c| c.len() == n);
-    let mut h = format!("ply\nformat binary_little_endian 1.0\ncomment splinx gltf import\nelement vertex {n}\nproperty float x\nproperty float y\nproperty float z\n");
+    let mut h = format!(
+        "ply\nformat binary_little_endian 1.0\ncomment splinx gltf import\nelement vertex {n}\nproperty float x\nproperty float y\nproperty float z\n"
+    );
     if uvs.is_some() {
         h.push_str("property float u\nproperty float v\n");
     }
@@ -96,7 +98,12 @@ pub fn texture_colors(uvs: &[P2], triangles: &[[usize; 3]], px: &Pixels, wrap: [
         for x in 0..w {
             let i = (y * w + x) * 4;
             let c = |k: usize| px.rgba.get(i + k).copied().unwrap_or(0) as usize;
-            let v = [lut.get(c(0)).copied().unwrap_or(0.0), lut.get(c(1)).copied().unwrap_or(0.0), lut.get(c(2)).copied().unwrap_or(0.0), c(3) as f64 / 255.0];
+            let v = [
+                lut.get(c(0)).copied().unwrap_or(0.0),
+                lut.get(c(1)).copied().unwrap_or(0.0),
+                lut.get(c(2)).copied().unwrap_or(0.0),
+                c(3) as f64 / 255.0,
+            ];
             for k in 0..4 {
                 row[k] += v[k];
             }

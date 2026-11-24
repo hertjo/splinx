@@ -254,7 +254,8 @@ impl Data<'_> {
     /// Accessor `i` read out, sparse values substituted.
     pub fn accessor(&self, i: usize) -> Result<Accessor, String> {
         let a = arr(self.json, "accessors").get(i).ok_or_else(|| format!("accessor {i} doesn't exist"))?;
-        let comp = a.get("componentType").and_then(Value::as_u64).and_then(Component::of).ok_or_else(|| format!("accessor {i}: unknown componentType"))?;
+        let comp =
+            a.get("componentType").and_then(Value::as_u64).and_then(Component::of).ok_or_else(|| format!("accessor {i}: unknown componentType"))?;
         let width = str_of(a, "type").and_then(width_of).ok_or_else(|| format!("accessor {i}: unknown type"))?;
         let count = usize_of(a, "count").ok_or_else(|| format!("accessor {i} has no count"))?;
         if count > MAX_ELEMENTS {

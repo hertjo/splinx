@@ -269,6 +269,9 @@ pub struct Gltf {
     pub warnings: Vec<String>,
 }
 
+/// Reads a URI (a data URI, or a file beside the document): its bytes and the MIME type it names.
+type Resolve<'a> = dyn Fn(&str) -> Result<(Vec<u8>, String), String> + 'a;
+
 /// Geometry compression a file may need; Splinx reads plain buffers (Blender: leave Compression off).
 const COMPRESSION: [&str; 2] = ["KHR_draco_mesh_compression", "EXT_meshopt_compression"];
 /// Extensions read (others the file requires are reported).
@@ -308,7 +311,9 @@ impl Gltf {
         let mut g = Gltf::default();
         for e in arr(&json, "extensionsRequired").iter().filter_map(Value::as_str) {
             if COMPRESSION.contains(&e) {
-                return Err(format!("the file needs {e} (compressed geometry): export it again without compression (Blender: glTF export › Data › Compression off)"));
+                return Err(format!(
+                    "the file needs {e} (compressed geometry): export it again without compression (Blender: glTF export › Data › Compression off)"
+                ));
             }
             if !KNOWN.contains(&e) {
                 g.warnings.push(format!("the file requires {e}, which Splinx doesn't read: parts of it may look different"));
@@ -361,8 +366,7 @@ impl Gltf {
         let n = list.len();
         let idx = |v: &Value, k: &str, len: usize| usize_of(v, k).filter(|i| *i < len);
         let (meshes, cameras, skins) = (arr(json, "meshes").len(), arr(json, "cameras").len(), arr(json, "skins").len());
-        let lights =
-            json.get("extensions").and_then(|e| e.get("KHR_lights_punctual")).map_or(0, |l| arr(l, "lights").len());
+        let lights = json.get("extensions").and_then(|e| e.get("KHR_lights_punctual")).map_or(0, |l| arr(l, "lights").len());
         for (i, v) in list.iter().enumerate() {
             let (local, trs) = match nums::<16>(v, "matrix") {
                 Some(m) => {
@@ -419,6 +423,7 @@ impl Gltf {
         }
         // world transforms, parents first; a chain longer than MAX_DEPTH (or a cycle) is refused
         let mut done = vec![false; n];
+        let mut depth = vec![0usize; n];
         for i in 0..n {
             let mut chain = vec![i];
             let mut at = i;
@@ -436,7 +441,15 @@ impl Gltf {
                 if done.get(k).copied().unwrap_or(true) {
                     continue;
                 }
-                let parent_world = self.nodes.get(k).and_then(|n| n.parent).and_then(|p| self.nodes.get(p)).map(|p| p.world);
+                let parent = self.nodes.get(k).and_then(|n| n.parent);
+                let d = parent.and_then(|p| depth.get(p)).map_or(0, |d| d + 1);
+                if d >= MAX_DEPTH {
+                    return Err(format!("the node hierarchy is deeper than {MAX_DEPTH} levels"));
+                }
+                if let Some(slot) = depth.get_mut(k) {
+                    *slot = d;
+                }
+                let parent_world = parent.and_then(|p| self.nodes.get(p)).map(|p| p.world);
                 if let Some(node) = self.nodes.get_mut(k) {
                     node.world = parent_world.map_or(node.local, |w| space::mul(&w, &node.local));
                 }
@@ -459,7 +472,10 @@ impl Gltf {
     fn read_materials(&mut self, json: &Value) {
         let textures = arr(json, "textures").len();
         for (i, v) in arr(json, "materials").iter().take(MAX_ITEMS).enumerate() {
-            let mut m = Material { name: str_of(v, "name").filter(|s| !s.is_empty()).map_or_else(|| format!("Material {i}"), str::to_string), ..Default::default() };
+            let mut m = Material {
+                name: str_of(v, "name").filter(|s| !s.is_empty()).map_or_else(|| format!("Material {i}"), str::to_string),
+                ..Default::default()
+            };
             let ext = |name: &str| v.get("extensions").and_then(|e| e.get(name));
             if let Some(pbr) = v.get("pbrMetallicRoughness") {
                 if let Some(c) = nums::<4>(pbr, "baseColorFactor") {
@@ -494,7 +510,9 @@ impl Gltf {
             };
             m.alpha_cutoff = f64_of(v, "alphaCutoff").unwrap_or(0.5);
             m.double_sided = v.get("doubleSided").and_then(Value::as_bool).unwrap_or(false);
-            for (key, what) in [("normalTexture", "normal map"), ("occlusionTexture", "occlusion map"), ("emissiveTexture", "emissive texture (its factor is used)")] {
+            for (key, what) in
+                [("normalTexture", "normal map"), ("occlusionTexture", "occlusion map"), ("emissiveTexture", "emissive texture (its factor is used)")]
+            {
                 if v.get(key).is_some() {
                     m.ignored.push(what.into());
                 }
@@ -544,7 +562,7 @@ impl Gltf {
             None => (0..n).collect(),
         };
         let mut triangles: Vec<[usize; 3]> = match mode {
-            4 => order.chunks_exact(3).map(|t| [t[0], t[1], t[2]]).collect(),
+            4 => order.as_chunks::<3>().0.to_vec(),
             // a strip: every other triangle turned round, so all face the same way
             5 => order.windows(3).enumerate().map(|(i, w)| if i % 2 == 0 { [w[0], w[1], w[2]] } else { [w[1], w[0], w[2]] }).collect(),
             6 => match order.split_first() {
@@ -591,7 +609,7 @@ impl Gltf {
     }
 
     /// The textures, and the images the materials' base colours use (read now: only those).
-    fn read_textures(&mut self, json: &Value, data: &Data, resolve: &dyn Fn(&str) -> Result<(Vec<u8>, String), String>) {
+    fn read_textures(&mut self, json: &Value, data: &Data, resolve: &Resolve) {
         let images = arr(json, "images");
         for t in arr(json, "textures").iter().take(MAX_ITEMS) {
             let ext = |name: &str| t.get("extensions").and_then(|e| e.get(name)).and_then(|e| usize_of(e, "source"));
@@ -601,13 +619,16 @@ impl Gltf {
             self.textures.push(Texture { image, wrap: [wrap("wrapS"), wrap("wrapT")] });
         }
         self.images = vec![None; images.len().min(MAX_ITEMS)];
-        let used: Vec<usize> = self.materials.iter().filter_map(|m| m.base_texture).filter_map(|t| self.textures.get(t.texture)).filter_map(|t| t.image).collect();
+        let used: Vec<usize> =
+            self.materials.iter().filter_map(|m| m.base_texture).filter_map(|t| self.textures.get(t.texture)).filter_map(|t| t.image).collect();
         for i in used {
             if self.images.get(i).is_some_and(Option::is_some) {
                 continue;
             }
             let Some(v) = images.get(i) else { continue };
-            let name = str_of(v, "name").or_else(|| str_of(v, "uri").filter(|u| !u.starts_with("data:"))).map_or_else(|| format!("Image {i}"), str::to_string);
+            let name = str_of(v, "name")
+                .or_else(|| str_of(v, "uri").filter(|u| !u.starts_with("data:")))
+                .map_or_else(|| format!("Image {i}"), str::to_string);
             let read = match (str_of(v, "uri"), usize_of(v, "bufferView")) {
                 (Some(uri), _) => resolve(uri),
                 (None, Some(view)) => data.view_bytes(view).map(|b| (b.to_vec(), String::new())),
@@ -668,7 +689,8 @@ impl Gltf {
     fn read_skins(&mut self, data: &Data) {
         let n = self.nodes.len();
         for (i, s) in arr(data.json, "skins").iter().take(MAX_ITEMS).enumerate() {
-            let joints: Vec<usize> = arr(s, "joints").iter().filter_map(Value::as_u64).filter_map(|j| usize::try_from(j).ok()).filter(|j| *j < n).collect();
+            let joints: Vec<usize> =
+                arr(s, "joints").iter().filter_map(Value::as_u64).filter_map(|j| usize::try_from(j).ok()).filter(|j| *j < n).collect();
             let inverse_bind = match usize_of(s, "inverseBindMatrices").map(|a| data.accessor(a)) {
                 Some(Ok(a)) if a.width == 16 && a.count() >= joints.len() => (0..joints.len()).map(|k| a.get::<16>(k)).collect(),
                 Some(_) => {
@@ -828,7 +850,8 @@ impl Gltf {
     pub fn rest_positions(&self, i: usize, p: &Primitive) -> (Vec<V3>, bool) {
         let mut pos = p.positions.clone();
         let node = self.nodes.get(i);
-        let weights = node.and_then(|n| n.weights.clone()).or_else(|| node.and_then(|n| n.mesh).and_then(|m| self.meshes.get(m)).map(|m| m.weights.clone()));
+        let weights =
+            node.and_then(|n| n.weights.clone()).or_else(|| node.and_then(|n| n.mesh).and_then(|m| self.meshes.get(m)).map(|m| m.weights.clone()));
         if let Some(w) = weights {
             for (t, wt) in p.targets.iter().zip(w) {
                 if wt != 0.0 && wt.is_finite() {
