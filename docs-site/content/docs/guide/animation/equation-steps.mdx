@@ -125,14 +125,16 @@ the in-betweens at 0, ¼, ½, ¾ and 1 as a picture. The agent uses it before co
 
 ## A long derivation
 
-<Clip name="guide/animation-equation-steps-zeta" caption="From ζ(2) to the zeros of ζ, narrated. Euler's product for sin(πx)/(πx) is multiplied out while the partial products close in on the curve, and matched against the Taylor series: ζ(2) = π²/6, with π²/6 carried onto the limit of the partial sums. The sieve multiplies ζ(s) by (1 − 2⁻ˢ), (1 − 3⁻ˢ), (1 − 5⁻ˢ) and (1 − 7⁻ˢ); each prime's terms are struck out while its multiples are struck in its colour on the grid of 1 to 60, and the product folds under the 1. The domain colouring of ζ zooms from the trivial zeros to the critical strip. The functional equation is rewritten with the duplication and reflection formulas into Λ(s) = Λ(1 − s), while the half Re s > ½ of |Λ| folds over the critical line onto the same contours. The Riemann hypothesis is stated as unproven, Hardy's Z(t) is drawn under the strip with a tick at every zero, and the explicit formula with 1 to 100 pairs of zeros brings the smooth curve R(x) onto the prime-counting staircase." />
+<Clip name="guide/animation-equation-steps-zeta" caption="From ζ(2) to the zeros of ζ, narrated. Euler's product for sin(πx)/(πx) is multiplied out while the partial products close in on the curve, and the Taylor series is substituted for the left side: ζ(2) = π²/6, with π²/6 carried onto the limit of the partial sums. The sieve multiplies ζ(s) by (1 − 2⁻ˢ), (1 − 3⁻ˢ), (1 − 5⁻ˢ) and (1 − 7⁻ˢ); each prime's terms are struck out while its multiples are struck in its colour on the grid of 1 to 60, and the product folds under the 1. The domain colouring of ζ zooms from the trivial zeros to the critical strip and rises into a landscape of |ζ| whose pits touch the floor at the zeros. The functional equation is rewritten with the duplication and reflection formulas into Λ(s) = Λ(1 − s), while the half Re s > ½ of |Λ| folds over the critical line onto the same contours. The Riemann hypothesis is stated with its status as of November 2026, Hardy's Z(t) is drawn under the strip, ζ(½ + it) is traced as a curve rising with t that crosses its axis at every zero, and the explicit formula with 1 to 100 pairs of zeros brings the smooth curve R(x) onto the prime-counting staircase." />
 
-Each of the four derivations is one equation whose steps start on words of the narration. Steps that remove terms
-mark them with `\cancel{…}` and give the strike a colour; a substitution names the parts that become each other with
-`hints` and turns `copies` off, so the new terms fade in where they belong. The figures are computed: curves are
-keyed frame by frame from the data, the zoom recomputes the domain colouring for every frame, and the zeros, the
-partial sums, the product over the primes and the prime-counting curves are the numbers they show. The clip is made
-by `docs-site/guide-examples/animation-equation-steps-zeta.py`.
+Each of the four derivations is one equation whose steps start on words of the narration. A glyph only travels to
+what it is in the next step: parts that stay are tagged with `\morphid{…}`, substitutions are paired with `hints`,
+`copies` is off, removed terms are struck with `\cancel{…}`, and everything else fades out and in where it stands.
+The figures are computed: curves are keyed frame by frame from the data, the zoom recomputes the domain colouring for
+every frame, the two 3D shots are scenes of lines in space over a domain-coloured floor, and the zeros, the partial
+sums, the product over the primes and the prime-counting curves are the numbers they show. In the explicit formula
+each zero's series R(x^ρ) = Σ μ(n)/n li(x^(ρ/n)) is cut off at n ≤ log₂ x, because for complex ρ the full series
+converges too slowly to sum. The clip is made by `docs-site/guide-examples/animation-equation-steps-zeta.py`.
 
 <Background>
 

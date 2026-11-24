@@ -141,24 +141,33 @@ LINES = [
     ("s3a", "Riemann extended zeta to the whole complex plane, with a single pole at one."),
     ("s3b", "Colour each point by the phase of zeta. Where all colours meet, zeta is zero: at the negative even numbers,"),
     ("s3c", "and inside the critical strip, where every zero found so far lies on the line real part one half."),
+    ("s3c2", "Raised by the size of zeta, the pole at one becomes a peak, and every zero a pit that reaches the floor."),
     ("s3d", "The functional equation links s with one minus s."),
     ("s3e", "Legendre's duplication formula splits gamma of one minus s, and two to the s cancels."),
     ("s3f", "The reflection formula turns the sine and a gamma factor into pi over gamma of s over two."),
     ("s3g", "Moving it across gives the same expression on both sides, with s replaced by one minus s."),
     ("s3h", "The completed zeta function is symmetric about the critical line."),
-    ("s4a", "The Riemann hypothesis states that every nontrivial zero has real part one half. It is unproven; "
-            "more than ten to the twelve zeros have been checked."),
+    ("s4a", "The Riemann hypothesis states that every nontrivial zero has real part one half."),
+    ("s4a2", "On the twentieth of November 2026, Levent Alpöge released a proof of it in the Lean proof assistant, "
+             "about seventeen million lines long."),
+    ("s4a3", "The next day the Lean and Mathlib teams endorsed the formal proof, and others have checked it in Lean. "
+             "No written proof has been published yet, and mathematicians say they do not yet understand why it works."),
     ("s4b", "On the critical line, Hardy's function Z of t is real, and it changes sign at every zero."),
+    ("s4b2", "Traced in the plane, zeta of one half plus i t winds round and passes through zero at the height of every zero."),
     ("s4c", "Riemann's explicit formula counts primes with these zeros, starting from the smooth curve R of x."),
     ("s4d", "Each pair of zeros adds one wave. With a hundred pairs, the curve follows the staircase."),
+    ("s4e", "The hypothesis is equivalent to a bound: the prime count never strays from the logarithmic integral "
+            "by more than the square root of x times log x, over eight pi, once x is past 2657."),
 ]
+LEXICON = [{"written": "Alpöge", "spoken": "Alpuh-gay"}]
 # seconds of picture after a line before the next one starts (room for what the line set going)
 AFTER = {"s1b": 1.0, "s1c": 0.7, "s1d": 0.5, "s1e": 1.7, "s2b": 0.5, "s2d": 0.7, "s2e": 1.5, "s3a": 0.35,
-         "s3c": 1.7, "s3e": 0.7, "s3f": 0.5, "s3g": 0.7, "s3h": 3.0, "s4a": 0.5, "s4b": 2.2, "s4c": 0.5, "s4d": 3.2}
+         "s3c": 1.2, "s3c2": 4.0, "s3e": 0.7, "s3f": 0.5, "s3g": 0.7, "s3h": 3.0, "s4a": 0.4, "s4a2": 0.4, "s4a3": 0.7,
+         "s4b": 1.6, "s4b2": 4.4, "s4c": 0.5, "s4d": 2.6, "s4e": 3.2}
 SOUND, WORDS, START, LEN = {}, {}, {}, {}
 t = 0.8
 for name, text in LINES:
-    wav = speech.speak(text, voice="af_sarah", wpm=160, engine="kokoro")
+    wav = speech.speak(text, voice="af_sarah", wpm=160, engine="kokoro", lexicon=LEXICON)
     with wave.open(wav) as w:
         LEN[name] = w.getnframes() / w.getframerate()
     SOUND[name], WORDS[name], START[name] = wav, speech.words(wav), t
@@ -222,34 +231,65 @@ def equals_x(latex, size):
 
 
 DS = "\\displaystyle "
+ALL_STEPS = []   # every derivation's steps (SXZ_STEPS writes them out)
+
+
+def strip_tags(latex):
+    """The source without \\morphid{name}{…} marks (kept: the marked part)."""
+    out, i = [], 0
+    while True:
+        j = latex.find(r"\morphid{", i)
+        if j < 0:
+            return "".join(out) + latex[i:]
+        out.append(latex[i:j])
+        k = latex.index("}", j + 9) + 1          # past the name
+        depth, m = 0, k
+        while True:                                # the marked group, braces balanced
+            if latex[m] == "{":
+                depth += 1
+            elif latex[m] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            m += 1
+        out.append(latex[k + 1:m])
+        i = m + 1
+
+
+def fix(latex):
+    """\\cdots right before a closing bracket stops a source being traced to its terms; braced, it traces."""
+    return latex.replace(r"{\cdots}", r"\cdots").replace(r"\cdots", r"{\cdots}")
 
 
 class Derivation:
     """One live equation and its steps; each step may have a coloured copy laid over it once it has landed."""
 
     def __init__(self, first, x, y, size, eq_at=None):
-        first = DS + first
+        first = DS + fix(first)
         self.size, self.y = size, y
         if eq_at is not None:     # place it so that its '=' stands at x = eq_at
-            x = eq_at - equals_x(first.replace(r"\cancel", ""), size)
+            x = eq_at - equals_x(strip_tags(first).replace(r"\cancel", ""), size)
         self.x = x
-        self.id = eq(first.replace(r"\cancel", ""), x, y, size)
+        self.id = eq(strip_tags(first).replace(r"\cancel", ""), x, y, size)
         self.steps = []           # dicts for equation.steps
         self.copies = []          # (coloured latex, rest time, until)
 
     def step(self, latex, word=None, t=None, coloured=None, **opts):
-        st = {"latex": DS + latex}
-        coloured = DS + coloured if coloured else None
+        st = {"latex": DS + fix(latex), "copies": False}   # a glyph only travels to what it really is
+        coloured = DS + fix(coloured) if coloured else None
         if word is not None:
             st["word"] = word
         else:
             st["t"] = t
+        if "hints" in opts:
+            opts = dict(opts, hints=[{"a": fix(h["a"]), "b": fix(h["b"])} for h in opts["hints"]])
         st.update(opts)
         self.steps.append((st, coloured))
         return self
 
     def commit(self, t_in, t_out=None):
         steps = [st for st, _ in self.steps]
+        ALL_STEPS.append(steps)
         r = s.ex("equation.steps", id=self.id, steps=steps)
         for a_, b_ in zip(steps, steps[1:]):   # how each step plays: shown as a replacement? glyphs colliding?
             o = {k: b_[k] for k in ("hints", "force", "copies") if k in b_}
@@ -271,7 +311,7 @@ class Derivation:
             if not coloured or until - rest < 0.9:   # colour only a step that stays long enough to be read
                 continue
             src = coloured
-            cid = eq(src, self.x, self.y, self.size)
+            cid = eq(strip_tags(src), self.x, self.y, self.size)
             a = s.ex("anim.boundsAt", id=self.id, t=rest + 0.05)
             b = s.ex("anim.boundsAt", id=cid, t=0)
             s.ex("object.move", ids=[cid], dx=a["x"] - b["x"], dy=(a["y"] + a["height"]) - (b["y"] + b["height"]))
@@ -404,8 +444,7 @@ A6c = r"%s = \sum_{n=1}^{\infty}\frac{1}{n^2} = \zeta(2)" % col(ORANGE, r"\frac{
 FACTOR = r"\Bigl(1 - \frac{x^2}{n^2}\Bigr)"
 dA = Derivation(A0, 0, 78, SIZE1, eq_at=EQX)
 dA.step(A0, t=0)
-dA.step(A1, word=mark("s1c", "Multiply"), duration=1.3, copies=False, force=True,
-        hints=[{"a": FACTOR, "b": r"\Bigl(1 - \frac{x^2}{1}\Bigr)"}])
+dA.step(A1, word=mark("s1c", "Multiply"), duration=1.3, force=True)
 dA.step(A2, word=mark("s1c", "coefficient"), duration=1.3, coloured=A2c)
 # substitute the Taylor series for the left side, then strike what both sides share
 dA.step(A3, word=mark("s1e", "Matching"), duration=1.2, copies=False,
@@ -474,12 +513,20 @@ S2_IN, S2_OUT = START["s2a"] - 0.3, START["s3a"] - 0.2
 SIZE2 = 17
 EQX2 = 405
 PR = {2: BLUE, 3: SKY, 5: VIOLET, 7: TEAL}
-F2, F3, F5, F7 = (r"\bigl(1 - %d^{-s}\bigr)" % p for p in (2, 3, 5, 7))
+F2, F3, F5, F7 = (r"\morphid{f%d}{\bigl(1 - %d^{-s}\bigr)}" % (p, p) for p in (2, 3, 5, 7))
 F2c, F3c, F5c, F7c = (col(PR[p], r"\bigl(1 - %d^{-s}\bigr)" % p) for p in (2, 3, 5, 7))
 
 
-def series(ns, cancel=()):
-    return " + ".join((r"\cancel{%d^{-s}}" % n if n in cancel else ("1" if n == 1 else "%d^{-s}" % n)) for n in ns) + r" + \cdots"
+def series(ns, cancel=(), rest=False):
+    """1 + 2^{-s} + …; a cancelled term is struck with its plus sign; rest: everything after the 1 struck."""
+    terms = []
+    for n in ns:
+        t = "1" if n == 1 else (r"+ \cancel{%d^{-s}}" if False else "+ %d^{-s}") % n
+        terms.append(r"\cancel{%s}" % t if n in cancel and n != 1 else t)
+    tail = r"+ {\cdots}"
+    if rest:   # every term after the 1 struck, each with its plus sign
+        return " ".join([terms[0]] + [r"\cancel{%s}" % t for t in terms[1:]] + [r"\cancel{%s}" % tail])
+    return " ".join(terms) + " " + tail
 
 
 ZS = r"\zeta(s) = "
@@ -491,11 +538,11 @@ S3 = F3 + F2 + ZS + series([1, 3, 5, 7, 9, 11, 13], cancel=(3, 9))
 S4 = F3 + F2 + ZS + series([1, 5, 7, 11, 13, 17, 19])
 S4c = F3c + F2c + ZS + series([1, 5, 7, 11, 13, 17, 19])
 S4x = F7 + F5 + F3 + F2 + ZS + series([1, 5, 7, 11, 13, 17, 19], cancel=(5, 7))
-S5 = F7 + F5 + F3 + F2 + ZS + series([1, 11, 13, 17, 19, 23])
+S5 = F7 + F5 + F3 + F2 + ZS + series([1, 11, 13, 17, 19, 23], rest=True)
 S5c = F7c + F5c + F3c + F2c + ZS + series([1, 11, 13, 17, 19, 23])
-S6 = r"\cdots" + F7 + F5 + F3 + F2 + r"\zeta(s) = 1"
-S7 = r"\prod_{p} \bigl(1 - p^{-s}\bigr)\zeta(s) = 1"
-S8 = r"\zeta(s) = \prod_{p} \frac{1}{1 - p^{-s}}"
+S6 = r"{\cdots}" + F7 + F5 + F3 + F2 + r"\zeta(s) = 1"
+S7 = r"\morphid{P}{\prod_{p}} \bigl(\morphid{q}{1 - p^{-s}}\bigr)\morphid{z}{\zeta(s)} = \morphid{one}{1}"
+S8 = r"\morphid{z}{\zeta(s)} = \morphid{P}{\prod_{p}} \frac{\morphid{one}{1}}{\morphid{q}{1 - p^{-s}}}"
 S8c = r"\zeta(s) = \prod_{p} %s" % col(ORANGE, r"\frac{1}{1 - p^{-s}}")
 dS = Derivation(S0, 0, 84, SIZE2, eq_at=EQX2)
 dS.step(S0, t=0)
@@ -505,8 +552,9 @@ dS.step(S3, word=mark("s2c", "Then"), duration=1.2)
 dS.step(S4, word=mark("s2c", "multiples"), duration=1.4, strikeColor=SKY, coloured=S4c)
 dS.step(S4x, word=mark("s2d", "Five"), duration=1.1)
 dS.step(S5, word=mark("s2d", "same"), duration=1.3, strikeColor=VIOLET, coloured=S5c)
-dS.step(S6, word=mark("s2d", "until"), duration=1.2)
-dS.step(S7, word=mark("s2e", "So"), duration=1.1)
+dS.step(S6, word=mark("s2d", "until"), duration=1.2, strikeColor=DIM)
+dS.step(S7, word=mark("s2e", "So"), duration=1.2,
+        hints=[{"a": F2, "b": r"\bigl(\morphid{q}{1 - p^{-s}}\bigr)"}])
 dS.step(S8, word=mark("s2e", "product"), duration=1.3, coloured=S8c)
 S8_OUT = START["s4a"] + 0.2
 dS.commit(START["s2a"], S8_OUT)
@@ -702,19 +750,20 @@ for k_, g in enumerate(ZEROS[:3]):
 
 # the functional equation, derived (bottom band)
 SIZE3 = 18
-F0 = r"\zeta(s) = 2^{s}\pi^{s-1}\sin\frac{\pi s}{2}\,\Gamma(1-s)\,\zeta(1-s)"
+G1 = r"\morphid{g1}{\Gamma\Bigl(\frac{1-s}{2}\Bigr)}"     # the factors that survive the derivation, tagged
+G2 = r"\Gamma\Bigl(1-\frac{s}{2}\Bigr)"
+Z1 = r"\morphid{z1}{\zeta(1-s)}"
+GS = r"\morphid{gs}{\Gamma(s/2)}"
+F0 = r"\zeta(s) = 2^{s}\pi^{s-1}\sin\frac{\pi s}{2}\,\Gamma(1-s)\," + Z1
 F0c = r"\zeta(s) = 2^{s}\pi^{s-1}\sin\frac{\pi s}{2}\,\Gamma(1-s)\,%s" % col(PLUM, r"\zeta(1-s)")
-F1 = (r"\zeta(s) = \cancel{2^{s}}\pi^{s-1}\sin\frac{\pi s}{2}\,\cancel{2^{-s}}\pi^{-1/2}\,\Gamma\Bigl(\frac{1-s}{2}\Bigr)"
-      r"\Gamma\Bigl(1-\frac{s}{2}\Bigr)\zeta(1-s)")
-F1c = (r"\zeta(s) = 2^{s}\pi^{s-1}\sin\frac{\pi s}{2}\,%s\,\zeta(1-s)"
-       % col(PLUM, r"2^{-s}\pi^{-1/2}\,\Gamma\Bigl(\frac{1-s}{2}\Bigr)\Gamma\Bigl(1-\frac{s}{2}\Bigr)"))
-F2_ = r"\zeta(s) = \pi^{s-3/2}\sin\frac{\pi s}{2}\,\Gamma\Bigl(1-\frac{s}{2}\Bigr)\Gamma\Bigl(\frac{1-s}{2}\Bigr)\zeta(1-s)"
-F2c_ = (r"\zeta(s) = \pi^{s-3/2}%s\Gamma\Bigl(\frac{1-s}{2}\Bigr)\zeta(1-s)"
-        % col(PLUM, r"\sin\frac{\pi s}{2}\,\Gamma\Bigl(1-\frac{s}{2}\Bigr)"))
-F3_ = r"\zeta(s) = \frac{\pi^{s-1/2}}{\Gamma(s/2)}\,\Gamma\Bigl(\frac{1-s}{2}\Bigr)\zeta(1-s)"
-F4_ = r"\Gamma\Bigl(\frac{s}{2}\Bigr)\zeta(s) = \pi^{s-1/2}\,\Gamma\Bigl(\frac{1-s}{2}\Bigr)\zeta(1-s)"
-F5_ = r"\pi^{-s/2}\,\Gamma\Bigl(\frac{s}{2}\Bigr)\zeta(s) = \pi^{-(1-s)/2}\,\Gamma\Bigl(\frac{1-s}{2}\Bigr)\zeta(1-s)"
-F5c_ = r"%s = %s" % (col(BLUE, r"\pi^{-s/2}\,\Gamma\Bigl(\frac{s}{2}\Bigr)\zeta(s)"),
+F1 = (r"\zeta(s) = \cancel{2^{s}}\pi^{s-1}\sin\frac{\pi s}{2}\,\cancel{2^{-s}}\pi^{-1/2}\," + G1 + G2 + Z1)
+DUP = r"\cancel{2^{-s}}\pi^{-1/2}\," + G1 + G2
+F2_ = r"\zeta(s) = \pi^{s-3/2}\sin\frac{\pi s}{2}\," + G2 + G1 + Z1
+F2c_ = (r"\zeta(s) = \pi^{s-3/2}%s" % col(PLUM, r"\sin\frac{\pi s}{2}\," + G2)) + G1 + Z1
+F3_ = r"\zeta(s) = \frac{\pi^{s-1/2}}{" + GS + r"}\," + G1 + Z1
+F4_ = GS + r"\zeta(s) = \pi^{s-1/2}\," + G1 + Z1
+F5_ = r"\pi^{-s/2}\," + GS + r"\zeta(s) = \pi^{-(1-s)/2}\," + G1 + Z1
+F5c_ = r"%s = %s" % (col(BLUE, r"\pi^{-s/2}\,\Gamma(s/2)\zeta(s)"),
                      col(PLUM, r"\pi^{-(1-s)/2}\,\Gamma\Bigl(\frac{1-s}{2}\Bigr)\zeta(1-s)"))
 F6_ = r"\Lambda(s) = \Lambda(1-s)"
 F6c_ = r"%s = %s" % (col(BLUE, r"\Lambda(s)"), col(PLUM, r"\Lambda(1-s)"))
@@ -722,12 +771,13 @@ dF = Derivation(F0, 0, 452, SIZE3, eq_at=330)
 dF.step(F0, t=0, coloured=F0c)
 dF.step(F1, word=mark("s3e", "duplication"), duration=1.3)
 dF.step(F2_, word=mark("s3e", "cancels"), duration=1.4, strikeColor=PLUM)
-dF.step(F3_, word=mark("s3f", "reflection"), duration=1.4, coloured=None, hints=[{"a": r"\pi^{s-3/2}", "b": r"\pi^{s-1/2}"}])
+dF.step(F3_, word=mark("s3f", "reflection"), duration=1.4, hints=[
+    {"a": r"\pi^{s-3/2}", "b": r"\pi^{s-1/2}"}, {"a": r"\sin\frac{\pi s}{2}\," + G2, "b": GS}])
 dF.step(F4_, word=mark("s3g", "Moving"), duration=1.4)
 dF.step(F5_, word=mark("s3g", "replaced"), duration=1.3, coloured=F5c_)
 dF.step(F6_, word=mark("s3h", "completed"), duration=1.3, coloured=F6c_, hints=[
-    {"a": r"\pi^{-s/2}\,\Gamma\Bigl(\frac{s}{2}\Bigr)\zeta(s)", "b": r"\Lambda(s)"},
-    {"a": r"\pi^{-(1-s)/2}\,\Gamma\Bigl(\frac{1-s}{2}\Bigr)\zeta(1-s)", "b": r"\Lambda(1-s)"}])
+    {"a": r"\pi^{-s/2}\," + GS + r"\zeta(s)", "b": r"\Lambda(s)"},
+    {"a": r"\pi^{-(1-s)/2}\," + G1 + Z1, "b": r"\Lambda(1-s)"}])
 F_OUT = START["s4a"] + 0.2
 dF.commit(START["s3d"], F_OUT)
 lam_def = label(r"\Lambda(s) = \pi^{-s/2}\,\Gamma(s/2)\,\zeta(s)", 590, 452, 17, INK, "left")
@@ -769,8 +819,11 @@ RH = r"\zeta(\rho) = 0,\ \ 0 < \operatorname{Re}\rho < 1 \ \Longrightarrow\ \ope
 rh = label(RH, 70, 84, 21, INK, "left")
 RH_OUT = START["s4c"] + 0.2
 life(rh, START["s4a"] + 0.3, RH_OUT, fin=0.6)
-note = label(r"\text{unproven; checked for more than } 10^{12} \text{ zeros}", 900, 84, 16, DIM, "right")
-life(note, at("s4a", "unproven"), RH_OUT)
+# where the hypothesis stands (as of 23 November 2026)
+note1 = label(r"\text{20 Nov 2026: a formal proof in Lean by Levent Alp\"oge, about 17 million lines;}", 70, 118, 15, DIM, "left")
+note2 = label(r"\text{endorsed by the Lean FRO and the Mathlib Initiative on 21 Nov. A written proof is still to come.}", 70, 137, 15, DIM, "left")
+life(note1, at("s4a2", "twentieth") - 0.2, RH_OUT)
+life(note2, at("s4a3", "next") - 0.2, RH_OUT)
 # the critical line brightens while the hypothesis is stated
 key(crit, "strokeWidth", 0, 1.6, "hold")
 key(crit, "strokeWidth", START["s4a"], 1.6)
@@ -879,9 +932,15 @@ EXPc = (r"\pi(x) = %s - %s - \frac{1}{\ln x} + \frac{1}{\pi}\arctan\frac{\pi}{\l
         % (col(SKY, "R(x)"), col(BLUE, r"\sum_{\rho} R\bigl(x^{\rho}\bigr)")))
 dE = Derivation(EXP, 70, 92, 21)
 dE.step(EXP, t=0, coloured=EXPc)
+# the close: the hypothesis as a bound on the prime count (Schoenfeld 1976: for x >= 2657, and equivalent to RH)
+BOUND = r"\bigl|\pi(x) - \operatorname{li}(x)\bigr| < \frac{1}{8\pi}\sqrt{x}\,\ln x"
+dE.step(BOUND, word=mark("s4e", "equivalent"), duration=1.4, mode="replace", align=False)
 dE.commit(at("s4c", "explicit") - 0.2, END + 1)
+t_bound = MARKS[mark("s4e", "equivalent")]
 rdef = label(r"R(x) = \sum_{n \ge 1} \frac{\mu(n)}{n}\,\operatorname{li}\bigl(x^{1/n}\bigr)", 900, 126, 13, DIM, "right")
-life(rdef, at("s4c", "smooth"), END + 1)
+life(rdef, at("s4c", "smooth"), t_bound + 0.2)
+bnote = label(r"\text{for } x \ge 2657 \text{; equivalent to the Riemann hypothesis (Schoenfeld, 1976)}", 900, 126, 14, DIM, "right")
+life(bnote, t_bound + 1.0, END + 1)
 axes(E_, [0, 20, 40, 60, 80, 100], [5, 10, 15, 20, 25], S4C + 0.3, END + 1, xl="x")
 # the staircase pi(x)
 xs_st = [0.0]
@@ -943,6 +1002,179 @@ for v in range(1, 101):
     key(cid, "opacity", lit[v - 1], 100.0, "hold")
     key(cid, "opacity", lit[v] if v < 100 else END + 1, 0.0, "hold")
 
+# ================================================================== the two 3D shots (drawn above everything)
+CAM = ("targetX", "targetY", "targetZ", "zoom", "viewX", "viewY")
+
+
+def veil(t0, t1, fade=0.4):
+    """A full-frame paper sheet over the 2D picture while a 3D shot plays."""
+    v = path([[0, 0], [W, 0], [W, H], [0, H]], stroke=None, fill=PAPER, closed=True)
+    key(v, "opacity", 0, 0.0, "hold")
+    key(v, "opacity", t0, 0.0)
+    key(v, "opacity", t0 + fade, 100.0)
+    key(v, "opacity", t1 - fade, 100.0)
+    key(v, "opacity", t1, 0.0)
+    return v
+
+
+def stage(members, tilt=0.0, turn=0.0, perspective=0.0):
+    s.ex("select.set", ids=members)
+    g = s.ex("object.group")["id"]
+    s.ex("effect.apply", effect="threeD.scene", ids=[g],
+         params={"rotateX": tilt, "rotateZ": turn, "rotateY": 0, "perspective": perspective})
+    s.ex("select.none")
+    return g
+
+
+def cam(g, prop, pts):
+    """Keys of one camera number: [(t, value), ...]."""
+    for t_, v in pts:
+        key(g, f"effect:threeD.scene:{prop}", t_, float(v))
+
+
+# -- shot A: |zeta| as a landscape over the strip, the domain colouring as its floor
+tA0, tA1 = START["s3c2"] - 0.2, START["s3d"] - 0.5
+veil(tA0, tA1)
+floor = place(rgb_of(WIN1), (PX, PY, PW, PH), "zeta-floor")
+pit_ids = []
+for g_ in ZEROS[ZEROS < 50]:
+    d_ = dot(P1.X(g_), P1.Y(0.5), 3.2, PAPER, stroke=ORANGE, width=1.4, glow=ORANGE)
+    pit_ids.append(d_)
+gA = stage([floor] + pit_ids)
+s.ex("object.place3d", ids=pit_ids, z=0.6)
+HZ = 95.0
+
+
+def lift(sg, tt):
+    """Height over the floor: |zeta| itself, eased so the pole does not leave the frame (0 exactly at a zero)."""
+    with np.errstate(all="ignore"):
+        v = np.abs(nb.zeta(sg + 1j * tt))
+    return HZ * np.tanh(np.nan_to_num(v, nan=50.0, posinf=50.0) / 2.2)
+
+
+def phase_colours(sg, tt, front):
+    """The floor's colours (phase of zeta) at those points, darkened towards the front (low Re s) for depth."""
+    with np.errstate(all="ignore"):
+        w = nb.zeta(sg + 1j * tt)
+    rgb = dm.colorize(np.asarray(w, complex)[None, :], modulus=None)[0]
+    k = np.reshape(0.45 * np.asarray(front, float), (-1, 1))   # 0 at the back, 0.45 at the front: towards navy
+    rgb = rgb * (1 - k) + np.array([0x13, 0x11, 0x3A]) * k
+    return ["#%02X%02X%02X" % tuple(int(round(c)) for c in np.clip(px, 0, 255)) for px in rgb]
+
+
+wire = []
+tt_ = np.linspace(WIN1[0], WIN1[1], 521)
+SIGS = sorted(set(np.round(np.r_[np.arange(-1.5, 2.501, 0.1), np.arange(0.2, 0.81, 0.05)], 3)))
+SEG = 40                                 # points per coloured piece
+for sg in SIGS:
+    z_ = lift(sg, tt_)
+    pts = np.c_[P1.X(tt_), np.full_like(tt_, P1.Y(sg)), z_]
+    crit_line = abs(sg - 0.5) < 1e-9
+    front = (2.5 - sg) / 4.0
+    cols = phase_colours(np.full(len(tt_), sg), tt_, front)
+    for i0 in range(0, len(tt_) - 1, SEG):
+        i1 = min(len(tt_), i0 + SEG + 1)
+        c_ = ORANGE if crit_line else cols[(i0 + i1) // 2]
+        wire.append(s.queue("threeD.addLine", points=np.round(pts[i0:i1], 2).tolist(), scene=gA, color=c_,
+                            width=2.0 if crit_line else 0.7))
+sgs = np.linspace(-1.5, 2.5, 81)
+for tv in np.arange(0.0, 50.01, 1.0):
+    z_ = lift(sgs, np.full_like(sgs, tv))
+    pts = np.c_[np.full_like(sgs, P1.X(tv)), P1.Y(sgs), z_]
+    cols = phase_colours(sgs, np.full_like(sgs, tv), (2.5 - sgs) / 4.0)
+    for i0 in range(0, len(sgs) - 1, 27):
+        i1 = min(len(sgs), i0 + 28)
+        wire.append(s.queue("threeD.addLine", points=np.round(pts[i0:i1], 2).tolist(), scene=gA,
+                            color=cols[(i0 + i1) // 2], width=0.45))
+s.flush()
+wire = [w_.result["id"] for w_ in wire]
+for w_ in wire:
+    key(w_, "opacity", 0, 0.0, "hold")
+    key(w_, "opacity", tA0 + 0.9, 0.0)
+    key(w_, "opacity", tA0 + 2.6, 100.0)
+    key(w_, "opacity", tA1 - 2.0, 100.0)
+    key(w_, "opacity", tA1 - 0.9, 0.0)
+key(gA, "opacity", 0, 0.0, "hold")
+key(gA, "opacity", tA0 + 0.3, 0.0, "hold")
+key(gA, "opacity", tA0 + 0.31, 100.0, "hold")
+key(gA, "opacity", tA1 - 0.35, 0.0, "hold")
+a1, a2, a3, a4 = tA0 + 0.5, tA0 + 3.0, tA1 - 2.8, tA1 - 0.6
+cam(gA, "rotateX", [(0, 0), (a1, 0), (a2, 62), (a3, 58), (a4, 0)])
+cam(gA, "perspective", [(0, 0), (a1, 0), (a2, 35), (a3, 35), (a4, 0)])
+cam(gA, "rotateZ", [(0, 0), (a1, 0), (a2, -22), (a3, 14), (a4, 0)])
+# the camera looks at the middle of the strip (t near 25, on the critical line): zooming in glides down onto it
+mid = (a2 + a3) / 2
+cam(gA, "zoom", [(0, 100), (a2, 100), (mid - 0.4, 175), (mid + 0.6, 175), (a3, 100)])
+lab_up = label(r"\bigl|\zeta(s)\bigr|", 70, 60, 20, INK, "left")
+life(lab_up, a2 - 0.6, a3 + 0.6)
+
+# -- shot B: zeta(1/2 + it) in the plane, lifted along t: it crosses the axis at every zero
+tB0, tB1 = START["s4b2"] - 0.2, START["s4c"] - 0.3
+veil(tB0, tB1)
+CX, CY, KS_, KZ = 480.0, 300.0, 52.0, 6.0
+tsp = np.linspace(0.0, 50.0, 3001)
+zsp = nb.zeta(0.5 + 1j * tsp)
+SP = np.c_[CX + KS_ * zsp.real, CY - KS_ * zsp.imag, KZ * tsp]
+ax_re = path([[CX - 200, CY], [CX + 230, CY]], stroke=FAINT, width=0.8)
+ax_im = path([[CX, CY - 200], [CX, CY + 200]], stroke=FAINT, width=0.8)
+marks_ = []
+for g_ in ZEROS[ZEROS < 50]:
+    m_ = dot(CX, CY, 3.6, PAPER, stroke=ORANGE, width=1.5, glow=ORANGE)
+    marks_.append((g_, m_))
+zlabels = []
+for g_ in ZEROS[:4]:
+    l_ = label(r"t = %.2f\ldots" % (int(g_ * 100) / 100), CX - 78, CY + 5, 15, INK, "right")
+    zlabels.append((g_, l_))
+gB = stage([ax_re, ax_im] + [m_ for _, m_ in marks_] + [l_ for _, l_ in zlabels])
+for g_, m_ in marks_:
+    s.ex("object.place3d", ids=[m_], z=round(KZ * g_, 2), face=True)
+for g_, l_ in zlabels:
+    s.ex("object.place3d", ids=[l_], z=round(KZ * g_, 2), face=True)
+leaders = [s.ex("threeD.addLine", points=[[CX - 74, CY, KZ * g_], [CX - 6, CY, KZ * g_]], scene=gB, color=DIM,
+                width=0.8)["id"] for g_, _ in zlabels]
+axis = s.ex("threeD.addLine", points=[[CX, CY, 0.0], [CX, CY, KZ * 51]], scene=gB, color=ORANGE, width=1.2,
+            dash=[5, 4])["id"]
+NCH = 150
+
+
+def ramp_colour(u):
+    """Sky to violet to plum along t."""
+    stops = [np.array([0x1E, 0xAA, 0xF3]), np.array([0x6B, 0x67, 0xEE]), np.array([0x70, 0x48, 0xE8])]
+    v = stops[0] + (stops[1] - stops[0]) * min(1, 2 * u) if u < 0.5 else stops[1] + (stops[2] - stops[1]) * (2 * u - 1)
+    return "#%02X%02X%02X" % tuple(int(round(c)) for c in v)
+
+draw0, draw1 = tB0 + 0.5, tB0 + 5.0
+chunks = []
+for i in range(NCH):
+    a_, b_ = i * (len(SP) - 1) // NCH, (i + 1) * (len(SP) - 1) // NCH + 1
+    u = i / (NCH - 1)
+    c_ = ramp_colour(u)
+    cid = s.ex("threeD.addLine", points=np.round(SP[a_:b_], 2).tolist(), scene=gB, color=c_, width=2.2)["id"]
+    ton = draw0 + (draw1 - draw0) * tsp[a_] / 50
+    key(cid, "opacity", 0, 0.0, "hold")
+    key(cid, "opacity", ton, 0.0)
+    key(cid, "opacity", ton + 0.08, 100.0)
+b1, b2 = draw1 + 0.2, draw1 + 2.6
+for g_, m_ in marks_:
+    life(m_, b1 + 0.6 * g_ / 50, None, fin=0.3)
+for g_, l_ in zlabels:
+    life(l_, b2 - 0.4, None, fin=0.4)
+for ld in leaders:
+    life(ld, b2 - 0.4, None, fin=0.4)
+key(axis, "opacity", 0, 0.0, "hold")
+key(axis, "opacity", b1, 0.0)
+key(axis, "opacity", b1 + 0.6, 100.0)
+key(gB, "opacity", 0, 0.0, "hold")
+key(gB, "opacity", tB0 + 0.3, 0.0, "hold")
+key(gB, "opacity", tB0 + 0.31, 100.0, "hold")
+key(gB, "opacity", tB1 - 0.35, 0.0, "hold")
+cam(gB, "rotateX", [(0, 0), (b1, 0), (b2, 56), (tB1, 62)])
+cam(gB, "perspective", [(0, 0), (b1, 0), (b2, 30)])
+cam(gB, "rotateZ", [(0, 0), (b1, 0), (b2, -35), (tB1, 40)])
+cam(gB, "zoom", [(0, 100), (b1, 100), (b2, 88)])
+lab_sp = label(r"\zeta\bigl(\tfrac12 + it\bigr),\ \ 0 \le t \le 50", 70, 60, 20, INK, "left")
+life(lab_sp, tB0 + 0.4, tB1 - 0.3)
+
 # ------------------------------------------------------------------ write every key
 for (oid, prop), ks in KEYS.items():
     ks = sorted(ks, key=lambda k: k[0])
@@ -961,6 +1193,9 @@ for name, text in LINES:
     s.ex("narration.retime", id=r["id"], start=round(START[name], 3))
 
 print(f"{END:.1f} s, {len(KEYS)} animated properties, {len(MARKS)} word markers")
+if os.environ.get("SXZ_STEPS"):
+    import json
+    json.dump(ALL_STEPS, open(os.environ["SXZ_STEPS"], "w"), indent=1)
 if os.environ.get("SXZ_TIMES"):
     import json
     json.dump({"start": START, "len": LEN, "marks": MARKS, "end": END}, open(os.environ["SXZ_TIMES"], "w"), indent=1)
