@@ -569,7 +569,8 @@ pub const FORMATS: &[Format] = &[
     },
 ];
 
-/// Every extension `document.open` reads (the "All readable files" filter of open dialogs).
+/// Every extension `document.open` reads (the "All readable files" filter of open dialogs): the readable
+/// [`FORMATS`], and glTF scenes (`.glb`, `.gltf`, opened as a new document holding the scene).
 pub const OPEN_EXTS: &[&str] = &[
     "splinx",
     "svg",
@@ -631,6 +632,8 @@ pub const PLACE_EXTS: &[&str] = &[
     "emf",
     "wmf",
     "eps",
+    "glb",
+    "gltf",
     "txt",
     "obj",
     "ply",
@@ -639,8 +642,6 @@ pub const PLACE_EXTS: &[&str] = &[
     "sog",
     "tikz",
     "tex",
-    "glb",
-    "gltf",
 ];
 
 /// 3D model files, placed as a 3D Model solid (File › Place).
@@ -663,6 +664,7 @@ fn format_filters() -> impl Iterator<Item = (&'static str, &'static [&'static st
 pub fn open_filters() -> impl Iterator<Item = (&'static str, &'static [&'static str])> {
     std::iter::once(("All readable files", OPEN_EXTS))
         .chain(format_filters())
+        .chain(std::iter::once(("3D scenes (glTF)", crate::cmd::three_import::GLTF_EXTS)))
         .chain(std::iter::once(("Swatch libraries", super::swatchlib::LIBRARY_EXTS)))
         .chain(std::iter::once(("Flattener presets", super::flatten::PRESET_EXTS)))
         .chain(std::iter::once(("PDF presets", super::pdfcmds::PRESET_EXTS)))
