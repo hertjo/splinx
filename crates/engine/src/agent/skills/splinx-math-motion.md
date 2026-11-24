@@ -30,11 +30,12 @@ Per step: `duration` (s, 0 = cut), `ease` (any engine ease), `stagger` (0–0.9,
 - Terms pair by their text, first on the same side, then across a relation: a term that changes side flips its
   sign (`+3` becomes `−3`, the sign cross-fades) and arcs over the others.
 - Inside terms and for the rest, glyphs pair by symbol in order, then the same symbol anywhere; a slash folds into a
-  fraction bar; leftover glyphs copy from (merge into) the same symbol; the rest fades.
+  fraction bar; the rest fades (`copies: true`: leftovers copy from or merge into the same symbol).
 - `\cancel{…}` in a step's source marks what is struck out on the way to the next step (shown without the
-  strike; create the equation from the unmarked source). `\morphid{name}{…}` around parts of two steps pairs
+  strike). `\morphid{name}{…}` around parts of two steps pairs
   them: use it when a side collapses (`x^2 + 6x + 9` into `(x + 3)^2`).
 - A number worked out (`20 - 5` into `15`) cross-fades.
+- Coloured terms (`{\color[HTML]{E8590C} x^2}`) keep their colour and pair as if plain.
 - Two different statements (`carry` under 0.5, no marks) replace each other: the old one lifts away. Pair parts
   with `hints` or `\morphid`, or `force: true`.
 

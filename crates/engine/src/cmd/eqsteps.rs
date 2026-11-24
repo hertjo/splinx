@@ -20,7 +20,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Equation Steps",
             [],
             None,
-            "{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there) or {at: a narration word or marker, n?, offset?} (complete on the word), or word: a narration word or marker (n?, offset?: the transition starts on it), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (true), force?: bool, mode?: rewrite|below|replace (rewrite: in place; below: built on the next line from copies, the line above stays; replace: the old statement gives way), align?: bool (true: the first relation stays where it was), strikeColor?: #rrggbb (cancel strikes; the equation's colour by default)}], keep?: bool} a derivation on an equation (the selected one by default): each step rewrites the equation into its source, glyph by glyph (equation.match shows how); \\cancel{…} in a step strikes that part out in the next; replaces the equation's steps unless keep; one undo step → {id, steps, sources, waiting: sources still typesetting (the app typesets them in the background)}",
+            "{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there) or {at: a narration word or marker, n?, offset?} (complete on the word), or word: a narration word or marker (n?, offset?: the transition starts on it), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (false: leftover glyphs fade; true: they pair with copies of the same symbol), force?: bool, mode?: rewrite|below|replace (rewrite: in place; below: built on the next line from copies, the line above stays; replace: the old statement gives way), align?: bool (true: the first relation stays where it was), strikeColor?: #rrggbb (cancel strikes; the equation's colour by default)}], keep?: bool} a derivation on an equation (the selected one by default): each step rewrites the equation into its source, glyph by glyph (equation.match shows how); \\cancel{…} in a step strikes that part out in the next; replaces the equation's steps unless keep; one undo step → {id, steps, sources, waiting: sources still typesetting (the app typesets them in the background)}",
             has_doc,
             set_steps
         ),
@@ -65,7 +65,7 @@ pub(crate) fn options(p: &Value, cmd: &str, mut o: StepOptions) -> Result<StepOp
         o.cancel = super::equation::strings_param(p, "cancel", cmd)?;
     }
     if p.get("copies").is_some() {
-        o.copies = bool_or(p, "copies", true);
+        o.copies = bool_or(p, "copies", false);
     }
     if p.get("force").is_some() {
         o.force = bool_or(p, "force", false);
@@ -427,6 +427,27 @@ mod tests {
         let m = std::fs::read(dir.join(format!("f-{:05}.png", n / 2 + 1))).unwrap();
         assert!(a != m, "the equation changes");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Terms the sources colour keep their colour once the equation has steps (the fake typesetter colours `§` red),
+    /// in the step that is the equation's own source too.
+    #[test]
+    fn coloured_terms_keep_their_colour_in_steps() {
+        let (mut s, _) = session();
+        let id = s.execute("equation.create", &json!({"latex": "a§ = c", "x": 50, "y": 200, "size": 20, "color": "#16143C"})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        s.execute("equation.steps", &json!({"id": id, "steps": [{"latex": "a§ = c", "t": 0}, {"latex": "§a = c", "t": 2}]})).unwrap();
+        let doc = s.doc().unwrap().doc.clone();
+        let a = doc.animation.as_deref().unwrap();
+        for t in [0.0, 0.5, 1.5, 3.0] {
+            let f = a.frame(&doc, t);
+            let n = f.node(NodeId(id)).unwrap();
+            let colours = &n.equation.as_ref().unwrap().colours;
+            // held: red; on the way, glyphs turning between red and the equation's colour
+            assert!(colours.iter().any(|c| c.rgb == 0xFF0000) || (t == 1.5 && !colours.is_empty()), "at {t}: {colours:?}");
+            assert!(splinx_doc::equation::coloured_parts(n).is_some(), "at {t}: drawn in its colours");
+        }
     }
 
     #[test]

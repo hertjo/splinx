@@ -12,8 +12,12 @@
 //!    relation. Inside a pair of terms, glyphs pair in order.
 //! 3. **Glyphs.** What is left pairs as the figure package's morphs pair glyphs: a longest common subsequence of
 //!    glyph classes (glyphs of the same symbol, by their atom's text or, failing that, by outline up to size), then
-//!    the same symbol out of order, a slash with a fraction bar, and copies (a glyph that appears more often in one
-//!    equation splits from, or merges into, one of the same symbol). The rest fades.
+//!    the same symbol out of order, a slash with a fraction bar, and with `copies` (off by default) copies (a glyph
+//!    that appears more often in one equation splits from, or merges into, one of the same symbol). The rest fades.
+//!    A leftover pairs with the same symbol only where that is no guess ([`Leftovers::related`]): the symbol is in
+//!    both equations as often, or the two glyphs are near each other, or they belong together (their bases or
+//!    structures became each other, or their terms did and they have the same role and place). Otherwise a `1` of
+//!    one factor would fly into an unrelated term; it fades out and the other fades in.
 //!
 //! The **carry** is the share of glyphs that keep their order (the longest common subsequence of classes over the
 //! longer equation), or the share of variables both equations have (of all they have), whichever is larger: a
@@ -167,8 +171,8 @@ pub struct MatchOptions<'a> {
     pub hints: &'a [Hint],
     /// Parts of the first source to strike out (besides its `\cancel{…}`).
     pub cancel: &'a [String],
-    /// Pair leftover glyphs with copies of the same symbol (true by default in steps).
-    pub no_copies: bool,
+    /// Pair leftover glyphs with copies of the same symbol (off by default).
+    pub copies: bool,
     /// Never replace, whatever the carry.
     pub force: bool,
     /// Always replace: one statement giving way to the next.
@@ -468,6 +472,33 @@ impl M<'_> {
         }
     }
 
+    /// Pair the unused glyphs of `ga` with those of `gb` by symbol where `left` says it is no guess: in order, then
+    /// the nearest of the same symbol.
+    fn pair_related(&mut self, ga: &[usize], gb: &[usize], left: &Leftovers) {
+        let ga: Vec<usize> = ga.iter().copied().filter(|i| !self.used_a[*i]).collect();
+        let gb: Vec<usize> = gb.iter().copied().filter(|j| !self.used_b[*j]).collect();
+        let xa: Vec<u32> = ga.iter().map(|i| self.ca[*i]).collect();
+        let xb: Vec<u32> = gb.iter().map(|j| self.cb[*j]).collect();
+        for (p, q) in lcs(&xa, &xb) {
+            if left.related(self, ga[p], gb[q]) {
+                self.pair(ga[p], gb[q], Reason::Order, false);
+            }
+        }
+        for &i in &ga {
+            if self.used_a[i] {
+                continue;
+            }
+            let near = gb
+                .iter()
+                .copied()
+                .filter(|j| !self.used_b[*j] && self.cb[*j] == self.ca[i] && left.related(self, i, *j))
+                .min_by(|x, y| left.distance(i, *x).total_cmp(&left.distance(i, *y)));
+            if let Some(j) = near {
+                self.pair(i, j, Reason::Symbol, false);
+            }
+        }
+    }
+
     /// Glyphs of `s` drawn by atoms whose span lies in `r`.
     fn glyphs_in(s: &Spanned, r: std::ops::Range<u32>) -> Vec<usize> {
         (0..s.glyphs.len()).filter(|g| s.atom(*g).is_some_and(|at| at.src.start >= r.start && at.src.end <= r.end)).collect()
@@ -476,6 +507,68 @@ impl M<'_> {
     /// Glyphs of `s` drawn by the atoms `atoms` (a range of atom indices).
     fn glyphs_of_atoms(s: &Spanned, atoms: std::ops::Range<u32>) -> Vec<usize> {
         (0..s.glyphs.len()).filter(|g| s.atom_of.get(*g).copied().flatten().is_some_and(|i| atoms.contains(&i))).collect()
+    }
+}
+
+/// When two leftover glyphs of the same symbol may pair (see the module docs).
+struct Leftovers<'a> {
+    a: &'a Spanned,
+    b: &'a Spanned,
+    /// How often each class is in `a` and in `b`.
+    count_a: HashMap<u32, usize>,
+    count_b: HashMap<u32, usize>,
+    /// `b` moved so its first relation is where `a`'s is (where a step puts it).
+    shift: splinx_geom::Vec2,
+}
+
+/// Leftovers of the same symbol this near each other (em) pair whatever they belong to.
+const NEAR: f64 = 1.5;
+
+impl<'a> Leftovers<'a> {
+    fn new(a: &'a Spanned, b: &'a Spanned, ca: &[u32], cb: &[u32]) -> Self {
+        let count = |c: &[u32]| {
+            let mut m: HashMap<u32, usize> = HashMap::new();
+            for x in c {
+                *m.entry(*x).or_default() += 1;
+            }
+            m
+        };
+        Self { a, b, count_a: count(ca), count_b: count(cb), shift: splinx_geom::Vec2::new(rel_shift(a, b), 0.0) }
+    }
+
+    /// How far glyph `i` of `a` is from glyph `j` of `b`, typeset space.
+    fn distance(&self, i: usize, j: usize) -> f64 {
+        self.a.glyphs[i].bbox.center().distance(self.b.glyphs[j].bbox.center() + self.shift)
+    }
+
+    /// May `a`'s glyph `i` become `b`'s glyph `j` (the same symbol)?
+    fn related(&self, m: &M, i: usize, j: usize) -> bool {
+        let class = m.ca[i];
+        // as often in both: every one of them goes somewhere
+        if self.count_a.get(&class) == self.count_b.get(&class) {
+            return true;
+        }
+        if self.distance(i, j) < NEAR * EM {
+            return true;
+        }
+        let (Some(x), Some(y)) = (self.a.atom(i), self.b.atom(j)) else { return false };
+        // some glyph of `a` that `fa` picks already became one of `b` that `fb` picks
+        let linked = |fa: &dyn Fn(u32) -> bool, fb: &dyn Fn(u32) -> bool| m.pairs.iter().any(|p| p.a.zip(p.b).is_some_and(|(g, h)| fa(g) && fb(h)));
+        let atom = |s: &'a Spanned, g: u32| s.atom_of.get(g as usize).copied().flatten();
+        // a script or part of a structure whose base or structure became the other's
+        if let (Some(pa), Some(pb)) = (x.parent, y.parent)
+            && linked(&|g| atom(self.a, g) == Some(pa), &|h| atom(self.b, h) == Some(pb))
+        {
+            return true;
+        }
+        // the same role and place in two terms that became each other
+        let term = |s: &'a Spanned, g: u32| s.atom(g as usize).and_then(|at| at.term);
+        match (x.term, y.term) {
+            (Some(ta), Some(tb)) if x.role == y.role && x.place == y.place => {
+                linked(&|g| term(self.a, g) == Some(ta), &|h| term(self.b, h) == Some(tb))
+            }
+            _ => false,
+        }
     }
 }
 
@@ -592,7 +685,9 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
 
     // 4. glyphs: in order, then the same symbol anywhere. A number worked out (20 − 5 into 15) is new: its digits
     // don't come from the digits of the sum, which fades out as the result fades in.
-    let numbers_a: Vec<&str> = a.parsed.display.split(|c: char| !(c.is_ascii_digit() || c == '.')).filter(|n| !n.is_empty()).collect();
+    // (the numbers it shows: not the digits of a colour it gives)
+    let shown_a = super::parse::strip_colours(&a.parsed.display);
+    let numbers_a: Vec<&str> = shown_a.split(|c: char| !(c.is_ascii_digit() || c == '.')).filter(|n| !n.is_empty()).collect();
     let worked_out = |j: usize| {
         b.atom(j)
             .and_then(|at| at.term)
@@ -601,7 +696,13 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
     };
     let ga: Vec<usize> = (0..na).collect();
     let gb: Vec<usize> = (0..nb).filter(|j| !(a.coded && b.coded && worked_out(*j))).collect();
-    m.pair_lists(&ga, &gb, Reason::Order, false);
+    if a.coded && b.coded {
+        let left = Leftovers::new(a, b, &m.ca, &m.cb);
+        m.pair_related(&ga, &gb, &left);
+    } else {
+        // untraced: shapes are all there is
+        m.pair_lists(&ga, &gb, Reason::Order, false);
+    }
     // a relation that changes (an inequality turning round, = into ≤) stays a relation
     let rel = |s: &Spanned, g: usize| s.atom(g).is_some_and(|at| at.role == Role::Rel && at.depth == 0);
     let ra: Vec<usize> = (0..na).filter(|i| !m.used_a[*i] && rel(a, *i)).collect();
@@ -631,7 +732,7 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
         }
     }
     // copies: a leftover glyph splits from (merges into) the nearest glyph of the same symbol
-    if !o.no_copies {
+    if o.copies {
         for j in 0..nb {
             // copies are of symbols (a coefficient multiplied out), not of operators: a new + or = fades in
             if m.used_b[j] || b.atom(j).is_some_and(|at| operator(at.role)) || (a.coded && b.coded && worked_out(j)) {
@@ -665,8 +766,11 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
             let dst = (0..nb)
                 .filter(|j| m.cb[*j] == m.ca[i] && !(a.coded && b.coded && worked_out(*j)))
                 .min_by(|x, y| b.glyphs[*x].bbox.center().distance(ci).total_cmp(&b.glyphs[*y].bbox.center().distance(ci)));
-            // a glyph far from its kind fades where it is rather than fly across to merge
-            if let Some(j) = dst.filter(|j| b.glyphs[*j].bbox.center().distance(ci) < TRAVEL * EM) {
+            // a glyph far from its kind fades where it is rather than fly across to merge, unless terms of one side
+            // are being collected (it stays on its side of the relation)
+            let side = |s: &Spanned, g: usize| s.atom(g).and_then(|at| at.term).and_then(|t| s.parsed.terms.get(t as usize)).map(|t| (t.row, t.side));
+            let collected = |j: usize| a.coded && b.coded && side(a, i).is_some() && side(a, i) == side(b, j);
+            if let Some(j) = dst.filter(|j| b.glyphs[*j].bbox.center().distance(ci) < TRAVEL * EM || collected(*j)) {
                 m.used_a[i] = true;
                 m.pairs.push(Pair {
                     a: Some(i as u32),
@@ -1082,13 +1186,34 @@ pub(crate) mod tests {
     #[test]
     fn expansions_copy_and_collections_merge() {
         let (a, b) = (fake("2(x + 3)"), fake("2x + 2 \\cdot 3"));
-        let c = correspond(&a, &b, &MatchOptions::default());
+        let c = correspond(&a, &b, &MatchOptions { copies: true, ..Default::default() });
         let d = described(&a, &b, &c);
         assert!(has(&d, "2", "2", Motion::Split), "{d:?}");
-        assert!(!correspond(&a, &b, &MatchOptions { no_copies: true, ..Default::default() }).pairs.iter().any(|p| p.motion == Motion::Split));
+        assert!(!correspond(&a, &b, &MatchOptions::default()).pairs.iter().any(|p| p.motion == Motion::Split), "copies are off by default");
         let (a, b) = (fake("x + x"), fake("2x"));
-        let d = described(&a, &b, &correspond(&a, &b, &MatchOptions::default()));
+        let d = described(&a, &b, &correspond(&a, &b, &MatchOptions { copies: true, ..Default::default() }));
         assert!(has(&d, "x", "x", Motion::Merge), "{d:?}");
+    }
+
+    /// A leftover symbol pairs only where it is no guess: a 1 of one factor doesn't fly into an unrelated term.
+    #[test]
+    fn unrelated_leftovers_fade_rather_than_fly() {
+        // the 1 of (x + 1) has no 1 to become: it goes; the 2 of (x + 2) is in a once and b twice, so it may only
+        // become a 2 that is near it or belongs with it, not the exponent of x^2
+        let (a, b) = (fake("(x + 1)(x + 2) = 0"), fake("x^2 + 3x + 2 = 0"));
+        let c = correspond(&a, &b, &MatchOptions::default());
+        let d = described(&a, &b, &c);
+        let exponent = c
+            .pairs
+            .iter()
+            .find(|p| p.b.and_then(|g| b.atom(g as usize)).is_some_and(|at| b.text(at) == "2" && at.place == super::super::parse::Place::Sup))
+            .unwrap();
+        assert_eq!(exponent.motion, Motion::FadeIn, "{d:?}");
+        assert!(has(&d, "1", "·", Motion::FadeOut), "{d:?}");
+        // a symbol as often in both still goes wherever it went
+        let (a, b) = (fake("2x = 4"), fake("x = \\frac{4}{2}"));
+        let d = described(&a, &b, &correspond(&a, &b, &MatchOptions::default()));
+        assert!(has(&d, "2", "2", Motion::Move) && has(&d, "4", "4", Motion::Move), "{d:?}");
     }
 
     #[test]

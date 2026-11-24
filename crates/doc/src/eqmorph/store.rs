@@ -96,7 +96,7 @@ pub fn correspondence(a: &Arc<Spanned>, b: &Arc<Spanned>, key: &PairKey) -> Arc<
     let c = Arc::new(correspond(
         a,
         b,
-        &MatchOptions { hints: &key.hints, cancel: &key.cancel, no_copies: !key.copies, force: key.force, replace: key.replace },
+        &MatchOptions { hints: &key.hints, cancel: &key.cancel, copies: key.copies, force: key.force, replace: key.replace },
     ));
     let mut st = lock();
     if st.pairs.len() >= PAIRS

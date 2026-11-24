@@ -11,6 +11,13 @@
 //! operator into an ordinary symbol and changes the spacing, while the colour changes TeX makes are "whatsits" that
 //! maths spacing ignores. An argument (a numerator, an exponent) is already a group, and is coded inside.
 //!
+//! Colours the source gives (`\color[HTML]{E8590C}`, `\color{red}`, `\textcolor[rgb]{1,0,0}{…}`) are presentation,
+//! not structure: they are no atoms, their braces don't count, and terms compare equal with or without them
+//! ([`strip_colours`]). Both pages keep them as written: the shown one draws its glyphs in them, and on the coded one
+//! they change the colour stack exactly where they change it on the shown one (the same whatsits, so the same
+//! spacing, even where xcolor's reset lands between a base and its script) while every atom's own colour replaces
+//! the top of the stack right before the atom, so a colour the source gives never reaches a glyph there.
+//!
 //! The parser never fails: anything it doesn't know is an ordinary atom, and unbalanced braces end at the end.
 
 use std::ops::Range;
@@ -145,6 +152,129 @@ pub struct Parsed {
     pub coded: String,
 }
 
+/// The colour commands of xcolor a source may colour terms with ([`P::colour`]).
+const COLOURS: &[&str] = &["color", "textcolor"];
+
+/// `src` without the colours it gives (`\color[model]{spec}`, `\textcolor[model]{spec}{text}` → `text`) and without
+/// the braces of a group that only colours (`{\color{red} x}` → `x`): its structure.
+pub fn strip_colours(src: &str) -> String {
+    if !src.contains("color") {
+        return src.to_string();
+    }
+    let b = src.as_bytes();
+    let mut out = String::with_capacity(src.len());
+    // per open brace: dropped (it only colours) or kept
+    let mut braces: Vec<bool> = vec![];
+    // the group of `\textcolor`'s text is dropped when it opens
+    let mut drop_next = false;
+    let skip_space = |mut i: usize| {
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        i
+    };
+    // the end of the balanced group (or one token) at `i`
+    let skip_arg = |i: usize| -> usize {
+        let i = skip_space(i);
+        match b.get(i) {
+            None => i,
+            Some(b'{') => {
+                let mut depth = 0i32;
+                let mut j = i;
+                while j < b.len() {
+                    match b[j] {
+                        b'\\' => j += 1,
+                        b'{' => depth += 1,
+                        b'}' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                return j + 1;
+                            }
+                        }
+                        _ => {}
+                    }
+                    j += 1;
+                }
+                b.len()
+            }
+            Some(b'\\') => {
+                let mut j = i + 1;
+                while j < b.len() && b[j].is_ascii_alphabetic() {
+                    j += 1;
+                }
+                // a control symbol: one character (whole, beyond ASCII)
+                if j == i + 1 { (j + src[j..].chars().next().map_or(0, char::len_utf8)).min(b.len()) } else { j }
+            }
+            Some(_) => i + src[i..].chars().next().map_or(1, char::len_utf8),
+        }
+    };
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'\\' => {
+                let mut j = i + 1;
+                while j < b.len() && b[j].is_ascii_alphabetic() {
+                    j += 1;
+                }
+                let name = &src[i + 1..j];
+                if j > i + 1 && COLOURS.contains(&name) {
+                    // `{\color…` opening a group of its own (not an argument): the group only colours
+                    if name == "color" && out.ends_with('{') && braces.last() == Some(&false) && !is_argument(&out[..out.len() - 1]) {
+                        out.pop();
+                        if let Some(last) = braces.last_mut() {
+                            *last = true;
+                        }
+                    }
+                    let mut k = skip_space(j);
+                    if b.get(k) == Some(&b'[') {
+                        k = src[k..].find(']').map_or(b.len(), |e| k + e + 1);
+                    }
+                    k = skip_arg(k);
+                    if name == "textcolor" {
+                        let t = skip_space(k);
+                        if b.get(t) == Some(&b'{') {
+                            drop_next = true;
+                            k = t;
+                        }
+                    }
+                    i = k;
+                    continue;
+                }
+                let end = if j > i + 1 { j } else { (i + 1 + src[i + 1..].chars().next().map_or(0, char::len_utf8)).min(b.len()) };
+                out.push_str(&src[i..end]);
+                i = end;
+            }
+            b'{' => {
+                braces.push(drop_next);
+                if !drop_next {
+                    out.push('{');
+                }
+                drop_next = false;
+                i += 1;
+            }
+            b'}' => {
+                if !braces.pop().unwrap_or(false) {
+                    out.push('}');
+                }
+                i += 1;
+            }
+            _ => {
+                let w = src[i..].chars().next().map_or(1, char::len_utf8);
+                out.push_str(&src[i..i + w]);
+                i += w;
+            }
+        }
+    }
+    out
+}
+
+/// Is a group written after `before` an argument (of a command, a script, or a second or optional one)?
+fn is_argument(before: &str) -> bool {
+    let t = before.trim_end();
+    let letters = t.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+    t.ends_with(['^', '_', '}', ']']) || (letters.len() < t.len() && letters.ends_with('\\'))
+}
+
 /// Most atoms coded in one source: the colours stay apart in steps of 4 per channel.
 pub const MAX_ATOMS: usize = 64 * 64 * 60;
 
@@ -185,9 +315,10 @@ pub fn coded_page(coded: &str) -> String {
     format!("\\special{{color push rgb 0 0 0}}{coded}\\special{{color pop}}")
 }
 
-/// A term's shown source without spacing, sizing, alignment, unbalanced braces (the term was cut out of a longer
-/// source) or braces around a single symbol in a script: equal terms compare equal.
+/// A term's shown source without colours ([`strip_colours`]), spacing, sizing, alignment, unbalanced braces (the term
+/// was cut out of a longer source) or braces around a single symbol in a script: equal terms compare equal.
 pub fn norm(src: &str) -> String {
+    let src = strip_colours(src);
     let mut t = String::with_capacity(src.len());
     let mut chars = src.chars().peekable();
     while let Some(c) = chars.next() {
@@ -451,6 +582,9 @@ struct P<'a> {
     display: String,
     coded: String,
     term_display: usize,
+    /// A colour command came after the last atom: the next doesn't join it (it must have a tracing colour of its own:
+    /// the source's colour comes between them).
+    colour_break: bool,
 }
 
 /// Parse `src` (see the module docs). `bare` is maths without delimiters (typeset between `$…$`); otherwise text
@@ -473,6 +607,7 @@ pub fn parse(src: &str, bare: bool) -> Parsed {
         display: String::with_capacity(src.len()),
         coded: String::with_capacity(src.len() * 4),
         term_display: 0,
+        colour_break: false,
     };
     p.list(0, src.len(), bare, Ctx { place: Place::Line, depth: 0, parent: None });
     p.end_term();
@@ -582,6 +717,7 @@ impl<'a> P<'a> {
     fn atom(&mut self, src: Range<usize>, role: Role, cx: Ctx) -> u32 {
         let i = self.out.atoms.len() as u32;
         let joined = self.joins(&src);
+        self.colour_break = false;
         if self.out.atoms.len() < MAX_ATOMS && !joined {
             self.coded.push_str(&colour_special(atom_colour(i as usize)));
         }
@@ -648,6 +784,9 @@ impl<'a> P<'a> {
     /// Does an atom at `src` join the atom before it ([`Atom::joined`])?
     fn joins(&self, src: &Range<usize>) -> bool {
         let Some(prev) = self.out.atoms.last() else { return false };
+        if self.colour_break {
+            return false;
+        }
         let kind = |t: &str| match t.as_bytes() {
             [c] if c.is_ascii_alphabetic() => 1,
             [c] if c.is_ascii_digit() => 2,
@@ -703,6 +842,10 @@ impl<'a> P<'a> {
             if !math {
                 if c == b'\\' {
                     let (name, j) = self.command(i);
+                    if COLOURS.contains(&name) {
+                        i = self.colour(name == "textcolor", i, j, end, false, cx);
+                        continue;
+                    }
                     if matches!(name, "(" | "[") {
                         math = true;
                     } else if matches!(name, ")" | "]") {
@@ -840,6 +983,9 @@ impl<'a> P<'a> {
             self.coded.push_str(t);
             return k;
         }
+        if COLOURS.contains(&n) {
+            return self.colour(n == "textcolor", i, j, end, true, cx);
+        }
         if n == "morphid" {
             let (name_r, k) = self.arg(j, end);
             let (body, k) = self.arg(k, end);
@@ -970,6 +1116,29 @@ impl<'a> P<'a> {
             self.coded.push_str(&t)
         }
         j
+    }
+
+    /// A colour command at `i` (its name ends at `j`; `text`: `\textcolor` with its text) in maths (`math`) or text
+    /// mode: written to both pages as it is, no atom (see the module docs); the index after it.
+    fn colour(&mut self, text: bool, i: usize, j: usize, end: usize, math: bool, cx: Ctx) -> usize {
+        let k = self.optional(j, end).map_or(j, |(_, after)| after);
+        let (_, k) = self.arg(k, end);
+        let head = self.text(i..k);
+        self.display.push_str(head);
+        self.coded.push_str(head);
+        self.colour_break = true;
+        if !text {
+            return k;
+        }
+        // its text, atoms of their own
+        let (body, after) = self.arg(k, end);
+        self.display.push('{');
+        self.coded.push('{');
+        self.list(body.start, body.end, math, cx);
+        self.display.push('}');
+        self.coded.push('}');
+        self.colour_break = true;
+        after
     }
 
     /// The dots amsmath's `\dots` sets before what follows `i`: centred before an operator or relation, low otherwise.
@@ -1112,6 +1281,61 @@ mod tests {
         assert!(parse("a, \\dots, b", true).coded.contains("\\ldots"));
     }
 
+    /// Colours the source gives are no atoms and change no structure: the same atoms, places and terms as without.
+    #[test]
+    fn colours_are_presentation_not_structure() {
+        let plain = parse("x^2 + 1 = y", true);
+        let terms = |p: &Parsed| p.terms.iter().map(|t| (t.norm.clone(), t.side, t.sign)).collect::<Vec<_>>();
+        let places = |p: &Parsed| p.atoms.iter().map(|a| (a.place, a.depth, a.parent, a.term)).collect::<Vec<_>>();
+        for s in [
+            "{\\color[HTML]{E8590C} x^2} + 1 = y",
+            "\\textcolor[HTML]{E8590C}{x^2} + 1 = y",
+            "\\textcolor{red}{x^2} + 1 = y",
+            "{\\color{red}x}^2 + 1 = y",
+            "x^{\\color[rgb]{1,0,0}2} + 1 = \\color{teal} y",
+            "{\\color{red} x^2 + 1} = y",
+        ] {
+            let p = parse(s, true);
+            assert_eq!(texts(s, &p), ["x", "2", "+", "1", "=", "y"], "{s}");
+            assert_eq!(roles(&p), roles(&plain), "{s}");
+            assert_eq!(places(&p), places(&plain), "{s}");
+            assert_eq!(terms(&p), terms(&plain), "{s}");
+            assert_eq!(p.display, s, "shown as written");
+            // both pages keep the colours; each atom still has its own tracing colour
+            assert!(p.coded.contains(if s.contains("textcolor") { "\\textcolor" } else { "\\color" }), "{s}: {}", p.coded);
+            assert_eq!(p.coded.matches("color push").count(), 6, "{s}: {}", p.coded);
+        }
+        // a colour between two letters keeps them apart (each its own tracing colour)
+        assert!(!parse("m\\color{red}x", true).atoms[1].joined);
+        // a part named for steps, coloured
+        let s = "\\morphid{q}{\\textcolor[HTML]{E8590C}{x^2}} = y - 1";
+        let p = parse(s, true);
+        assert_eq!(p.tags, ["q"]);
+        assert_eq!(p.atoms.iter().filter(|a| a.tag == Some(0)).map(|a| &s[a.src.start as usize..a.src.end as usize]).collect::<Vec<_>>(), ["x", "2"]);
+        assert_eq!(p.display, "\\textcolor[HTML]{E8590C}{x^2} = y - 1");
+        assert!(p.coded.contains("\\textcolor[HTML]{E8590C}{") && !p.coded.contains("morphid"), "{}", p.coded);
+        // in text
+        let s = "Area \\textcolor{red}{big}";
+        assert_eq!(texts(s, &parse(s, false)), ["A", "r", "e", "a", "b", "i", "g"]);
+    }
+
+    #[test]
+    fn stripping_colours_leaves_the_structure() {
+        assert_eq!(strip_colours("{\\color[HTML]{E8590C} x^2} + 1"), " x^2 + 1");
+        assert_eq!(strip_colours("2{\\color{red}x}"), "2x");
+        assert_eq!(strip_colours("\\frac{\\color{red}a}{b}"), "\\frac{a}{b}", "an argument keeps its braces");
+        assert_eq!(strip_colours("x^{\\color{red}2}"), "x^{2}");
+        assert_eq!(strip_colours("\\textcolor[rgb]{1,0,0}{x} + \\textcolor{red}{\\frac{a}{b}}"), "x + \\frac{a}{b}");
+        assert_eq!(strip_colours("a + \\color{teal} b"), "a +  b");
+        assert_eq!(strip_colours("\\colorbox{red}{x} \\{y\\}"), "\\colorbox{red}{x} \\{y\\}", "only colours go");
+        assert_eq!(norm("{\\color[HTML]{E8590C} x^2}"), "x^2");
+        assert_eq!(norm("2\\textcolor{red}{x}"), "2x");
+        assert_eq!(norm("x^{\\color{red}2}"), "x^2");
+        for s in ["\\color", "\\textcolor{", "{\\color[", "\\textcolor[a]{b}", "}{\\color{x}"] {
+            let _ = strip_colours(s);
+        }
+    }
+
     #[test]
     fn colours_round_trip_through_page_rounding() {
         for i in (0..MAX_ATOMS).step_by(97).chain([0, 1, 63, 64, 4095, 4096]) {
@@ -1158,6 +1382,10 @@ mod tests {
             "\\text{",
             "'",
             "\\dots",
+            "\\color[",
+            "\\textcolor{",
+            "{\\color{red}",
+            "\\textcolor{red}\\é",
         ];
         let mut seed = 7u64;
         for _ in 0..3000 {

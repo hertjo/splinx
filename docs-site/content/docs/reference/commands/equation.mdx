@@ -87,7 +87,7 @@ s.ex(
 Returns:
 
 ```json
-{"id": 2, "latex": "$\\displaystyle\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$", "size": 24.0, "shownSize": 24.0, "color": "#3b5bdb", "colors": [], "anchor": "center", "valign": "baseline", "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n", "usesDocumentPreamble": true, "anchorPoint": [160.0, 110.0], "bounds": {"x": 93.9866, "y": 72.7311, "width": 129.9293, "height": 65.3211}}
+{"id": 2, "latex": "$\\displaystyle\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$", "size": 24.0, "shownSize": 24.0, "color": "#3b5bdb", "colors": [], "anchor": "center", "valign": "baseline", "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\usepackage{cancel}\n\\begin{document}\n", "usesDocumentPreamble": true, "anchorPoint": [160.0, 110.0], "bounds": {"x": 93.9866, "y": 72.7311, "width": 129.9293, "height": 65.3211}}
 ```
 
 </Example>
@@ -163,7 +163,7 @@ s.ex("equation.inspect", id=eq)
 Returns:
 
 ```json
-{"id": 2, "latex": "$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$", "size": 24.0, "shownSize": 24.0, "color": "#000000", "colors": [], "anchor": "center", "valign": "baseline", "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n", "usesDocumentPreamble": true, "anchorPoint": [160.0, 110.0], "bounds": {"x": 63.5538, "y": 75.9836, "width": 194.214, "height": 55.7509}}
+{"id": 2, "latex": "$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$", "size": 24.0, "shownSize": 24.0, "color": "#000000", "colors": [], "anchor": "center", "valign": "baseline", "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\usepackage{cancel}\n\\begin{document}\n", "usesDocumentPreamble": true, "anchorPoint": [160.0, 110.0], "bounds": {"x": 63.5538, "y": 75.9836, "width": 194.214, "height": 55.7509}}
 ```
 
 </Example>
@@ -212,7 +212,7 @@ Returns:
 `equation.match`
 
 ```text
-{a: LaTeX, b: LaTeX, preamble?, hints?: [{a: text of a, b: text of b}] parts that become each other, cancel?: [text of a] parts struck out (besides a's \cancel{…}), copies?: bool (true: leftover glyphs pair with copies of the same symbol), force?: bool (morph even between different statements), stagger?, arc?, strikeColor?: how the step plays (as in equation.steps), sheet?: path of a PNG to write: the in-betweens at 0, ¼, ½, ¾ and 1, one under the other, frames?: [shares 0–1]: those in-betweens as outlines}
+{a: LaTeX, b: LaTeX, preamble?, hints?: [{a: text of a, b: text of b}] parts that become each other, cancel?: [text of a] parts struck out (besides a's \cancel{…}), copies?: bool (false; true: leftover glyphs pair with copies of the same symbol), force?: bool (morph even between different statements), stagger?, arc?, strikeColor?: how the step plays (as in equation.steps), sheet?: path of a PNG to write: the in-betweens at 0, ¼, ½, ¾ and 1, one under the other, frames?: [shares 0–1]: those in-betweens as outlines}
 ```
 
 which glyph of equation a becomes which glyph of b, as an equation step plays it → \{pairs: [\{a, b: glyph indices (null: none), aText, bText: their atoms' source, motion: move|morph|split|merge|fadeOut|fadeIn|cancel, reason: hint|tag|term|sign|order|symbol|fold|copy|none, arc: degrees, transposed, travel: arcs clear of the line, order: 0–1 start, group: cancel group\}], counts: \{motion: n\}, carry: share of glyphs that keep their order or of variables both have, whichever is more, replace: shown as one statement replacing the other (carry under 0.5 without marks), advice, coded: [a, b] glyphs traced to the source, collisions: how often two solid glyphs of different terms overlap in 30 in-betweens (0 reads cleanly), firstCollisions: [\{at, pairs\}], frames: [\{at, runs: [\{d: SVG path data, opacity, color\}]\}] when frames: [shares 0–1] asks (typeset space, points at 10 pt, baseline at y = 0), sheet\}
@@ -280,7 +280,7 @@ s.ex("equation.preamble", font="euler")
 Returns:
 
 ```json
-{"font": "euler", "preamble": "", "head": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\\usepackage{eulervm}\n\\usepackage{xcolor}\n\\begin{document}\n", "fonts": [{"id": "latinModern", "label": "Latin Modern"}, {"id": "computerModern", "label": "Computer Modern"}, {"id": "libertinus", "label": "Libertinus"}, {"id": "stix", "label": "STIX Two"}, {"id": "times", "label": "Times (newtx)"}, {"id": "palatino", "label": "Palatino (newpx)"}, {"id": "euler", "label": "Euler maths"}], "equations": 1}
+{"font": "euler", "preamble": "", "head": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\\usepackage{eulervm}\n\\usepackage{xcolor}\n\\usepackage{cancel}\n\\begin{document}\n", "fonts": [{"id": "latinModern", "label": "Latin Modern"}, {"id": "computerModern", "label": "Computer Modern"}, {"id": "libertinus", "label": "Libertinus"}, {"id": "stix", "label": "STIX Two"}, {"id": "times", "label": "Times (newtx)"}, {"id": "palatino", "label": "Palatino (newpx)"}, {"id": "euler", "label": "Euler maths"}], "equations": 1}
 ```
 
 </Example>
@@ -323,7 +323,7 @@ s.ex("equation.stepOptions", id=eq, t=2, duration=0.6, ease="out")
 Returns:
 
 ```json
-{"t": 2.0, "latex": "\\displaystyle\\left(\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx\\right)^2 = \\pi", "ease": "out", "options": {"duration": 0.6, "stagger": 0.2, "arc": 1.0, "copies": true, "force": false, "mode": "rewrite", "align": true}, "word": null}
+{"t": 2.0, "latex": "\\displaystyle\\left(\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx\\right)^2 = \\pi", "ease": "out", "options": {"duration": 0.6, "stagger": 0.2, "arc": 1.0, "copies": false, "force": false, "mode": "rewrite", "align": true}, "word": null}
 ```
 
 </Example>
@@ -333,7 +333,7 @@ Returns:
 `equation.steps`
 
 ```text
-{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there) or {at: a narration word or marker, n?, offset?} (complete on the word), or word: a narration word or marker (n?, offset?: the transition starts on it), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (true), force?: bool, mode?: rewrite|below|replace (rewrite: in place; below: built on the next line from copies, the line above stays; replace: the old statement gives way), align?: bool (true: the first relation stays where it was), strikeColor?: #rrggbb (cancel strikes; the equation's colour by default)}], keep?: bool}
+{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there) or {at: a narration word or marker, n?, offset?} (complete on the word), or word: a narration word or marker (n?, offset?: the transition starts on it), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (false: leftover glyphs fade; true: they pair with copies of the same symbol), force?: bool, mode?: rewrite|below|replace (rewrite: in place; below: built on the next line from copies, the line above stays; replace: the old statement gives way), align?: bool (true: the first relation stays where it was), strikeColor?: #rrggbb (cancel strikes; the equation's colour by default)}], keep?: bool}
 ```
 
 a derivation on an equation (the selected one by default): each step rewrites the equation into its source, glyph by glyph (equation.match shows how); \cancel\{…\} in a step strikes that part out in the next; replaces the equation's steps unless keep; one undo step → \{id, steps, sources, waiting: sources still typesetting (the app typesets them in the background)\}

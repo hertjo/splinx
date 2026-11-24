@@ -69,7 +69,7 @@ glyphs keep their colour; the rest take the equation's **Color:**, so changing i
 coded terms. Black in the source counts as uncoloured (it takes the equation's colour too); write a near-black such
 as `\color[HTML]{111111}` to keep a term black under a coloured equation. `equation.inspect` lists the colours under
 `colors`. If you edit the equation's path by hand (add or delete points), it draws in its one colour again until the
-source is typeset anew.
+source is typeset anew. [Equation steps](/docs/guide/animation/equation-steps) keep the colours of every step.
 
 ## Match the equation font to the figure
 
@@ -175,7 +175,10 @@ colour reset that LaTeX's `\color` schedules at the end of a group lands between
 the limits of a sum or the exponent of a bracket by several points. Colour changes are invisible to TeX's maths
 spacing, with one exception: TeX kerns two letters (or two digits) that follow each other, and a colour change
 between them stops the kern. Such runs, `df` or `12`, share one colour, and their glyphs are given to their atoms in
-order. So the coded page has the same glyphs in the same places. Splinx checks this every time: the coded page must
+order. Colours the source gives stay on the coded page as they are: they change the colour stack where they change it
+on the plain page, and the colour of each atom replaces the top of the stack right before it, so a colour you wrote
+never reaches a glyph there. For the structure they don't count: they are no atoms, and terms are compared without
+them. So the coded page has the same glyphs in the same places. Splinx checks this every time: the coded page must
 have as many glyphs as the plain one, each within $0.02$ pt of its place (the converter's own rounding is $0.01$ pt).
 On a corpus of 206 derivation steps (1,920 glyphs) every glyph is traced, except the brackets a matrix or a case
 distinction draws around its whole environment; a source that fails the check keeps its glyphs untraced,
