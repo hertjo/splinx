@@ -8,7 +8,7 @@ from splinx.anim.export import _caption_shown, _cues, _dim
 # spoken is lit and the words to come are dimmed; roll-up keeps the last two lines begun, words appearing as
 # spoken; paint-on shows a cue's words as they are spoken. A word not yet shown keeps its room.
 INK, DIM, FRAME = "#16143C", "#6B6F86", "#20234A"
-TEXT = "Each point drifts towards the origin and gets a random kick, until only a Gaussian is left."
+TEXT = "Five and seven do the same. Every prime removes its multiples, until only the one is left."
 words = speech.words(speech.speak(TEXT))
 cues = _cues(TEXT, 0.0, words[-1]["end"], words)
 BASE = {"color": "#F4F5FB", "highlightColor": "#8C9BFF", "dimColor": _dim("#F4F5FB")}

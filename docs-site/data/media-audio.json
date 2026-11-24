@@ -204,7 +204,6 @@
   "guide/automate-recipes-animation.mp4",
   "guide/bg-graph-rove.mp4",
   "guide/decks-presenting.mp4",
-  "guide/explainer-video-agent-narration.mp4",
   "guide/explainer-video-captions.mp4",
   "guide/explainer-video-long-timeline.mp4",
   "guide/explainer-video-motion-pipeline.mp4",
@@ -350,7 +349,6 @@
   "showcase/alexander-horned-sphere.mp4",
   "showcase/chem-diels-alder-world.mp4",
   "showcase/chem-protein-folding.mp4",
-  "showcase/diffusion-explainer.mp4",
   "showcase/fig-fourier-portrait.mp4",
   "showcase/hero-svd.mp4",
   "showcase/live-equations.mp4",
@@ -362,7 +360,6 @@
  ],
  "sound": [
   "guide/animation-equation-steps-zeta.mp4",
-  "guide/explainer-video-agent-narration.mp4",
   "guide/explainer-video-captions.mp4",
   "guide/explainer-video-motion-pipeline.mp4",
   "guide/explainer-video-narration.mp4",
@@ -372,7 +369,6 @@
   "py/anim-timeline-at_word.mp4",
   "py/anim-timeline-sound.mp4",
   "py/anim-timeline-speak.mp4",
-  "py/anim-timeline-voiceover.mp4",
-  "showcase/diffusion-explainer.mp4"
+  "py/anim-timeline-voiceover.mp4"
  ]
 }

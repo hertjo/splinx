@@ -282,11 +282,12 @@ the call in the Script panel since, or added or removed lines above it so that t
 **the script changed at line N since it ran: run it again, then edit the line** and nothing is written. Changes
 elsewhere in the script don't matter.
 
-In the diffusion explainer, the review flagged the closing script line at 193 words a minute. Setting its rate to
-170 on the card turned line 295 of the script into:
+For example, in a script that voices the [ζ video](/docs/guide/explainer-video#another-example-a-long-derivation)
+with `sx.voiceover` (the figure in [Background](#background) below), setting a line's rate to 170 on its card turns
+line 45 of the script into:
 
 ```python
-with sx.voiceover(text="Follow the score backwards in time, and the noise flows back into the shape of the data.", rate=170) as d:
+with sx.voiceover(text="Each factor adds a pair of zeros, and the products close in on the curve.", rate=170) as d:
 ```
 
 Only `, rate=170` was added; the rest of the file is byte for byte the same.
@@ -300,12 +301,12 @@ starts in), with its voice and rate, so that segment's animation runs while it i
 written just before it with `pass` in it. The line leaves the panel; run the script to hear it from there.
 
 ```python
-# before: a panel line "Each point drifts inward." pinned to the segment of this statement
-sx.play(b, label="noise it")
+# before: a panel line "Euler wrote the sine function as a product over its zeros." pinned to this statement's segment
+sx.play(curve.to(1), duration=1.2, label="sine")
 
 # after Move into the script
-with sx.voiceover(text="Each point drifts inward.", voice="af_sky", rate=160):
-    sx.play(b, label="noise it")
+with sx.voiceover(text="Euler wrote the sine function as a product over its zeros.", voice="af_sarah", rate=160):
+    sx.play(curve.to(1), duration=1.2, label="sine")
 ```
 
 The move needs a script that ran unchanged since; otherwise it asks you to run it first.
@@ -531,7 +532,7 @@ more than a diagonal one, and only a band around the diagonal (35 % of the lengt
 keeps the cost linear in the length. Every word boundary $t$ of the reference is then carried along the path into the
 recording, $t \mapsto \phi(t)$.
 
-<Figure file="bg-align-reference" caption="A line read by the neural voice (the reference, word starts exact) and by another voice standing in for a recording, aligned with splinx-cli align. Grey lines carry each reference word start along the warping path (blue); black ticks are the recording's true starts, orange the loudness-only aligner's. On this line the reference method is off by a few milliseconds, loudness alone by about a tenth of a second." />
+<Figure file="bg-align-reference" caption="A line read by the neural voice (the reference, word starts exact) and by another voice standing in for a recording, aligned with splinx-cli align. Grey lines carry each reference word start along the warping path (blue); black ticks are the recording's true starts, orange the loudness-only aligner's. The line is from the ζ video. On it the reference method is off by 17 ms on average, loudness alone by 131 ms." />
 
 Measured over 800 words of narration, with other neural voices standing in for recordings so that the true times
 are known, the loudness-only aligner is off by 179 ms on average (median 121 ms). With the reference the error is
@@ -569,7 +570,7 @@ quotes, with backslash escapes and prefixes such as `f` or `r`), comments up to 
 `()`, `[]` and `{}`. A comma at depth one ends an argument; an argument whose start reads `name =` (not `==`) is a
 keyword. The call, each argument's value and the closing bracket are spans of byte offsets.
 
-<Figure file="bg-voiceover-writeback" caption="The finder on the diffusion explainer's script, computed with splinx-cli voiceover. Top: the source around line 295, which the run recorded. Middle: the call's span (blue) and the text argument's value (orange); the comma inside the sentence is in a string and splits nothing. Bottom: rate=170 set on the card is added before the closing bracket, and every other character stays as it was." />
+<Figure file="bg-voiceover-writeback" caption="The finder on an example script that voices the first lines of the ζ video, computed with splinx-cli voiceover. Top: the source around line 45, which the run recorded. Middle: the call's span (blue) and the text argument's value (orange); the comma inside the sentence is in a string and splits nothing. Bottom: rate=170 set on the card is added before the closing bracket, and every other character stays as it was." />
 
 **The edit replaces one span.** A changed argument has its value span replaced: a text keeps the quote character it
 was written with, and quotes inside it are escaped. A new argument is added as a keyword before the closing bracket,
