@@ -302,6 +302,24 @@
  "bg-deck-playback": {
   "media": "shot"
  },
+ "bg-desk-beats": {
+  "media": "shot"
+ },
+ "bg-desk-domain": {
+  "media": "shot"
+ },
+ "bg-desk-euler": {
+  "media": "shot"
+ },
+ "bg-desk-height": {
+  "media": "shot"
+ },
+ "bg-desk-spiral": {
+  "media": "shot"
+ },
+ "bg-desk-stagger": {
+  "media": "shot"
+ },
  "bg-dijkstra-steps": {
   "media": "shot"
  },
