@@ -60,7 +60,9 @@ def main():
                 shutil.copy(r["video"], dest.with_suffix(".mp4"))
                 media = "clip"
             elif r["pdf"] or r["image"]:
-                pr.to_webp(r["pdf"] or r["image"], dest.with_suffix(".webp"))
+                # an example that exports its own picture (a PNG named after it) shows that rather than its PDF
+                own = r["image"] if r["image"] and Path(r["image"]).stem == f.stem else None
+                pr.to_webp(own or r["pdf"] or r["image"], dest.with_suffix(".webp"))
                 media = "shot"
             shutil.rmtree(r["dir"], ignore_errors=True)
             results[f.stem] = {"media": media}

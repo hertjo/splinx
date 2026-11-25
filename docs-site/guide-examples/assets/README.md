@@ -9,6 +9,9 @@ Files the guide examples open by name; `scripts/guide_examples.py` links them in
 - `pronounce-llama.wav`, `pronounce-llama.ipa`, `pronounce-hermite.wav`: the project owner saying "LLaMA" and
   "Hermite" into a headset microphone, and the reading they kept in the review; used with their permission for the
   pronunciation figures.
-- `still-life.glb`: a small Blender scene (a floor, a cube, a steel ball, a glass cylinder, a glowing ring, a sun, a
-  camera and two clips), built headless by `docs-site/scripts/blender_still_life.py` and exported by Blender's glTF
-  exporter; original work for these pages, MIT like the rest of Splinx.
+- `still-life.glb`: a still life built headless in Blender by `docs-site/scripts/blender_still_life.py` and exported
+  by Blender's glTF exporter (its own models are MIT like the rest of Splinx; the fruit, pocket watch, magnifying
+  glass and textures are CC0 from Poly Haven, credited in `ASSETS.md`). `still-life-blender.jpg` is its Cycles render
+  through the scene camera.
+- `reading_room_1k.hdr`: the Reading Room HDRI by Greg Zaal, CC0 from Poly Haven, the surroundings the Blender
+  render was lit by.

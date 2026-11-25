@@ -9,6 +9,7 @@ import { Clip, Hero, Shot } from './media';
 import { Beta, Example, Kbd, Planned } from './blocks';
 import { Background } from './background';
 import { Figure } from './figure';
+import { Compare } from './compare';
 import { VoiceTable } from './voices';
 import { PronounceTable } from './pronounce-table';
 import { AudioCompare, AudioExample } from './audio-example';
@@ -27,6 +28,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Example,
     Background,
     Figure,
+    Compare,
     VoiceTable,
     PronounceTable,
     Beta,
