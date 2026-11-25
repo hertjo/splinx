@@ -1338,6 +1338,12 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             _ => None,
         })
         .collect();
+    // the extent of all the solids across the floor: a solid reaching across a large part of it (a table, a cloth) is
+    // ordered by its farthest point
+    let span = solid_at.iter().flatten().fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(l, h), (lo, hi, _)| {
+        ([l[0].min(lo[0]), l[1].min(lo[1])], [h[0].max(hi[0]), h[1].max(hi[1])])
+    });
+    let wide = |lo: [f64; 3], hi: [f64; 3]| (0..2).any(|k| hi[k] - lo[k] > WIDE * (span.1[k] - span.0[k]).max(1e-9));
     // the solids whose box lies inside solid `mi`'s box `lo`…`hi` (and isn't the same box)
     let inside = |mi: usize, lo: [f64; 3], hi: [f64; 3]| -> Vec<usize> {
         (0..solid_at.len())
@@ -1373,6 +1379,14 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 // them and the rest after, so they show through its front, not over it
                 let inner: Vec<f64> = inside(mi, lo, hi).into_iter().filter_map(|j| solid_at[j]).map(|s| s.2).collect();
                 if inner.is_empty() {
+                    // a wide solid (a table, a cloth) goes in at its farthest point: at its mean depth its near parts
+                    // would pull it over what stands beside or behind them (a book stack next to a cloth hanging
+                    // towards the viewer); what stands on a support or beside it is drawn after it
+                    let depth = if wide(lo, hi) && solid_at.iter().flatten().count() > 1 {
+                        b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| pr.project(*q).1).fold(f64::INFINITY, f64::min)
+                    } else {
+                        depth
+                    };
                     layers.push((depth, fade(draw_built(c, b, &camera, &lighting, pivot)), Some(mi)));
                     continue;
                 }
@@ -2216,6 +2230,10 @@ fn path_bytes(n: &Node) -> usize {
 
 /// 3D Rotate: the object's own art (fills, strokes, type as outlines) with every point turned and
 /// projected, so it keeps its look and only tilts in space. Curves are flattened finely first.
+/// A solid reaching across more than this share of the scene's solids (in x or y on the floor) is ordered by its
+/// farthest point (see the scene's layers).
+const WIDE: f64 = 0.3;
+
 /// One layer of a scene's painter's order: its depth, its art, and the member it draws.
 type SceneLayer = (f64, Vec<Arc<Node>>, Option<usize>);
 
@@ -2824,6 +2842,45 @@ mod tests {
         let mut layers: Vec<SceneLayer> = vec![(-100.0, vec![], Some(0)), (-130.0, vec![], Some(1)), (0.0, vec![], Some(0))];
         order_billboards(&mut layers, &[(1, [50.0, 50.0, -130.0], [5.0, 5.0])], &members, &pr);
         assert_eq!(layers.iter().map(|l| l.2).collect::<Vec<_>>(), vec![Some(1), Some(0), Some(0)]);
+    }
+
+    #[test]
+    fn a_wide_sheet_goes_under_a_box_beside_its_near_part() {
+        // a gently waved sheet of 20 × 20 quads, 400 pt square (a cloth: not level, so not ordered as a plane), and a
+        // box 40 pt square and 80 pt tall standing on its middle, then on the floor beside its near half, seen from a low
+        // oblique camera: the sheet is drawn first and the box over it (by mean depth the sheet came last, over the
+        // box's foot)
+        let n = 20usize;
+        let mut obj = String::new();
+        for j in 0..=n {
+            for i in 0..=n {
+                let (x, y) = (i as f64 / n as f64, j as f64 / n as f64);
+                obj.push_str(&format!("v {x} {} {y}\n", 0.01 * (x * 9.0).sin() * (y * 7.0).cos()));
+            }
+        }
+        for j in 0..n {
+            for i in 0..n {
+                let a = j * (n + 1) + i + 1;
+                obj.push_str(&format!("f {a} {} {} {}\n", a + 1, a + n + 2, a + n + 1));
+            }
+        }
+        register_model("wavy-sheet-test.obj", obj.as_bytes()).unwrap();
+        for at in [(180.0, 180.0), (-30.0, 300.0)] {
+            let mut sheet = square_with(MODEL, json!({"key": "wavy-sheet-test.obj"}));
+            sheet.transform(kurbo::Affine::scale(4.0), false);
+            let boxed = block(8, at.0, at.1, 40.0, 80.0);
+            let p = crate::merged_params(SCENE, &json!({"stage": true, "rotateX": 72, "rotateZ": 10, "perspective": 30, "shadows": false}));
+            let art = three_d_art(&scene_of(vec![sheet, boxed], p)).unwrap();
+            let mut order = vec![];
+            art.walk(&mut |c: &Node| {
+                if c.children().is_none() && c.appearance.fill().is_some() {
+                    order.push(c.id.0);
+                }
+            });
+            let last_sheet = order.iter().rposition(|id| *id == 7).unwrap();
+            let first_box = order.iter().position(|id| *id == 8).unwrap();
+            assert!(last_sheet < first_box, "box at {at:?}: the sheet first, then the box: {order:?}");
+        }
     }
 
     #[test]
