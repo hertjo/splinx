@@ -18,8 +18,6 @@ scene's stage camera, and its lights light the scene. The members are ordinary 3
 equations and cards can stand among them, and everything stays editable: materials in the 3D panel, keys on the
 Timeline.
 
-<Shot name="guide/3d-import-blender-traced" alt="A coral cube, a steel ball, a glowing ring and a glass cylinder on a pale floor, ray traced" caption="A still life built in Blender, exported as glTF and imported into Splinx, ray traced through the Blender camera." />
-
 ## Export from Blender
 
 <Steps>
@@ -71,26 +69,160 @@ labels pointing at them and keys you added stay; objects no longer in the file a
 </Step>
 </Steps>
 
-<PyExample file="3d-import-blender" title="The Blender scene imported: one member per object, seen through the Blender camera" />
+## The still life
 
-The file is built by `docs-site/scripts/blender_still_life.py`, run headless
-(`blender -b --python blender_still_life.py -- still-life.glb`): a floor, a cube, a steel ball, a glass cylinder, a
-glowing ring, a sun, a camera and two clips. Each Blender object arrives as a member with its name; the camera's
-view, field of view and framing are the Blender camera's.
+<Shot name="guide/3d-import-still-life-blender" alt="A photoreal still life rendered in Blender Cycles: a brass orrery with a gear train on a walnut table, a nautilus shell on a brass stand, a green glass Klein bottle, a glass carafe of water, leather books with a magnifying glass on top, a pocket watch, marble, black stone and steel spheres, a pomegranate and a lemon on a blue velvet runner that hangs over the table's edge, in a dim room." caption="The still life rendered in Blender Cycles (1920 × 1080, 256 samples, denoised). The pomegranate, lemon, magnifying glass, pocket watch, textures and the Reading Room HDRI are CC0 assets from Poly Haven; the rest is modelled by the build script." />
 
-<PyExample file="3d-import-blender-edit" title="Members by name: new materials, a label pinned above the ball and a line in space to the ring" />
+The examples on this page use one Blender scene, `still-life.glb`. It is a walnut table with a brass orrery, a
+nautilus shell on a brass stand, a green glass Klein bottle, a carafe of water, leather books, stone and steel
+spheres, a pocket watch, a magnifying glass, a pomegranate and a lemon on a blue velvet runner. The build script
+models the orrery and its gear train, the shell, the Klein bottle, the carafe and the books. The fruit, the watch,
+the magnifying glass, the textures and the room the scene is lit by are CC0 assets from Poly Haven, credited in
+`ASSETS.md`.
 
-`room.member("Cube")` finds a member by its Blender name; `.set(...)` changes its 3D options (`material`,
-`roughness`, `opacity`, `emission`, `turn_z`, `scale_x`…), as the 3D panel does. `room.add(obj, z=…, face=True)`
-puts native objects into the scene: a label pinned to a point stays upright and is hidden by what stands in front of
-it; `.at()` gives a member's point. Lines in space, equations, cards and Splinx's own solids mix with the imported
-members in the same way.
+The scene is built by `docs-site/scripts/blender_still_life.py`, run headless (`blender -b --python
+blender_still_life.py -- out/`):
 
-<PyExample file="3d-import-blender-motion" title="The Blender keyframes as Timeline keys: the cube slides and turns, the ball bounces" />
+- The velvet is a 1.5 mm cloth simulation, its back edge held, that settles on the table and hangs over the front
+  edge.
+- Each loose object is lowered until it touches the table or the cloth, and its weight presses a dent into the pile.
+- The magnifying glass lies on the top book with its centre of mass over the board.
+- The shell rests on the four ball tips of its stand, its centre of mass between them.
+
+In Blender the orrery's crank turns for 10 seconds and the arms follow through the gear train. Below, the first
+5 seconds as Blender renders them.
+
+<Clip name="guide/3d-import-still-life-blender" alt="The still life rendered in Blender Cycles: the orrery's crank turns, its arms carry the planets round the glowing Sun, the Moon circles the Earth, and the camera arcs slowly round the table." caption="The scene's animation rendered in Blender Cycles: the reference for the clips below." />
+
+The same file imported into Splinx, through the same camera:
+
+<Compare left="guide/3d-import-still-life-blender" right={{"Splinx vector": "guide/3d-import-blender-vector", "Splinx ray traced": "guide/3d-import-blender-raytraced"}} leftLabel="blender" rightLabel="splinx" alt="The still life rendered by Blender Cycles on one side of a divider and by Splinx on the other, through the same camera" caption="Drag the divider: Blender Cycles on the left, the Splinx import of the same file on the right, drawn as vector faces or ray traced (the switch above)." />
+
+{/* SHOWCASE-PENDING
+<Clip name="guide/3d-import-blender-showcase" alt="A 36 second tour of the imported still life in Splinx: labels follow the orrery's planets as Kepler's law steps to their rates, a spiral is drawn on the nautilus shell as its growth law steps to a factor of 3 per turn, a wireframe forms over the glass Klein bottle and a normal carried round it comes back reversed, the orrery's gear train turns as its crank speeds up, and the camera pulls back to the whole table." caption="All of the following in one Splinx clip: one imported scene, one Timeline, every move a key or an expression. The opening and the gear-train close-up are ray traced; the rest is drawn as vector faces." />
+
+The showcase is one script, `docs-site/guide-examples/3d-import-blender-showcase.py`. Its ray-traced segments are
+rendered from the document it writes with `SX_SHOWCASE_TRACED` set, and cut into the vector render.
+SHOWCASE-PENDING */}
+
+## Import
+
+<PyExample file="3d-import-blender" title="The scene imported: one member per Blender object, drawn as vector faces through the Blender camera" />
+
+Each Blender object arrives as a member with its name, its material and its texture. A mesh with two materials,
+such as the magnifying glass's frame and lens, becomes a group of two members. The camera's view, field of view
+and framing are the Blender camera's. The file's two lights light the scene from their own directions, with their
+own colours and strengths.
+
+<PyExample file="3d-import-blender-traced" title="Ray traced, lit by the file's lights and by the same room the Blender render used" />
+
+`environment` with a Radiance `.hdr` file surrounds the scene with the photographed room the Blender scene used;
+`keepLights` keeps the file's key and rim lights on as well. Brass and steel reflect the room, the glass and the
+water refract it, and the Sun's glow lights the orrery.
+
+{/* STYLES-PENDING
+## Four looks of one scene
+
+<PyExample file="3d-import-blender-styles" title="The same members as line art, as a poster, as shaded vector faces and ray traced, crossfaded" />
+
+The file is imported four times into one document. Each import is a scene with its own look: `render="wireframe"`
+with `wire_edges="outline"` draws outlines and creases, a matte material in a palette makes a poster, and the
+default draws shaded vector faces. The last is ray traced. The crossfades are opacity keys on the four scenes.
+STYLES-PENDING */}
+
+## Select and edit members
+
+<PyExample file="3d-import-blender-edit" title="Before and after: the orrery's arms recoloured from a palette, the lemon turned to glass, the pomegranate moved, the pocket watch hidden" />
+
+`room.member("Lemon")` finds a member by its Blender name. A member is an ordinary Splinx object:
+`paint.setFill` recolours it, `object.move` moves it across the floor, `object.hide` hides it. `.set(...)` changes
+its 3D options (`material`, `roughness`, `opacity`, `emission`, `turn_z`, `scale_x`…), as the 3D panel does.
+
+## The orrery, measured live
+
+<PyExample file="3d-import-blender-orrery" title="Labels that follow the planets, each planet's turn against time read from its member, and the periods against arm length" />
+
+A label follows a planet through space by expressions on its `x`, `y` and `z` that read the planet's own
+(`prop(id, 'x')`). The dots on the right ride their curves by the same means: each dot's height is an expression
+reading its planet's `turnZ`. The curves under them are sampled from the same keys with `value_at`. The chart builds
+the periods against arm length with $T = 12\,\mathrm{s}\cdot(a / 5.5\,\mathrm{cm})^{3/2}$ through them.
+
+## The orrery, driven by its gears
+
+<PyExample file="3d-import-blender-gears" title="One keyed number, the crank's turn; every gear, arm and planet follows through the gear train" />
+
+The Blender keys are left out (`animation=False`). The crank's `turnZ` is the one keyed number, eased up to speed
+and back to rest. Everything else follows from it by expressions:
+
+- The lay shaft and its five gears turn with the crank.
+- Each planet's gear meshes with a lay gear, so it turns the other way at $z_\mathrm{lay}/z_\mathrm{sun}$ of the
+  crank's rate. Its tube, arm, post and planet turn with it.
+- The Moon's arm turns four times about the Earth for each turn of the Earth's arm.
+
+Every gear pair has $z_\mathrm{sun} + z_\mathrm{lay} = 120$ teeth, so every lay gear meshes at the same distance from
+the column. The tooth counts are chosen so the arms' rates keep Kepler's third law, $\omega \propto a^{-3/2}$:
+
+| Arm | Length $a$ | Teeth (sun : lay) | Rate × crank | Kepler's rate | Error |
+| --- | --- | --- | --- | --- | --- |
+| Mercury | 5.5 cm | 40 : 80 | 2.0000 | 2.0000 | 0.00 % |
+| Venus | 8.3 cm | 58 : 62 | 1.0690 | 1.0788 | −0.92 % |
+| Earth | 11.2 cm | 71 : 49 | 0.6901 | 0.6883 | +0.27 % |
+| Jupiter | 14.8 cm | 83 : 37 | 0.4458 | 0.4531 | −1.61 % |
+| Saturn | 18.5 cm | 91 : 29 | 0.3187 | 0.3242 | −1.70 % |
+
+Kepler's rate is Mercury's, 2, times $(a / 5.5\,\mathrm{cm})^{-3/2}$.
+
+## The nautilus's growth law
+
+<PyExample file="3d-import-blender-nautilus" title="The spiral the shell was modelled on, drawn on the shell turn by turn, its septa marked, and the growth per turn" />
+
+The shell was modelled in Blender as a tube swept along $r = a\,e^{b\theta}$ in its own plane. The script reads the
+shell's node from the file (its place and turn) and carries that spiral into the scene, where `space.line` draws it
+over the imported shell. Lines in space are placed among the members by what hides them, so the curve on the shell's
+near side stays in front of it.
+
+## The Klein bottle's one side
+
+<PyExample file="3d-import-blender-klein" title="The bottle's construction as a wireframe over the glass, and a normal carried once round the loop coming back reversed" />
+
+The bottle is a loop of circles. Its base is a surface of revolution. From the bulb's shoulder a tube sweeps up, over
+and down through the wall back into the base. The script computes that construction as the build script does and
+draws it as a wireframe of lines in space over the glass. A point then goes once round the loop carrying the
+surface's normal continuously. It comes back to its start with the normal pointing the other way, $(0, 1, 0)$ to
+$(0, -1, 0)$: the surface has one side.
+
+## Exploded view
+
+<PyExample file="3d-import-blender-explode" title="The orrery pulled apart level by level, Saturn's gear pair labelled, and put back" />
+
+Each member's height is the key `z`. Keying every part of the orrery up by its level and back down gives an
+exploded view; `space.frame` keeps the camera on the parts. The labels' heights are expressions reading their gears'
+heights, so they ride up with them.
+
+## The Blender animation as keys
+
+<PyExample file="3d-import-blender-motion" title="The Blender keyframes as Timeline keys: the crank, the arms, the Moon and the camera move as they did in Blender" />
 
 Blender exports each object's action as a clip of its own; by default all of them are imported together, so the
-whole scene moves as it did in Blender. The keys are ordinary Timeline keys on each member: drag them, change their
-eases, or add your own (`room.member("Ball").key("z", 3.5, 0)`).
+whole scene moves as it did in Blender. The keys are ordinary Timeline keys on each member and on the scene's
+camera: drag them, change their eases, or add your own.
+
+## Refresh after a change in Blender
+
+<PyExample file="3d-import-blender-refresh" title="Before and after a refresh: the lemon deleted in the file and the shell moved, the label, the line and the new colour kept" />
+
+`room.refresh()` reads the file again into the same scene. Members the file still has keep their ids, so labels
+pinned to them, lines drawn to them, keys and new colours stay. Members the file no longer has go, and new ones
+come.
+
+## Export
+
+<PyExample file="3d-import-blender-export" title="A frame as SVG and PDF, the animation as video, and the edited scene as glTF, read in again" />
+
+`document.export` writes a frame as SVG or PDF, with the vector faces kept as vector paths. `anim.export` writes the
+animation as video. `threeD.export` writes the scene's solids, with their materials and colours, as a `.glb`, `.gltf`
+or `.obj` file for Blender and other 3D tools. The file is read back here to show the round trip; the stage camera is
+not part of the export, so the scene is turned by hand.
 
 ## What maps to what
 
@@ -112,7 +244,7 @@ eases, or add your own (`room.member("Ball").key("z", 3.5, 0)`).
 | Alpha blend | Opacity |
 | Double-sided, on a surface that doesn't close | Both sides drawn |
 | Camera (perspective or orthographic) | The stage camera: its turn, target, eye distance, field of view and zoom |
-| Sun, point and spot lights (`KHR_lights_punctual`) | The brightest as the key light (its direction and colour); with several, studio lighting |
+| Sun, point and spot lights (`KHR_lights_punctual`) | The brightest as the key light; each of the others as a light from its own direction (`fileLights`), with its colour and its strength beside the key's |
 | Animation of location, rotation, scale (all three interpolations) | Keys on the members; a camera's move as keys on the scene's camera |
 | Units: metres | `scale` points per metre; by default the scene fits 360 pt across |
 
@@ -122,13 +254,20 @@ eases, or add your own (`room.member("Ball").key("z", 3.5, 0)`).
   surface each member covers (weighted by area in texture space), so a member is metal or not, rough or smooth,
   glowing or not, as a whole; a mesh that is metal in places and painted in others takes the average (per-texel
   maps are later work). The import report lists what is left out per material.
-- **Lights** become one key light (and studio fill when there are several) fixed to the view; Splinx scenes have no
-  lights placed in space.
+- **Lights** keep their direction, colour and strength (up to nine lights), but become distant lights fixed to the
+  view: a point or spot light shines as it does on the scene's centre, without falling off with distance or a
+  spot's cone. Splinx scenes have no lights placed in space.
 - **Skinned meshes** (armatures) import in the pose the file shows at rest; skeletal animation is not imported yet.
   **Shape keys** show their default weights; their animation is not imported yet.
 - **Points and lines** are left out (surfaces only). **Draco or meshopt compression** is refused with a hint.
 - A parent with **non-uniform scale** whose child turns makes the child shear while it turns, which a member's turn
   and scale can't show exactly: it follows the nearest turn.
+- Vector drawing shades metal against a generic studio surrounding, so brass reads paler than in Blender; ray
+  tracing reflects the scene's own lights and its `environment`, as the Blender render does.
+- Vector drawing orders the members back to front as wholes; a member wider than about a third of the scene (a
+  tablecloth) goes by its farthest point, so what stands on it is drawn after it. A member's faces are ordered among
+  themselves by their middles; at the still life's book edges, where long and short faces meet, some come out in
+  the wrong order. Ray traced, the scene has no such order.
 - Splinx draws vector members at up to 8000 triangles each (`detail`; ray traced, up to 500,000), and keeps up to
   200,000 per member in the document (`faces`); larger meshes are simplified, keeping their shape.
 
@@ -162,6 +301,8 @@ A mirror turns a triangle's winding round. glTF's triangles are counter-clockwis
 normal is $\mathbf{n} = (\mathbf{b} - \mathbf{a}) \times (\mathbf{c} - \mathbf{a})$ in the file's space; in the scene it is
 $A\,\mathbf{n}$ (for an orthogonal $A$, $A^{-\top} = A$). Splinx works the normal out in the file's space and maps it,
 which is exact for open surfaces too, where no inside and outside could be guessed.
+
+<Figure file="bg-import-axes" caption="A glTF file's numbers read on the stage's axes (dashed: x, y, z), then carried by M(s) = (1 − s)I + sA from s = 0 to 1 and back. The coloured arrows are M(s) applied to the file's X, Y and Z axes. The triangle is counter-clockwise seen from its front in the file, and its orange normal is (b − a) × (c − a) of the corners as they stand. Halfway, M is flat (det M = 0, the plot below): the triangle lies edge on, the normal shrinks to nothing and comes out on the other side, which is why Splinx maps the file's normal instead." />
 
 ### A member's place, turn and scale
 
@@ -199,6 +340,26 @@ $$
 
 An orthographic camera with half height $y_\text{mag}$ has no eye; its zoom is $h / (2\,s\,y_\text{mag})$.
 
+<Figure file="bg-import-camera" caption="The still life's camera as the stage camera, with the numbers the import set. (a) The pinhole from the side, to one scale: at the eye distance d the field of view φ shows 2d tan(φ/2) of the target plane, and the zoom enlarges that to the artboard's height h. (b) The enlargement d/(d − z) of a point at view depth z: 1 on the target plane, larger nearer the eye. (c) The camera's numbers in the scene." />
+
+<Compare left="guide/3d-import-still-life-blender" right={{"Splinx vector": "guide/3d-import-blender-vector", "Splinx ray traced": "guide/3d-import-blender-raytraced"}} leftLabel="blender" rightLabel="splinx" alt="The Blender render and the Splinx import of the still life through the same camera, either side of a divider" caption="Through the matched camera the two line up: drag the divider across any object." />
+
+### Lights
+
+A glTF sun shines along its node's $-z$; a point or spot light at $\mathbf{l}$ lights the scene's centre
+$\mathbf{m}$ from the direction $\mathbf{l} - \mathbf{m}$ with an illuminance that falls off with the square of
+the distance,
+
+$$
+E = \frac{I}{\lVert \mathbf{l} - \mathbf{m} \rVert^2},
+$$
+
+with $I$ its intensity in candela (a sun's intensity is already an illuminance, in lux). The brightest light by $E$ is
+the key light; each other light keeps $E_i / E_\text{key}$ of the key's strength. Each direction is turned into the
+view by the stage camera's rotation $V$, giving $\mathbf{v} = V(\mathbf{l} - \mathbf{m})/\lVert\cdot\rVert$, and is
+stored as the angles the scene's lights use: the height $\arcsin v_z$ above the picture plane and the angle
+$\operatorname{atan2}(-v_y, v_x)$ round it.
+
 ### Materials and colour
 
 glTF stores colours as linear light; the page's colours are sRGB-encoded. Each channel is converted with
@@ -213,12 +374,18 @@ within 0.03 of 1.333), and the roughness carries over as it is. Emission is the 
 emissiveFactor × emissiveStrength; when that glow is brighter than the base colour, the solid takes the glow's hue,
 so a lamp looks lit rather than grey.
 
+<Figure file="bg-import-srgb" caption="The sRGB transfer curve, with the still life's brass (base colour 0.80, 0.58, 0.28 in linear light) carried across it channel by channel to 0.91, 0.79, 0.57. Under the axis, the same linear values as stored and as encoded; beside it, the brass swatch both ways." />
+
+<Figure file="bg-import-materials" caption="How the still life's 28 materials become Splinx materials. (a) Each material in its own colour at its metallic factor (times the mean of its metallic-roughness texture, where it has one) and its transmission; only the pocket watch, at 0.72, sits away from a corner. (b) The transmitting materials by index of refraction; the water at 1.333 falls in the water band. (c) Eleven of the materials as Splinx makes them, spheres ray traced together." />
+
 A base colour texture is laid on each triangle by the affine map that takes its three texture coordinates to its
 three corners on the page, so the picture follows the surface exactly (within each triangle under perspective). The
 pieces overlap a hair to leave no seam and are multiplied onto the lit faces, giving texture × base colour × light,
 as glTF defines it. When a mesh must be simplified its texture coordinates no longer fit, so the texture is
 averaged into vertex colours instead: each vertex takes the mean colour of the image over a box a third of its
 triangles' size, from a summed-area table, averaged in linear light.
+
+<Figure file="bg-import-texture" caption="The nautilus's texture on its way to the page. (a) A patch of the shell's triangles in texture space, one picked out. (b) The same triangles on the page, each filled by the affine map that takes its three texture points to its three corners. (c) For a simplified mesh, each vertex instead takes the mean colour of the box drawn round it in (a), a third of its triangles' size, from a summed-area table in linear light, and the colours blend across the faces." />
 
 ### Animation
 
@@ -235,5 +402,22 @@ Each number is then thinned (Ramer–Douglas–Peucker): a sample stays only whe
 samples either side would miss it by more than 0.01 pt (places), 0.05° (turns) or 0.0001 (scale). Linear motion keeps
 just its keys; a turn keeps enough keys to follow the arc. Angles are unwrapped first, so a turn past 180° keeps
 going instead of jumping back.
+
+### The orrery and the shell
+
+The build script turns each arm of the orrery at the rate Kepler's third law gives a planet at that distance:
+$T^2 \propto a^3$, so an arm of length $a$ takes
+
+$$
+T = T_\mathrm{M} \left(\frac{a}{a_\mathrm{M}}\right)^{3/2}
+$$
+
+for one turn, with Mercury's arm ($a_\mathrm{M} = 5.5$ cm) turning once in $T_\mathrm{M} = 12$ s. Saturn's arm,
+18.5 cm long, takes $12 \cdot (18.5/5.5)^{3/2} = 74$ s.
+
+The nautilus is a tube swept along the logarithmic spiral $r = a\,e^{b\theta}$ with $a = 5.2$ cm, its
+cross-section growing in proportion. One turn multiplies the radius by $e^{2\pi b}$; with $b = \ln 3 / 2\pi$, every
+whorl is three times the size of the one inside it, so each turn is the one before it scaled by 3, and the shell
+looks the same at every size.
 
 </Background>

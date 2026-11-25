@@ -2,10 +2,40 @@
  "3d-import-blender": {
   "media": "shot"
  },
+ "3d-import-blender-compare": {
+  "media": "shot"
+ },
  "3d-import-blender-edit": {
   "media": "shot"
  },
+ "3d-import-blender-explode": {
+  "media": "clip"
+ },
+ "3d-import-blender-export": {
+  "media": "clip"
+ },
+ "3d-import-blender-gears": {
+  "media": "clip"
+ },
+ "3d-import-blender-klein": {
+  "media": "clip"
+ },
  "3d-import-blender-motion": {
+  "media": "clip"
+ },
+ "3d-import-blender-nautilus": {
+  "media": "clip"
+ },
+ "3d-import-blender-orrery": {
+  "media": "clip"
+ },
+ "3d-import-blender-refresh": {
+  "media": "shot"
+ },
+ "3d-import-blender-showcase": {
+  "media": "clip"
+ },
+ "3d-import-blender-styles": {
   "media": "clip"
  },
  "3d-import-blender-traced": {
@@ -456,6 +486,21 @@
   "media": "shot"
  },
  "bg-homogeneous": {
+  "media": "shot"
+ },
+ "bg-import-axes": {
+  "media": "clip"
+ },
+ "bg-import-camera": {
+  "media": "shot"
+ },
+ "bg-import-materials": {
+  "media": "shot"
+ },
+ "bg-import-srgb": {
+  "media": "shot"
+ },
+ "bg-import-texture": {
   "media": "shot"
  },
  "bg-info-angle": {
