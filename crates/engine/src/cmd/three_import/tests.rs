@@ -331,3 +331,45 @@ fn an_imported_floor_lies_under_solids_and_lines() {
     assert!(at(floor) < at(boxed), "the box stands on the floor");
     assert!(at(floor) < at(line), "the line is above the floor");
 }
+
+#[test]
+fn every_light_of_the_file_lights_the_scene_from_its_own_direction() {
+    let mut b = B::default();
+    let (pos, idx) = cube(&mut b);
+    // the camera 6 m in front, looking at the cube; a blue point light 4 m to the right (16 cd: 1 lx at the cube) listed
+    // before a sun shining from behind the camera (3 lx), which is brighter and so the key light
+    let file = b.gltf(json!({
+        "scene": 0,
+        "scenes": [{"nodes": [0, 1, 2, 3]}],
+        "nodes": [
+            {"name": "Cube", "mesh": 0},
+            {"name": "Camera", "camera": 0, "translation": [0, 0, 6]},
+            {"name": "Blue", "translation": [4, 0, 0], "extensions": {"KHR_lights_punctual": {"light": 0}}},
+            {"name": "Sun", "extensions": {"KHR_lights_punctual": {"light": 1}}},
+        ],
+        "meshes": [{"name": "CubeMesh", "primitives": [{"attributes": {"POSITION": pos}, "indices": idx}]}],
+        "cameras": [{"type": "perspective", "perspective": {"yfov": 0.6, "znear": 0.1}}],
+        "extensions": {"KHR_lights_punctual": {"lights": [
+            {"type": "point", "color": [0, 0, 1], "intensity": 16},
+            {"type": "directional", "intensity": 3},
+        ]}},
+    }));
+    let mut s = new_doc();
+    let r = import(&mut s, &file, json!({}));
+    assert_eq!(r["lights"].as_array().unwrap().len(), 2);
+    let d = &s.doc().unwrap().doc;
+    let scene = d.node(NodeId(r["scene"].as_u64().unwrap())).unwrap();
+    let sp = &scene.appearance.effects[0].params;
+    // the sun shines from the viewer: the key light straight from the front, white
+    assert!((sp["lightHeight"].as_f64().unwrap() - 90.0).abs() < 1e-6, "{sp}");
+    assert_eq!(sp["lightColor"], "#ffffff");
+    assert_eq!(sp["lights"], "standard");
+    // the point light: from the right of the view, level with it, blue, a third as strong at the cube
+    let fl = sp["fileLights"].as_array().unwrap();
+    assert_eq!(fl.len(), 1, "{sp}");
+    assert!(fl[0]["angle"].as_f64().unwrap().abs() < 1e-6 && fl[0]["height"].as_f64().unwrap().abs() < 1e-6, "{sp}");
+    assert_eq!(fl[0]["color"], "#0000ff");
+    assert!((fl[0]["intensity"].as_f64().unwrap() - 100.0 / 3.0).abs() < 1e-6, "{sp}");
+    assert!(r["warnings"].as_array().unwrap().iter().all(|w| !w.as_str().unwrap().contains("lights")), "{r}");
+    assert!(splinx_render::effects::three_d_art(scene).is_some());
+}

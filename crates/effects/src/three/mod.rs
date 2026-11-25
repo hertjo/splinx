@@ -161,8 +161,22 @@ fn view(p: &Value) -> (Camera, Lighting) {
         }
         _ => {}
     }
+    // more lights, each from its own direction with its colour and strength (an imported file's other lights)
+    for l in p.get("fileLights").and_then(Value::as_array).into_iter().flatten().take(MAX_FILE_LIGHTS) {
+        let n = |k: &str, d: f64| l.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d);
+        lights.push(Light {
+            dir: dir(n("angle", 130.0), n("height", 45.0).clamp(-90.0, 90.0)),
+            intensity: (n("intensity", 50.0) / 100.0).clamp(0.0, 4.0),
+            highlight: lights[0].highlight * 0.5,
+            highlight_size: 0.9,
+            color: l.get("color").and_then(Value::as_str).and_then(hex_rgb).unwrap_or([1.0; 3]),
+        });
+    }
     (camera, Lighting { ambient, lights })
 }
+
+/// The most `fileLights` a scene takes.
+pub const MAX_FILE_LIGHTS: usize = 8;
 
 /// `#rrggbb` as RGB 0–1.
 fn hex_rgb(s: &str) -> Option<[f64; 3]> {
@@ -2681,6 +2695,26 @@ mod tests {
     use splinx_geom::Rect;
 
     use super::*;
+
+    #[test]
+    fn file_lights_add_lights_from_their_own_directions() {
+        let p = json!({"lightAngle": 180, "lightHeight": 0, "fileLights": [
+            {"angle": 0, "height": 0, "color": "#8080ff", "intensity": 40},
+            {"angle": 90, "height": 90},
+        ]});
+        let (_, l) = view(&p);
+        assert_eq!(l.lights.len(), 3, "the key and two more");
+        let close = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| (a[k] - b[k]).abs() < 1e-9);
+        assert!(close(l.lights[0].dir, [-1.0, 0.0, 0.0]), "the key from the left: {:?}", l.lights[0].dir);
+        assert!(close(l.lights[1].dir, [1.0, 0.0, 0.0]), "from the right: {:?}", l.lights[1].dir);
+        assert!((l.lights[1].intensity - 0.4).abs() < 1e-9 && (l.lights[1].color[2] - 1.0).abs() < 1e-9);
+        assert!((l.lights[1].color[0] - 128.0 / 255.0).abs() < 1e-9);
+        assert!(close(l.lights[2].dir, [0.0, 0.0, 1.0]), "straight from the viewer: {:?}", l.lights[2].dir);
+        assert!((l.lights[2].intensity - 0.5).abs() < 1e-9, "unset strength: half the key's");
+        // a scene takes at most MAX_FILE_LIGHTS of them
+        let many = json!({"fileLights": vec![json!({"angle": 10}); MAX_FILE_LIGHTS + 3]});
+        assert_eq!(view(&many).1.lights.len(), 1 + MAX_FILE_LIGHTS);
+    }
 
     fn square_with(effect: &str, params: Value) -> Node {
         let path = PathData::single(SubPath::polyline(
