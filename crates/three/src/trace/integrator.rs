@@ -70,7 +70,7 @@ pub fn render(scene: &TraceScene, view: &TraceView, lights: &TraceLights, option
     }
     let threads = match options.threads {
         0 if cfg!(target_arch = "wasm32") => 1,
-        0 => std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1).max(1)),
+        0 => crate::worker_threads(),
         n => n,
     };
     let bands: Vec<(usize, &mut [Px])> = film.sum.chunks_mut(BAND * w).enumerate().collect();

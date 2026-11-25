@@ -1895,7 +1895,10 @@ fn face_nodes(n: &Node, faces: Vec<splinx_three::DrawnFace>, see_through: bool) 
             let items = if see_through || f.mapped {
                 vec![AppearanceItem::Fill(fill)]
             } else {
-                vec![AppearanceItem::Fill(fill), AppearanceItem::Stroke(StrokeLayer::new(paint, 0.3))]
+                // round joins: a mitred hairline would shoot spikes out of the sliver triangles along a silhouette
+                let mut seam = StrokeLayer::new(paint, 0.3);
+                seam.join = splinx_doc::LineJoin::Round;
+                vec![AppearanceItem::Fill(fill), AppearanceItem::Stroke(seam)]
             };
             let mut face = Node::path(n.id, PathData::new(subs), Appearance { items, ..Appearance::default() });
             if let NodeKind::Path { rule, .. } = &mut face.kind {
@@ -2821,6 +2824,27 @@ mod tests {
         let mut layers: Vec<SceneLayer> = vec![(-100.0, vec![], Some(0)), (-130.0, vec![], Some(1)), (0.0, vec![], Some(0))];
         order_billboards(&mut layers, &[(1, [50.0, 50.0, -130.0], [5.0, 5.0])], &members, &pr);
         assert_eq!(layers.iter().map(|l| l.2).collect::<Vec<_>>(), vec![Some(1), Some(0), Some(0)]);
+    }
+
+    #[test]
+    fn seam_hairlines_are_round_joined_so_slivers_grow_no_spikes() {
+        // a sliver: a wedge 100 pt long and 2 pt wide at its end, its tip an angle of about 1.1°, extruded and turned
+        // so its long thin faces show on edge, as triangles along a silhouette do; a mitred 0.3 pt hairline would
+        // reach up to 10 × 0.15 pt past each sharp corner
+        let path = PathData::single(SubPath::polyline(&[Point::new(0.0, 0.0), Point::new(100.0, 1.0), Point::new(100.0, -1.0)], true));
+        let mut n = Node::path(NodeId(7), path, Appearance::basic(Paint::solid(Color::rgb(0.8, 0.7, 0.5)), Paint::None, 0.0));
+        n.appearance.effects.push(Effect { id: EXTRUDE.into(), params: json!({"depth": 40, "rotateX": -70, "rotateY": 20}), visible: true });
+        let art = three_d_art(&n).unwrap();
+        let mut seams = 0;
+        art.walk(&mut |c: &Node| {
+            for item in &c.appearance.items {
+                if let AppearanceItem::Stroke(s) = item {
+                    seams += 1;
+                    assert_eq!(s.join, splinx_doc::LineJoin::Round, "a face's seam hairline is round-joined");
+                }
+            }
+        });
+        assert!(seams >= 2, "the wedge's faces are drawn with seam hairlines: {seams}");
     }
 
     #[test]

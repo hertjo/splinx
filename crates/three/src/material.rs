@@ -2,8 +2,8 @@
 //!
 //! - **Plastic** (the default): the colour lit by the lights, with a white highlight.
 //! - **Matte**: the same without the highlight.
-//! - **Metal**: the colour reflects its surroundings (a soft studio sky above, a dark floor below)
-//!   with a sharp highlight.
+//! - **Metal**: its surroundings (a soft studio sky above, a dark floor below) and a sharp highlight reflected in
+//!   its colour, whitening towards grazing angles.
 //! - **Glass**: nearly clear, tinted by the colour; it reflects more and becomes opaque at grazing
 //!   angles (Fresnel, Schlick's approximation), shows its surroundings and a sharp highlight, and
 //!   its far side shows through.
@@ -255,9 +255,20 @@ pub fn shade_material(base: [f64; 3], n: V3, view: V3, lighting: &Lighting, mate
             let (shin, k) = shine(120.0);
             let (d, s) = lit(0.0, shin, 1.2 * k);
             let env = environment(r);
-            let f = fresnel(0.6);
+            // a metal reflects its surroundings in its own colour: its reflectance is its colour at normal incidence,
+            // rising to white at grazing angles (Schlick), worked out in linear light and encoded again, so brass
+            // shows warm golds over dark browns instead of a pale beige under grey reflections; its highlight too
+            let lin = |c: f64| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
+            let enc = |c: f64| {
+                let c = clamp01(c);
+                if c <= 0.003_130_8 { 12.92 * c } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 }
+            };
+            let edge = (1.0 - ndv).powi(5);
             (
-                out([0usize, 1, 2].map(|k| base[k] * env[k] * (0.55 + 0.45 * d[k].min(1.0)) * (1.0 - 0.3 * f) + 0.3 * f * env[k] + s[k])),
+                out([0usize, 1, 2].map(|k| {
+                    let f = lin(base[k]) + (1.0 - lin(base[k])) * edge;
+                    enc(lin(env[k]) * f * (0.55 + 0.45 * d[k].min(1.0)) + s[k] * f)
+                })),
                 material.faded(),
             )
         }
