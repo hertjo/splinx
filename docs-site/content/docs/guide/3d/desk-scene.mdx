@@ -1,73 +1,72 @@
 ---
 title: "Worked example: desk scene"
-description: "How the 30-second desk shot on the Import from Blender page was made: the Blender model, the Splinx document on the laptop's screen, the hologram's points computed with Splinx's maths, a choreography any frame can compute on its own, and the render."
+description: "How the desk shot on the Import from Blender page was built and rendered."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
 
-<Clip name="guide/3d-import-blender-desk" alt="A desk by a window over Manhattan at night. Points leave the screen of a laptop running Splinx and form the Riemann zeta function in 3D above the desk; at the end the floating equation reads ζ(s) = 0 ⇒ Re(s) = ½ and the points stream back into the screen." caption="The finished shot: 900 frames at 30 fps, 1920 × 1080, rendered with Cycles." />
+<Clip name="guide/3d-import-blender-desk" alt="A desk by a window over Manhattan at night. Points leave the screen of a laptop running Splinx and form the Riemann zeta function in 3D above the desk; at the end the floating equation reads ζ(s) = 0 ⇒ Re(s) = ½ and the points stream back into the screen." caption="900 frames at 30 fps, 1920 × 1080, Cycles." />
 
-The shot on [Import from Blender (glTF)](/docs/guide/3d/import-from-blender) is a Blender scene with Splinx in two
-places. The laptop's screen shows a Splinx document, filmed from the app in dark mode. The points that leave the
-screen are the same picture in 3D: every position, colour and target comes from Splinx's maths
-(`splinx.math`), written to a file that Blender reads. This page goes through the parts in the order they were
-built.
+The scene is modelled in Blender. The laptop shows a Splinx document, filmed from the app in dark mode. The points
+above the desk come from the same maths in `splinx.math`, saved to a file that Blender reads.
 
 | Part | Made with | Files |
 | --- | --- | --- |
-| The room, desk and laptop | Blender, built by Python scripts run headless | `build_office.py`, `additions.py` |
-| The laptop's screen | A Splinx document, filmed from the app | `screen_doc2.py`, `zeta-screen.splinx` |
-| The hologram's data | `splinx.math` and the Splinx engine | `holo_data.py`, `holo_end.py` → `holo.npz`, `holo_end.npz` |
-| The hologram's motion | A per-frame function in Blender | `holo_anim.py`, `holo_rig.json` |
-| The frames | Cycles, frame ranges on several GPU machines | `render_range.py`, `look.py`, `settings.json` |
+| Room and objects | Blender, Python scripts run headless | `build_office.py`, `additions.py` |
+| Laptop screen | A Splinx document, filmed from the app | `screen_doc2.py`, `zeta-screen.splinx` |
+| Hologram data | `splinx.math` and the Splinx engine | `holo_data.py`, `holo_end.py` → `holo.npz`, `holo_end.npz` |
+| Hologram motion | A frame-change handler in Blender | `holo_anim.py`, `holo_rig.json` |
+| Frames | Cycles, frame ranges on several GPU machines | `render_range.py`, `look.py`, `settings.json` |
 
 ## The Blender model
 
-The room is modelled by scripts, so it can be rebuilt and changed from one place. `build_office.py` builds the
-room and its curtain wall, the desk, the laptop, the lamp, the books, the notebook and pencil, the mug, the cables,
-the sheets of notes, the crumpled paper and the flip clock. `additions.py` runs after it and adds what this shot
-needs: the framed ζ print on the wall, the Splinx mark on the mug, rain on the outer pane, the moving camera and
-the image on the laptop's screen. Both run headless:
+`build_office.py` models the room and the objects on the desk. `additions.py` runs after it and adds the parts of
+this shot, among them the framed ζ print, the rain on the outer pane and the moving camera.
 
 ```sh
 blender -b --python build_office.py      # writes nyc.blend
 ```
 
-The chair, the two plants, the walnut desk top, the parquet floor and the plaster walls are CC0 assets from Poly
-Haven. Through the windows is a CC0 night photograph of Midtown Manhattan by Luca Bravo, seen through rain on the glass
-and blurred by the camera's depth of field. Every third-party asset is credited in `ASSETS.md`.
+The chair, both plants and three textures (walnut, parquet, plaster) are CC0 assets from Poly Haven. The view
+through the windows is a CC0 night photograph of Midtown Manhattan by Luca Bravo. `ASSETS.md` lists every
+third-party asset.
 
-In the *night-rain* look the ceiling lights are off. The desk lamp and the laptop's screen light the desk, and a
-dim blue wall-washer lights the print; the exposure is 2.1. The same values are applied by every render script
-(`look.py`), so a test still and the final frame match.
+The *night-rain* look in `look.py` turns the ceiling lights off and sets the exposure to 2.1. The desk lamp and the
+laptop screen light the desk; a dim blue wall-washer lights the print. Every render script applies `look.py`.
 
-<Clip name="guide/3d-desk-scene-build" alt="Blender's window, sped up. One object after another, zoomed in: its parts appear in the order the build script makes them, with their wireframes, bevel and solidify modifiers switch on, curves thicken into tubes, the paper balls go from icospheres to crumpled shapes, and then the object gets its materials. Then every object moves from the lineup to its place, the lights come on and the view settles on the shot camera before the finished frame fades in." caption="The scene built in Blender's window, object by object, sped up: each object's parts and modifiers in build order, then its materials; then the final layout, the lights and the shot camera at frame 890, fading to the Cycles render of that frame." />
+<Clip name="guide/3d-desk-scene-build" alt="Blender's window, sped up. One object after another, zoomed in: its parts appear with their wireframes, modifiers switch on, curves thicken into tubes, the paper balls crumple and the plants grow part by part; a Shader Editor beside the viewport builds each material node by node. Then the windows and the rain up close, every object moving to its place, the lights coming on, and the view settling on the shot camera before the frame resolves into the final render." caption="Captured from Blender's interface, 30 screenshots per second of clip. Ends on frame 890 rendered in Cycles." />
 
-The clip is a capture of Blender's window. A script on a Blender timer replays the construction, one screenshot of
-the redrawn window per frame, 30 per second of the clip:
+A script on a Blender timer replays the construction in the order of `build_office.py`, one call or modifier per
+step, and saves a screenshot of the window after each frame's changes.
 
-- Each object is built in the lineup with the view zoomed in on it. Its parts appear in the order `build_office.py`
-  makes them (slabs and boxes, lathed profiles, cylinders, tubes along curves), each with its wireframe shown.
-- Each part's modifiers are then switched on in stack order: bevels on the desk and the books, solidify
-  on the lamp shade and the clock's cards, subdivision on the paper balls. A curve gets its bevel depth, which turns
-  the path into the cable or the lamp's stem.
-- The paper balls start as icospheres and are pushed out to their crumpled shape, the shape `paper_ball` makes with
-  cell noise.
-- In Material Preview the object then gets its materials; the Properties editor shows them, for example the
-  walnut texture of the desk top, the screen's image, the mug's logo print and the clock's digit cards.
-
-The room rises in place, since it is the space the lineup stands in. After the last object every model moves to the
-transform it has in the render. Then the lights come on one after another in Rendered view (EEVEE), and the view
-settles on the shot camera.
+- Mesh parts appear as the helper functions make them (`slab`, `box`, `lathe`, `cyl`); curves (`tube`) appear as
+  paths and then get their bevel depth.
+- The paper balls start as icospheres. `paper_ball` pushes their vertices out with cell noise.
+- The plants are imported meshes. For the clip each one is split into its loose parts by computation, without
+  changing the mesh, and the parts appear from the pot outwards.
+- The node trees are the scene's own. For the clip their nodes are laid out left to right by their links.
+- The room appears in place, with the lineup standing inside it.
 
 The shot camera starts square on the screen, 0.37 m away. Between frames 60 and 300 it pulls back to about 1.7 m
-while it turns to the wide view, then creeps out to 1.81 m. In the last two seconds it moves back in to 1.10 m.
+and turns to the wide view, then creeps out to 1.81 m. In the last two seconds it moves back in to 1.10 m.
+
+### The windows
+
+- `Mullions` is one mesh of boxes with an inner fin every 1.5 m, plus sill and head rails, with a 3 mm bevel.
+  The double glazing is two planes, 3 cm and 5.2 cm out from the mullions' centre line.
+- The inner pane mixes a transparent and a glossy shader by Fresnel (IOR 1.52).
+- The outer pane adds rain. Voronoi beads and drops shaped into domes, and rivulets along wandering columns, make a
+  height field. A Bump node turns it into the normal of a refraction shader with IOR 1.33, mixed in where there is
+  water. A Value node keyed from 0 at frame 1 to 26 at frame 781 moves the drops and the runs.
+- Two planes 4 m and 12 m outside carry falling streaks, stretched noise moving down at 7 m/s.
+- The night photo is a plane 500 m away, sized to a 64° field of view and mirrored past its edges. Its brightest
+  pixels get extra emission. The camera's depth of field blurs it in the render.
 
 ## The laptop's screen
 
-The screen shows a Splinx document: the domain colouring of ζ over $-41.5 \le t \le 41.5$ and $-10 \le \sigma \le 10$ on a
-navy-black page, the nontrivial zeros on $\mathrm{Re}\,s = \tfrac12$ as glowing points, a ring at the pole $s = 1$,
-and the Euler product above it.
+The screen shows the domain colouring of ζ over $-41.5 \le t \le 41.5$ and $-10 \le \sigma \le 10$ on a navy-black
+page. The nontrivial zeros on $\mathrm{Re}\,s = \tfrac12$ are glowing points, the pole $s = 1$ is a ring, and the
+Euler product stands above the plot.
 
 <Steps>
 <Step>
@@ -76,17 +75,17 @@ Make a new 960 × 540 pt document: <Click><Ui kind="menu">File</Ui><Ui>New…</U
 `#0B0A1F`.
 </Step>
 <Step>
-Open the Script panel: <Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>,
+Open the Script panel (<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>)
 and run the script below. It places the domain colouring as an image over the plot's box and draws the zeros.
 </Step>
 <Step>
-Insert the equation: <Click><Ui kind="menu">Type</Ui><Ui icon="dt-equation">Insert Equation</Ui></Click>, type
+Insert the equation (<Click><Ui kind="menu">Type</Ui><Ui icon="dt-equation">Insert Equation</Ui></Click>), type
 `\zeta(s) = \prod_p \frac{1}{1 - p^{-s}}`, and set its colour to `#F5F5FA` and its size to 30 pt.
 </Step>
 <Step>
-Switch to the dark theme: <Click><Ui kind="menu">Splinx</Ui><Ui>Theme</Ui><Ui kind="option">Dark</Ui></Click>, and
-zoom to 118 % on the plot. The app was filmed in this state, headless, at 1512 × 982 px, and the film became the
-laptop's screen texture.
+Switch to the dark theme (<Click><Ui kind="menu">Splinx</Ui><Ui>Theme</Ui><Ui kind="option">Dark</Ui></Click>) and
+zoom to 118 % on the plot. The app was filmed in this state, headless, at 1512 × 982 px. The film is the laptop's
+screen texture.
 </Step>
 </Steps>
 
@@ -105,16 +104,15 @@ for g in nb.zeta_zeros(12):
         print(round(g, 4))        # 14.1347, 21.022, 25.0109, 30.4249, 32.9351, 37.5862, 40.9187
 ```
 
-The plot's axes are $t$ to the right and $\sigma$ upwards, so the function given to `domain_rgb` swaps the two:
-a point $x + iy$ of the plot stands for $s = y + ix$.
+The plot has $t$ to the right and $\sigma$ upwards. The function given to `domain_rgb` swaps the two, so a point
+$x + iy$ of the plot stands for $s = y + ix$.
 
-For the last two seconds a second version of the document, with ζ(s) = 0 ⇒ Re(s) = ½ in place of the Euler product,
-replaces the first on the screen, so the screen ends on the equation the points have just formed.
+In the last two seconds a second version of the document replaces the first. It shows ζ(s) = 0 ⇒ Re(s) = ½ in
+place of the Euler product, the equation the points have just formed.
 
 ## The hologram's data
 
-`holo_data.py` computes everything the points show and saves it as `holo.npz`. It uses the same functions as the
-screen, so the points in the air and the pixels on the screen agree.
+`holo_data.py` computes the points with the same functions as the screen and saves them as `holo.npz`.
 
 | Array | Size | What it holds |
 | --- | --- | --- |
@@ -131,20 +129,19 @@ s.ex("equation.create", latex=r"\zeta(s) = \prod_p \frac{1}{1 - p^{-s}}", x=320,
 s.ex("anim.renderFrames", dir=HERE, **{"from": 0, "to": 0}, scale=7, format="png", transparent=True)
 ```
 
-`holo_end.py` adds the ending's data to a second file, `holo_end.npz`, so `holo.npz` and the frames already
-rendered from it stay as they were. It typesets ζ(s) = 0 ⇒ Re(s) = ½ and samples exactly 60,016 ink points from it,
-one for each point of the first equation, and computes the domain colouring inside the critical strip
-$0 \le \sigma \le 1$, $0 \le t \le 42$ on a 96 × 1400 grid.
+`holo_end.py` writes the ending's data to a second file, `holo_end.npz`. It typesets ζ(s) = 0 ⇒ Re(s) = ½ and samples
+60,016 ink points from it, one for each point of the first equation. It also computes the domain colouring inside
+the critical strip $0 \le \sigma \le 1$, $0 \le t \le 42$ on a 96 × 1400 grid. `holo.npz` and the frames rendered from
+it stay unchanged.
 
-`holo_rig.json` says where things stand in the room: the screen's centre and axes, the plot's box on the screen, the
-relief's centre and size (64 cm along $t$, 15 cm along $\sigma$, 8 cm high) and the equation's place in the air.
+`holo_rig.json` holds the positions in the room. The relief is 64 cm along $t$, 15 cm along $\sigma$ and 8 cm high.
 
 ## A choreography any frame can compute
 
-The hologram is one Blender object: a mesh of 253,216 vertices (193,200 for the relief, 60,016 for the equation)
-that a small Geometry Nodes modifier turns into points. `holo_anim.py` registers a frame-change handler. On every
-frame it converts the frame number to a time, $t = (f - 1)/30$ s, and computes each point's position, radius,
-colour and glow from that time alone.
+The hologram is one Blender object, a mesh of 253,216 vertices (193,200 for the relief, 60,016 for the equation) that
+a Geometry Nodes modifier turns into points. `holo_anim.py` registers a frame-change handler. On every frame it
+converts the frame number to a time, $t = (f - 1)/30$ s, and computes each point's position, radius, colour and glow
+from that time alone.
 
 ```python
 def apply(scene, *_):
@@ -153,14 +150,15 @@ def apply(scene, *_):
     write_points(P, r, col, glow)    # (shortened: the mesh's vertices and their attributes)
 ```
 
-All randomness is drawn once, when the script loads, from generators with fixed seeds: the jitter, the swirl
-directions, the delays and the twinkle. Nothing depends on the frame before. Frame 612 therefore comes out the same
-whether it is rendered after frame 611 on one machine or first on another, and the 900 frames can be split into
-ranges that render in parallel and still join without a seam.
+The random numbers (jitter, swirl directions, delays, twinkle) are drawn once when the script loads, from generators
+with fixed seeds. No frame depends on the frame before.
 
-The ending was added after frames 1 to 584 had been rendered. Its code acts only from 19.45 s and draws its random
-numbers from its own generators (seeds 97 and 131), so the generator of the earlier beats (seed 11) gives the same
-numbers as before and frames 1 to 584 did not need rendering again.
+Frame 612 comes out the same whether it is rendered after frame 611 on one machine or first on another. The 900
+frames can be split into ranges, rendered in parallel and joined without a seam.
+
+The ending was added after frames 1 to 584 had been rendered. Its code acts only from 19.45 s and has its own
+generators (seeds 97 and 131). The earlier beats' generator (seed 11) gives the same numbers as before, and frames 1
+to 584 did not need rendering again.
 
 | Time | Frames | What the points do |
 | --- | --- | --- |
@@ -175,17 +173,17 @@ numbers as before and frames 1 to 584 did not need rendering again.
 
 ## The render
 
-Each frame is rendered with Cycles at 128 samples with adaptive sampling (threshold 0.015), denoised, with the light
-tree on and at most 6 bounces; these settings were picked by rendering the same frames with different settings and
-comparing them. In those tests a frame took 25 to 35 s on one GPU. `render_range.py` renders one range of frames:
+Cycles renders each frame at 128 samples with adaptive sampling (threshold 0.015) and denoising, with the light tree
+on and at most 6 bounces. These values came from A/B renders of the same frames, where a frame took 25 to 35 s on one
+GPU.
 
 ```sh
 blender -b nyc.blend -P render_range.py -- --start 585 --end 900 --out frames --device OPTIX
 ```
 
-It applies the look, registers the choreography and skips frames that already exist, so a machine that stops can
-be started again on the same range, and ranges may overlap. The ranges ran on several rented GPU machines, and the
-16-bit PNG frames were joined into the video with ffmpeg.
+`render_range.py` applies the look, registers the choreography and skips frames that already exist. A stopped
+machine can restart on its range, and ranges may overlap. The ranges ran on several rented GPU machines; ffmpeg
+joined the 16-bit PNG frames into the video.
 
 ## Background
 
@@ -193,11 +191,10 @@ be started again on the same range, and ranges may overlap. The ranges ran on se
 
 ### Domain colouring and the critical strip
 
-The colour of a point $s = \sigma + it$ is the colour of the phase $\arg\zeta(s)$ on a loop of colours, sky at 0
-and violet at $\pm\pi$. A dark line is drawn where $\lvert\zeta(s)\rvert$ is a power of 2, so each line closes
-round the pole at $s = 1$ and the lines crowd where ζ grows. The critical strip is $0 < \sigma < 1$, and the
-nontrivial zeros found so far all lie on its centre line $\sigma = \tfrac12$. Round a zero the phase turns once
-through every colour.
+A point $s = \sigma + it$ gets the colour of the phase $\arg\zeta(s)$ on a loop of colours, sky at 0 and violet at
+$\pm\pi$. Dark lines mark where $\lvert\zeta(s)\rvert$ is a power of 2. They close round the pole at $s = 1$ and
+crowd where ζ grows. The critical strip is $0 < \sigma < 1$; every nontrivial zero found so far lies on its centre
+line $\sigma = \tfrac12$. Round a zero the phase turns once through every colour.
 
 <Figure file="bg-desk-domain" caption="The domain colouring of ζ as the scene uses it, for 0 ≤ t ≤ 42 and −4 ≤ σ ≤ 5. The white lines bound the critical strip 0 ≤ σ ≤ 1, the dashed line is Re s = ½ and the white dots are the seven zeros below t = 42. The ring at the left is the pole at s = 1. At s = −2 + 8i, ζ(s) = 1.294 + 1.571i, whose phase 0.88 gives its colour on the bar." />
 
@@ -210,35 +207,35 @@ $$
 $$
 
 because expanding each factor as a geometric series $1 + p^{-s} + p^{-2s} + \dots$ and multiplying out gives every
-$n^{-s}$ exactly once, by unique factorisation. The product is the equation that floats above the relief. It
-converges fast for real $s$ well above 1. On the critical line it does not converge in the usual sense: at the
-first zero its size is still 0.023 after the primes up to $10^4$. The scene therefore evaluates ζ by
-Euler–Maclaurin summation, as `nb.zeta` does everywhere.
+$n^{-s}$ exactly once, by unique factorisation. This product is the equation above the relief. At $s = 2$ and $s = 3$
+it settles within a few hundred primes. On the critical line it does not converge in the usual sense; at the first
+zero its size is 0.023 after the primes up to $10^4$. The scene evaluates ζ by Euler–Maclaurin summation, as
+`nb.zeta` does everywhere.
 
 <Figure file="bg-desk-euler" caption="The Euler product over the primes up to P. Left: at s = 2 and s = 3 it reaches ζ(2) = π²/6 = 1.6449 and ζ(3) = 1.2021 within a few hundred primes. Right: its size at the first zero s = ½ + 14.1347i, where ζ is 0, is still 0.023 after the 1,229 primes up to 10⁴." />
 
 ### The spiral through the zeros
 
-On the critical line, $\zeta(\tfrac12 + it)$ is a curve in the complex plane. It starts at $\zeta(\tfrac12) \approx -1.4604$
-and, from $t \approx 14$ on, winds round in loops that pass through 0. Each pass through 0 is a zero:
-$t \approx 14.1347$, $21.0220$, $25.0109$, $30.4249$, $32.9351$, $37.5862$ and $40.9187$ below 42. The scene places
-each point on the spiral by its place $q$ along $t$, and in the finale the points within $0.35$ of a zero's $t$
+On the critical line, $\zeta(\tfrac12 + it)$ traces a curve in the complex plane. It starts at
+$\zeta(\tfrac12) \approx -1.4604$ and from $t \approx 14$ on winds in loops through 0. Each pass through 0 is a
+zero; below 42 they are at $t \approx 14.1347$, $21.0220$, $25.0109$, $30.4249$, $32.9351$, $37.5862$ and $40.9187$.
+Each point sits on the spiral at its place $q$ along $t$. In the finale the points within $0.35$ of a zero's $t$
 become that zero's orb.
 
 <Figure file="bg-desk-spiral" caption="ζ(½ + it) for 0 ≤ t ≤ 42, coloured by t, sky at 0 to orange at 42. Left: the curve in the complex plane; every loop through the ring at 0 is a zero. Right: |ζ(½ + it)| against t touches 0 at the seven zeros. In the source data |ζ| is below 0.006 at the sample nearest each zero." />
 
 ### Height of the relief
 
-$\lvert\zeta\rvert$ runs from 0 at the zeros to over $10^{5}$ near the pole and far left in the window, so it
-cannot be used as a height directly. The scene takes
+$\lvert\zeta\rvert$ runs from 0 at the zeros to over $10^{5}$ near the pole and at the far left of the window. The
+scene takes
 
 $$
 h_1 = \tanh\!\left(\frac{\ln(1 + \lvert\zeta\rvert)}{3.2}\right), \qquad h = 0.62 \tanh\!\left(\frac{h_1}{0.62}\right),
 $$
 
 and raises each point by $h$ times the relief's 8 cm. The logarithm spreads out the small values round the zeros,
-and the first $\tanh$ keeps the height below 1. The second $\tanh$ flattens the top: the far left of the window,
-where $\lvert\zeta\rvert$ grows fast, ends in a plateau at 4.58 cm instead of a wall.
+and the first $\tanh$ keeps the height below 1. The second $\tanh$ flattens the top, so the far left of the window
+ends in a plateau at 4.58 cm.
 
 <Figure file="bg-desk-height" caption="The height in cm. Left, against |ζ| on a log scale: ln(1 + |ζ|)/3.2 (dotted), after the first tanh (dashed) and after the second (solid), which levels off at 4.58 cm. Right, along two lines of the window on the same height axis: σ = ½ falls to the floor at every zero, σ = −3 climbs to the plateau." />
 
@@ -246,17 +243,17 @@ where $\lvert\zeta\rvert$ grows fast, ends in a plateau at 4.58 cm instead of a 
 
 Each move takes a point from where it is to its target, $P = (1 - e)\,P_0 + e\,P_1$, with an eased share $e$ of the
 way. The early beats use smoothstep, $e = 3x^2 - 2x^3$; the finale uses smootherstep, $e = 6x^5 - 15x^4 + 10x^3$,
-whose speed also starts and ends with zero slope, so the points set off and arrive without a jolt.
+whose speed also starts and ends with zero slope.
 
-All points move for the same 2.2 s, but they start at different times. In the move into the spiral, a point at
-place $q$ along the curve starts $2.1\,q$ s after the first:
+Every point moves for 2.2 s. In the move into the spiral a point at place $q$ along the curve starts $2.1\,q$ s
+after the first:
 
 $$
 b(t, q) = \operatorname{smoothstep}\!\left(\frac{t - 13 - 2.1\,q}{2.2}\right).
 $$
 
-Neighbours on the curve have almost the same $q$, so they move almost together and the stream forms smooth
-strands; the whole move takes 4.3 s and ends at 17.3 s.
+Neighbours on the curve have almost the same $q$ and move almost together, which keeps the strands continuous. The
+whole move takes 4.3 s and ends at 17.3 s.
 
 <Figure file="bg-desk-stagger" caption="Left: smoothstep (blue) and smootherstep (dark), solid, with their speeds dashed; the speeds peak at 1.5 and 1.875 at x = ½. Right: the share b of the way into the spiral for points at q = 0, ¼, ½, ¾ and 1 along the curve, against time in seconds and frames." />
 
@@ -264,8 +261,7 @@ strands; the whole move takes 4.3 s and ends at 17.3 s.
 
 <Figure file="bg-desk-beats" caption="The shot on one time axis, seconds above and frames below. Top row: the camera's distance from the screen, from 0.37 m to 1.81 m and back to 1.10 m. The other rows: the mean share of the way for the points of each move, and the seven moments the zeros light up, between 19.96 s and 20.91 s." />
 
-The rows are computed from the same formulas the handler uses, so they show where each frame falls. A tracer passes
-$t = \gamma$ of the spiral at $19.45 + 1.5\,\gamma/42$ s, which puts the first zero at 19.95 s (frame 600) and the
-last at 20.91 s (frame 628).
+The rows use the handler's formulas. The tracer passes $t = \gamma$ of the spiral at $19.45 + 1.5\,\gamma/42$ s.
+The first zero lights up at 19.95 s (frame 600), the last at 20.91 s (frame 628).
 
 </Background>
