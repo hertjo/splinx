@@ -191,9 +191,16 @@ pub fn save_with(doc: &Document, o: &SaveOptions) -> Result<Vec<u8>, FormatError
     } else {
         to_json(&d, pretty)?
     };
-    // Images are only referenced by image objects' `key` (wherever the objects are: layers,
-    // symbols, patterns, masks, or foreign data).
-    let used = if blobs.is_empty() { HashSet::new() } else { string_members(&body, "key") };
+    // Images are referenced by image objects' `key` (wherever the objects are: layers, symbols,
+    // patterns, masks, or foreign data) and 3D models' too; an imported model's texture by its
+    // effect's `texture: {image}`.
+    let used = if blobs.is_empty() {
+        HashSet::new()
+    } else {
+        let mut used = string_members(&body, "key");
+        used.extend(string_members(&body, "image"));
+        used
+    };
     let images: BTreeMap<&str, Image> = blobs
         .iter()
         .filter(|(k, _)| used.contains(k.as_str()))
@@ -538,6 +545,29 @@ mod tests {
         assert_eq!(back.node_count(), d.node_count());
         assert_eq!(back.images["k"].bytes.as_slice(), &[1, 2, 3, 250]);
         assert_eq!(back.node(id).unwrap().path_data(), d.node(id).unwrap().path_data());
+    }
+
+    #[test]
+    fn a_textured_model_keeps_its_texture() {
+        // an imported 3D model's member: its mesh blob by the effect's `key`, its texture blob by `texture: {image}`;
+        // a blob nothing uses is still left out
+        let mut d = Document::new(100.0, 100.0);
+        let l = d.layers[0].id;
+        let id = d.alloc_id();
+        let mut n = Node::path(id, shapes::ellipse(Rect::new(0.0, 0.0, 10.0, 10.0)), Appearance::default_art());
+        n.appearance.effects.push(splinx_doc::Effect {
+            id: "threeD.model".into(),
+            params: serde_json::json!({"key": "model-a", "texture": {"image": "texture-a", "width": 1, "height": 1}}),
+            visible: true,
+        });
+        d.insert(Some(l), 0, n).unwrap();
+        d.images.insert("model-a".into(), ImageBlob::new("model/ply", vec![1, 2, 3]));
+        d.images.insert("texture-a".into(), ImageBlob::new("image/png", vec![4, 5, 6]));
+        d.images.insert("texture-unused".into(), ImageBlob::new("image/png", vec![7]));
+        let back = load(&save(&d, false)).unwrap();
+        assert_eq!(back.images["model-a"].bytes.as_slice(), &[1, 2, 3]);
+        assert_eq!(back.images["texture-a"].bytes.as_slice(), &[4, 5, 6], "the texture is saved with its model");
+        assert!(!back.images.contains_key("texture-unused"));
     }
 
     #[test]
