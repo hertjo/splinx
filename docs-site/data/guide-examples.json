@@ -1,4 +1,16 @@
 {
+ "3d-import-blender": {
+  "media": "shot"
+ },
+ "3d-import-blender-edit": {
+  "media": "shot"
+ },
+ "3d-import-blender-motion": {
+  "media": "clip"
+ },
+ "3d-import-blender-traced": {
+  "media": "shot"
+ },
  "3d-materials-and-lights-light": {
   "media": "shot"
  },

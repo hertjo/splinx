@@ -5,6 +5,7 @@
     "materials-and-lights",
     "wireframes",
     "ray-tracing",
+    "import-from-blender",
     "splats",
     "perspective"
   ],

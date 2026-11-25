@@ -129,6 +129,10 @@ pub struct Material {
     pub name: String,
     pub base: [f64; 4],
     pub base_texture: Option<TextureRef>,
+    /// The metallic-roughness texture (blue: metallic, green: roughness, linear), times the factors.
+    pub metallic_roughness_texture: Option<TextureRef>,
+    /// The emissive texture (sRGB), times `emissive`.
+    pub emissive_texture: Option<TextureRef>,
     pub metallic: f64,
     pub roughness: f64,
     pub emissive: V3,
@@ -151,6 +155,8 @@ impl Default for Material {
             name: String::new(),
             base: [1.0; 4],
             base_texture: None,
+            metallic_roughness_texture: None,
+            emissive_texture: None,
             metallic: 1.0,
             roughness: 1.0,
             emissive: [0.0; 3],
@@ -259,7 +265,8 @@ pub struct Gltf {
     pub meshes: Vec<Mesh>,
     pub materials: Vec<Material>,
     pub textures: Vec<Texture>,
-    /// The images textures use (others are not read: `None`).
+    /// The images the materials' base colour, metallic-roughness and emissive textures use (others are not read:
+    /// `None`).
     pub images: Vec<Option<Image>>,
     pub cameras: Vec<Camera>,
     pub lights: Vec<Light>,
@@ -484,9 +491,7 @@ impl Gltf {
                 m.metallic = f64_of(pbr, "metallicFactor").unwrap_or(1.0).clamp(0.0, 1.0);
                 m.roughness = f64_of(pbr, "roughnessFactor").unwrap_or(1.0).clamp(0.0, 1.0);
                 m.base_texture = pbr.get("baseColorTexture").and_then(|t| texture_ref(t, textures));
-                if pbr.get("metallicRoughnessTexture").is_some() {
-                    m.ignored.push("metallic-roughness texture (its factors are used)".into());
-                }
+                m.metallic_roughness_texture = pbr.get("metallicRoughnessTexture").and_then(|t| texture_ref(t, textures));
             }
             if let Some(e) = nums::<3>(v, "emissiveFactor") {
                 m.emissive = e.map(|x| x.max(0.0));
@@ -510,9 +515,8 @@ impl Gltf {
             };
             m.alpha_cutoff = f64_of(v, "alphaCutoff").unwrap_or(0.5);
             m.double_sided = v.get("doubleSided").and_then(Value::as_bool).unwrap_or(false);
-            for (key, what) in
-                [("normalTexture", "normal map"), ("occlusionTexture", "occlusion map"), ("emissiveTexture", "emissive texture (its factor is used)")]
-            {
+            m.emissive_texture = v.get("emissiveTexture").and_then(|t| texture_ref(t, textures));
+            for (key, what) in [("normalTexture", "normal map"), ("occlusionTexture", "occlusion map")] {
                 if v.get(key).is_some() {
                     m.ignored.push(what.into());
                 }
@@ -619,8 +623,14 @@ impl Gltf {
             self.textures.push(Texture { image, wrap: [wrap("wrapS"), wrap("wrapT")] });
         }
         self.images = vec![None; images.len().min(MAX_ITEMS)];
-        let used: Vec<usize> =
-            self.materials.iter().filter_map(|m| m.base_texture).filter_map(|t| self.textures.get(t.texture)).filter_map(|t| t.image).collect();
+        let used: Vec<usize> = self
+            .materials
+            .iter()
+            .flat_map(|m| [m.base_texture, m.metallic_roughness_texture, m.emissive_texture])
+            .flatten()
+            .filter_map(|t| self.textures.get(t.texture))
+            .filter_map(|t| t.image)
+            .collect();
         for i in used {
             if self.images.get(i).is_some_and(Option::is_some) {
                 continue;

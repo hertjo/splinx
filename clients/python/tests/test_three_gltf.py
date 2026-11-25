@@ -43,7 +43,9 @@ def test_import_scene_names_members_and_edits_them(tmp_path):
             room.member("Nope")
         with pytest.raises(ValueError):
             first.key("colour", 1, 0)
-        # a native member beside the imported ones: a label in the same scene
+        # a native member beside the imported ones: a label in the same scene, upright above the first
+        label = sx.session().ex("text.create", x=300, y=200, text="label", size=12)["id"]
+        room.add(label, z=60, face=True)
         ids = [m.id for m in room]
         again = room.refresh()
         assert [m.id for m in again] == ids, "refresh keeps the members' ids"

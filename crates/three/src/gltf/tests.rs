@@ -522,6 +522,25 @@ fn a_primitive_stored_as_ply_reads_back_as_a_model() {
 }
 
 #[test]
+fn metal_and_roughness_average_over_the_surface_used() {
+    // 2×1: left texel metal (blue 255) and smooth, right texel plastic and rough (green 255)
+    let rgba = [0, 0, 255, 255, 0, 255, 0, 255];
+    let px = bake::Pixels { width: 2, height: 1, rgba: &rgba };
+    // a triangle on the left half only: all metal, smooth
+    let left = [[0.0, 0.0], [0.5, 0.0], [0.0, 1.0]];
+    let (m, r) = bake::metal_rough(Some(&left), &[[0, 1, 2]], &px, [Wrap::Clamp; 2]).unwrap();
+    assert!((m - 1.0).abs() < 1e-9 && r.abs() < 1e-9, "{m} {r}");
+    // without coordinates: the whole image's mean
+    let (m, r) = bake::metal_rough(None, &[], &px, [Wrap::Clamp; 2]).unwrap();
+    assert!((m - 0.5).abs() < 1e-9 && (r - 0.5).abs() < 1e-9);
+    // an emissive texture's colour, in linear light: black on the left, white on the right
+    let glow = [0, 0, 0, 255, 255, 255, 255, 255];
+    let px = bake::Pixels { width: 2, height: 1, rgba: &glow };
+    assert!(bake::mean_color(Some(&left), &[[0, 1, 2]], &px, [Wrap::Clamp; 2]).unwrap()[0].abs() < 1e-9, "the left half is dark");
+    assert!((bake::mean_color(None, &[], &px, [Wrap::Clamp; 2]).unwrap()[1] - 0.5).abs() < 1e-9);
+}
+
+#[test]
 fn textures_average_into_vertex_colours() {
     // 4×1: two red texels then two blue ones
     let rgba = [255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255];
@@ -590,6 +609,9 @@ fn khronos_samples_read() {
     assert_eq!(tris(&g), 12);
     let g = read("Box/glTF-Embedded/Box.gltf");
     assert_eq!(tris(&g), 12);
+    let g = read("WaterBottle/glTF-Binary/WaterBottle.glb");
+    assert!(g.materials[0].metallic_roughness_texture.is_some() && g.materials[0].emissive_texture.is_some());
+    assert_eq!(g.images.iter().flatten().count(), 3, "base colour, metallic-roughness and emissive images read");
     let g = read("BoxTextured/glTF-Binary/BoxTextured.glb");
     assert!(g.materials[0].base_texture.is_some());
     assert!(g.images.iter().flatten().next().is_some_and(|i| i.bytes.starts_with(b"\x89PNG")));

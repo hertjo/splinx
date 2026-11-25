@@ -11,6 +11,8 @@ ordinary scene members, so labels, 3D lines, equations and cards can be added to
         cube = room.member("Cube")                     # by the Blender object's name
         cube.set(material="metal", roughness=20)       # its material, as any 3D solid
         cube.key("turn_z", 2.0, 180)                   # a key on the Timeline
+        label = sx.session().ex("text.create", x=480, y=250, text="steel", size=14)["id"]
+        room.add(label, z=80, face=True)               # a native label among the imported members
         room.camera_view("Camera.001")                 # another camera from the file
         room.refresh()                                 # read the file again; members keep their ids
 
@@ -59,6 +61,16 @@ class Member:
         s.flush()
         s.ex("effect.setParams", ids=[self.id], index=0, params={_camel(k): v for k, v in opts.items()})
         return self
+
+    def at(self) -> tuple:
+        """Where the member's origin is now, ``(x, y, z)``: x, y on the page (its frame's centre), z its depth: the
+        point to pin a label to (:meth:`ImportedScene.add`) or to start a 3D line from."""
+        s = _session()
+        s.flush()
+        n = s.ex("document.node", id=self.id)
+        pts = [a["p"] for sp in n["kind"]["path"]["subpaths"] for a in sp["anchors"]]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        return ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (n.get("place3d") or {}).get("z", 0.0))
 
     def key(self, prop: str, t: float, value=None, ease: str | None = None) -> dict:
         """Key ``prop`` at ``t`` seconds: ``"x"``, ``"y"`` (points from rest), ``"z"`` (depth), or a model option
@@ -113,6 +125,19 @@ class ImportedScene:
 
     def __iter__(self):
         return iter(self.members)
+
+    def add(self, *objs, z: float | None = None, face: bool | None = None) -> "ImportedScene":
+        """Put native objects (labels, cards, equations, solids) into the scene beside the imported members
+        (``layer.move`` inside the scene), at depth ``z`` off the floor; ``face=True`` keeps flat art upright, facing
+        the camera (a label pinned to a point)."""
+        s = _session()
+        s.flush()
+        ids = [o.id if hasattr(o, "id") else int(o) for o in objs]
+        s.ex("layer.move", ids=ids, target=self.id, place="inside")
+        if z is not None or face is not None:
+            p = {k: v for k, v in (("z", z), ("face", face)) if v is not None}
+            s.ex("object.place3d", ids=ids, **p)
+        return self
 
     def set(self, **opts) -> "ImportedScene":
         """Change the scene's options (camera ``rotate_x``…, ``target_x``…, ``zoom``, ``perspective``,

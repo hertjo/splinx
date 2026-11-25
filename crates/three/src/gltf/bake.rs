@@ -144,6 +144,67 @@ pub fn texture_colors(uvs: &[P2], triangles: &[[usize; 3]], px: &Pixels, wrap: [
     Some(out)
 }
 
+/// The mean of `f` (a value per texel, from its RGBA bytes) over the surface `triangles` cover through `uvs`: each
+/// triangle's texels at four points (its centroid and the midpoints between it and its corners), weighted by the
+/// triangle's area in texture space, so the parts of an atlas the mesh doesn't use count for nothing. Without
+/// coordinates (or with all of them degenerate), the whole image's mean. `None` for an empty image.
+pub fn mean_over(uvs: Option<&[P2]>, triangles: &[[usize; 3]], px: &Pixels, wrap: [Wrap; 2], f: &dyn Fn([u8; 4]) -> [f64; 3]) -> Option<[f64; 3]> {
+    let (w, h) = (px.width, px.height);
+    if w == 0 || h == 0 || px.rgba.len() < w * h * 4 {
+        return None;
+    }
+    let texel = |i: usize| [0, 1, 2, 3].map(|k| px.rgba.get(i * 4 + k).copied().unwrap_or(0));
+    let at = |uv: P2| {
+        let x = ((wrap[0].apply(uv[0]) * w as f64) as usize).min(w - 1);
+        let y = ((wrap[1].apply(uv[1]) * h as f64) as usize).min(h - 1);
+        f(texel(y * w + x))
+    };
+    // (sum, total weight)
+    let mut acc = ([0.0; 3], 0.0);
+    let add = |acc: &mut ([f64; 3], f64), v: [f64; 3], weight: f64| {
+        for (a, x) in acc.0.iter_mut().zip(v) {
+            *a += x * weight;
+        }
+        acc.1 += weight;
+    };
+    if let Some(uvs) = uvs {
+        for t in triangles {
+            let (Some(a), Some(b), Some(c)) = (uvs.get(t[0]), uvs.get(t[1]), uvs.get(t[2])) else { continue };
+            let area = ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])).abs() / 2.0;
+            if !(area.is_finite() && area > 0.0) {
+                continue;
+            }
+            let g = [(a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0];
+            for q in [
+                g,
+                [(g[0] + a[0]) / 2.0, (g[1] + a[1]) / 2.0],
+                [(g[0] + b[0]) / 2.0, (g[1] + b[1]) / 2.0],
+                [(g[0] + c[0]) / 2.0, (g[1] + c[1]) / 2.0],
+            ] {
+                add(&mut acc, at(q), area);
+            }
+        }
+    }
+    if acc.1 <= 0.0 {
+        for i in 0..w * h {
+            add(&mut acc, f(texel(i)), 1.0);
+        }
+    }
+    let (sum, total) = acc;
+    (total > 0.0).then(|| sum.map(|v| v / total))
+}
+
+/// The mean metalness and roughness (0–1) of a metallic-roughness texture (blue: metallic, green: roughness; linear
+/// data) over the surface the mesh covers ([`mean_over`]).
+pub fn metal_rough(uvs: Option<&[P2]>, triangles: &[[usize; 3]], px: &Pixels, wrap: [Wrap; 2]) -> Option<(f64, f64)> {
+    mean_over(uvs, triangles, px, wrap, &|p| [f64::from(p[2]) / 255.0, f64::from(p[1]) / 255.0, 0.0]).map(|v| (v[0], v[1]))
+}
+
+/// The mean colour (linear RGB) of an sRGB texture (an emissive one) over the surface the mesh covers ([`mean_over`]).
+pub fn mean_color(uvs: Option<&[P2]>, triangles: &[[usize; 3]], px: &Pixels, wrap: [Wrap; 2]) -> Option<[f64; 3]> {
+    mean_over(uvs, triangles, px, wrap, &|p| [0, 1, 2].map(|k| super::space::linear_of(f64::from(p[k]) / 255.0)))
+}
+
 /// A glTF material as a Splinx solid's look.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {

@@ -280,6 +280,12 @@ fn khronos_samples_import() {
     assert!(s.doc().unwrap().doc.images.contains_key(&key));
     let r = s.execute("threeD.importScene", &json!({"path": path("Avocado/glTF-Binary/Avocado.glb"), "faces": 300})).unwrap();
     assert_eq!(r["members"][0]["texture"], "colors", "simplified: the texture as colours");
+    // metalness, roughness and glow from textures: the water bottle's emissive factor is 1, but only its small
+    // logo glows, so it barely does; and it is not fully rough
+    let r = s.execute("threeD.importScene", &json!({"path": path("WaterBottle/glTF-Binary/WaterBottle.glb")})).unwrap();
+    let bottle = params(&s, r["members"][0]["id"].as_u64().unwrap());
+    assert!(bottle["emission"].as_f64().unwrap_or(0.0) < 0.2, "{bottle}");
+    assert!(bottle["roughness"].as_f64().unwrap() < 90.0, "{bottle}");
     let r = s.execute("threeD.importScene", &json!({"path": path("Box/glTF/Box.gltf")})).unwrap();
     assert_eq!(r["members"][0]["triangles"], 12);
     let r = s.execute("threeD.importScene", &json!({"path": path("AnimatedCube/glTF/AnimatedCube.gltf")})).unwrap();
@@ -298,4 +304,30 @@ fn khronos_samples_import() {
         let scene = s.doc().unwrap().doc.node(NodeId(r["scene"].as_u64().unwrap())).unwrap().clone();
         assert!(splinx_render::effects::three_d_art(&scene).is_some(), "{rel}");
     }
+}
+
+/// A floor imported from a file (a level plane with no thickness) is drawn before the solids standing on it and the
+/// lines in space above it, wherever they stand, as a floor drawn in Splinx is.
+#[test]
+fn an_imported_floor_lies_under_solids_and_lines() {
+    let mut b = B::default();
+    let (pos, idx) = cube(&mut b);
+    let floor = b.floats(&[-4.0, 0.0, -4.0, 4.0, 0.0, -4.0, 4.0, 0.0, 4.0, -4.0, 0.0, 4.0], "VEC3", true);
+    let quad = b.indices(&[0, 2, 1, 0, 3, 2]);
+    let file = b.gltf(json!({
+        "nodes": [{"name": "Floor", "mesh": 0}, {"name": "Box", "mesh": 1, "translation": [0, 0.5, -3]}, {"name": "Cam", "camera": 0, "translation": [0, 3, 8], "rotation": [-0.17, 0, 0, 0.985]}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": floor}, "indices": quad}]}, {"primitives": [{"attributes": {"POSITION": pos}, "indices": idx}]}],
+        "cameras": [{"type": "perspective", "perspective": {"yfov": 0.7}}],
+    }));
+    let mut s = new_doc();
+    let r = import(&mut s, &file, json!({"scale": 40}));
+    let scene = r["scene"].as_u64().unwrap();
+    let (floor, boxed) = (member(&r, "Floor")["id"].as_u64().unwrap(), member(&r, "Box")["id"].as_u64().unwrap());
+    // a line 30 pt above the front of the floor (drawn over it)
+    let line = s.execute("threeD.addLine", &json!({"points": [[340, 400, 30], [460, 400, 30]], "scene": scene})).unwrap()["id"].as_u64().unwrap();
+    let d = &s.doc().unwrap().doc;
+    let art = splinx_render::effects::three_d_art(d.node(NodeId(scene)).unwrap()).unwrap();
+    let at = |id: u64| art.children().unwrap().iter().position(|c| c.id == NodeId(id)).unwrap_or_else(|| panic!("{id} not drawn"));
+    assert!(at(floor) < at(boxed), "the box stands on the floor");
+    assert!(at(floor) < at(line), "the line is above the floor");
 }
