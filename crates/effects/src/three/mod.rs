@@ -1429,6 +1429,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
     layers.sort_by(|a, b| a.0.total_cmp(&b.0));
     order_planes(&mut layers, &members, &pr);
     order_billboards(&mut layers, &billboards, &members, &pr);
+    order_lines(&mut layers, &members, &pr);
     // cast shadows: solids standing in front of the scene's main front face (the largest, e.g. a logo's
     // plate) shadow it, clipped to the faces at that depth. The order is then: what lies behind, the
     // receiving faces, their shadows, and the solids standing on them, each part back to front.
@@ -1493,6 +1494,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 // and put the upright members among the solids again, so a label over a
                 // caster (a lid on a box) stays over it
                 order_billboards(&mut layers, &billboards, &members, &pr);
+                order_lines(&mut layers, &members, &pr);
             }
         }
     }
@@ -2364,21 +2366,9 @@ fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_th
     *layers = order.into_iter().filter_map(|i| old[i].take()).collect();
 }
 
-/// Put each upright member (a label pinned to a point in space) exactly among the solids, instead of by mean depth:
-/// after every solid it is in front of and overlaps on the page, before every solid that hides it. The label is a
-/// flat card facing the viewer at its point's depth; it is sampled over its whole extent (a grid of points on that
-/// card), and a solid whose page box overlaps the label's hides it when the ray towards the viewer from a sample that
-/// lies over the solid on the page enters the solid's box. So a label passing behind a block goes under it as soon
-/// as any part of it is covered, not only once its centre is, at any camera. Upright members stacked at one point
-/// (a label's text over its plate, an icon over its disc: one's centre lies on the other's card, at nearly the same
-/// height) keep their order by
-/// their z and then their order in the scene, so moving them among the solids never puts the text under its plate.
-fn order_billboards(layers: &mut Vec<SceneLayer>, billboards: &[(usize, [f64; 3], [f64; 2])], members: &[Member], pr: &splinx_three::Projector) {
-    if billboards.is_empty() {
-        return;
-    }
-    // each solid's box in space and on the page
-    let boxes: Vec<SolidBox> = members
+/// Each solid's box in space and its extent on the page.
+fn solid_boxes(members: &[Member], pr: &splinx_three::Projector) -> Vec<SolidBox> {
+    members
         .iter()
         .enumerate()
         .filter_map(|(i, m)| match m {
@@ -2401,7 +2391,90 @@ fn order_billboards(layers: &mut Vec<SceneLayer>, billboards: &[(usize, [f64; 3]
             }
             _ => None,
         })
+        .collect()
+}
+
+/// Lines in space among the solids, as upright members are placed among them ([`order_billboards`]): a line goes
+/// before the first solid that hides some part of it (a point outside the solid's box from which the way towards the
+/// viewer enters the box) and after every other solid it overlaps on the page. By the mean depth of its points alone,
+/// a curve drawn over a solid's near side (a spiral on a shell, a wireframe over glass) would go under the solid.
+fn order_lines(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_three::Projector) {
+    let lines: Vec<(usize, Vec<[f64; 3]>)> = members
+        .iter()
+        .enumerate()
+        .filter_map(|(i, m)| match m {
+            Member::Line(c) => line::points_of(c).map(|p| (i, p)),
+            _ => None,
+        })
         .collect();
+    if lines.is_empty() {
+        return;
+    }
+    let boxes = solid_boxes(members, pr);
+    if boxes.is_empty() {
+        return;
+    }
+    for (li, pts) in &lines {
+        let card = pts.iter().map(|q| pr.project(*q).0).fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, a| {
+            [b[0].min(a[0]), b[1].min(a[1]), b[2].max(a[0]), b[3].max(a[1])]
+        });
+        let Some(from) = layers.iter().position(|l| l.2 == Some(*li)) else { continue };
+        let item = layers.remove(from);
+        let first = |si: usize| layers.iter().position(|l| l.2 == Some(si));
+        let last = |si: usize| layers.iter().rposition(|l| l.2 == Some(si));
+        let (mut behind, mut front): (Option<usize>, Option<usize>) = (None, None);
+        for (si, lo, hi, page) in &boxes {
+            if card[2] < page[0] || page[2] < card[0] || card[3] < page[1] || page[3] < card[1] {
+                continue;
+            }
+            let (Some(k0), Some(k1)) = (first(*si), last(*si)) else { continue };
+            // a point inside the box (an end at a member's centre) neither hides nor shows
+            let inside = |q: &[f64; 3]| (0..3).all(|k| lo[k] < q[k] && q[k] < hi[k]);
+            let hidden = pts.iter().any(|q| !inside(q) && ray_enters_box(*q, toward_viewer(pr, *q), *lo, *hi));
+            if hidden {
+                behind = Some(behind.map_or(k0, |b: usize| b.min(k0)));
+            } else {
+                front = Some(front.map_or(k1, |f: usize| f.max(k1)));
+            }
+        }
+        let to = match (behind, front) {
+            (Some(b), _) => b.min(from),
+            (None, Some(f)) => (f + 1).max(from),
+            (None, None) => from,
+        };
+        layers.insert(to.min(layers.len()), item);
+    }
+}
+
+/// The direction from scene point `p` that keeps its place on the page and brings it nearer the viewer.
+fn toward_viewer(pr: &splinx_three::Projector, p: [f64; 3]) -> [f64; 3] {
+    let (at, d0) = pr.project(p);
+    let mut jac = [[0.0; 3]; 3];
+    for k in 0..3 {
+        let mut q = p;
+        q[k] += 1.0;
+        let (r, d) = pr.project(q);
+        jac[0][k] = r[0] - at[0];
+        jac[1][k] = r[1] - at[1];
+        jac[2][k] = d - d0;
+    }
+    solve3(&jac, [0.0, 0.0, 1.0]).unwrap_or(jac[2])
+}
+
+/// Put each upright member (a label pinned to a point in space) exactly among the solids, instead of by mean depth:
+/// after every solid it is in front of and overlaps on the page, before every solid that hides it. The label is a
+/// flat card facing the viewer at its point's depth; it is sampled over its whole extent (a grid of points on that
+/// card), and a solid whose page box overlaps the label's hides it when the ray towards the viewer from a sample that
+/// lies over the solid on the page enters the solid's box. So a label passing behind a block goes under it as soon
+/// as any part of it is covered, not only once its centre is, at any camera. Upright members stacked at one point
+/// (a label's text over its plate, an icon over its disc: one's centre lies on the other's card, at nearly the same
+/// height) keep their order by
+/// their z and then their order in the scene, so moving them among the solids never puts the text under its plate.
+fn order_billboards(layers: &mut Vec<SceneLayer>, billboards: &[(usize, [f64; 3], [f64; 2])], members: &[Member], pr: &splinx_three::Projector) {
+    if billboards.is_empty() {
+        return;
+    }
+    let boxes = solid_boxes(members, pr);
     if boxes.is_empty() {
         return;
     }
@@ -2748,6 +2821,28 @@ mod tests {
         let mut layers: Vec<SceneLayer> = vec![(-100.0, vec![], Some(0)), (-130.0, vec![], Some(1)), (0.0, vec![], Some(0))];
         order_billboards(&mut layers, &[(1, [50.0, 50.0, -130.0], [5.0, 5.0])], &members, &pr);
         assert_eq!(layers.iter().map(|l| l.2).collect::<Vec<_>>(), vec![Some(1), Some(0), Some(0)]);
+    }
+
+    #[test]
+    fn a_line_over_a_solids_near_side_goes_after_it_and_one_behind_before_it() {
+        // a box 100 deep seen face on (its front face at z 0, its back at -100), and two lines across it: one 5 pt in
+        // front of the front face, one 10 pt behind the back; by mean depth both would sort against the box's middle
+        let p = json!({"depth": 100, "rotateX": 0, "rotateY": 0, "rotateZ": 0});
+        let case = square_with(EXTRUDE, p.clone());
+        let line_at = |id: u64, z: f64| {
+            let path = PathData::single(SubPath::polyline(&[Point::new(0.0, 0.0), Point::new(10.0, 0.0)], false));
+            let mut n = Node::path(NodeId(id), path, Appearance::basic(Paint::None, Paint::solid(Color::BLACK), 1.0));
+            n.appearance.effects.push(Effect { id: line::LINE.into(), params: json!({"points": [[20, 50, z], [80, 50, z]]}), visible: true });
+            n
+        };
+        let (near, far) = (line_at(8, 5.0), line_at(9, -110.0));
+        let members = vec![Member::Solid(&case, Box::new(build(&case, &case.appearance.effects[0], false))), Member::Line(&near), Member::Line(&far)];
+        let pr = view(&p).0.projector([50.0, 50.0, -50.0], 150.0);
+        // the order by mean depth: the box's middle (-50) after the far line and before the near one, but put the
+        // near line first to see it moved
+        let mut layers: Vec<SceneLayer> = vec![(5.0, vec![], Some(1)), (-110.0, vec![], Some(2)), (-50.0, vec![], Some(0))];
+        order_lines(&mut layers, &members, &pr);
+        assert_eq!(layers.iter().map(|l| l.2).collect::<Vec<_>>(), vec![Some(2), Some(0), Some(1)]);
     }
 
     #[test]
