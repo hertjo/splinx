@@ -559,6 +559,10 @@ const OPS: &[&str] = &[
 const OPENS: &[&str] = &["{", "langle", "lfloor", "lceil", "lvert", "lVert"];
 const CLOSES: &[&str] = &["}", "rangle", "rfloor", "rceil", "rvert", "rVert"];
 
+/// What amsmath's `\rightdelim@` takes for a closing delimiter after dots (besides `)` and `]`).
+const RIGHT_DELIMS: &[&str] =
+    &["rbrack", "}", "rbrace", "rangle", "rceil", "rfloor", "rgroup", "rmoustache", "right", "bigr", "biggr", "Bigr", "Biggr"];
+
 /// The parser's state: the source, what it writes and where it is.
 struct P<'a> {
     s: &'a str,
@@ -1115,7 +1119,36 @@ impl<'a> P<'a> {
         } else {
             self.coded.push_str(&t)
         }
+        // amsmath's dots put a thin space after themselves before a closing bracket (and the dots of a sum or product,
+        // or the ones `\dotso` sets, before `,` `;` `.`), which in the coded source is a colour: put it there for them
+        if self.dots_space(n, j) {
+            self.coded.push_str("\\,");
+        }
         j
+    }
+
+    /// Whether amsmath's dots command `\n` ending at `j` puts a thin space after itself (`\extrap@`, `\extra@`): before
+    /// a closing bracket, `\right`, a `\bigr`-sized one or the end of the maths; `\cdots`, `\dotsb`, `\dotsm` and
+    /// `\dotso` also before `,` `;` `.`, `\dotsc` before `;` `.`.
+    fn dots_space(&self, n: &str, j: usize) -> bool {
+        let k = self.skip_space(j, self.b.len());
+        let closes = match self.at(k) {
+            0 => k >= self.b.len(),
+            b')' | b']' | b'$' => true,
+            b'\\' => {
+                let (name, _) = self.command(k);
+                RIGHT_DELIMS.contains(&name)
+            }
+            _ => false,
+        };
+        let punct = |set: &[u8]| set.contains(&self.at(k));
+        match n {
+            "cdots" | "dotsb" | "dotsm" | "dotso" => closes || punct(b",;."),
+            "dotsc" => closes || punct(b";."),
+            // `\dots` before a bracket sets `\dotso`'s low dots, the thin space after them
+            "dots" => closes,
+            _ => false,
+        }
     }
 
     /// A colour command at `i` (its name ends at `j`; `text`: `\textcolor` with its text) in maths (`math`) or text
@@ -1279,6 +1312,13 @@ mod tests {
         // \dots chooses its dots before the colour of what follows comes between
         assert!(parse("a + \\dots + b", true).coded.contains("\\cdots"));
         assert!(parse("a, \\dots, b", true).coded.contains("\\ldots"));
+        // before a closing bracket amsmath's dots add a thin space, which the colour before the bracket would hide
+        assert!(parse("(a + \\cdots)", true).coded.contains("\\cdots\\,"));
+        assert!(parse("\\Bigl(a + \\cdots \\Bigr)", true).coded.contains("\\cdots\\,"));
+        assert!(parse("(a, \\dots)", true).coded.contains("\\ldots\\,"));
+        assert!(parse("a + \\cdots", true).coded.ends_with("\\cdots\\,"), "the end of the maths");
+        assert!(!parse("a + \\cdots + b", true).coded.contains("\\cdots\\,"));
+        assert!(!parse("(a + \\ldots)", true).coded.contains("\\ldots\\,"), "\\ldots looks at nothing");
     }
 
     /// Colours the source gives are no atoms and change no structure: the same atoms, places and terms as without.
