@@ -36,6 +36,8 @@ use crate::theme::Tokens;
 pub struct Timeline {
     /// The strip is shown.
     pub open: bool,
+    /// Hidden with `keep`: the canvas still shows the document at the playhead (a view only, not edited there).
+    pub keep_frame: bool,
     /// The playhead, in seconds.
     pub t: f64,
     /// Playing since (wall-clock ms, the playhead then).
@@ -923,8 +925,12 @@ impl Timeline {
 /// The document as the canvas should show it: at the playhead while the Timeline is open and it has keys.
 pub fn frame(app: &mut SplinxApp, doc: &Arc<Document>, uid: u64, revision: u64) -> Option<Arc<Document>> {
     let tl = &mut app.timeline;
+    // shown again: closing it (by its ✕ too) puts the rest pose back
+    if tl.open {
+        tl.keep_frame = false;
+    }
     // posed: the document is already at the playhead
-    if !tl.open || tl.posed.is_some() {
+    if !(tl.open || tl.keep_frame) || tl.posed.is_some() {
         return None;
     }
     let a = doc.animation.as_deref().filter(|a| a.moves() || !doc.clips.is_empty())?;
@@ -1329,6 +1335,8 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
     Some(match id {
         "timeline.show" => {
             app.timeline.open = flag(app.timeline.open);
+            // hidden with keep: the canvas goes on showing the playhead's frame (screenshots without the strip)
+            app.timeline.keep_frame = !app.timeline.open && p.get("keep").and_then(Value::as_bool).unwrap_or(false);
             if !app.timeline.open {
                 unpose(app);
                 app.timeline.playing = None;
@@ -3624,6 +3632,34 @@ mod tests {
         assert_eq!((r["from"].as_f64(), r["to"].as_f64(), r["fit"].as_bool()), (Some(0.0), Some(10.0), Some(false)), "kept inside");
         h.state_mut().run("timeline.view", json!({"fit": true})).unwrap();
         assert_eq!(h.state_mut().run("timeline.view", json!({})).unwrap()["fit"], json!(true));
+    }
+
+    /// Hiding the Timeline puts the rest pose back on the canvas; hidden with keep, the canvas still shows the frame at
+    /// the playhead (expression values too) until the Timeline shows again and is closed.
+    #[test]
+    fn hiding_the_timeline_with_keep_keeps_the_frame() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
+        app.run("anim.settings", json!({"duration": 4})).unwrap();
+        app.run("anim.setExpression", json!({"prop": "x", "expr": "10 * t"})).unwrap();
+        app.run("timeline.seek", json!({"t": 3})).unwrap();
+        let x = |app: &mut SplinxApp| {
+            let (d, u, r) = app.session.active().map(|s| (s.doc.clone(), s.uid, s.revision)).unwrap();
+            let shown = super::frame(app, &d, u, r).unwrap_or(d);
+            let n = shown.layers[0].children().unwrap()[0].clone();
+            n.geometric_bounds().unwrap().x0
+        };
+        assert!((x(&mut app) - 40.0).abs() < 1e-6, "at the playhead");
+        app.run("timeline.show", json!({"on": false})).unwrap();
+        assert!((x(&mut app) - 10.0).abs() < 1e-6, "hidden: at rest");
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        app.run("timeline.show", json!({"on": false, "keep": true})).unwrap();
+        assert!((x(&mut app) - 40.0).abs() < 1e-6, "hidden with keep: still the frame at 3 s");
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        assert!((x(&mut app) - 40.0).abs() < 1e-6);
+        app.run("timeline.show", json!({"on": false})).unwrap();
+        assert!((x(&mut app) - 10.0).abs() < 1e-6, "hidden again without keep: at rest");
     }
 
     /// A work area plays from its start and is what export renders; B and N set it at the playhead.

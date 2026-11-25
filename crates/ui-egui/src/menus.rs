@@ -380,7 +380,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "timeline.show",
         "Timeline",
         "Alt+Cmd+T",
-        "{on?: bool} show or hide the Timeline under the canvas: the document's keyframe animation (anim.*) at a playhead, the canvas showing that moment; toggles when omitted",
+        "{on?: bool, keep?: bool} show or hide the Timeline under the canvas: the document's keyframe animation (anim.*) at a playhead, the canvas showing that moment; toggles when omitted. Hidden, the canvas shows the document at rest, or with keep: true still the frame at the playhead (expression values and all; a view only, edits reach the rest pose) until the Timeline shows again",
     ),
     ("timeline.seek", "Move Playhead", "", "{t: s} move the Timeline's playhead (opens it); the canvas shows the document then"),
     (
