@@ -1339,7 +1339,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
         })
         .collect();
     // the extent of all the solids across the floor: a solid reaching across a large part of it (a table, a cloth) is
-    // drawn in pieces, each ordered by its own depth (see `chunk_faces`)
+    // ordered by its farthest point
     let span = solid_at.iter().flatten().fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(l, h), (lo, hi, _)| {
         ([l[0].min(lo[0]), l[1].min(lo[1])], [h[0].max(hi[0]), h[1].max(hi[1])])
     });
@@ -1379,14 +1379,15 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 // them and the rest after, so they show through its front, not over it
                 let inner: Vec<f64> = inside(mi, lo, hi).into_iter().filter_map(|j| solid_at[j]).map(|s| s.2).collect();
                 if inner.is_empty() {
-                    // (with depth of field each member blurs as one: not cut into pieces)
-                    if c.opacity >= 1.0 && wide(lo, hi) && solid_at.iter().flatten().count() > 1 && num(p, "aperture", 0.0) <= 0.0 {
-                        for (d, faces) in chunk_faces(drawn_faces(b, &camera, &lighting, pivot)) {
-                            layers.push((d, solid_face_nodes(c, b, faces), Some(mi)));
-                        }
+                    // a wide solid (a table, a cloth) goes in at its farthest point: at its mean depth its near parts
+                    // would pull it over what stands beside or behind them (a book stack next to a cloth hanging
+                    // towards the viewer); what stands on a support or beside it is drawn after it
+                    let depth = if wide(lo, hi) && solid_at.iter().flatten().count() > 1 {
+                        b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| pr.project(*q).1).fold(f64::INFINITY, f64::min)
                     } else {
-                        layers.push((depth, fade(draw_built(c, b, &camera, &lighting, pivot)), Some(mi)));
-                    }
+                        depth
+                    };
+                    layers.push((depth, fade(draw_built(c, b, &camera, &lighting, pivot)), Some(mi)));
                     continue;
                 }
                 let split = inner.iter().sum::<f64>() / inner.len() as f64;
@@ -2229,43 +2230,9 @@ fn path_bytes(n: &Node) -> usize {
 
 /// 3D Rotate: the object's own art (fills, strokes, type as outlines) with every point turned and
 /// projected, so it keeps its look and only tilts in space. Curves are flattened finely first.
-/// A solid reaching across more than this share of the scene's solids (in x or y on the floor) is drawn in pieces.
+/// A solid reaching across more than this share of the scene's solids (in x or y on the floor) is ordered by its
+/// farthest point (see the scene's layers).
 const WIDE: f64 = 0.3;
-/// The pieces a wide solid is cut into: a grid of this many cells each way over its faces on the page.
-const PIECES: usize = 8;
-
-/// The faces of a wide solid (a table top, a cloth) grouped by where they are drawn on the page, a grid of
-/// [`PIECES`] × [`PIECES`] cells, each group with its faces' mean depth: drawn as one layer by its mean depth, such a
-/// solid would cover what stands beside or behind its near parts (a book stack next to a cloth whose front hangs
-/// towards the viewer); in pieces each part is ordered against its neighbours. Faces keep their back-to-front order
-/// inside a piece.
-fn chunk_faces(faces: Vec<splinx_three::DrawnFace>) -> Vec<(f64, Vec<splinx_three::DrawnFace>)> {
-    let centre = |f: &splinx_three::DrawnFace| {
-        let pts: Vec<&[f64; 2]> = f.contours.iter().flatten().collect();
-        let n = pts.len().max(1) as f64;
-        [pts.iter().map(|p| p[0]).sum::<f64>() / n, pts.iter().map(|p| p[1]).sum::<f64>() / n]
-    };
-    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
-    for f in &faces {
-        let c = centre(f);
-        for k in 0..2 {
-            lo[k] = lo[k].min(c[k]);
-            hi[k] = hi[k].max(c[k]);
-        }
-    }
-    let cell = |c: [f64; 2]| {
-        let at = |k: usize| (((c[k] - lo[k]) / (hi[k] - lo[k]).max(1e-9) * PIECES as f64) as usize).min(PIECES - 1);
-        at(1) * PIECES + at(0)
-    };
-    let mut groups: Vec<Vec<splinx_three::DrawnFace>> = (0..PIECES * PIECES).map(|_| vec![]).collect();
-    for f in faces {
-        let k = cell(centre(&f));
-        if let Some(g) = groups.get_mut(k) {
-            g.push(f);
-        }
-    }
-    groups.into_iter().filter(|g| !g.is_empty()).map(|g| (g.iter().map(|f| f.depth).sum::<f64>() / g.len() as f64, g)).collect()
-}
 
 /// One layer of a scene's painter's order: its depth, its art, and the member it draws.
 type SceneLayer = (f64, Vec<Arc<Node>>, Option<usize>);
@@ -2878,11 +2845,11 @@ mod tests {
     }
 
     #[test]
-    fn a_wide_sheet_is_drawn_in_pieces_round_a_box_standing_on_it() {
+    fn a_wide_sheet_goes_under_a_box_beside_its_near_part() {
         // a gently waved sheet of 20 × 20 quads, 400 pt square (a cloth: not level, so not ordered as a plane), and a
-        // box 40 pt square and 80 pt tall standing on its middle, seen from a low oblique camera: the sheet's pieces
-        // behind the box go under it and its pieces in front over the box's foot, which one layer for the whole sheet
-        // can't do
+        // box 40 pt square and 80 pt tall standing on its middle, then on the floor beside its near half, seen from a low
+        // oblique camera: the sheet is drawn first and the box over it (by mean depth the sheet came last, over the
+        // box's foot)
         let n = 20usize;
         let mut obj = String::new();
         for j in 0..=n {
@@ -2898,21 +2865,22 @@ mod tests {
             }
         }
         register_model("wavy-sheet-test.obj", obj.as_bytes()).unwrap();
-        let mut sheet = square_with(MODEL, json!({"key": "wavy-sheet-test.obj"}));
-        sheet.transform(kurbo::Affine::scale(4.0), false);
-        let boxed = block(8, 180.0, 180.0, 40.0, 80.0);
-        let p = crate::merged_params(SCENE, &json!({"stage": true, "rotateX": 72, "rotateZ": 10, "perspective": 30, "shadows": false}));
-        let art = three_d_art(&scene_of(vec![sheet, boxed], p)).unwrap();
-        let mut order = vec![];
-        art.walk(&mut |c: &Node| {
-            if c.children().is_none() && c.appearance.fill().is_some() {
-                order.push(c.id.0);
-            }
-        });
-        let first_box = order.iter().position(|id| *id == 8).unwrap();
-        let last_box = order.iter().rposition(|id| *id == 8).unwrap();
-        assert!(order[..first_box].contains(&7), "sheet pieces behind the box come first: {order:?}");
-        assert!(order[last_box..].contains(&7), "sheet pieces in front of the box come after it: {order:?}");
+        for at in [(180.0, 180.0), (-30.0, 300.0)] {
+            let mut sheet = square_with(MODEL, json!({"key": "wavy-sheet-test.obj"}));
+            sheet.transform(kurbo::Affine::scale(4.0), false);
+            let boxed = block(8, at.0, at.1, 40.0, 80.0);
+            let p = crate::merged_params(SCENE, &json!({"stage": true, "rotateX": 72, "rotateZ": 10, "perspective": 30, "shadows": false}));
+            let art = three_d_art(&scene_of(vec![sheet, boxed], p)).unwrap();
+            let mut order = vec![];
+            art.walk(&mut |c: &Node| {
+                if c.children().is_none() && c.appearance.fill().is_some() {
+                    order.push(c.id.0);
+                }
+            });
+            let last_sheet = order.iter().rposition(|id| *id == 7).unwrap();
+            let first_box = order.iter().position(|id| *id == 8).unwrap();
+            assert!(last_sheet < first_box, "box at {at:?}: the sheet first, then the box: {order:?}");
+        }
     }
 
     #[test]
