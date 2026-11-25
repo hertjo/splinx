@@ -73,8 +73,9 @@ and expressions on the Timeline stores no frames, so it has no such limit. The
 - **Work on a range.** Set the Timeline's [work area](/docs/guide/animation/timeline#work-area) to the chapter you are
   changing: playback keeps to it, and `anim.export` renders only it (`from` and `to` do the same), so a 20-second check
   of a 5-minute video takes 20 seconds of frames.
-- **Render.** <Click><Ui kind="button">Export…</Ui></Click> in the Timeline's header writes at most 1,000 frames;
-  render a longer document with `anim.export`, from Python, the command line or an agent
+- **Render.** <Click><Ui kind="button">Export…</Ui></Click> in the Timeline's header renders the whole document; past
+  1,000 frames they go straight to the file as they are drawn instead of into a new document's Timeline. `anim.export`
+  renders it from Python, the command line or an agent
   ([Exporting video](/docs/guide/animation/export-video#render-an-animated-document-without-the-app)). `threads` caps
   how many threads it uses, which leaves the computer usable during a long render. Frames are rendered in parallel
   and a frame in which nothing changed is written again without being drawn; chapter 08 of the video shows both from
