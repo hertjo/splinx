@@ -139,7 +139,7 @@ fn bumps(pts: &[V3], spacing: f64, r: f64) -> Vec<Bump> {
         let reach: V3 = std::array::from_fn(|i| (0..3).map(|j| (vecs[i][j] * len[j]).powi(2)).sum::<f64>().sqrt());
         Bump { c: centre, a, reach }
     };
-    let threads = if cfg!(target_arch = "wasm32") { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1).max(1)) };
+    let threads = crate::worker_threads();
     let chunk = pts.len().div_ceil(threads).max(1);
     std::thread::scope(|sc| {
         let jobs: Vec<_> = pts.chunks(chunk).map(|part| sc.spawn(move || part.iter().map(|&p| one(p)).collect::<Vec<_>>())).collect();
@@ -235,11 +235,7 @@ fn extract(bumps: &[&Bump], spacing: f64, level: f64, faces: &mut Vec<Face>, nor
     // the field on the grid, each bump added to the grid points it reaches; the threads take slabs of z
     let slab = dims[0] * dims[1];
     // a small clump (a stray drop) in one thread: spawning more would cost more than the work
-    let threads = if cfg!(target_arch = "wasm32") || bumps.len() < 256 {
-        1
-    } else {
-        std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1).max(1))
-    };
+    let threads = if cfg!(target_arch = "wasm32") || bumps.len() < 256 { 1 } else { crate::worker_threads() };
     let per = dims[2].div_ceil(threads).max(1);
     let mut values = vec![-level; slab * dims[2]];
     std::thread::scope(|sc| {

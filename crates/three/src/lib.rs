@@ -71,3 +71,18 @@ pub(crate) fn unit(a: V3) -> Option<V3> {
 mod tests;
 #[cfg(test)]
 mod tests_wire;
+
+/// How many threads the ray tracer, its denoiser, its photon map and the liquid simulation work on: the
+/// `RAYON_NUM_THREADS` environment variable when it holds a positive number (the cap the rest of Splinx's parallel work
+/// keeps), else one fewer than the machine's cores; one on the web.
+pub fn worker_threads() -> usize {
+    if cfg!(target_arch = "wasm32") {
+        return 1;
+    }
+    threads_for(std::env::var("RAYON_NUM_THREADS").ok().as_deref(), std::thread::available_parallelism().map_or(1, |n| n.get()))
+}
+
+/// [`worker_threads`] for a given `RAYON_NUM_THREADS` value and core count.
+fn threads_for(setting: Option<&str>, cores: usize) -> usize {
+    setting.and_then(|v| v.trim().parse::<usize>().ok()).filter(|n| *n > 0).unwrap_or(cores.saturating_sub(1).max(1))
+}

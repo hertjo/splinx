@@ -857,6 +857,15 @@ fn vertex_colours_are_read_kept_through_simplifying_and_drawn() {
 }
 
 #[test]
+fn worker_threads_keep_to_rayon_num_threads() {
+    assert_eq!(crate::threads_for(Some("4"), 12), 4, "the cap");
+    assert_eq!(crate::threads_for(Some(" 2 "), 12), 2);
+    assert_eq!(crate::threads_for(None, 12), 11, "unset: one fewer than the cores");
+    assert_eq!(crate::threads_for(Some("0"), 12), 11, "not a cap");
+    assert_eq!(crate::threads_for(Some("many"), 1), 1, "at least one");
+}
+
+#[test]
 fn a_metal_highlight_takes_the_metal_colour() {
     // the light behind the viewer, the surface turned a little from it (on the highlight's flank, short of
     // clipping): the highlight on a brass-coloured metal keeps the brass's hue (red over green over blue) rather than

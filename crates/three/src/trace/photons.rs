@@ -91,8 +91,7 @@ impl PhotonMap {
         let share_of = |p: f64| ((f64::from(count) * p / total_power.max(1e-300)).round() as u32).max(1);
         let (slo, shi) = scene.bounds;
         let extent = (0..3).map(|k| shi[k] - slo[k]).fold(0.0, f64::max).max(1e-9);
-        let threads =
-            if cfg!(target_arch = "wasm32") { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1).max(1)) };
+        let threads = crate::worker_threads();
         let mut photons = Vec::new();
         let mut area_total = 0.0;
         let corners: Vec<V3> = (0..8).map(|c| [0, 1, 2].map(|k| if c >> k & 1 == 1 { hi[k] } else { lo[k] })).collect();
