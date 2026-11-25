@@ -45,7 +45,8 @@ pub fn is_raytraced(n: &Node) -> bool {
 }
 
 /// The settings of the lights: none of them reaches a render lit by its environment alone ([`lights_replaced`]).
-const LIGHT_KEYS: [&str; 8] = ["lightAngle", "lightHeight", "lightIntensity", "ambient", "highlight", "highlightSize", "lights", "lightColor"];
+const LIGHT_KEYS: [&str; 9] =
+    ["lightAngle", "lightHeight", "lightIntensity", "ambient", "highlight", "highlightSize", "lights", "lightColor", "fileLights"];
 
 /// Whether a ray-traced solid or scene with the (merged) settings `p` is lit by its environment alone: an environment
 /// (a preset or an HDR file) replaces the lights unless `keepLights`, so the light's direction, strength, highlight,

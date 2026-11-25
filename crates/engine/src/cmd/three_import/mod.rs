@@ -11,7 +11,7 @@
 //!   texture is laid on the surface through its texture coordinates (`texture`), or, where the mesh had to be
 //!   simplified (its coordinates then no longer fit), averaged into vertex colours.
 //! - **Camera and lights.** The file's camera becomes the scene's stage camera (turn, target, `eyeDistance`, field of
-//!   view and zoom); its brightest light the scene's key light.
+//!   view and zoom); its brightest light the scene's key light, the others lights from their own directions (`fileLights`).
 //! - **Refresh.** Imported again into the same scene (`refresh`), members keep their ids where the file still has
 //!   them (matched by their path of names); members added in Splinx are left alone.
 
@@ -52,7 +52,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Import 3D Scene…",
         [],
         None,
-        "{path | name + dataBase64 (a .glb or .gltf: glTF 2.0, as Blender's File › Export › glTF 2.0 writes; a .gltf's buffers and textures are read from beside it), scale?: pt per metre (default: the scene fits 360 pt across; a refresh keeps the scene's), into?: a 3D scene's id (default: a new stage scene), at?: [x, y] (where the file's origin lands; default the artboard's centre), faces?: most triangles kept per member (200000; larger meshes are simplified), detail?: triangles drawn as vector faces per member (8000), cameras?: true | false | camera name | index (default true for a new scene: the file's first camera becomes the stage camera), lights?: bool (default true for a new scene: the brightest light becomes the key light), animation?: true | false | clip name | index (default true: every clip played together, as keys), textures?: \"image\" (default: the texture laid on the surface) | \"colors\" (averaged into vertex colours), refresh?: bool (read the file again into `into`: members keep their ids where the file still has them, ones it no longer has are removed, new ones added)} build a glTF scene as a native 3D scene: one member per mesh (named as in the file, grouped by its hierarchy), materials, textures, the camera as the stage camera, lights, animation as keys → {scene, members: [{id, name, source, triangles, texture?: \"image\"|\"colors\"}], groups: [{id, name}], scale, origin, camera?, cameras: [names], lights, animations: [names], animation?: {name, duration, keys}, warnings}",
+        "{path | name + dataBase64 (a .glb or .gltf: glTF 2.0, as Blender's File › Export › glTF 2.0 writes; a .gltf's buffers and textures are read from beside it), scale?: pt per metre (default: the scene fits 360 pt across; a refresh keeps the scene's), into?: a 3D scene's id (default: a new stage scene), at?: [x, y] (where the file's origin lands; default the artboard's centre), faces?: most triangles kept per member (200000; larger meshes are simplified), detail?: triangles drawn as vector faces per member (8000), cameras?: true | false | camera name | index (default true for a new scene: the file's first camera becomes the stage camera), lights?: bool (default true for a new scene: the brightest light becomes the key light, the others `fileLights` from their own directions), animation?: true | false | clip name | index (default true: every clip played together, as keys), textures?: \"image\" (default: the texture laid on the surface) | \"colors\" (averaged into vertex colours), refresh?: bool (read the file again into `into`: members keep their ids where the file still has them, ones it no longer has are removed, new ones added)} build a glTF scene as a native 3D scene: one member per mesh (named as in the file, grouped by its hierarchy), materials, textures, the camera as the stage camera, lights, animation as keys → {scene, members: [{id, name, source, triangles, texture?: \"image\"|\"colors\"}], groups: [{id, name}], scale, origin, camera?, cameras: [names], lights, animations: [names], animation?: {name, duration, keys}, warnings}",
         has_doc,
         import
     )]
@@ -917,12 +917,13 @@ fn scene_view(set: &Map<String, Value>, existing: Option<&Value>, axes: Axes) ->
     }
 }
 
-/// The key light the file's lights set: the brightest (point and spot lights by what reaches the scene's centre),
-/// seen from the scene's view; `studio` lighting when there are several. Also each light for the result.
+/// The lights the file's lights set, seen from the scene's view: the brightest (point and spot lights by what reaches
+/// the scene's centre) as the key light, the others as `fileLights`, each from its own direction with its colour and
+/// its strength beside the key's. Also each light for the result.
 fn light_params(g: &Gltf, pl: &Placing, centre: [f64; 3], view: &space::M3) -> (Map<String, Value>, Vec<Value>, Vec<String>) {
     let mut out = Map::new();
     let mut list = vec![];
-    let mut best: Option<(f64, [f64; 3], [f64; 3])> = None;
+    let mut found: Vec<(f64, [f64; 3], [f64; 3])> = vec![];
     for i in g.shown() {
         let Some(node) = g.nodes.get(i) else { continue };
         let Some(l) = node.light.and_then(|l| g.lights.get(l)) else { continue };
@@ -941,21 +942,36 @@ fn light_params(g: &Gltf, pl: &Placing, centre: [f64; 3], view: &space::M3) -> (
             gltf::LightKind::Spot { .. } => "spot",
         };
         list.push(json!({"name": node.name, "type": kind, "intensity": l.intensity}));
-        let scene_dir = pl.axes.map(towards);
-        if best.is_none_or(|b| strength > b.0) {
-            best = Some((strength, scene_dir, l.color));
-        }
+        found.push((if strength.is_finite() { strength.max(0.0) } else { 0.0 }, pl.axes.map(towards), l.color));
     }
-    let Some((_, dir, color)) = best else { return (out, list, vec![]) };
+    // the brightest first (a stable sort: equal lights keep the file's order)
+    found.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let hex = |c: [f64; 3]| {
+        let h = c.map(|c| (space::srgb(c) * 255.0).round() as u8);
+        format!("#{:02x}{:02x}{:02x}", h[0], h[1], h[2])
+    };
+    let Some(&(key, dir, color)) = found.first() else { return (out, list, vec![]) };
     let (a, h) = space::light_angles(view, dir);
     out.insert("lightAngle".into(), json!(a));
     out.insert("lightHeight".into(), json!(h.clamp(-90.0, 90.0)));
-    let hex = color.map(|c| (space::srgb(c) * 255.0).round() as u8);
-    out.insert("lightColor".into(), json!(format!("#{:02x}{:02x}{:02x}", hex[0], hex[1], hex[2])));
+    out.insert("lightColor".into(), json!(hex(color)));
+    // the others: their strength a share of the key's (the key light at full strength)
+    let others: Vec<Value> = found
+        .iter()
+        .skip(1)
+        .take(fx::THREE_D_MAX_FILE_LIGHTS)
+        .map(|&(strength, dir, color)| {
+            let (a, h) = space::light_angles(view, dir);
+            let share = if key > 0.0 { strength / key } else { 1.0 };
+            json!({"angle": a, "height": h.clamp(-90.0, 90.0), "color": hex(color), "intensity": (100.0 * share).clamp(0.0, 100.0)})
+        })
+        .collect();
     let mut warn = vec![];
-    if list.len() > 1 {
-        out.insert("lights".into(), json!("studio"));
-        warn.push(format!("{} lights: the brightest is the key light, the others become studio fill and rim lights", list.len()));
+    if found.len() > 1 + fx::THREE_D_MAX_FILE_LIGHTS {
+        warn.push(format!("{} lights: the {} brightest light the scene", found.len(), 1 + fx::THREE_D_MAX_FILE_LIGHTS));
     }
+    out.insert("fileLights".into(), Value::Array(others));
+    // the file's lights replace a preset's fill and rim
+    out.insert("lights".into(), json!("standard"));
     (out, list, warn)
 }
