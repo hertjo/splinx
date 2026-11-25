@@ -9,3 +9,6 @@ Files the guide examples open by name; `scripts/guide_examples.py` links them in
 - `pronounce-llama.wav`, `pronounce-llama.ipa`, `pronounce-hermite.wav`: the project owner saying "LLaMA" and
   "Hermite" into a headset microphone, and the reading they kept in the review; used with their permission for the
   pronunciation figures.
+- `still-life.glb`: a small Blender scene (a floor, a cube, a steel ball, a glass cylinder, a glowing ring, a sun, a
+  camera and two clips), built headless by `docs-site/scripts/blender_still_life.py` and exported by Blender's glTF
+  exporter; original work for these pages, MIT like the rest of Splinx.

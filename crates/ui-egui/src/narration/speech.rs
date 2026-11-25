@@ -514,7 +514,17 @@ mod tests {
     #[test]
     fn a_line_without_the_voice_package_names_the_python_and_can_be_tried_again() {
         let answer = r#"cat >/dev/null; echo '{"key": "k1", "error": "RuntimeError: the neural voice needs its package: pip install x"}'"#;
-        let py = PythonCommand { program: "/bin/sh".into(), args: vec!["-c".into(), answer.into(), "sh".into()], env: vec![] };
+        // the retry with Splinx's own Python environment (when this machine has one) gets an empty cache of its own and
+        // no network: it can't find the line already made in the real cache, nor download the voice, so it fails too
+        let cache = std::env::temp_dir().join(format!("splinx-voice-test-{}", std::process::id()));
+        let env = vec![
+            ("SPLINX_CACHE_DIR".to_string(), cache.to_string_lossy().into_owned()),
+            ("https_proxy".to_string(), "http://127.0.0.1:9".to_string()),
+            ("HTTPS_PROXY".to_string(), "http://127.0.0.1:9".to_string()),
+            ("no_proxy".to_string(), String::new()),
+            ("NO_PROXY".to_string(), String::new()),
+        ];
+        let py = PythonCommand { program: "/bin/sh".into(), args: vec!["-c".into(), answer.into(), "sh".into()], env };
         let mut s = Speech::default();
         let job = Job::speak("k1".into(), "Hello.".into(), Some("af_heart".into()), None, Value::Null);
         let settle = |s: &mut Speech| {
@@ -533,6 +543,7 @@ mod tests {
         assert_eq!(s.request(vec![job], Some(py), true), 1);
         settle(&mut s);
         assert!(matches!(s.status("k1").0, Status::Failed(_)));
+        let _ = std::fs::remove_dir_all(&cache);
     }
 
     #[test]

@@ -225,6 +225,48 @@ Returns:
 
 </Example>
 
+### Import 3D Scene… [#threeD-importScene]
+
+`threeD.importScene`
+
+```text
+{path | name + dataBase64 (a .glb or .gltf: glTF 2.0, as Blender's File › Export › glTF 2.0 writes; a .gltf's buffers and textures are read from beside it), scale?: pt per metre (default: the scene fits 360 pt across; a refresh keeps the scene's), into?: a 3D scene's id (default: a new stage scene), at?: [x, y] (where the file's origin lands; default the artboard's centre), faces?: most triangles kept per member (200000; larger meshes are simplified), detail?: triangles drawn as vector faces per member (8000), cameras?: true | false | camera name | index (default true for a new scene: the file's first camera becomes the stage camera), lights?: bool (default true for a new scene: the brightest light becomes the key light), animation?: true | false | clip name | index (default true: every clip played together, as keys), textures?: "image" (default: the texture laid on the surface) | "colors" (averaged into vertex colours), refresh?: bool (read the file again into `into`: members keep their ids where the file still has them, ones it no longer has are removed, new ones added)}
+```
+
+build a glTF scene as a native 3D scene: one member per mesh (named as in the file, grouped by its hierarchy), materials, textures, the camera as the stage camera, lights, animation as keys → \{scene, members: [\{id, name, source, triangles, texture?: "image"|"colors"\}], groups: [\{id, name\}], scale, origin, camera?, cameras: [names], lights, animations: [names], animation?: \{name, duration, keys\}, warnings\}
+
+<Example title="Import a glTF scene: a block written as GLB, removed, and read back as a 3D scene framed on the artboard">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue extruded block, selected
+s.ex("file.new", width=320, height=200)
+block = s.ex("shape.rectangle", x=110, y=60, width=100, height=80)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+s.ex("effect.apply", effect="threeD.extrude", params=dict(depth=50))
+
+s.ex(
+    "threeD.export",
+    path="/tmp/sx-docs/threeD/import-block.glb",
+    ids=[block],
+    turned=False,
+)
+s.ex("edit.clear", ids=[block])
+s.ex("threeD.importScene", path="/tmp/sx-docs/threeD/import-block.glb")
+```
+
+<Shot name="ref/threeD-importScene" small alt="The result of threeD.importScene" />
+
+Returns:
+
+```json
+{"scene": 4, "name": "import-block", "members": [{"id": 3, "name": "solid 1", "source": "solid 1", "triangles": 12}], "groups": [], "scale": 10204.7248, "origin": [160.0, 100.0], "camera": null, "cameras": [], "lights": [], "animations": [], "animation": null, "warnings": []}
+```
+
+</Example>
+
 ### Map Art [#threeD-mapArt]
 
 `threeD.mapArt`

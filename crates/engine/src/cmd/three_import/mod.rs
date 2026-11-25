@@ -180,6 +180,18 @@ impl Blobs {
     }
 }
 
+/// A texture decoded: width, height, RGBA.
+type Decoded = (usize, usize, Arc<Vec<u8>>);
+
+/// What a texture's mean over a surface is taken of.
+#[derive(Clone, Copy)]
+enum Mean {
+    /// Metalness (blue) and roughness (green), linear.
+    MetalRough,
+    /// The colour, sRGB-encoded, as linear light.
+    Color,
+}
+
 /// A material's texture, decoded once.
 #[derive(Clone)]
 struct Tex {
@@ -200,6 +212,8 @@ struct Ctx<'a> {
     path: String,
     blobs: Blobs,
     tex: HashMap<usize, Option<Tex>>,
+    /// Textures averaged over the surface (metallic-roughness, emissive), decoded, by texture index.
+    decoded: HashMap<usize, Option<Decoded>>,
     /// The paths of names given so far: a name a file repeats under one parent gets ` (2)`, ` (3)`… in its path, so
     /// every member and group has its own (a refresh matches by it).
     used: HashMap<String, usize>,
@@ -318,6 +332,7 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
         path: path_text.clone(),
         blobs: Blobs::default(),
         tex: HashMap::new(),
+        decoded: HashMap::new(),
         used: HashMap::new(),
         warnings: g.warnings.clone(),
     };
@@ -640,7 +655,22 @@ impl Ctx<'_> {
             self.warnings.push(format!("{name}: its transform shears; it is baked into the mesh and its animation left out"));
         }
         let pose = if posed { self.placing.pose(&node.world) } else { self.placing.rest() };
-        let material = prim.material.and_then(|m| g.materials.get(m)).cloned().unwrap_or_default();
+        let mut material = prim.material.and_then(|m| g.materials.get(m)).cloned().unwrap_or_default();
+        // metallic-roughness and emissive textures: their means over the surface this primitive covers, times the
+        // factors (one value for the whole member: an approximation of per-texel maps)
+        if let Some(m) = prim.material {
+            if let Some(r) = material.metallic_roughness_texture
+                && let Some([metal, rough, _]) = self.mean_of(m, r, prim, Mean::MetalRough)
+            {
+                material.metallic *= metal;
+                material.roughness *= rough;
+            }
+            if let Some(r) = material.emissive_texture
+                && let Some(glow) = self.mean_of(m, r, prim, Mean::Color)
+            {
+                material.emissive = [0, 1, 2].map(|k| material.emissive[k] * glow[k]);
+            }
+        }
         let look = bake::look(&material);
         let base_lin = [material.base[0], material.base[1], material.base[2]];
         // the texture: laid on the surface, or averaged into vertex colours
@@ -733,6 +763,31 @@ impl Ctx<'_> {
             }
         }
         Some(MemberPlan { name, source, node: i, posed, pose, half, params, fill: look.color, triangles: triangles.len(), texture: texture_mode })
+    }
+
+    /// The mean of `f` over the surface `prim` covers, of texture `r` (decoded once per texture; [`bake::mean_over`]).
+    /// The primitive's coordinates are its base colour texture's set; for a texture using another, the whole image's
+    /// mean.
+    fn mean_of(&mut self, m: usize, r: gltf::TextureRef, prim: &gltf::Primitive, f: Mean) -> Option<[f64; 3]> {
+        let g = self.g;
+        let base_set = g.materials.get(m)?.base_texture.map_or(0, |b| b.tex_coord);
+        let wrap = g.textures.get(r.texture)?.wrap;
+        let decoded = self
+            .decoded
+            .entry(r.texture)
+            .or_insert_with(|| {
+                let img = g.images.get(g.textures.get(r.texture)?.image?)?.as_ref()?;
+                let px = image::load_from_memory(&img.bytes).ok()?.to_rgba8();
+                Some((px.width() as usize, px.height() as usize, Arc::new(px.into_raw())))
+            })
+            .clone();
+        let (w, h, rgba) = decoded?;
+        let uvs: Option<Vec<[f64; 2]>> = prim.uvs.as_ref().filter(|_| r.tex_coord == base_set).map(|u| u.iter().map(|q| r.map(*q)).collect());
+        let px = bake::Pixels { width: w, height: h, rgba: &rgba };
+        match f {
+            Mean::MetalRough => bake::metal_rough(uvs.as_deref(), &prim.triangles, &px, wrap).map(|(a, b)| [a, b, 0.0]),
+            Mean::Color => bake::mean_color(uvs.as_deref(), &prim.triangles, &px, wrap),
+        }
     }
 
     /// Material `m`'s base colour texture, decoded and kept as a blob (once per material).

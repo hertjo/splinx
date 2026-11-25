@@ -20300,6 +20300,34 @@
    "triangles": 12
   }
  },
+ "threeD.importScene": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "animation": null,
+   "animations": [],
+   "camera": null,
+   "cameras": [],
+   "groups": [],
+   "lights": [],
+   "members": [
+    {
+     "id": 3,
+     "name": "solid 1",
+     "source": "solid 1",
+     "triangles": 12
+    }
+   ],
+   "name": "import-block",
+   "origin": [
+    160.0,
+    100.0
+   ],
+   "scale": 10204.7248,
+   "scene": 4,
+   "warnings": []
+  }
+ },
  "threeD.mapArt": {
   "ok": true,
   "picture": true,

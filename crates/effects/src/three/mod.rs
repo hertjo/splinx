@@ -2248,6 +2248,11 @@ fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_th
             let (lo, hi) = zs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(z), b.max(z)));
             (lo <= hi).then_some((lo, hi))
         }
+        // a line in space: its points' heights (one joining two members on the floor is drawn after the floor)
+        Some(Member::Line(c)) => {
+            let (lo, hi) = line::points_of(c)?.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), q| (a.min(q[2]), b.max(q[2])));
+            (lo <= hi).then_some((lo, hi))
+        }
         _ => None,
     };
     const EPS: f64 = 0.5;
