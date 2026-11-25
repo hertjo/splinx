@@ -521,6 +521,8 @@ pub enum Drive {
 /// playing.
 pub fn drive(app: &mut SplinxApp) -> Option<Drive> {
     let now = crate::now_ms();
+    // the frame shown is the one heard when it reaches the screen: the play clock's lead ahead, in timeline time
+    let lead = app.timeline.clock.lead() * app.ui.script.timeline_speed.max(0.01);
     let tl = &app.script.timeline;
     if !tl.ready() || tl.recording {
         if app.narration.audio.driving {
@@ -577,7 +579,7 @@ pub fn drive(app: &mut SplinxApp) -> Option<Drive> {
         app.narration.audio.stop_at = None;
         return Some(Drive::Ended);
     }
-    Some(Drive::Frame(asm.frame_playing(tl, pos)))
+    Some(Drive::Frame(asm.frame_playing(tl, pos + lead)))
 }
 
 /// What the tracks' transport (play, loop, the playhead, the ruler) drives.

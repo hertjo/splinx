@@ -324,7 +324,7 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
     {
         upload(app, ui.ctx(), &enlarged(done.img, &done.key));
         app.canvas.key = Some(done.key);
-        if app.timeline.playing() {
+        if crate::timeline::clocked(app) {
             app.timeline.clock.shown(done.stamp);
         }
         app.perf.render_ms = done.ms;
@@ -376,7 +376,7 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
                 upload(app, ui.ctx(), img);
             }
             app.canvas.key = Some(key.clone());
-            if app.timeline.playing() {
+            if crate::timeline::clocked(app) {
                 app.timeline.clock.shown(app.timeline.clock.tick_ms);
             }
         }
@@ -386,17 +386,16 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
         // A document switch renders synchronously so another document's frame is never shown.
         let same_doc = app.canvas.key.as_ref().is_some_and(|k| k.doc == key.doc);
         let heavy = app.canvas.last_ms > 8.0 && app.canvas.texture.is_some() && same_doc;
+        // the tick that posed it, while a timeline plays on the play clock
+        let stamp = if crate::timeline::clocked(app) { app.timeline.clock.tick_ms } else { 0.0 };
         match (&mut app.canvas.worker, heavy) {
-            (Some(worker), true) => {
-                let stamp = if app.timeline.playing() { app.timeline.clock.tick_ms } else { 0.0 };
-                worker.submit(crate::render_worker::Job { key: key.clone(), doc: doc.clone(), w, h, view, opts, stamp })
-            }
+            (Some(worker), true) => worker.submit(crate::render_worker::Job { key: key.clone(), doc: doc.clone(), w, h, view, opts, stamp }),
             _ => {
                 let t0 = now_ms();
                 let img = app.canvas.renderer.render(&doc, w, h, view, &opts);
                 upload(app, ui.ctx(), &enlarged(img, &key));
                 app.canvas.key = Some(key.clone());
-                if app.timeline.playing() {
+                if crate::timeline::clocked(app) {
                     app.timeline.clock.shown(app.timeline.clock.tick_ms);
                 }
                 app.perf.render_ms = now_ms() - t0;
@@ -2135,7 +2134,7 @@ const TASK_CHIP: f32 = 22.0;
 
 fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
     let t = Tokens::get(ui.ctx());
-    if app.timeline.playing() {
+    if crate::timeline::clocked(app) {
         return;
     }
     let Some(st) = app.session.active() else { return };

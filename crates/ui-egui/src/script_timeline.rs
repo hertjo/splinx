@@ -1048,6 +1048,11 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     if tl.recording || !tl.ready() {
         return;
     }
+    // the play clock the Timeline uses (unless the Timeline is playing too and keeps it): the frame shown is the one
+    // due when it reaches the screen, a lead ahead of the sound heard or the wall clock
+    if app.script.timeline.playing.is_some() && !app.timeline.playing() {
+        app.timeline.clock.tick(crate::now_ms());
+    }
     // the audio clock drives playback: the frame being heard is the frame shown
     match crate::narration::drive(app) {
         Some(crate::narration::Drive::Frame(k)) => {
@@ -1065,7 +1070,8 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     let tl = &app.script.timeline;
     let speed = app.ui.script.timeline_speed;
-    let Some((k, ended)) = tl.play_frame(crate::now_ms(), speed) else { return };
+    let lead = app.timeline.clock.lead() * 1000.0;
+    let Some((k, ended)) = tl.play_frame(crate::now_ms() + lead, speed) else { return };
     if k != tl.current && show_frame(app, k).is_err() {
         return;
     }
