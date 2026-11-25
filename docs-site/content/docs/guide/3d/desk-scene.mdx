@@ -41,12 +41,24 @@ In the *night-rain* look the ceiling lights are off. The desk lamp and the lapto
 dim blue wall-washer lights the print; the exposure is 2.1. The same values are applied by every render script
 (`look.py`), so a test still and the final frame match.
 
-<Clip name="guide/3d-desk-scene-build" alt="Blender's window: an empty scene; the desk, laptop, lamp, mug, flip clock, books, papers, notebook and pencil, plants, paper balls, chair and framed print arrive one by one in a grey lineup, the room rises round them, each gets its material, the lamp, screen, city plate and wall-washer light up, every model moves to its place on and round the desk, and the view settles on the shot camera before the finished frame fades in." caption="The scene put together in Blender's own window, sped up: the models in a grey lineup, then their materials in Material Preview, then the lights in Rendered view (EEVEE), then each model moved to its final transform. The view ends on the shot camera at frame 890, and the Cycles render of that frame fades in." />
+<Clip name="guide/3d-desk-scene-build" alt="Blender's window, sped up. One object after another, zoomed in: its parts appear in the order the build script makes them, with their wireframes, bevel and solidify modifiers switch on, curves thicken into tubes, the paper balls go from icospheres to crumpled shapes, and then the object gets its materials. Then every object moves from the lineup to its place, the lights come on and the view settles on the shot camera before the finished frame fades in." caption="The scene built in Blender's window, object by object, sped up: each object's parts and modifiers in build order, then its materials; then the final layout, the lights and the shot camera at frame 890, fading to the Cycles render of that frame." />
 
-The clip is a capture of Blender's window. A script on a Blender timer sets each step (which models are shown,
-their places, their materials, the light levels and the view) and saves a screenshot of the redrawn window, 30 per
-second of the clip. The room rises in place, since it is the space the lineup stands in. The models move to the
-same transforms they have in the render.
+The clip is a capture of Blender's window. A script on a Blender timer replays the construction, one screenshot of
+the redrawn window per frame, 30 per second of the clip:
+
+- Each object is built in the lineup with the view zoomed in on it. Its parts appear in the order `build_office.py`
+  makes them (slabs and boxes, lathed profiles, cylinders, tubes along curves), each with its wireframe shown.
+- Each part's modifiers are then switched on in stack order: bevels on the desk and the books, solidify
+  on the lamp shade and the clock's cards, subdivision on the paper balls. A curve gets its bevel depth, which turns
+  the path into the cable or the lamp's stem.
+- The paper balls start as icospheres and are pushed out to their crumpled shape, the shape `paper_ball` makes with
+  cell noise.
+- In Material Preview the object then gets its materials; the Properties editor shows them, for example the
+  walnut texture of the desk top, the screen's image, the mug's logo print and the clock's digit cards.
+
+The room rises in place, since it is the space the lineup stands in. After the last object every model moves to the
+transform it has in the render. Then the lights come on one after another in Rendered view (EEVEE), and the view
+settles on the shot camera.
 
 The shot camera starts square on the screen, 0.37 m away. Between frames 60 and 300 it pulls back to about 1.7 m
 while it turns to the wide view, then creeps out to 1.81 m. In the last two seconds it moves back in to 1.10 m.
