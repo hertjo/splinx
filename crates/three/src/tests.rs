@@ -857,6 +857,20 @@ fn vertex_colours_are_read_kept_through_simplifying_and_drawn() {
 }
 
 #[test]
+fn a_metal_highlight_takes_the_metal_colour() {
+    // the light behind the viewer, the surface turned a little from it (on the highlight's flank, short of
+    // clipping): the highlight on a brass-coloured metal keeps the brass's hue (red over green over blue) rather than
+    // going white
+    let light = Lighting { ambient: 0.2, lights: vec![crate::Light { dir: [0.0, 0.0, 1.0], ..Default::default() }] };
+    let brass = [0.9, 0.7, 0.35];
+    let metal = Material { roughness: Some(0.1), ..Material::of(MaterialKind::Metal) };
+    let n = unit([0.12, 0.0, 1.0]).unwrap();
+    let (c, _) = shade_material(brass, n, [0.0, 0.0, 1.0], &light, &metal);
+    assert!(c[0] > c[1] && c[1] > c[2], "{c:?}");
+    assert!(c[2] / c[0] < 0.6, "the blue stays well under the red, as in the brass (0.39): {c:?}");
+}
+
+#[test]
 fn an_opaque_material_faded_is_drawn_at_its_opacity_and_shows_its_far_side() {
     let light = Lighting::default();
     let (n, view) = ([0.0, 0.0, 1.0], [0.0, 0.0, 1.0]);

@@ -256,8 +256,11 @@ pub fn shade_material(base: [f64; 3], n: V3, view: V3, lighting: &Lighting, mate
             let (d, s) = lit(0.0, shin, 1.2 * k);
             let env = environment(r);
             let f = fresnel(0.6);
+            // a metal's highlight is the light reflected in the metal's own colour (its reflectance at normal
+            // incidence is its colour), whitening only towards grazing angles: brass shines gold, not white
+            let tint = |k: usize| base[k] + (1.0 - base[k]) * (1.0 - ndv).powi(5);
             (
-                out([0usize, 1, 2].map(|k| base[k] * env[k] * (0.55 + 0.45 * d[k].min(1.0)) * (1.0 - 0.3 * f) + 0.3 * f * env[k] + s[k])),
+                out([0usize, 1, 2].map(|k| base[k] * env[k] * (0.55 + 0.45 * d[k].min(1.0)) * (1.0 - 0.3 * f) + 0.3 * f * env[k] + s[k] * tint(k))),
                 material.faded(),
             )
         }
