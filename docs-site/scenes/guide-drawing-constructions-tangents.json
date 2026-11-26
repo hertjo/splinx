@@ -108,13 +108,16 @@
    "click": "Common Tangents Tool"
   },
   {
-   "run": [
-    "tool.setOption",
-    {
-     "key": "tangents",
-     "value": "external"
-    }
-   ]
+   "wait": 0.4
+  },
+  {
+   "click": "All"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "Outer"
   },
   {
    "wait": 0.4

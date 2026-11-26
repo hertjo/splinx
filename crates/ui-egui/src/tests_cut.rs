@@ -61,3 +61,29 @@ fn the_construction_tools_have_icons_slots_and_options() {
     app.run("tool.setOption", json!({"key": "tangents", "value": "internal"})).unwrap();
     assert!(painted_text(&mut app, chrome::control_bar).lines().any(|l| l == "Inner"));
 }
+
+/// Studio hides the Control bar: the Inspector shows the active tool's options instead, and only
+/// then (with the Control bar on they stay there alone).
+#[test]
+fn studio_shows_the_tool_options_in_the_inspector() {
+    let mut app = app();
+    assert!(!app.ui.control_bar, "Studio, the default workspace, has no Control bar");
+    let inspector = |app: &mut SplinxApp| painted_text(app, crate::panels::properties::show);
+    app.run("tool.select", json!({"tool": "selection"})).unwrap();
+    assert!(!inspector(&mut app).contains("TOOL OPTIONS"), "the Selection tool has none");
+    app.run("tool.select", json!({"tool": "commonTangents"})).unwrap();
+    let text = inspector(&mut app);
+    // (section headers are drawn in capitals)
+    for s in ["TOOL OPTIONS", "Tangents:", "All", "Centre Line"] {
+        assert!(text.lines().any(|l| l == s), "{s} in {text}");
+    }
+    app.run("tool.setOption", json!({"key": "tangents", "value": "external"})).unwrap();
+    assert!(inspector(&mut app).lines().any(|l| l == "Outer"));
+    for (tool, label) in [("tangentCircle", "Radius:"), ("mirrorCut", "Axis:"), ("puppetWarp", "Expand:")] {
+        app.run("tool.select", json!({"tool": tool})).unwrap();
+        assert!(inspector(&mut app).lines().any(|l| l == label), "{tool}: {label}");
+    }
+    app.run("window.control", json!({})).unwrap();
+    assert!(app.ui.control_bar);
+    assert!(!inspector(&mut app).contains("TOOL OPTIONS"), "shown once, in the Control bar");
+}
