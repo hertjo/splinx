@@ -894,3 +894,135 @@ fn an_opaque_material_faded_is_drawn_at_its_opacity_and_shows_its_far_side() {
     // glass keeps its own reading of opacity (a minimum, raised at grazing angles and highlights)
     assert!(Material::of(MaterialKind::Glass).see_through());
 }
+
+/// A stack of two hardbacks as the still life exports them: each one model of boards overhanging a page block, cut
+/// into faces of different sizes, open (the faces lying on something are left out), seen from above at an angle as on
+/// the page. Ordered by the faces' middles, the long faces of a board's edge go under the page block behind them in
+/// steps; ordered where the pictures overlap, the nearest face shows at every point.
+#[test]
+fn a_book_stack_shows_its_nearest_face_everywhere() {
+    // a box x0..x1, y0..y1 (up), z0..z1 cut into n × n quads per side, wound outwards; `keep` picks the sides by normal
+    fn slab(m: &mut Model, lo: V3, hi: V3, n: usize, keep: &dyn Fn(V3) -> bool, turn: f64, at: V3) {
+        let mid = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0];
+        let (s, c) = turn.to_radians().sin_cos();
+        let place = |p: V3| [at[0] + c * p[0] + s * p[2], at[1] + p[1], at[2] - s * p[0] + c * p[2]];
+        for axis in 0..3 {
+            for side in [-1.0, 1.0] {
+                let mut normal = [0.0; 3];
+                normal[axis] = side;
+                if !keep(normal) {
+                    continue;
+                }
+                let out = [c * normal[0] + s * normal[2], normal[1], -s * normal[0] + c * normal[2]];
+                let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
+                let corner = |i: usize, j: usize| {
+                    let mut p = mid;
+                    p[axis] = if side < 0.0 { lo[axis] } else { hi[axis] };
+                    p[u] = lo[u] + (hi[u] - lo[u]) * i as f64 / n as f64;
+                    p[v] = lo[v] + (hi[v] - lo[v]) * j as f64 / n as f64;
+                    p
+                };
+                for i in 0..n {
+                    for j in 0..n {
+                        let base = m.positions.len();
+                        m.positions.extend([corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)].map(place));
+                        for t in [[0, 1, 2], [0, 2, 3]] {
+                            let t = t.map(|k| base + k);
+                            let (a, b, c) = (m.positions[t[0]], m.positions[t[1]], m.positions[t[2]]);
+                            let n = cross_v(sub_v(b, a), sub_v(c, a));
+                            m.triangles.push(if dot(n, out) >= 0.0 { t } else { [t[0], t[2], t[1]] });
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // one book: boards (6 cuts) over a page block (10 cuts), 3 pt overhang; nothing faces down, the block has no top
+    fn book(m: &mut Model, w: f64, d: f64, h: f64, turn: f64, at: V3) {
+        let (t, over) = (3.0, 3.0);
+        let up_or_side = |n: V3| n[1] > -0.5;
+        slab(m, [-w / 2.0, 0.0, -d / 2.0], [w / 2.0, t, d / 2.0], 6, &up_or_side, turn, at);
+        slab(m, [-w / 2.0, h - t, -d / 2.0], [w / 2.0, h, d / 2.0], 6, &up_or_side, turn, at);
+        slab(m, [-w / 2.0 + over, t, -d / 2.0 + over], [w / 2.0 - over, h - t, d / 2.0 - over], 10, &|n: V3| n[1].abs() < 0.5, turn, at);
+    }
+    let mut lower = Model { positions: vec![], triangles: vec![], uvs: None, colors: None };
+    book(&mut lower, 250.0, 180.0, 42.0, 14.0, [0.0, 0.0, 0.0]);
+    let mut upper = Model { positions: vec![], triangles: vec![], uvs: None, colors: None };
+    book(&mut upper, 190.0, 130.0, 26.0, 21.0, [6.0, 42.0, 0.0]);
+    for model in [lower, upper] {
+        assert!(model.triangles.len() <= model::ORDERED_FACES);
+        let mut mesh = model.mesh_anchored(gltf::space::Axes::Stage, 1.0);
+        mesh.closed = false; // as an imported member with faces left out is
+        for (x, y, z) in [(70.0, -6.0, 0.0), (55.0, 20.0, 0.0), (75.0, -30.0, 0.0)] {
+            let cam = Camera { x, y, z, perspective: 33.0 };
+            let faces = draw(&mesh, &cam, &Lighting::default(), [0.8; 3]);
+            let pr = cam.projector(mesh.center(), mesh.size());
+            // each drawn face's corners on the page with their depths (larger nearer)
+            let tris: Vec<[[f64; 3]; 3]> = faces
+                .iter()
+                .filter_map(|f| f.face)
+                .map(|fi| {
+                    let c = &mesh.faces[fi].contours[0];
+                    [0, 1, 2].map(|k| {
+                        let (q, z) = pr.project(c[k]);
+                        [q[0], q[1], z]
+                    })
+                })
+                .collect();
+            let (lo, hi) = tris
+                .iter()
+                .flatten()
+                .fold(([f64::MAX; 2], [f64::MIN; 2]), |(l, h), p| ([l[0].min(p[0]), l[1].min(p[1])], [h[0].max(p[0]), h[1].max(p[1])]));
+            // sample the picture: at each point the face painted last must be the nearest one there
+            let (mut covered, mut wrong) = (0, 0);
+            for i in 0..120 {
+                for j in 0..80 {
+                    let p = [lo[0] + (hi[0] - lo[0]) * (i as f64 + 0.5) / 120.0, lo[1] + (hi[1] - lo[1]) * (j as f64 + 0.5) / 80.0];
+                    let mut last = None;
+                    let mut nearest: Option<(usize, f64)> = None;
+                    for (k, t) in tris.iter().enumerate() {
+                        let d = (t[1][1] - t[2][1]) * (t[0][0] - t[2][0]) + (t[2][0] - t[1][0]) * (t[0][1] - t[2][1]);
+                        if d.abs() < 1e-12 {
+                            continue;
+                        }
+                        let l1 = ((t[1][1] - t[2][1]) * (p[0] - t[2][0]) + (t[2][0] - t[1][0]) * (p[1] - t[2][1])) / d;
+                        let l2 = ((t[2][1] - t[0][1]) * (p[0] - t[2][0]) + (t[0][0] - t[2][0]) * (p[1] - t[2][1])) / d;
+                        let l3 = 1.0 - l1 - l2;
+                        // well inside (not on a shared edge)
+                        if l1 < 1e-3 || l2 < 1e-3 || l3 < 1e-3 {
+                            continue;
+                        }
+                        let z = l1 * t[0][2] + l2 * t[1][2] + l3 * t[2][2];
+                        last = Some(k);
+                        if nearest.is_none_or(|(_, zn)| z > zn) {
+                            nearest = Some((k, z));
+                        }
+                    }
+                    if let (Some(l), Some((n, zn))) = (last, nearest) {
+                        covered += 1;
+                        let zl = {
+                            let t = &tris[l];
+                            let d = (t[1][1] - t[2][1]) * (t[0][0] - t[2][0]) + (t[2][0] - t[1][0]) * (t[0][1] - t[2][1]);
+                            let l1 = ((t[1][1] - t[2][1]) * (p[0] - t[2][0]) + (t[2][0] - t[1][0]) * (p[1] - t[2][1])) / d;
+                            let l2 = ((t[2][1] - t[0][1]) * (p[0] - t[2][0]) + (t[0][0] - t[2][0]) * (p[1] - t[2][1])) / d;
+                            l1 * t[0][2] + l2 * t[1][2] + (1.0 - l1 - l2) * t[2][2]
+                        };
+                        if l != n && zn - zl > 1e-6 {
+                            wrong += 1;
+                        }
+                    }
+                }
+            }
+            assert!(covered > 1000, "camera ({x}, {y}, {z}): the book fills the picture ({covered} samples)");
+            assert!(wrong == 0, "camera ({x}, {y}, {z}): {wrong} of {covered} samples show a farther face");
+        }
+    }
+}
+
+fn cross_v(a: V3, b: V3) -> V3 {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+fn sub_v(a: V3, b: V3) -> V3 {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}

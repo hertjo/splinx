@@ -249,7 +249,7 @@ mod tests {
     use splinx_geom::Rect;
     use splinx_three::gltf::bake;
 
-    use super::super::{MODEL, SCENE, build, is_stage, register_model, scene_members};
+    use super::super::{MODEL, SCENE, build, is_stage, register_model, scene_members, three_d_art};
     use super::*;
 
     /// A unit cube about the origin (glTF: counter-clockwise from outside), stored as the importer stores a primitive,
@@ -303,6 +303,106 @@ mod tests {
         assert!(b.mesh.closed);
         let open = member(3, json!({"key": key, "unit": 100.0, "open": true}));
         assert!(!build(&open, &open.appearance.effects[0], false).mesh.closed);
+    }
+
+    /// A hardback as the still life exports it (boards overhanging a page block, cut into faces of different sizes,
+    /// open), with a brass band inside its box: the book's faces keep the order they are painted in alone, the band
+    /// drawn after them. Cut in two by the faces' depth instead, a far board's faces went under the page block's in
+    /// steps.
+    #[test]
+    fn a_book_with_a_band_inside_keeps_its_face_order() {
+        // boxes (metres, y up) cut into n × n quads per kept side, wound outwards
+        let mut p: Vec<[f64; 3]> = vec![];
+        let mut tris: Vec<[usize; 3]> = vec![];
+        let mut slab = |lo: [f64; 3], hi: [f64; 3], n: usize, keep: &dyn Fn(usize, f64) -> bool| {
+            for axis in 0..3 {
+                for side in [-1.0, 1.0] {
+                    if !keep(axis, side) {
+                        continue;
+                    }
+                    let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
+                    let corner = |i: usize, j: usize| {
+                        let mut q = [0.0; 3];
+                        q[axis] = if side < 0.0 { lo[axis] } else { hi[axis] };
+                        q[u] = lo[u] + (hi[u] - lo[u]) * i as f64 / n as f64;
+                        q[v] = lo[v] + (hi[v] - lo[v]) * j as f64 / n as f64;
+                        q
+                    };
+                    for i in 0..n {
+                        for j in 0..n {
+                            let base = p.len();
+                            p.extend([corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)]);
+                            // (u, v, axis) is right-handed: the quad runs counter-clockwise seen from +axis
+                            let quad = if side > 0.0 { [0, 1, 2, 3] } else { [0, 3, 2, 1] };
+                            tris.push([base + quad[0], base + quad[1], base + quad[2]]);
+                            tris.push([base + quad[0], base + quad[2], base + quad[3]]);
+                        }
+                    }
+                }
+            }
+        };
+        let (w, h, d, t, over) = (2.5, 0.42, 1.8, 0.03, 0.03);
+        let board = |axis: usize, side: f64| !(axis == 1 && side < 0.0);
+        slab([-w / 2.0, -h / 2.0, -d / 2.0], [w / 2.0, -h / 2.0 + t, d / 2.0], 6, &board);
+        slab([-w / 2.0, h / 2.0 - t, -d / 2.0], [w / 2.0, h / 2.0, d / 2.0], 6, &board);
+        slab([-w / 2.0 + over, -h / 2.0 + t, -d / 2.0 + over], [w / 2.0 - over, h / 2.0 - t, d / 2.0 - over], 10, &|axis, _| axis != 1);
+        let key = "model-test-open-book".to_string();
+        register_model(&key, &bake::ply(&p, &tris, None, None)).unwrap();
+        let cube = cube_key();
+        let order = |with_band: bool| {
+            let mut kids = vec![Arc::new(member(2, json!({"key": key, "unit": 100.0, "open": true, "smooth": false})))];
+            if with_band {
+                kids.push(Arc::new(member(3, json!({"key": cube, "unit": 100.0, "scaleX": 0.1, "scaleY": 0.1, "scaleZ": 0.1}))));
+            }
+            let mut g = Node::group(NodeId(1), kids);
+            let params = json!({"stage": true, "rotateX": 70, "rotateZ": -6, "perspective": 33, "shadows": false});
+            g.appearance.effects.push(Effect { id: SCENE.into(), params, visible: true });
+            let art = three_d_art(&g).unwrap();
+            // the book's faces in paint order, each by its outline
+            let mut faces = vec![];
+            art.walk(&mut |c: &Node| {
+                if c.id.0 == 2 && c.children().is_none() && c.appearance.fill().is_some() {
+                    faces.push(format!("{:?}", c.geometric_bounds().map(|r| [r.x0, r.y0, r.x1, r.y1].map(|v| (v * 100.0).round()))));
+                }
+            });
+            faces
+        };
+        let (alone, banded) = (order(false), order(true));
+        assert!(alone.len() > 500, "the book's faces are drawn: {}", alone.len());
+        assert_eq!(alone, banded, "the band inside changes the order of the book's faces");
+        // a smaller book lying on it, turned: drawn after all of the lower book, band or not (cut into a back and a
+        // front half about its band, the lower book's front half came over the upper book)
+        let upper_key = "model-test-open-book-upper".to_string();
+        let (c, s) = (0.25f64.cos(), 0.25f64.sin());
+        let up: Vec<[f64; 3]> = p.iter().map(|q| [0.8 * (c * q[0] + s * q[2]), 0.8 * q[1] + 0.38, 0.8 * (-s * q[0] + c * q[2])]).collect();
+        register_model(&upper_key, &bake::ply(&up, &tris, None, None)).unwrap();
+        for with_band in [false, true] {
+            let mut kids = vec![Arc::new(member(2, json!({"key": key, "unit": 100.0, "open": true, "smooth": false})))];
+            if with_band {
+                kids.push(Arc::new(member(3, json!({"key": cube, "unit": 100.0, "scaleX": 0.1, "scaleY": 0.1, "scaleZ": 0.1}))));
+            }
+            kids.push(Arc::new(member(4, json!({"key": upper_key, "unit": 100.0, "open": true, "smooth": false}))));
+            let mut g = Node::group(NodeId(1), kids);
+            let params = json!({"stage": true, "rotateX": 70, "rotateZ": -6, "perspective": 33, "shadows": false});
+            g.appearance.effects.push(Effect { id: SCENE.into(), params, visible: true });
+            let art = three_d_art(&g).unwrap();
+            let mut ids = vec![];
+            art.walk(&mut |c: &Node| {
+                if c.children().is_none() && c.appearance.fill().is_some() {
+                    ids.push(c.id.0);
+                }
+            });
+            let last_lower = ids.iter().rposition(|i| *i == 2).unwrap();
+            let first_upper = ids.iter().position(|i| *i == 4).unwrap();
+            let mut runs: Vec<(u64, usize)> = vec![];
+            for i in &ids {
+                match runs.last_mut() {
+                    Some((j, n)) if j == i => *n += 1,
+                    _ => runs.push((*i, 1)),
+                }
+            }
+            assert!(last_lower < first_upper, "band {with_band}: the lower book, then the upper one: {runs:?}");
+        }
     }
 
     /// On a stage, solids stand on the floor; an imported member keeps the file's height instead.

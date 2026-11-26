@@ -1364,6 +1364,43 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             }
         }
     }
+    // a solid and what lies inside its box go in as one unit at the solid's depth (its back faces, what it holds by
+    // their own depth, its front faces), so nothing else is drawn between its back and its front: a book stack whose
+    // books hold their spine bands stays in order book by book. A solid inside several goes with the largest.
+    // each solid's depth in the order: a wide solid (a table, a cloth) goes in at its farthest point, since at its
+    // mean depth its near parts would pull it over what stands beside or behind them (a book stack next to a cloth
+    // hanging towards the viewer); what stands on a support or beside it is drawn after it
+    let several = solid_at.iter().flatten().count() > 1;
+    let placed: Vec<Option<f64>> = members
+        .iter()
+        .zip(&solid_at)
+        .map(|(m, at)| {
+            let (lo, hi, depth) = (*at)?;
+            Some(match m {
+                Member::Solid(_, b) if several && wide(lo, hi) => {
+                    b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| pr.project(*q).1).fold(f64::INFINITY, f64::min)
+                }
+                _ => depth,
+            })
+        })
+        .collect();
+    let volume = |i: usize| solid_at[i].map_or(0.0, |(lo, hi, _)| (0..3).map(|k| (hi[k] - lo[k]).max(0.0)).product::<f64>());
+    // an opaque solid ordered face by face (a small scene member: a book, its paint order worked out where its faces
+    // overlap) is drawn whole, and what it holds after it, the faces it covers left out; cut in two by depth, its
+    // order would come apart at the cut (the book's board went under its pages in steps)
+    let whole = |c: &Node, b: &Built| b.mesh.concave && !b.material.see_through() && c.opacity >= 1.0;
+    let opaque_holder = |i: usize| -> Option<usize> {
+        let outer = holders.get(i)?.iter().copied().max_by(|a, b| volume(*a).total_cmp(&volume(*b)))?;
+        match members.get(outer) {
+            Some(Member::Solid(hc, hb)) if whole(hc, hb) => Some(outer),
+            _ => None,
+        }
+    };
+    let unit_depth = |i: usize| -> Option<f64> {
+        let outer = holders.get(i)?.iter().copied().max_by(|a, b| volume(*a).total_cmp(&volume(*b)))?;
+        let (h, own) = (placed[outer]?, solid_at[i]?.2);
+        Some(h + UNIT_GAP * 1e-2 * ((own - h) / 100.0).tanh())
+    };
     for (mi, m) in members.iter().enumerate() {
         match m {
             // melting solids are poured into one body of water below
@@ -1379,23 +1416,29 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 // them and the rest after, so they show through its front, not over it
                 let inner: Vec<f64> = inside(mi, lo, hi).into_iter().filter_map(|j| solid_at[j]).map(|s| s.2).collect();
                 if inner.is_empty() {
-                    // a wide solid (a table, a cloth) goes in at its farthest point: at its mean depth its near parts
-                    // would pull it over what stands beside or behind them (a book stack next to a cloth hanging
-                    // towards the viewer); what stands on a support or beside it is drawn after it
-                    let depth = if wide(lo, hi) && solid_at.iter().flatten().count() > 1 {
-                        b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| pr.project(*q).1).fold(f64::INFINITY, f64::min)
-                    } else {
-                        depth
-                    };
+                    let depth = unit_depth(mi).or(placed[mi]).unwrap_or(depth);
+                    // inside an opaque solid (a band round a book's spine), drawn after it: its faces the solid
+                    // covers there are left out
+                    if let Some(Member::Solid(_, hb)) = opaque_holder(mi).and_then(|h| solid_at[h].and(members.get(h)))
+                        && !b.water
+                    {
+                        let faces = uncovered(drawn_faces(b, &camera, &lighting, pivot), &b.mesh, &hb.mesh, &pr);
+                        layers.push((depth, fade(solid_face_nodes(c, b, faces)), Some(mi)));
+                        continue;
+                    }
                     layers.push((depth, fade(draw_built(c, b, &camera, &lighting, pivot)), Some(mi)));
                     continue;
                 }
+                let at = unit_depth(mi).or(placed[mi]).unwrap_or(depth);
+                if whole(c, b) {
+                    layers.push((at - UNIT_GAP, draw_built(c, b, &camera, &lighting, pivot), Some(mi)));
+                    continue;
+                }
                 let split = inner.iter().sum::<f64>() / inner.len() as f64;
-                let (near, far) = (inner.iter().copied().fold(f64::NEG_INFINITY, f64::max), inner.iter().copied().fold(f64::INFINITY, f64::min));
                 let faces = drawn_faces(b, &camera, &lighting, pivot);
                 let (back, front): (Vec<_>, Vec<_>) = faces.into_iter().partition(|f| f.depth < split);
-                layers.push((far - 1e-6, fade(solid_face_nodes(c, b, back)), Some(mi)));
-                layers.push((near + 1e-6, fade(solid_face_nodes(c, b, front)), Some(mi)));
+                layers.push((at - UNIT_GAP, fade(solid_face_nodes(c, b, back)), Some(mi)));
+                layers.push((at + UNIT_GAP, fade(solid_face_nodes(c, b, front)), Some(mi)));
             }
             Member::Flat(c) => {
                 let place = c.place3d.unwrap_or_default();
@@ -2230,6 +2273,63 @@ fn path_bytes(n: &Node) -> usize {
 
 /// 3D Rotate: the object's own art (fills, strokes, type as outlines) with every point turned and
 /// projected, so it keeps its look and only tilts in space. Curves are flattened finely first.
+/// `faces` of `mesh` drawn, without those a face of `cover` lies in front of at their middle on the page (a band round
+/// a book's spine, its parts inside the book left out). Paint order is kept.
+fn uncovered(faces: Vec<splinx_three::DrawnFace>, mesh: &Mesh, cover: &Mesh, pr: &splinx_three::Projector) -> Vec<splinx_three::DrawnFace> {
+    // the cover's triangles on the page (x, y, depth; larger nearer) with their boxes
+    let tris: Vec<([[f64; 3]; 3], [f64; 4])> = cover
+        .faces
+        .iter()
+        .filter_map(|f| {
+            let c = f.contours.first().filter(|c| c.len() == 3)?;
+            let t = [0, 1, 2].map(|k| {
+                let (q, z) = pr.project(c[k]);
+                [q[0], q[1], z]
+            });
+            let b = [
+                t[0][0].min(t[1][0]).min(t[2][0]),
+                t[0][1].min(t[1][1]).min(t[2][1]),
+                t[0][0].max(t[1][0]).max(t[2][0]),
+                t[0][1].max(t[1][1]).max(t[2][1]),
+            ];
+            Some((t, b))
+        })
+        .collect();
+    let covered = |fi: usize| {
+        let Some(c) = mesh.faces.get(fi).and_then(|f| f.contours.first()).filter(|c| !c.is_empty()) else { return false };
+        let n = c.len() as f64;
+        let (x, y, z) = c.iter().map(|q| pr.project(*q)).fold((0.0, 0.0, 0.0), |a, (q, z)| (a.0 + q[0] / n, a.1 + q[1] / n, a.2 + z / n));
+        tris.iter().any(|(t, b)| {
+            if x < b[0] || x > b[2] || y < b[1] || y > b[3] {
+                return false;
+            }
+            let d = (t[1][1] - t[2][1]) * (t[0][0] - t[2][0]) + (t[2][0] - t[1][0]) * (t[0][1] - t[2][1]);
+            if d.abs() < 1e-12 {
+                return false;
+            }
+            let l1 = ((t[1][1] - t[2][1]) * (x - t[2][0]) + (t[2][0] - t[1][0]) * (y - t[2][1])) / d;
+            let l2 = ((t[2][1] - t[0][1]) * (x - t[2][0]) + (t[0][0] - t[2][0]) * (y - t[2][1])) / d;
+            let l3 = 1.0 - l1 - l2;
+            l1 >= 0.0 && l2 >= 0.0 && l3 >= 0.0 && l1 * t[0][2] + l2 * t[1][2] + l3 * t[2][2] > z + 1e-6
+        })
+    };
+    // a mapped piece goes with the face before it
+    let mut keep = true;
+    faces
+        .into_iter()
+        .filter(|f| {
+            if let Some(fi) = f.face {
+                keep = !covered(fi);
+            }
+            keep
+        })
+        .collect()
+}
+
+/// How far (in depth) a solid's back and front faces go in before and after its depth when it holds other solids; what
+/// it holds goes in between, within a hundredth of this.
+const UNIT_GAP: f64 = 1e-4;
+
 /// A solid reaching across more than this share of the scene's solids (in x or y on the floor) is ordered by its
 /// farthest point (see the scene's layers).
 const WIDE: f64 = 0.3;
