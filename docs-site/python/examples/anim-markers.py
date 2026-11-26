@@ -111,3 +111,32 @@ line = s.ex("narration.list")["lines"][0]["id"]
 markers.from_narration({line: 2.3})
 r = markers.move_word("tool", by=0.25)                    # the recording says it a quarter second later
 print(round(r["t"], 2), round(r["shift"], 2), r["moved"])   # where it is now, how far it moved, how many words
+
+# %% at
+from splinx import draw as sx
+from splinx.anim import keys, markers
+
+s = sx.session()
+s.ex("file.new", width=100, height=100)
+keys.settings(duration=3)
+label = s.ex("text.create", x=10, y=50, text="tool", size=12)["id"]
+markers.set("tool", 1.0)
+print(keys.span(label, start=markers.at("tool", offset=-0.2)))   # the label comes in 0.2 s before the marker
+rows = []
+for t in (1.0, 2.0):                                     # the marker moved: the label's in point moves with it
+    markers.set("tool", t)
+    rows.append((t, keys.span(label)["spans"][0]["in"]))
+print(rows)
+
+INK, DIM, BLUE, ORANGE = "#16143C", "#6B6F86", "#3B5BDB", "#E8590C"
+with sx.doc("markers-at", 440, 150):
+    X = lambda t: 80 + 110 * t
+    for r, ((t, start), col) in enumerate(zip(rows, (BLUE, ORANGE))):
+        y = 40 + 50 * r
+        sx.text(f"marker at {t:g} s", X(t), y - 14, 9, col, anchor="center")
+        sx.rect(X(start), y - 5, X(3) - X(start), 10, fill=col, stroke=None, opacity=35)
+        sx.line(X(t), y - 10, X(t), y + 10, stroke=col, width=1.2)
+        sx.text(f"label in at {start:.1f} s", X(start) - 6, y + 4, 9, col, anchor="right")
+    sx.line(X(0), 122, X(3), 122, stroke=INK, width=0.8)
+    for s_ in range(4):
+        sx.text(f"{s_} s", X(s_), 140, 9, DIM, anchor="center")

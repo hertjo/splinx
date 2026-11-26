@@ -18,6 +18,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+import media_audio  # which clips have sound
+
 SITE = Path(__file__).resolve().parent.parent
 MEDIA = SITE / "public" / "media"
 FONT = SITE / "public" / "fonts" / "Inter-Medium.ttf"
@@ -116,13 +118,17 @@ def main():
     ap.add_argument("--width", type=int, default=1600)
     a = ap.parse_args()
     root = Path(a.frames)
+    clips = []
     for scene in sorted(p for p in root.iterdir() if p.is_dir()):
         if a.scenes and scene.name not in a.scenes:
             continue
         for theme, dark in (("light", False), ("dark", True)):
             if (scene / theme / "timeline.json").exists():
                 f = finish(scene / theme, scene.name, dark, a.width)
+                clips.append(f)
                 print(f"{f.relative_to(SITE)}  {f.stat().st_size // 1024} KB")
+    if clips:
+        media_audio.main(clips)  # the clips filmed: which have sound (none do; one that had keeps no stale entry)
 
 
 if __name__ == "__main__":
