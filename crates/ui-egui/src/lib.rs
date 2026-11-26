@@ -95,6 +95,8 @@ mod tests_controlpaint;
 #[cfg(test)]
 mod tests_cut;
 #[cfg(test)]
+mod tests_touchtype;
+#[cfg(test)]
 mod tests_distortkeys;
 #[cfg(test)]
 mod tests_docsetup;

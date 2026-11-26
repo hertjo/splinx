@@ -32,7 +32,8 @@ struct Drag {
 
 #[derive(Default)]
 pub struct TouchTypeTool {
-    /// The selected character: (text object, byte offset).
+    /// The picked character: (text object, byte offset). It counts only while its text object
+    /// is selected (`active`), so deselecting hides its box.
     sel: Option<(NodeId, usize)>,
     drag: Option<Drag>,
 }
@@ -89,6 +90,12 @@ fn handles(q: &[Point; 4], zoom: f64) -> [(Handle, Point); 4] {
 }
 
 impl TouchTypeTool {
+    /// The picked character while its text object is still selected: deselecting the text (Select ›
+    /// Deselect, a click on empty canvas with another tool, an undo) drops the box and its handles.
+    fn active(&self, cx: &ToolContext) -> Option<(NodeId, usize)> {
+        self.sel.filter(|(id, _)| cx.selection.contains(*id))
+    }
+
     /// The character under `p`: (text, byte).
     fn char_at(cx: &ToolContext, p: Point) -> Option<(NodeId, usize)> {
         let h = hit_test(cx.doc, p, cx.hit_options())?;
@@ -163,7 +170,7 @@ impl Tool for TouchTypeTool {
         match ev.kind {
             PointerKind::Down => {
                 // A handle or the box of the selected character, else another character.
-                if let Some((id, i)) = self.sel
+                if let Some((id, i)) = self.active(cx)
                     && let Some(q) = quad(cx, id, i)
                 {
                     let tol = cx.tol(6.0);
@@ -210,7 +217,7 @@ impl Tool for TouchTypeTool {
     }
 
     fn overlays(&self, cx: &ToolContext) -> Vec<Overlay> {
-        let Some((id, i)) = self.sel else { return vec![] };
+        let Some((id, i)) = self.active(cx) else { return vec![] };
         let Some(q) = quad(cx, id, i) else { return vec![] };
         let mut box_path = BezPath::new();
         box_path.move_to(q[0]);
@@ -231,7 +238,7 @@ impl Tool for TouchTypeTool {
     }
 
     fn cursor(&self, cx: &ToolContext, p: Point, _: Mods) -> Cursor {
-        if let Some((id, i)) = self.sel
+        if let Some((id, i)) = self.active(cx)
             && let Some(q) = quad(cx, id, i)
         {
             let tol = cx.tol(6.0);
@@ -254,7 +261,8 @@ impl Tool for TouchTypeTool {
         }
     }
 
-    /// `select {text, index}`: select a character as a click would (agents, tests).
+    /// `select {text, index}`: pick a character as a click would (agents, tests). Its box shows
+    /// while the text object is selected (`select.set`).
     fn set_option(&mut self, key: &str, v: &Value) {
         if key == "select" {
             self.sel = match (v.get("text").and_then(Value::as_u64), v.get("index").and_then(Value::as_u64)) {
@@ -298,16 +306,41 @@ mod tests {
         assert_eq!(cmd, "type.touch");
         assert_eq!((v["index"].as_u64(), v["dx"].as_f64(), v["dy"].as_f64()), (Some(1), Some(5.0), Some(-8.0)));
         assert_eq!(tool.pointer(&c, &PointerEvent::new(PointerKind::Up, at.x + 5.0, at.y - 8.0)), vec![Action::Commit]);
-        // The box and its four handles.
+        // The click selected the text (select.set): the box and its four handles.
+        let mut sel = Selection::default();
+        sel.set([id]);
+        let c = cx(&d, &sel, &p);
         let o = tool.overlays(&c);
         assert_eq!(o.iter().filter(|o| matches!(o, Overlay::Anchor { .. })).count(), 3);
         assert_eq!(o.iter().filter(|o| matches!(o, Overlay::Handle { .. })).count(), 1);
     }
 
+    /// Deselecting the text hides the character's box, and a press where the box was no longer
+    /// grabs it.
+    #[test]
+    fn deselecting_the_text_drops_the_box() {
+        let (d, id) = doc();
+        let p = paint();
+        let mut tool = TouchTypeTool::default();
+        tool.set_option("select", &json!({"text": id.0, "index": 1}));
+        let mut sel = Selection::default();
+        sel.set([id]);
+        assert!(!tool.overlays(&cx(&d, &sel, &p)).is_empty());
+        let q = quad(&cx(&d, &sel, &p), id, 1).unwrap();
+        let none = Selection::default();
+        let c = cx(&d, &none, &p);
+        assert!(tool.overlays(&c).is_empty());
+        assert_eq!(tool.cursor(&c, q[2], Mods::default()), Cursor::Text);
+        // The corner handle is gone: a press there picks a character again instead of scaling.
+        let a = tool.pointer(&c, &PointerEvent::new(PointerKind::Down, q[2].x, q[2].y));
+        assert!(matches!(a.first(), Some(Action::Exec(cmd, _)) if cmd == "select.set"), "{a:?}");
+    }
+
     #[test]
     fn handles_scale_and_turn() {
         let (d, id) = doc();
-        let (sel, p) = (Selection::default(), paint());
+        let (mut sel, p) = (Selection::default(), paint());
+        sel.set([id]);
         let c = cx(&d, &sel, &p);
         let mut tool = TouchTypeTool::default();
         tool.set_option("select", &json!({"text": id.0, "index": 0}));
