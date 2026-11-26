@@ -842,7 +842,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.145, "fps": 351.6, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.096, "fps": 531.3, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
 ```
 
 </Example>
@@ -1168,6 +1168,41 @@ Returns:
 
 </Example>
 
+### Mix Sounds [#anim-mixSounds]
+
+`anim.mixSounds`
+
+```text
+{path: file .wav, seconds: the mix's length, clips: [{path (a sound file) | sound: builtin:<whoosh|impact|chime|riser|click|tick>, start: s, offset?: s into the file, end?: s on the timeline (default: the file's end), volume?: gain (1 as recorded), track?: narration|sound|music (default sound), fadeIn?: s, fadeOut?: s}], normalize?: bool (voices to one speech loudness, default true), speech?: LUFS (-18), duck?: bool | {depth: dB (8), attack: s, release: s, lookahead: s} (the music under the voice, default on), target?: LUFS (-16; null: no loudness change), ceiling?: dBTP (-1)}
+```
+
+the clips mixed and written as 48 kHz 32-bit float stereo → \{path, seconds, clips, loudness: integrated LUFS, peak: dBFS, ducked: bool\}
+
+<Example title="Three built-in effects mixed into one WAV">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "anim.mixSounds",
+    path="/tmp/splinx-ref-mix.wav",
+    seconds=3,
+    clips=[dict(sound="whoosh", start=0.2), dict(sound="impact", start=1.0), dict(sound="chime", start=1.6, volume=0.5, fadeOut=0.5)],
+)
+```
+
+Returns:
+
+```json
+{"path": "/tmp/splinx-ref-mix.wav", "seconds": 3.0, "clips": 3, "loudness": -16.0, "peak": -4.2, "ducked": false}
+```
+
+</Example>
+
 ### Morph Shapes [#anim-morph]
 
 `anim.morph`
@@ -1489,7 +1524,7 @@ s.ex("anim.particles", ids=[dot], t=1)
 Returns:
 
 ```json
-{"emitters": [{"id": 2, "params": {"shape": "dot", "symbol": "", "from": "point", "rate": 30.0, "speed": 180.0, "speedVar": 20.0, "direction": 90.0, "spread": 40.0, "gravity": 300.0, "life": 1.5, "lifeVar": 20.0, "spin": 0.0, "size": 8.0, "sizeEnd": 8.0, "opacity": 100.0, "opacityEnd": 0.0, "seed": 0, "emitter": false}, "alive": 31}]}
+{"emitters": [{"id": 2, "params": {"shape": "dot", "symbol": "", "from": "point", "rate": 30.0, "speed": 180.0, "speedVar": 20.0, "direction": 90.0, "spread": 40.0, "gravity": 300.0, "life": 1.5, "lifeVar": 20.0, "spin": 0.0, "size": 8.0, "sizeEnd": 8.0, "opacity": 100.0, "opacityEnd": 0.0, "seed": 0, "emitter": false, "prewarm": 0.0}, "alive": 31}]}
 ```
 
 </Example>
@@ -1982,7 +2017,7 @@ s.ex("anim.queue.run")
 Returns:
 
 ```json
-{"rendered": 2, "failed": 0, "seconds": 0.392, "items": [{"id": 1, "preset": "lottie", "path": "/tmp/splinx-ref-queue/ball.json", "status": "done", "result": {"path": "/tmp/splinx-ref-queue/ball.json", "bytes": "…", "layers": 2, "keyed": 1, "frameByFrame": 0, "precomps": 0, "echoes": 0, "particles": 0, "warnings": [], "frames": 151}}, {"id": 2, "preset": "gif", "path": "/tmp/splinx-ref-queue/ball.gif", "status": "done", "result": {"frames": 76, "width": 640, "height": 400, "seconds": 0.391, "fps": 194.3, "drawn": 31, "path": "/tmp/splinx-ref-queue/ball.gif", "audio": null}}]}
+{"rendered": 2, "failed": 0, "seconds": 0.261, "items": [{"id": 1, "preset": "lottie", "path": "/tmp/splinx-ref-queue/ball.json", "status": "done", "result": {"path": "/tmp/splinx-ref-queue/ball.json", "bytes": "…", "layers": 2, "keyed": 1, "frameByFrame": 0, "precomps": 0, "echoes": 0, "particles": 0, "warnings": [], "frames": 151}}, {"id": 2, "preset": "gif", "path": "/tmp/splinx-ref-queue/ball.gif", "status": "done", "result": {"frames": 76, "width": 640, "height": 400, "seconds": 0.261, "fps": 291.7, "drawn": 31, "path": "/tmp/splinx-ref-queue/ball.gif", "audio": null}}]}
 ```
 
 </Example>
@@ -2087,7 +2122,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.008, "fps": 2475.3, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.002, "fps": 13403.5, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>
@@ -2474,42 +2509,7 @@ s.ex("anim.soundtrack", path="/tmp/splinx-ref-ball.wav")
 Returns:
 
 ```json
-{"path": "/tmp/splinx-ref-ball.wav", "seconds": 5.0, "effects": 1, "loudness": -16.0, "peak": -5.3}
-```
-
-</Example>
-
-### Mix Sounds [#anim-mixSounds]
-
-`anim.mixSounds`
-
-```text
-{path: file .wav, seconds: the mix's length, clips: [{path (a sound file) | sound: builtin:<whoosh|impact|chime|riser|click|tick>, start: s, offset?: s into the file, end?: s on the timeline (default: the file's end), volume?: gain (1 as recorded), track?: narration|sound|music (default sound), fadeIn?: s, fadeOut?: s}], normalize?: bool (voices to one speech loudness, default true), speech?: LUFS (-18), duck?: bool | {depth: dB (8), attack: s, release: s, lookahead: s} (the music under the voice, default on), target?: LUFS (-16; null: no loudness change), ceiling?: dBTP (-1)}
-```
-
-the clips mixed and written as 48 kHz 32-bit float stereo → \{path, seconds, clips, loudness: integrated LUFS, peak: dBFS, ducked: bool\}
-
-<Example title="Three built-in effects mixed into one WAV">
-
-```python
-from splinx import Session
-
-s = Session()
-# a new 320 × 200 pt document
-s.ex("file.new", width=320, height=200)
-
-s.ex(
-    "anim.mixSounds",
-    path="/tmp/splinx-ref-mix.wav",
-    seconds=3,
-    clips=[dict(sound="whoosh", start=0.2), dict(sound="impact", start=1.0), dict(sound="chime", start=1.6, volume=0.5, fadeOut=0.5)],
-)
-```
-
-Returns:
-
-```json
-{"clips": 3, "ducked": false, "loudness": -16.0, "path": "/tmp/splinx-ref-mix.wav", "peak": -4.2, "seconds": 3.0}
+{"path": "/tmp/splinx-ref-ball.wav", "seconds": 5.0, "lines": 0, "unvoiced": 0, "effects": 1, "music": 0, "loudness": -16.0, "peak": -5.3}
 ```
 
 </Example>

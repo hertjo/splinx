@@ -420,6 +420,12 @@ def page_for(area, cmds, menus, examples, results, tools=()) -> str:
     return "\n".join(out)
 
 
+def examples_text(results: dict) -> str:
+    """`data/examples.json`: the commands in order, each result's keys as the engine returned them, so a page drawn
+    from a kept result (one not run again under --only) shows its keys in the same order as one just run."""
+    return json.dumps(dict(sorted(results.items())), indent=1, ensure_ascii=False) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
@@ -500,7 +506,7 @@ def main():
         results[cid] = {"ok": True, "result": r["result"], "picture": bool(pic)}
         if r.get("issues"):
             failures.append((cid, "layout: " + "; ".join(r["issues"])))
-    (DATA / "examples.json").write_text(json.dumps(results, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
+    (DATA / "examples.json").write_text(examples_text(results))
 
     # pages
     by_area: dict[str, list] = {}
