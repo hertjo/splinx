@@ -37,6 +37,17 @@ def test_python_keywords_are_passed_as_a_dict(ref):
     assert anchors == '[{"x": 1, "in": [0, 0]}, dict(x=2)]'
 
 
+def test_kept_results_keep_the_engines_key_order(ref):
+    import json
+
+    results = {"color.convert": {"ok": True, "result": {"model": "cmyk", "hex": "#1eaaf3", "deltaE": 2.9}, "picture": False},
+               "anim.add": {"ok": True, "result": {"set": 1, "at": [{"t": 0, "id": 3}]}, "picture": True}}
+    kept = json.loads(ref.examples_text(results))
+    assert list(kept) == ["anim.add", "color.convert"], "the commands in order"
+    assert list(kept["color.convert"]["result"]) == ["model", "hex", "deltaE"], "a result's keys as returned"
+    assert list(kept["anim.add"]["result"]["at"][0]) == ["t", "id"]
+
+
 def test_every_reference_example_compiles():
     import re
 
