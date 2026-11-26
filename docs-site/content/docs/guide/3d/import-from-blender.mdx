@@ -98,12 +98,10 @@ The same file imported into Splinx, through the same camera:
 
 <Compare left="guide/3d-import-still-life-blender" right={{"Splinx vector": "guide/3d-import-blender-vector", "Splinx ray traced": "guide/3d-import-blender-raytraced"}} leftLabel="blender" rightLabel="splinx" alt="The still life rendered by Blender Cycles on one side of a divider and by Splinx on the other, through the same camera" caption="Drag the divider: Blender Cycles on the left, the Splinx import of the same file on the right, drawn as vector faces or ray traced (the switch above)." />
 
-{/* SHOWCASE-PENDING
 <Clip name="guide/3d-import-blender-showcase" alt="A 36 second tour of the imported still life in Splinx: labels follow the orrery's planets as Kepler's law steps to their rates, a spiral is drawn on the nautilus shell as its growth law steps to a factor of 3 per turn, a wireframe forms over the glass Klein bottle and a normal carried round it comes back reversed, the orrery's gear train turns as its crank speeds up, and the camera pulls back to the whole table." caption="All of the following in one Splinx clip: one imported scene, one Timeline, every move a key or an expression. The opening and the gear-train close-up are ray traced; the rest is drawn as vector faces." />
 
 The showcase is one script, `docs-site/guide-examples/3d-import-blender-showcase.py`. Its ray-traced segments are
 rendered from the document it writes with `SX_SHOWCASE_TRACED` set, and cut into the vector render.
-SHOWCASE-PENDING */}
 
 ## Import
 
@@ -120,7 +118,6 @@ own colours and strengths.
 `keepLights` keeps the file's key and rim lights on as well. Brass and steel reflect the room, the glass and the
 water refract it, and the Sun's glow lights the orrery.
 
-{/* STYLES-PENDING
 ## Four looks of one scene
 
 <PyExample file="3d-import-blender-styles" title="The same members as line art, as a poster, as shaded vector faces and ray traced, crossfaded" />
@@ -128,7 +125,6 @@ water refract it, and the Sun's glow lights the orrery.
 The file is imported four times into one document. Each import is a scene with its own look: `render="wireframe"`
 with `wire_edges="outline"` draws outlines and creases, a matte material in a palette makes a poster, and the
 default draws shaded vector faces. The last is ray traced. The crossfades are opacity keys on the four scenes.
-STYLES-PENDING */}
 
 ## Select and edit members
 
