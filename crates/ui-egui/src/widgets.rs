@@ -613,15 +613,64 @@ pub fn font_dropdown(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, cu
 /// scrolling only past that, so long menus (Window, Effect, a panel's menu) stay reachable on
 /// small windows.
 pub fn menu_scroll<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> R {
-    // Room left below the popup's first item, less the popup frame and a small gap.
-    const BOTTOM_GAP: f32 = 12.0;
+    // Room below the popup's first item with the popup at its anchor, less the popup frame and a
+    // small gap; a context menu may open upwards instead, where there is more room above.
     const MIN_HEIGHT: f32 = 120.0;
-    let room = (ui.ctx().content_rect().bottom() - ui.next_widget_position().y - BOTTOM_GAP).max(MIN_HEIGHT);
+    let room = menu_room(ui).max(MIN_HEIGHT);
     // The minimum lets the list grow past a popup's default 400 pt size; it still shrinks to
     // its items when they need less.
     let out = egui::ScrollArea::vertical().max_height(room).min_scrolled_height(room).show(ui, add_contents);
     menu_scroll_arrows(ui, &out);
     out.inner
+}
+
+/// Gap kept between a menu and the window's edge.
+const MENU_EDGE_GAP: f32 = 12.0;
+
+/// How tall a popup's list may be: the room below where it starts with the popup at its anchor
+/// (beside the item that opened a submenu, its first item level with that item; below a menu's
+/// title), or for a context menu below or above the point it was opened at, whichever is larger.
+///
+/// egui places a popup at its anchor, moves it up when last frame's size ran past the window and
+/// tries another side of the anchor when it does not fit there. Sizing the list from where the
+/// popup ended up made a loop: each frame's height moved the next frame's popup, which changed
+/// the height again, so a menu taller than the window crept down a few points a frame and jumped
+/// back up for as long as it was open. Measured from the anchor, the height is the same every
+/// frame and the popup fits where it opens.
+fn menu_room(ui: &Ui) -> f32 {
+    let window = ui.ctx().content_rect();
+    let here = ui.next_widget_position().y;
+    let below = |top: f32| window.bottom() - MENU_EDGE_GAP - top;
+    let layer = ui.layer_id().id;
+    // the popup's frame above its first item (and below its last)
+    let inset = here - ui.stack().iter().last().map_or(here, |root| root.max_rect.top());
+    // a context menu hangs from the point it was opened at, or stands on it
+    if let Some(p) = egui::Popup::position_of_id(ui.ctx(), layer) {
+        return below(p.y + inset).max(p.y - window.top() - MENU_EDGE_GAP - 2.0 * inset);
+    }
+    // egui names a submenu `<item>.with("submenu")` and a menu `<title>.with("popup")`
+    let anchor = ui.ctx().viewport(|v| {
+        v.prev_pass.widgets.layers().flat_map(|(_, ws)| ws.iter()).find_map(|w| {
+            if w.id.with("submenu") == layer {
+                Some(w.interact_rect.top())
+            } else if w.id.with("popup") == layer {
+                Some(w.interact_rect.bottom() + inset)
+            } else {
+                None
+            }
+        })
+    });
+    if let Some(top) = anchor {
+        return below(top);
+    }
+    // Other popups: where the list started when the popup opened (egui lays a popup out once
+    // when it opens), kept while it stays open, so the height does not follow the popup around.
+    let id = layer.with("menu_scroll_top");
+    if ui.is_sizing_pass() {
+        ui.ctx().data_mut(|d| d.insert_temp(id, here));
+        return below(here);
+    }
+    below(ui.ctx().data(|d| d.get_temp(id)).unwrap_or(here))
 }
 
 /// Height of the strips at a scrolling menu's ends that show (and scroll to) the items beyond.

@@ -305,3 +305,47 @@ fn snap_to_glyph_and_optical_margin_alignment_are_switches() {
     app.run("type.opticalMargin", json!({})).unwrap();
     assert_eq!(crate::menus::checked(&app, "type.opticalMargin", &serde_json::Value::Null), Some(true));
 }
+
+/// The foreground areas (menus, submenus, popovers) the last frame drew, top to bottom.
+fn open_popups(w: &Window) -> Vec<Rect> {
+    let mut r: Vec<Rect> = w.ctx.memory(|m| {
+        m.areas().visible_layer_ids().into_iter().filter(|l| l.order == egui::Order::Foreground).filter_map(|l| m.area_rect(l.id)).collect()
+    });
+    r.sort_by(|a, b| a.top().total_cmp(&b.top()).then(a.left().total_cmp(&b.left())));
+    r
+}
+
+#[test]
+fn an_open_menu_taller_than_the_window_stays_still() {
+    // Studio's compact menu, its Window submenu taller than a 640 pt window and the pointer resting
+    // in it (as the docs' clips do): no input, so nothing may move. The submenu used to come down a
+    // few points a frame and jump back up, over and over.
+    let mut w = Window::new(1000.0, 640.0, "Studio");
+    let mut top: Vec<Rect> = rects(&w, vec2(28.0, 28.0)).into_iter().filter(|r| r.top() < 40.0).collect();
+    top.sort_by(|a, b| a.left().total_cmp(&b.left()));
+    w.click(top[1].center());
+    let window = w.at("Window");
+    w.hover(window);
+    w.frame(vec![Event::PointerMoved(Pos2::new(330.0, 292.0))]);
+    w.settle();
+    let item = |w: &Window| w.texts.iter().find(|(t, ..)| t.ends_with("Contextual Task Bar")).map(|(_, r, _)| r.top());
+    let (popups, at) = (open_popups(&w), item(&w));
+    assert!(at.is_some(), "the Window submenu is open");
+    let submenu = *popups.iter().max_by(|a, b| a.height().total_cmp(&b.height())).unwrap();
+    assert!(submenu.bottom() <= 640.0 && submenu.top() >= 0.0, "inside the window: {submenu:?}");
+    for frame in 0..90 {
+        w.frame(vec![]);
+        assert_eq!(open_popups(&w), popups, "frame {frame}: a menu moved");
+        assert_eq!(item(&w), at, "frame {frame}: the submenu's items moved");
+    }
+    // The File menu of the Classic bar, cut by the window, holds still too.
+    let mut w = Window::new(1000.0, 640.0, "Classic");
+    let file = w.at("File");
+    w.click(file);
+    let (popups, at) = (open_popups(&w), w.find("Save").map(|r| r.0));
+    for frame in 0..60 {
+        w.frame(vec![]);
+        assert_eq!(open_popups(&w), popups, "frame {frame}: the File menu moved");
+        assert_eq!(w.find("Save").map(|r| r.0), at, "frame {frame}");
+    }
+}
