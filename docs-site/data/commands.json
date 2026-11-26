@@ -5121,7 +5121,7 @@
    "Swatch Libraries"
   ],
   "shortcut": null,
-  "params": "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .sxswatches or .gpl library, or the swatches of any document Splinx opens (see document.formats), for the library panel (Window → Swatch Libraries lists it until the app quits) → {library: id, name, count}"
+  "params": "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .sxswatches or .gpl library, or the swatches of any document Splinx opens (see document.formats), for the library panel (Window → Libraries → Swatch Libraries lists it until the app quits) → {library: id, name, count}"
  },
  {
   "id": "paint.freeform.addPoint",
@@ -5265,7 +5265,7 @@
    "Graphic Style Libraries"
   ],
   "shortcut": null,
-  "params": "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .sxstyles library, or the graphic styles of any document Splinx opens (see document.formats), for the library panel (Window → Graphic Style Libraries lists it until the app quits) → {library: id, name, count}"
+  "params": "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .sxstyles library, or the graphic styles of any document Splinx opens (see document.formats), for the library panel (Window → Libraries → Graphic Style Libraries lists it until the app quits) → {library: id, name, count}"
  },
  {
   "id": "object.expand",
@@ -6598,7 +6598,7 @@
    "Collect for Export"
   ],
   "shortcut": null,
-  "params": "{ids?: [id…] (default: the selected objects), multiple?: true (an asset per object; false: one asset of them all), name?: (the asset's name, when it makes one)} collect art as assets for Window › Asset Export and Export for Screens' Assets tab, named after the object (else Asset 1, Asset 2…); art already collected as such an asset keeps it → {assets: [asset id…] (in order), added: n}. Assets follow their art: moving it moves the crop, deleting it removes it from the asset"
+  "params": "{ids?: [id…] (default: the selected objects), multiple?: true (an asset per object; false: one asset of them all), name?: (the asset's name, when it makes one)} collect art as assets for Window › Document › Asset Export and Export for Screens' Assets tab, named after the object (else Asset 1, Asset 2…); art already collected as such an asset keeps it → {assets: [asset id…] (in order), added: n}. Assets follow their art: moving it moves the crop, deleting it removes it from the asset"
  },
  {
   "id": "assets.remove",
