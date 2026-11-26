@@ -71,8 +71,7 @@ pub fn run(app: &mut SplinxApp, command: &str) -> Result<Value, String> {
         Some(ctx) => std::sync::Arc::new(move || ctx.request_repaint()),
         None => std::sync::Arc::new(|| {}),
     };
-    let path = splinx_engine::search_path::child_path().to_string_lossy().into_owned();
-    let run = ShellRun::start(command, &cwd, &[("PATH".into(), path)], COLUMNS, waker);
+    let run = ShellRun::start(command, &cwd, &splinx_engine::search_path::child_env(), COLUMNS, waker);
     app.agent.shells.push((id, run));
     let block = ShellBlock {
         id,
@@ -99,6 +98,7 @@ pub fn run_login(app: &mut SplinxApp, label: &str, program: String, args: Vec<St
     if !env.iter().any(|(k, _)| k == "PATH") {
         env.push(("PATH".into(), splinx_engine::search_path::child_path().to_string_lossy().into_owned()));
     }
+    env.push((splinx_engine::search_path::NO_LOGIN_PATH.into(), "1".into()));
     let run = ShellRun::spawn(program, args, &cwd, &env, COLUMNS, super::session::waker(app));
     app.agent.shells.push((id, run));
     let block = ShellBlock {

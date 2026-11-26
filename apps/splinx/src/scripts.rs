@@ -49,7 +49,7 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
         .current_dir(&cwd)
         .env("SPLINX_PORT", job.port.to_string())
         .env("SPLINX_LIVE", "1")
-        .env("PATH", splinx_engine::search_path::child_path())
+        .envs(splinx_engine::search_path::child_env())
         .env("PYTHONUNBUFFERED", "1")
         .env("PYTHONIOENCODING", "utf-8")
         .env("SPLINX_TMP", &scratch)
@@ -145,10 +145,8 @@ pub fn python_command(job: &ScriptJob) -> PythonCommand {
     let (program, mut args) = command_line(&interpreter, Path::new(""));
     // The empty script path command_line put last.
     args.pop();
-    let mut env = vec![
-        ("PATH".to_string(), splinx_engine::search_path::child_path().to_string_lossy().into_owned()),
-        ("PYTHONIOENCODING".to_string(), "utf-8".to_string()),
-    ];
+    let mut env = splinx_engine::search_path::child_env().to_vec();
+    env.push(("PYTHONIOENCODING".to_string(), "utf-8".to_string()));
     if let Some(pp) = python_path(package.as_deref(), None, std::env::var_os("PYTHONPATH")) {
         env.push(("PYTHONPATH".to_string(), pp.to_string_lossy().into_owned()));
     }

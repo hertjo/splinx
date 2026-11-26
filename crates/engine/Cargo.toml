@@ -40,6 +40,10 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
 
+[target.'cfg(unix)'.dependencies]
+# the user's login shell from the user database (getpwuid), for the login-shell PATH
+nix = { version = "0.28", default-features = false, features = ["user"] }
+
 [dev-dependencies]
 splinx-testkit = { workspace = true }
 proptest = { workspace = true }
