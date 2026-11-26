@@ -1105,6 +1105,39 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
     members
 }
 
+/// The members of scene `n` that are faded out: at opacity 0, or in a group of the scene at opacity 0. They still
+/// count for the scene's camera framing (so a member fading in doesn't move the camera) but aren't drawn or traced.
+fn faded_out(n: &Node) -> std::collections::HashSet<splinx_doc::NodeId> {
+    fn walk(n: &Node, faded: bool, out: &mut std::collections::HashSet<splinx_doc::NodeId>) {
+        for c in n.children().into_iter().flatten() {
+            let f = faded || c.opacity <= 0.0;
+            if f {
+                out.insert(c.id);
+            }
+            if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) {
+                walk(c, f, out);
+            }
+        }
+    }
+    let mut out = std::collections::HashSet::new();
+    walk(n, false, &mut out);
+    out
+}
+
+/// A scene member's own effects after its 3D effect (an outer glow, a blur, a drop shadow) round the art it draws
+/// in the scene: a group with those effects, so they apply to the solid as drawn, as they do to a solid of its own.
+fn with_own_effects(c: &Node, art: Vec<Arc<Node>>) -> Vec<Arc<Node>> {
+    let fx = &c.appearance.effects;
+    let Some(at) = fx.iter().rposition(|e| e.visible && is_three_d(&e.id)) else { return art };
+    let after: Vec<splinx_doc::Effect> = fx[at + 1..].iter().filter(|e| e.visible).cloned().collect();
+    if after.is_empty() || art.is_empty() {
+        return art;
+    }
+    let mut g = Node::group(c.id, art);
+    g.appearance.effects = after;
+    vec![Arc::new(g)]
+}
+
 /// Move a built solid `dz` along the scene's z (its surface detail with it). Its bounds at rest stay where they were
 /// built, so a solid raised or dropped in over time doesn't move the scene's camera.
 fn lift(b: &mut Built, dz: f64) {
@@ -1272,6 +1305,7 @@ pub fn faces_on_page(root: &Node, solid: splinx_doc::NodeId, faces: &[usize]) ->
 
 fn scene_art(n: &Node, p: &Value) -> Option<Node> {
     let members = scene_members(n, false);
+    let faded = faded_out(n);
     if members.is_empty() {
         return None;
     }
@@ -1407,11 +1441,16 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             Member::Solid(_, b) if b.water => {}
             // faded out: nothing to draw
             Member::Solid(c, _) if c.opacity <= 0.0 => {}
+            // in a faded-out group: nothing to draw
+            Member::Solid(c, _) | Member::Flat(c) | Member::Line(c) if faded.contains(&c.id) => {}
             Member::Solid(c, b) => {
                 let Some((lo, hi, depth)) = solid_at[mi] else { continue };
                 // a fading solid fades as one: its faces composited together at its opacity, so its hidden faces
-                // never show through
-                let fade = |faces: Vec<Arc<Node>>| if c.opacity < 1.0 { vec![Arc::new(group_like(c, faces))] } else { faces };
+                // never show through; its own effects (a glow) round them
+                let fade = |faces: Vec<Arc<Node>>| {
+                    let faces = with_own_effects(c, faces);
+                    if c.opacity < 1.0 { vec![Arc::new(group_like(c, faces))] } else { faces }
+                };
                 // solids inside this one's box (a ball in a glass case): its faces behind them are drawn before
                 // them and the rest after, so they show through its front, not over it
                 let inner: Vec<f64> = inside(mi, lo, hi).into_iter().filter_map(|j| solid_at[j]).map(|s| s.2).collect();
@@ -1431,7 +1470,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 }
                 let at = unit_depth(mi).or(placed[mi]).unwrap_or(depth);
                 if whole(c, b) {
-                    layers.push((at - UNIT_GAP, draw_built(c, b, &camera, &lighting, pivot), Some(mi)));
+                    layers.push((at - UNIT_GAP, with_own_effects(c, draw_built(c, b, &camera, &lighting, pivot)), Some(mi)));
                     continue;
                 }
                 let split = inner.iter().sum::<f64>() / inner.len() as f64;
@@ -3305,6 +3344,35 @@ mod tests {
         let g = &faded.children().unwrap()[pos[0]];
         assert!(matches!(g.kind, NodeKind::Group { .. }) && (g.opacity - 0.4).abs() < 1e-6);
         assert!(drawn_of(&at(None, 0.0), 2).0.is_empty(), "invisible at opacity 0");
+    }
+
+    /// A scene member's own effects after its 3D effect (an outer glow) are applied round the solid it draws, and a
+    /// member in a group faded to 0 isn't drawn, like one faded to 0 itself.
+    #[test]
+    fn a_scene_solid_keeps_its_own_glow_and_a_faded_group_hides_its_members() {
+        let params = json!({"rotateX": 50, "rotateY": 0, "rotateZ": 0, "shadows": false});
+        let mut glowing = block(2, 0.0, 0.0, 60.0, 40.0);
+        let glow = Effect { id: "stylize.outerGlow".into(), params: json!({"color": "#1EAAF3", "blur": 6.0, "opacity": 70}), visible: true };
+        glowing.appearance.effects.push(glow.clone());
+        let art = three_d_art(&scene_of(vec![glowing, block(3, 300.0, 0.0, 20.0, 20.0)], params.clone())).unwrap();
+        let (pos, _) = drawn_of(&art, 2);
+        assert_eq!(pos.len(), 1, "the solid's faces in one group");
+        let g = &art.children().unwrap()[pos[0]];
+        assert!(matches!(g.kind, NodeKind::Group { .. }), "{:?}", g.kind);
+        assert_eq!(g.appearance.effects.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["stylize.outerGlow"]);
+        // an effect before the 3D effect is the art's own (it was extruded): not applied again
+        let mut before = block(2, 0.0, 0.0, 60.0, 40.0);
+        before.appearance.effects.insert(0, glow);
+        let art = three_d_art(&scene_of(vec![before, block(3, 300.0, 0.0, 20.0, 20.0)], params.clone())).unwrap();
+        assert!(drawn_of(&art, 2).0.iter().all(|i| art.children().unwrap()[*i].appearance.effects.is_empty()));
+        // a group at opacity 0 inside the scene: its solid isn't drawn, the other is
+        let mut hidden = Node::group(NodeId(7), vec![Arc::new(block(2, 0.0, 0.0, 60.0, 40.0))]);
+        hidden.opacity = 0.0;
+        let mut scene = Node::group(NodeId(1), vec![Arc::new(hidden), Arc::new(block(3, 300.0, 0.0, 20.0, 20.0))]);
+        scene.appearance.effects.push(Effect { id: SCENE.into(), params, visible: true });
+        let art = three_d_art(&scene).unwrap();
+        assert!(drawn_of(&art, 2).0.is_empty(), "in a faded-out group");
+        assert!(!drawn_of(&art, 3).0.is_empty());
     }
 
     /// Type lying in a scene (on a solid's top) fades with its opacity: its outlines keep it, as a path would.
