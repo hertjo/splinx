@@ -328,6 +328,106 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/waves.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/x.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC; derived from Feather, also MIT (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/zoom-in.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC; derived from Feather, also MIT (`assets/icons/LICENSE-lucide.txt`) |  |
+| `assets/icons/audio-lines.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-anchor.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-arc.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-artboard.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-assistant.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-atom.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-attach.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-blend.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-bloat.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-blob-brush.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-brush.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-chart.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-connector.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-crystallize.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-cube.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-curvature.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-direct.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-ellipse.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-equation.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-eraser.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-export.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-eyedropper.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-file.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-flare.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-free-transform.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-gradient.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-group-select.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-hand.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-image.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-join.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-keyframe.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-knife.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-lasso.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-layers.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-layout.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-line.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-line-cut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-live-bucket.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-live-select.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-magic-wand.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-measure.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-mesh.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-mic.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-mirror-cut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-path-eraser.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-pen.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-pen-add.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-pen-delete.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-pencil.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-perspective.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-physics.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-play.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-point.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-polar-grid.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-polygon.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-print-tiling.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-pucker.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-puppet.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-rect.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-rect-cut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-rect-grid.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-reflect.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-reshape.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-rotate.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-rotate-view.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-rounded-rect.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-scale.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-scallop.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-scissors.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-search.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-select.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-shape-builder.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-shaper.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-shear.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-slice.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-sliders.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-smooth.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-spiral.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-star.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-symbol-sprayer.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-table.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-timeline.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-touch-type.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-twirl.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-type.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-type-area.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-type-path.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-type-vertical.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-undo.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-warp.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-width.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-wrinkle.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-zoom.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/mic.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-check-layout.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-grad-conic.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-grad-diamond.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/volume-2.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/volume-x.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/workflow.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
 | `docs/images/readme-banner.svg` | Splinx contributors | Original composition rendered by Splinx with `clients/python/examples/readme_banner.py`, using the existing Splinx mark and LaTeX glyph outlines | MIT | Hopf fibers, a branching cobordism with a computed heat field, an Enneper minimal surface, and a trefoil on a torus; equations and gradient-flow annotations describe the plotted objects |
 | `docs/images/readme-banner.png` | Splinx contributors | PNG rendering of the same original banner, rasterized from its SVG with resvg on a transparent canvas | MIT | Raster preview of `readme-banner.svg` |
 | `docs/images/splinx-build.webp` | Johannes Herter | Screen recording of Splinx itself building the app icon (control-channel driven), encoded with cwebp/webpmux | MIT |  |
@@ -411,6 +511,20 @@ the whole folder (`cargo xtask assets` accepts a listed folder, a path ending in
 | `docs-site/public/media/guide/3d-desk-scene-build.webp` | Johannes Herter | Poster frame of the video above | MIT for the capture and render; third-party parts keep their licences | Same credits as the video above |
 | `docs-site/public/media/guide/3d-desk-scene-build-short.mp4` | Johannes Herter | The video above at eight times the speed, its ending at normal speed (ffmpeg) | MIT for the capture and render; third-party parts keep their licences | Same credits as the video above |
 | `docs-site/public/media/guide/3d-desk-scene-build-short.webp` | Johannes Herter | Poster frame of the short video | MIT for the capture and render; third-party parts keep their licences | Same credits as the video above |
-| `docs-site/guide-examples/assets/still-life.glb`, `still-life-blender.jpg`, `docs-site/public/media/guide/3d-import-still-life-blender.mp4` | Johannes Herter | A still life built headless in Blender by `docs-site/scripts/blender_still_life.py` (orrery, nautilus shell and stand, Klein bottle, carafe, books, spheres, velvet cloth and table modelled there), written by Blender's glTF exporter, and its Cycles renders | MIT | Third-party material inside, all CC0 1.0 from Poly Haven: the models Food Pomegranate 01 (Oliver Harries), Lemon (Kuutti Siitonen), Magnifying Glass 01 (Nazar Borodavka) and Pocket Watch (PierreB3D); the textures Wood Table 001 (Dimitrios Savva, Rico Cilliers), Velour Velvet (colormass, Rico Cilliers), Marble 01 and Brown Leather (Rob Tuytel), the velvet, green leather and black stone recoloured from them; and the Reading Room HDRI (Greg Zaal), which lights the Blender renders. The planet, shell and page textures are generated by the script. https://polyhaven.com/license |
+| `docs-site/guide-examples/assets/still-life.glb`, `docs-site/guide-examples/assets/still-life-blender.jpg`, `docs-site/public/media/guide/3d-import-still-life-blender.mp4` | Johannes Herter | A still life built headless in Blender by `docs-site/scripts/blender_still_life.py` (orrery, nautilus shell and stand, Klein bottle, carafe, books, spheres, velvet cloth and table modelled there), written by Blender's glTF exporter, and its Cycles renders | MIT | Third-party material inside, all CC0 1.0 from Poly Haven: the models Food Pomegranate 01 (Oliver Harries), Lemon (Kuutti Siitonen), Magnifying Glass 01 (Nazar Borodavka) and Pocket Watch (PierreB3D); the textures Wood Table 001 (Dimitrios Savva, Rico Cilliers), Velour Velvet (colormass, Rico Cilliers), Marble 01 and Brown Leather (Rob Tuytel), the velvet, green leather and black stone recoloured from them; and the Reading Room HDRI (Greg Zaal), which lights the Blender renders. The planet, shell and page textures are generated by the script. https://polyhaven.com/license |
 | `docs-site/guide-examples/assets/reading_room_1k.hdr` | Greg Zaal, Poly Haven | The Reading Room HDRI at 1k, the surroundings of the still life's ray-traced Splinx renders | CC0 1.0 | https://polyhaven.com/a/reading_room |
 | `docs-site/public/logos/blender-logo.png` | Blender Foundation | The Blender logo (the 256 px icon from the official logo kit, https://download.blender.org/branding/blender_logo_kit.zip), unmodified, marking the Blender side of the docs' comparison sliders | Used to refer to Blender under the Blender Foundation's logo usage guidelines (https://www.blender.org/about/logo/) | The Blender logo is a trademark of the Blender Foundation |
+
+## Documentation site: fonts, marks and sample files
+
+| Asset | Author | Source | Licence | Notes |
+|---|---|---|---|---|
+| `docs-site/public/fonts/` | The font authors listed for `assets/fonts/` above | Byte-for-byte copies of `assets/fonts/Inter-Medium.ttf`, `Inter-Regular.ttf`, `Inter-SemiBold.ttf`, `JetBrainsMono-Regular.ttf` and `SourceSerif4-Regular.ttf`, served to the docs site | OFL-1.1 (`assets/fonts/OFL-Inter.txt`, `OFL-JetBrainsMono.txt`, `OFL-SourceSerif4.txt`) | Open-source typefaces |
+| `docs-site/public/splinx-mark.png` | Johannes Herter | Copy of `assets/app-icon/splinx-mark-128.png` | MIT (`assets/app-icon/LICENSE.txt`) | The docs site's header mark |
+| `docs-site/src/app/icon.png` | Johannes Herter | Copy of `assets/app-icon/splinx-mark-128.png` | MIT (`assets/app-icon/LICENSE.txt`) | The docs site's favicon |
+| `docs-site/public/og.png` | Johannes Herter | The docs site's link preview (1200 × 630): a singular value decomposition figure beside the Splinx mark | MIT |  |
+| `docs-site/figs/files-and-export-tikz.pdf` | Splinx contributors | Rendered by Splinx from `docs-site/guide-examples/files-and-export-tikz.py` (the Transformer TikZ example imported) | MIT |  |
+| `docs-site/scenes/assets/cells.png` | Splinx contributors | A generated picture of glowing cells (no photograph), placed in the Images clips | MIT |  |
+| `docs-site/scenes/assets/acp-sample/` | Splinx contributors | The sample agent sessions filmed for the AI agent pages: documents, PDFs and the growth-curve plot those sessions make with Splinx | MIT |  |
+| `docs-site/scenes/pronounce-owner-hermite.wav`, `docs-site/guide-examples/assets/pronounce-hermite.wav`, `docs-site/guide-examples/assets/pronounce-llama.wav` | Johannes Herter | The owner's own recordings of the words, made for the Pronunciation pages | MIT |  |
+| `clients/python/tests/data/pronounce-gpt.wav`, `clients/python/tests/data/pronounce-hermite.wav`, `clients/python/tests/data/pronounce-kubectl.wav`, `clients/python/tests/data/pronounce-llama.wav`, `clients/python/tests/data/pronounce-nguyen.wav`, `clients/python/tests/data/pronounce-sql.wav` | Johannes Herter | The owner's own recordings of the words, the test data of the pronunciation recogniser (`clients/python/tests/test_phonemes.py`) | MIT |  |
