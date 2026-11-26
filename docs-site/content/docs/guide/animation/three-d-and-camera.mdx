@@ -40,7 +40,10 @@ Animate the camera: key the scene's turn on the Timeline with
 <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">scene › rotateZ</Ui></Click> at two times, or give it an
 expression such as `30 * t`. Depth animates too: <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Depth (z)</Ui></Click>
 lifts a card off the page, drops a label onto a block or drops a solid in from above. A solid's opacity fades it as
-one piece: its hidden faces never show through while it fades.
+one piece: its hidden faces never show through while it fades. At opacity 0, its own or that of a group it is in,
+a member is not drawn, ray traced or not, and the camera stays where it was. A member's own effects after its 3D
+effect (an outer glow, a drop shadow) apply to the solid as the scene draws it. A ray-traced scene is rendered as
+one picture, so there a member's own effects are left out: put the effect on the scene instead.
 </Step>
 </Steps>
 

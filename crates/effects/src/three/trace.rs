@@ -78,16 +78,24 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         let members = scene_members(n, true);
         let frame = scene_frame(&members)?;
         let frame = (frame.0, super::eye_size(&p, frame.1));
+        // faded-out members (opacity 0, or in a group at 0) frame the camera but aren't traced
+        let faded = super::faded_out(n);
+        let members: Vec<&Member> = members
+            .iter()
+            .filter(|m| match m {
+                Member::Solid(c, _) | Member::Flat(c) | Member::Line(c) => !faded.contains(&c.id),
+            })
+            .collect();
         bodies = members
             .iter()
-            .filter_map(|m| match m {
+            .filter_map(|m| match *m {
                 Member::Solid(_, b) if b.water => Some((b.mesh.clone(), b.base, b.time)),
                 _ => None,
             })
             .collect();
         let solids: Vec<(TraceSolid, Option<Value>)> = members
             .iter()
-            .filter_map(|m| match m {
+            .filter_map(|m| match *m {
                 Member::Solid(_, b) if !b.water => Some((
                     TraceSolid {
                         mesh: b.mesh.clone(),
@@ -684,7 +692,7 @@ fn scene_for(key: u64, make: impl FnOnce() -> TraceScene) -> Arc<TraceScene> {
 mod tests {
     use serde_json::json;
     use splinx_doc::color::{Color, Paint};
-    use splinx_doc::{Appearance, Effect, Node, NodeId};
+    use splinx_doc::{Appearance, Effect, Node, NodeId, NodeKind};
     use splinx_geom::{PathData, Point, SubPath};
 
     use super::*;
@@ -772,6 +780,24 @@ mod tests {
         assert_eq!(job.scene.solids(), 3, "two solids and the flat art");
         let catcher = job.options.catcher.expect("the wall");
         assert!(catcher.normal == [0.0, 0.0, 1.0] && catcher.point[2] < -20.0, "{catcher:?}");
+        // faded out (opacity 0, or in a group at 0): not traced, and the camera stays where it was
+        let faded = |hide: &dyn Fn(&mut Node)| {
+            let mut g = group.clone();
+            if let NodeKind::Group { children, .. } = &mut g.kind {
+                hide(Arc::make_mut(&mut children[0]));
+            }
+            ray_job(&g).expect("a ray-traced scene")
+        };
+        let hidden = faded(&|a| a.opacity = 0.0);
+        assert_eq!(hidden.scene.solids(), 2, "the solid at opacity 0 is left out");
+        let wrapped = faded(&|a| {
+            let mut inner = a.clone();
+            inner.id = NodeId(9);
+            *a = Node::group(NodeId(8), vec![Arc::new(inner)]);
+            a.opacity = 0.0;
+        });
+        assert_eq!(wrapped.scene.solids(), 2, "a solid in a group at opacity 0 is left out");
+        assert_eq!(faded(&|a| a.opacity = 0.5).scene.solids(), 3, "a fading one is still traced");
         // the same scene turned: the same traced scene (kept), a different picture
         let mut turned = group.clone();
         turned.appearance.effects[0].params["rotateY"] = json!(40);
