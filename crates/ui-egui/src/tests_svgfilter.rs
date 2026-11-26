@@ -56,3 +56,45 @@ fn the_dialog_picks_a_filter_shows_its_code_and_previews() {
     let text = painted_text(&mut app, |app, ui| dialogs::show(app, ui.ctx()));
     assert!(text.contains("not valid XML"), "{text}");
 }
+
+/// The dialog can be dragged by its background off the art it previews on, and stays where it
+/// was put.
+#[test]
+fn the_dialog_can_be_moved_off_the_canvas_preview() {
+    use egui::{Event, Modifiers, PointerButton, pos2, vec2};
+    use egui_kittest::kittest::Queryable;
+    let mut app = app();
+    app.run("effect.dialog", json!({"effect": "svg.filter"})).unwrap();
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1000.0, 640.0)).build_ui_state(
+        |ui, app: &mut SplinxApp| {
+            app.logic(ui.ctx());
+            app.ui(ui);
+        },
+        app,
+    );
+    h.run_steps(4);
+    let code = |h: &egui_kittest::Harness<'_, SplinxApp>| {
+        let all: Vec<egui::Rect> = h.query_all_by_label("Code").map(|n| n.rect()).collect();
+        assert_eq!(all.len(), 1, "one Code label: the dialog's");
+        all[0]
+    };
+    let before = code(&h);
+    // A point on the dialog's margin, left of the label: background, not a widget.
+    let from = pos2(before.left() - 10.0, before.center().y);
+    let to = from + vec2(-200.0, 120.0);
+    h.event(Event::PointerMoved(from));
+    h.run_steps(1);
+    h.event(Event::PointerButton { pos: from, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+    h.run_steps(1);
+    for k in 1..=8 {
+        h.event(Event::PointerMoved(from + (to - from) * (k as f32 / 8.0)));
+        h.run_steps(1);
+    }
+    h.event(Event::PointerButton { pos: to, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    h.run_steps(3);
+    let after = code(&h);
+    let moved = after.min - before.min;
+    assert!((moved - (to - from)).length() < 2.0, "moved by {moved:?}, dragged by {:?}", to - from);
+    assert!(h.state().ui.dialog.is_some(), "still open");
+    assert!(h.state().session.in_interaction(), "still previewing");
+}
