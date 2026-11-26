@@ -40,6 +40,7 @@ def main():
         files = [f for f in files if f.stem in want]
     results = json.loads(DATA.read_text()) if DATA.exists() and not a.try_ else {}
     bad = []
+    clips = []  # the clips written, whose sound media_audio records
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         assets = tuple(p for p in (SRC / "assets").glob("*") if p.name != "README.md")
         # a narrated video takes minutes; on a busy machine the longest takes more (SX_GUIDE_TIMEOUT, in seconds)
@@ -59,6 +60,7 @@ def main():
             if r["video"]:
                 shutil.copy(r["video"], dest.with_suffix(".mp4"))
                 media = "clip"
+                clips.append(dest.with_suffix(".mp4"))
             elif r["pdf"] or r["image"]:
                 # an example that exports its own picture (a PNG named after it) shows that rather than its PDF
                 own = r["image"] if r["image"] and Path(r["image"]).stem == f.stem else None
@@ -70,7 +72,7 @@ def main():
     if not a.try_:
         DATA.parent.mkdir(exist_ok=True)
         DATA.write_text(json.dumps(results, indent=1, sort_keys=True) + "\n")
-        media_audio.main()
+        media_audio.main(clips)
     for b in bad:
         print(" ", b)
     print(f"{len(files) - len([b for b in bad if b.startswith('FAIL')])}/{len(files)} guide examples run; {len(bad)} problems")

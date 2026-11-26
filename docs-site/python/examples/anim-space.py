@@ -87,3 +87,23 @@ with sx.doc("focus", 640, 140):                      # the pull at 0, 0.75 and 1
         sx.image(img, 10 + 210 * k, 10, 200, 112, smooth=True)
         sx.rect(10 + 210 * k, 10, 200, 112, fill=None, stroke="#D9D7E2", width=0.7)
         sx.text(f"{t:g} s", 110 + 210 * k, 136, 9, "#6C6A8E", anchor="center")
+
+# %% line
+from splinx import draw as sx
+from splinx.anim import space
+
+# a query block joined to three neighbours by lines in space, and a pin rising from it: (x, y, z) points
+with sx.doc("space-line", 460, 220):
+    s = sx.session()
+    heights = (20, 60, 35, 90, 50)
+    blocks = []
+    for k, h in enumerate(heights):
+        b = sx.rect(60 + 70 * k, 90, 40, 40, fill="#3B5BDB" if k != 2 else "#E8590C", stroke=None)
+        s.ex("effect.apply", effect="threeD.extrude", ids=[b.id], params={"depth": h})
+        blocks.append(b)
+    stage = space.scene(blocks, tilt=55, turn=25)
+    query = blocks[2]
+    for n in (blocks[1], blocks[3], blocks[4]):
+        space.line([query, n], width=1.2, color="#16143C", dash=[4, 3])
+    pin = space.line([(220, 110, 35), (220, 110, 75)], width=1.6, color="#E8590C", scene=stage)
+    print(pin > 0)

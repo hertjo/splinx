@@ -349,6 +349,11 @@
   "media": "clip",
   "ok": true
  },
+ "splinx.anim.markers.at": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'spans': [{'id': 2, 'in': 0.8, 'out': 3.0}]}\n[(1.0, 0.8), (2.0, 1.8)]"
+ },
  "splinx.anim.markers.from_narration": {
   "media": "shot",
   "ok": true,
@@ -651,6 +656,11 @@
   "media": "shot",
   "ok": true,
   "prints": "{'scene': 5, 'target': [235.0, 145.0, 25.0], 'zoom': 136.008403618373, 'view': [240.0, 135.0], 't': 0.0}\n{'scene': 5, 'target': [345.0, 145.0, 25.0], 'zoom': 196.93026759277885, 'view': [240.0, 135.0], 't': 2.0}"
+ },
+ "splinx.anim.space.line": {
+  "media": "shot",
+  "ok": true,
+  "prints": "True"
  },
  "splinx.anim.space.place": {
   "media": "shot",

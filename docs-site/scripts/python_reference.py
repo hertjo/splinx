@@ -492,6 +492,7 @@ def main():
                     n += 1
         print(f"{n} issues in {len(jobs)} cells")
         sys.exit(0)
+    clips = []  # the clips written, whose sound media_audio records
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         futs = {ex.submit(run_cell, c): (m, n, c) for m, n, c in jobs}
         for f in cf.as_completed(futs):
@@ -510,6 +511,8 @@ def main():
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(r["video"], dest.with_suffix(".mp4"))
                 media = "clip"
+                if dest.parent == MEDIA:
+                    clips.append(dest.with_suffix(".mp4"))
             elif key in NO_PICTURE:
                 dest.with_suffix(".webp").unlink(missing_ok=True)  # data only: what it prints is the result
             elif r["pdf"] or r["image"]:
@@ -523,6 +526,10 @@ def main():
                 results[key]["issues"] = r["issues"]
             if a.try_:
                 print(f"  ok   {key}  media={media}")
+    if clips:
+        import media_audio
+
+        media_audio.main(clips)
     if a.try_:
         bad = [k for k, v in results.items() if not v["ok"]]
         names = {f"{m}.{n}" for m in {j[0] for j in jobs} for n, _ in api.get(m, [])}
