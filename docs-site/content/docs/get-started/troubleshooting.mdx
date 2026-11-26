@@ -31,7 +31,10 @@ Splinx typesets equations, LaTeX labels and decks with two command-line tools: `
 engine) and `pdftocairo` (from poppler, which turns the typeset page into vector paths). It looks for them in
 `$SPLINX_TECTONIC` and `$SPLINX_PDFTOCAIRO` first, then on the `PATH`. An app started from the Dock or a launcher
 has a short `PATH`, so Splinx adds the usual tool folders (Homebrew, TeX and per-user folders) and the login
-shell's `PATH`; a tool installed somewhere else is not found. The message lists every folder it looked in.
+shell's `PATH`; a tool installed somewhere else is not found. The message lists every folder it looked in. The
+login shell's `PATH` is the one its login files set (`~/.zprofile`, `~/.bash_profile` or `~/.profile`): a folder
+added only in `~/.zshrc` or `~/.bashrc` is not seen. Add it to the login file, or name the tool in
+`$SPLINX_TECTONIC` and `$SPLINX_PDFTOCAIRO`.
 
 <Steps>
 <Step>

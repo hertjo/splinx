@@ -730,7 +730,11 @@ fn detached_python() -> &'static PythonCommand {
                 find_python(home.as_deref(), venv.as_deref(), &path, (&fixed, &pythons), |p| has_modules(p, &path))
             }
         };
-        let mut env = vec![("PATH".to_string(), path.to_string_lossy().into_owned()), ("PYTHONIOENCODING".to_string(), "utf-8".to_string())];
+        let mut env = vec![
+            ("PATH".to_string(), path.to_string_lossy().into_owned()),
+            (splinx_engine::search_path::NO_LOGIN_PATH.to_string(), "1".to_string()),
+            ("PYTHONIOENCODING".to_string(), "utf-8".to_string()),
+        ];
         let exe = std::env::current_exe().ok();
         if let Some(pp) = package_dir(exe.as_deref()).and_then(|p| python_path(&p, std::env::var_os("PYTHONPATH"))) {
             env.push(("PYTHONPATH".to_string(), pp));

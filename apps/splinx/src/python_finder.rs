@@ -153,7 +153,7 @@ pub fn find_uv(p: &Probe) -> Option<PathBuf> {
 pub fn has_modules(program: &Path, timeout: Duration) -> bool {
     let mut cmd = Command::new(program);
     cmd.args(["-c", "import numpy, PIL"])
-        .env("PATH", splinx_engine::search_path::child_path())
+        .envs(splinx_engine::search_path::child_env())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

@@ -5464,6 +5464,7 @@ dependencies = [
  "image",
  "kurbo 0.13.1",
  "log",
+ "nix",
  "proptest",
  "roxmltree 0.21.1",
  "serde",

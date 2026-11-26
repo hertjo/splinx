@@ -66,11 +66,15 @@ document of its own and updates in place on every run.
   newest cached version; their `*_DIR`/`*_HOME` variables count), then whichever of `/opt/homebrew/bin`, `/opt/homebrew/sbin`, `/usr/local/bin`,
   `~/.cargo/bin`, `~/.local/bin` and `/Library/TeX/texbin` exist (Linux: `/usr/local/bin`, `~/.cargo/bin`,
   `~/.local/bin`, Linuxbrew, `/usr/local/texlive/bin`; Windows: only `%USERPROFILE%\.cargo\bin`), then the folders
-  of the user's shell PATH. The app asks `$SHELL -i -l -c` for it once at startup on a thread of its own (interactive,
-  so setups in `.zshrc`/`.bashrc` count; marked output, so startup noise is skipped), falling back to `$SHELL -l -c`
-  (3 s timeout each, remembered; `SPLINX_NO_LOGIN_PATH=1` skips it, Windows never asks); until it answers it is simply
-  left out. A process with a controlling terminal never asks: its PATH is the terminal shell's already, and an
-  interactive shell in a background process group would only stop itself. The shell runs in a process group of its
+  of the user's shell PATH. The app asks the user's login shell for it (the user database's shell via getpwuid,
+  else `$SHELL`, else `/bin/sh`; `SPLINX_LOGIN_SHELL` names another, for tests) as `<shell> -l -c` (a login
+  shell, not an interactive one: without a terminal an interactive shell can wait for one for good, and the
+  app once collected hundreds of such shells), once per app session, on a thread of its own at startup (marked
+  output, so startup noise is skipped; 3 s timeout, remembered; `SPLINX_NO_LOGIN_PATH=1` skips it, Windows never
+  asks); until it answers it is simply left out. Folders added only in `.zshrc`/`.bashrc` aren't seen. Processes
+  the app starts (scripts, the agent and its MCP server, the agent's shell commands, the Python probes) get
+  `search_path::child_env()`: its PATH and `SPLINX_NO_LOGIN_PATH=1`, so `splinx-cli` and the MCP server never
+  ask again. A process with a controlling terminal never asks: its PATH is the terminal shell's already. The shell runs in a process group of its
   own, started through `/bin/sh` with a watchdog beside it that kills the whole group one second after the timeout,
   so neither the shell nor anything its startup files started outlives a short CLI run that exits first; the asking
   process also kills the group as soon as the shell answers or times out. The shell writes into an unlinked temporary

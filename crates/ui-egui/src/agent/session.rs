@@ -143,6 +143,8 @@ pub fn resolve_program(launch: &mut Launch, node_path: &str, path: &std::ffi::Os
         launch.program = found.to_string_lossy().into_owned();
     }
     launch.env.push(("PATH".into(), path.to_string_lossy().into_owned()));
+    // What the agent starts (the MCP server, splinx-cli) has the app's PATH: no login shell again.
+    launch.env.push((splinx_engine::search_path::NO_LOGIN_PATH.into(), "1".into()));
     Ok(())
 }
 
