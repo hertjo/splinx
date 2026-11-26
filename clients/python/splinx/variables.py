@@ -10,7 +10,7 @@ per-condition figures is made from one design:
     var.data_sets([{"dataset": "s1", "title": "Sample 1"}, {"dataset": "s2", "title": "Sample 2"}])
     var.batch("figs/samples", format="pdf")              # figs/samples/s1.pdf, s2.pdf
 
-Window › Variables shows the same variables and data sets in the app. The engine commands are ``variables.*``.
+Window › Document › Variables shows the same variables and data sets in the app. The engine commands are ``variables.*``.
 """
 from __future__ import annotations
 

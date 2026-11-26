@@ -9891,7 +9891,8 @@
     },
     {
       "path": [
-        "Window"
+        "Window",
+        "Interface"
       ],
       "label": "Control",
       "command": "window.control",
@@ -9901,7 +9902,8 @@
     },
     {
       "path": [
-        "Window"
+        "Window",
+        "Interface"
       ],
       "label": "Contextual Task Bar",
       "command": "window.taskBar",
@@ -9911,7 +9913,8 @@
     },
     {
       "path": [
-        "Window"
+        "Window",
+        "Interface"
       ],
       "label": "Tools",
       "command": "window.toolbar",
@@ -9922,6 +9925,7 @@
     {
       "path": [
         "Window",
+        "Interface",
         "Toolbars"
       ],
       "label": "Advanced",
@@ -9933,6 +9937,7 @@
     {
       "path": [
         "Window",
+        "Interface",
         "Toolbars"
       ],
       "label": "Single / Double Column",
@@ -9943,7 +9948,8 @@
     },
     {
       "path": [
-        "Window"
+        "Window",
+        "Interface"
       ],
       "label": "Tool Dock",
       "command": "window.toolDock",
@@ -9953,7 +9959,8 @@
     },
     {
       "path": [
-        "Window"
+        "Window",
+        "Interface"
       ],
       "label": "Panel Icons",
       "command": "window.iconColumn",
@@ -9963,7 +9970,8 @@
     },
     {
       "path": [
-        "Window"
+        "Window",
+        "Interface"
       ],
       "label": "Compact Menu",
       "command": "window.compactMenu",
@@ -9973,7 +9981,8 @@
     },
     {
       "path": [
-        "Window"
+        "Window",
+        "Interface"
       ],
       "label": "Quiet Status Bar",
       "command": "window.quietChrome",
@@ -9985,10 +9994,10 @@
       "path": [
         "Window"
       ],
-      "label": "3D and Materials",
+      "label": "Inspector",
       "command": "window.panel",
       "params": {
-        "panel": "threeD"
+        "panel": "properties"
       },
       "enabled": true,
       "shortcut": ""
@@ -9997,10 +10006,10 @@
       "path": [
         "Window"
       ],
-      "label": "Actions",
+      "label": "Layers",
       "command": "window.panel",
       "params": {
-        "panel": "actions"
+        "panel": "layers"
       },
       "enabled": true,
       "shortcut": ""
@@ -10029,270 +10038,6 @@
       "path": [
         "Window"
       ],
-      "label": "Align",
-      "command": "window.panel",
-      "params": {
-        "panel": "align"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Appearance",
-      "command": "window.panel",
-      "params": {
-        "panel": "appearance"
-      },
-      "enabled": true,
-      "shortcut": "Shift+F6"
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Artboards",
-      "command": "window.panel",
-      "params": {
-        "panel": "artboards"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Asset Export",
-      "command": "window.panel",
-      "params": {
-        "panel": "assetExport"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Attributes",
-      "command": "window.panel",
-      "params": {
-        "panel": "attributes"
-      },
-      "enabled": true,
-      "shortcut": "Cmd+F11"
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Bibliography",
-      "command": "window.panel",
-      "params": {
-        "panel": "bibliography"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Brushes",
-      "command": "window.panel",
-      "params": {
-        "panel": "brushes"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Color",
-      "command": "window.panel",
-      "params": {
-        "panel": "color"
-      },
-      "enabled": true,
-      "shortcut": "F6"
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Color Guide",
-      "command": "window.panel",
-      "params": {
-        "panel": "colorGuide"
-      },
-      "enabled": true,
-      "shortcut": "Shift+F3"
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Color Themes",
-      "command": "window.panel",
-      "params": {
-        "panel": "colorThemes"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "CSS Properties",
-      "command": "window.panel",
-      "params": {
-        "panel": "cssProperties"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Document Info",
-      "command": "window.panel",
-      "params": {
-        "panel": "docInfo"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Flattener Preview",
-      "command": "window.panel",
-      "params": {
-        "panel": "flattenerPreview"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Gradient",
-      "command": "window.panel",
-      "params": {
-        "panel": "gradient"
-      },
-      "enabled": true,
-      "shortcut": "Cmd+F9"
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Graphic Styles",
-      "command": "window.panel",
-      "params": {
-        "panel": "graphicStyles"
-      },
-      "enabled": true,
-      "shortcut": "Shift+F5"
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "History",
-      "command": "window.panel",
-      "params": {
-        "panel": "history"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Image Trace",
-      "command": "window.panel",
-      "params": {
-        "panel": "imageTrace"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Info",
-      "command": "window.panel",
-      "params": {
-        "panel": "info"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Layers",
-      "command": "window.panel",
-      "params": {
-        "panel": "layers"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Insert",
-      "command": "window.panel",
-      "params": {
-        "panel": "libraries"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Links",
-      "command": "window.panel",
-      "params": {
-        "panel": "links"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Magic Wand",
-      "command": "window.panel",
-      "params": {
-        "panel": "magicWand"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
       "label": "Narration",
       "command": "window.panel",
       "params": {
@@ -10315,29 +10060,109 @@
       "path": [
         "Window"
       ],
-      "label": "Navigator",
+      "label": "3D and Materials",
       "command": "window.panel",
       "params": {
-        "panel": "navigator"
+        "panel": "threeD"
       },
       "enabled": true,
       "shortcut": ""
     },
     {
       "path": [
-        "Window"
+        "Window",
+        "Color and Paint"
       ],
-      "label": "Pathfinder",
+      "label": "Appearance",
       "command": "window.panel",
       "params": {
-        "panel": "pathfinder"
+        "panel": "appearance"
+      },
+      "enabled": true,
+      "shortcut": "Shift+F6"
+    },
+    {
+      "path": [
+        "Window",
+        "Color and Paint"
+      ],
+      "label": "Brushes",
+      "command": "window.panel",
+      "params": {
+        "panel": "brushes"
       },
       "enabled": true,
       "shortcut": ""
     },
     {
       "path": [
-        "Window"
+        "Window",
+        "Color and Paint"
+      ],
+      "label": "Color",
+      "command": "window.panel",
+      "params": {
+        "panel": "color"
+      },
+      "enabled": true,
+      "shortcut": "F6"
+    },
+    {
+      "path": [
+        "Window",
+        "Color and Paint"
+      ],
+      "label": "Color Guide",
+      "command": "window.panel",
+      "params": {
+        "panel": "colorGuide"
+      },
+      "enabled": true,
+      "shortcut": "Shift+F3"
+    },
+    {
+      "path": [
+        "Window",
+        "Color and Paint"
+      ],
+      "label": "Color Themes",
+      "command": "window.panel",
+      "params": {
+        "panel": "colorThemes"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Color and Paint"
+      ],
+      "label": "Gradient",
+      "command": "window.panel",
+      "params": {
+        "panel": "gradient"
+      },
+      "enabled": true,
+      "shortcut": "Cmd+F9"
+    },
+    {
+      "path": [
+        "Window",
+        "Color and Paint"
+      ],
+      "label": "Graphic Styles",
+      "command": "window.panel",
+      "params": {
+        "panel": "graphicStyles"
+      },
+      "enabled": true,
+      "shortcut": "Shift+F5"
+    },
+    {
+      "path": [
+        "Window",
+        "Color and Paint"
       ],
       "label": "Pattern Options",
       "command": "window.panel",
@@ -10349,13 +10174,977 @@
     },
     {
       "path": [
-        "Window"
+        "Window",
+        "Color and Paint"
       ],
-      "label": "Inspector",
+      "label": "Stroke",
       "command": "window.panel",
       "params": {
-        "panel": "properties"
+        "panel": "stroke"
       },
+      "enabled": true,
+      "shortcut": "Cmd+F10"
+    },
+    {
+      "path": [
+        "Window",
+        "Color and Paint"
+      ],
+      "label": "Swatches",
+      "command": "window.panel",
+      "params": {
+        "panel": "swatches"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Color and Paint"
+      ],
+      "label": "Symbols",
+      "command": "window.panel",
+      "params": {
+        "panel": "symbols"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Color and Paint"
+      ],
+      "label": "Transparency",
+      "command": "window.panel",
+      "params": {
+        "panel": "transparency"
+      },
+      "enabled": true,
+      "shortcut": "Cmd+Shift+F10"
+    },
+    {
+      "path": [
+        "Window",
+        "Type"
+      ],
+      "label": "Character",
+      "command": "window.panel",
+      "params": {
+        "panel": "character"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Type"
+      ],
+      "label": "Character Styles",
+      "command": "window.panel",
+      "params": {
+        "panel": "charStyles"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Type"
+      ],
+      "label": "Glyphs",
+      "command": "window.panel",
+      "params": {
+        "panel": "glyphs"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Type"
+      ],
+      "label": "OpenType",
+      "command": "window.panel",
+      "params": {
+        "panel": "openType"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Type"
+      ],
+      "label": "Paragraph",
+      "command": "window.panel",
+      "params": {
+        "panel": "paragraph"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Type"
+      ],
+      "label": "Paragraph Styles",
+      "command": "window.panel",
+      "params": {
+        "panel": "paraStyles"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Type"
+      ],
+      "label": "Tabs",
+      "command": "window.panel",
+      "params": {
+        "panel": "tabs"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Arrange and Shape"
+      ],
+      "label": "Align",
+      "command": "window.panel",
+      "params": {
+        "panel": "align"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Arrange and Shape"
+      ],
+      "label": "Artboards",
+      "command": "window.panel",
+      "params": {
+        "panel": "artboards"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Arrange and Shape"
+      ],
+      "label": "Image Trace",
+      "command": "window.panel",
+      "params": {
+        "panel": "imageTrace"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Arrange and Shape"
+      ],
+      "label": "Magic Wand",
+      "command": "window.panel",
+      "params": {
+        "panel": "magicWand"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Arrange and Shape"
+      ],
+      "label": "Pathfinder",
+      "command": "window.panel",
+      "params": {
+        "panel": "pathfinder"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Arrange and Shape"
+      ],
+      "label": "Transform",
+      "command": "window.panel",
+      "params": {
+        "panel": "transform"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Arrange and Shape"
+      ],
+      "label": "UV Map",
+      "command": "window.panel",
+      "params": {
+        "panel": "uvMap"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Actions",
+      "command": "window.panel",
+      "params": {
+        "panel": "actions"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Asset Export",
+      "command": "window.panel",
+      "params": {
+        "panel": "assetExport"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Attributes",
+      "command": "window.panel",
+      "params": {
+        "panel": "attributes"
+      },
+      "enabled": true,
+      "shortcut": "Cmd+F11"
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Bibliography",
+      "command": "window.panel",
+      "params": {
+        "panel": "bibliography"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "CSS Properties",
+      "command": "window.panel",
+      "params": {
+        "panel": "cssProperties"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Document Info",
+      "command": "window.panel",
+      "params": {
+        "panel": "docInfo"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Flattener Preview",
+      "command": "window.panel",
+      "params": {
+        "panel": "flattenerPreview"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "History",
+      "command": "window.panel",
+      "params": {
+        "panel": "history"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Info",
+      "command": "window.panel",
+      "params": {
+        "panel": "info"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Insert",
+      "command": "window.panel",
+      "params": {
+        "panel": "libraries"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Links",
+      "command": "window.panel",
+      "params": {
+        "panel": "links"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Navigator",
+      "command": "window.panel",
+      "params": {
+        "panel": "navigator"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Separations Preview",
+      "command": "window.panel",
+      "params": {
+        "panel": "separations"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "SVG Interactivity",
+      "command": "window.panel",
+      "params": {
+        "panel": "svgInteractivity"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Document"
+      ],
+      "label": "Variables",
+      "command": "window.panel",
+      "params": {
+        "panel": "variables"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Brush Libraries"
+      ],
+      "label": "Arrows",
+      "command": "window.brushLibrary",
+      "params": {
+        "library": "arrows"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Brush Libraries"
+      ],
+      "label": "Science Lines",
+      "command": "window.brushLibrary",
+      "params": {
+        "library": "science-lines"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Brush Libraries"
+      ],
+      "label": "Pens and Nibs",
+      "command": "window.brushLibrary",
+      "params": {
+        "library": "pens-and-nibs"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Brush Libraries"
+      ],
+      "label": "Scatter Marks",
+      "command": "window.brushLibrary",
+      "params": {
+        "library": "scatter-marks"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Brush Libraries"
+      ],
+      "label": "Borders",
+      "command": "window.brushLibrary",
+      "params": {
+        "library": "borders"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Brush Libraries"
+      ],
+      "label": "Other Library…",
+      "command": "window.brushLibrary.other",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Brush Libraries"
+      ],
+      "label": "Save Brush Library…",
+      "command": "ui.saveBrushLibrary",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Graphic Style Libraries"
+      ],
+      "label": "Shadows and Glows",
+      "command": "window.graphicStyleLibrary",
+      "params": {
+        "library": "shadows-glows"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Graphic Style Libraries"
+      ],
+      "label": "Outlines and Rules",
+      "command": "window.graphicStyleLibrary",
+      "params": {
+        "library": "outlines-rules"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Graphic Style Libraries"
+      ],
+      "label": "Hand-Drawn",
+      "command": "window.graphicStyleLibrary",
+      "params": {
+        "library": "hand-drawn"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Graphic Style Libraries"
+      ],
+      "label": "Gradient Finishes",
+      "command": "window.graphicStyleLibrary",
+      "params": {
+        "library": "gradient-finishes"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Graphic Style Libraries"
+      ],
+      "label": "Shape Effects",
+      "command": "window.graphicStyleLibrary",
+      "params": {
+        "library": "shape-effects"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Graphic Style Libraries"
+      ],
+      "label": "Blends and Transparency",
+      "command": "window.graphicStyleLibrary",
+      "params": {
+        "library": "blends-transparency"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Graphic Style Libraries"
+      ],
+      "label": "Other Library…",
+      "command": "window.graphicStyleLibrary.other",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Graphic Style Libraries"
+      ],
+      "label": "Save Graphic Style Library…",
+      "command": "ui.saveGraphicStyleLibrary",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Default Swatches",
+      "command": "swatch.resetDefaults",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Web Safe 216",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "web-safe-216"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Grays and Neutrals",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "grays-neutrals"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Earth Tones",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "earth-tones"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Skin Tone Ramps",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "skin-tone-ramps"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Pastels",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "pastels"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Brights",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "brights"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Metallic Gradients",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "metallic-gradients"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Perceptual Scales",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "perceptual-scales"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Harmony Sets",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "harmony-sets"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries",
+        "Gradients"
+      ],
+      "label": "Spectrum Gradients",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "spectrum-gradients"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries",
+        "Gradients"
+      ],
+      "label": "Sky Gradients",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "sky-gradients"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries",
+        "Gradients"
+      ],
+      "label": "Neutral Gradients",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "neutral-gradients"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries",
+        "Gradients"
+      ],
+      "label": "Duotone Gradients",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "duotone-gradients"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries",
+        "Gradients"
+      ],
+      "label": "Radial Glows",
+      "command": "window.swatchLibrary",
+      "params": {
+        "library": "radial-glows"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Other Library…",
+      "command": "window.swatchLibrary.other",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Swatch Libraries"
+      ],
+      "label": "Save Swatch Library…",
+      "command": "ui.saveSwatchLibrary",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Symbol Libraries"
+      ],
+      "label": "Plot Markers",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "plot-markers"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Symbol Libraries"
+      ],
+      "label": "Arrows and Pointers",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "arrows-pointers"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Symbol Libraries"
+      ],
+      "label": "Circuit Elements",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "circuit-elements"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Symbol Libraries"
+      ],
+      "label": "Lab Equipment",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "lab-equipment"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Symbol Libraries"
+      ],
+      "label": "Cells and Molecules",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "cells-molecules"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Symbol Libraries"
+      ],
+      "label": "Annotations",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "annotations"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Symbol Libraries"
+      ],
+      "label": "Other Library…",
+      "command": "window.symbolLibrary.other",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Libraries",
+        "Symbol Libraries"
+      ],
+      "label": "Save Symbol Library…",
+      "command": "ui.saveSymbolLibrary",
+      "params": null,
       "enabled": true,
       "shortcut": ""
     },
@@ -10481,712 +11270,6 @@
       "params": null,
       "enabled": false,
       "shortcut": "Cmd+Alt+L"
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Separations Preview",
-      "command": "window.panel",
-      "params": {
-        "panel": "separations"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Stroke",
-      "command": "window.panel",
-      "params": {
-        "panel": "stroke"
-      },
-      "enabled": true,
-      "shortcut": "Cmd+F10"
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "SVG Interactivity",
-      "command": "window.panel",
-      "params": {
-        "panel": "svgInteractivity"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Swatches",
-      "command": "window.panel",
-      "params": {
-        "panel": "swatches"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Symbols",
-      "command": "window.panel",
-      "params": {
-        "panel": "symbols"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Transform",
-      "command": "window.panel",
-      "params": {
-        "panel": "transform"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Transparency",
-      "command": "window.panel",
-      "params": {
-        "panel": "transparency"
-      },
-      "enabled": true,
-      "shortcut": "Cmd+Shift+F10"
-    },
-    {
-      "path": [
-        "Window",
-        "Type"
-      ],
-      "label": "Character",
-      "command": "window.panel",
-      "params": {
-        "panel": "character"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Type"
-      ],
-      "label": "Character Styles",
-      "command": "window.panel",
-      "params": {
-        "panel": "charStyles"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Type"
-      ],
-      "label": "Glyphs",
-      "command": "window.panel",
-      "params": {
-        "panel": "glyphs"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Type"
-      ],
-      "label": "OpenType",
-      "command": "window.panel",
-      "params": {
-        "panel": "openType"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Type"
-      ],
-      "label": "Paragraph",
-      "command": "window.panel",
-      "params": {
-        "panel": "paragraph"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Type"
-      ],
-      "label": "Paragraph Styles",
-      "command": "window.panel",
-      "params": {
-        "panel": "paraStyles"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Type"
-      ],
-      "label": "Tabs",
-      "command": "window.panel",
-      "params": {
-        "panel": "tabs"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "UV Map",
-      "command": "window.panel",
-      "params": {
-        "panel": "uvMap"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window"
-      ],
-      "label": "Variables",
-      "command": "window.panel",
-      "params": {
-        "panel": "variables"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Brush Libraries"
-      ],
-      "label": "Arrows",
-      "command": "window.brushLibrary",
-      "params": {
-        "library": "arrows"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Brush Libraries"
-      ],
-      "label": "Science Lines",
-      "command": "window.brushLibrary",
-      "params": {
-        "library": "science-lines"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Brush Libraries"
-      ],
-      "label": "Pens and Nibs",
-      "command": "window.brushLibrary",
-      "params": {
-        "library": "pens-and-nibs"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Brush Libraries"
-      ],
-      "label": "Scatter Marks",
-      "command": "window.brushLibrary",
-      "params": {
-        "library": "scatter-marks"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Brush Libraries"
-      ],
-      "label": "Borders",
-      "command": "window.brushLibrary",
-      "params": {
-        "library": "borders"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Brush Libraries"
-      ],
-      "label": "Other Library…",
-      "command": "window.brushLibrary.other",
-      "params": null,
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Brush Libraries"
-      ],
-      "label": "Save Brush Library…",
-      "command": "ui.saveBrushLibrary",
-      "params": null,
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Graphic Style Libraries"
-      ],
-      "label": "Shadows and Glows",
-      "command": "window.graphicStyleLibrary",
-      "params": {
-        "library": "shadows-glows"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Graphic Style Libraries"
-      ],
-      "label": "Outlines and Rules",
-      "command": "window.graphicStyleLibrary",
-      "params": {
-        "library": "outlines-rules"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Graphic Style Libraries"
-      ],
-      "label": "Hand-Drawn",
-      "command": "window.graphicStyleLibrary",
-      "params": {
-        "library": "hand-drawn"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Graphic Style Libraries"
-      ],
-      "label": "Gradient Finishes",
-      "command": "window.graphicStyleLibrary",
-      "params": {
-        "library": "gradient-finishes"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Graphic Style Libraries"
-      ],
-      "label": "Shape Effects",
-      "command": "window.graphicStyleLibrary",
-      "params": {
-        "library": "shape-effects"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Graphic Style Libraries"
-      ],
-      "label": "Blends and Transparency",
-      "command": "window.graphicStyleLibrary",
-      "params": {
-        "library": "blends-transparency"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Graphic Style Libraries"
-      ],
-      "label": "Other Library…",
-      "command": "window.graphicStyleLibrary.other",
-      "params": null,
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Graphic Style Libraries"
-      ],
-      "label": "Save Graphic Style Library…",
-      "command": "ui.saveGraphicStyleLibrary",
-      "params": null,
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Default Swatches",
-      "command": "swatch.resetDefaults",
-      "params": null,
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Web Safe 216",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "web-safe-216"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Grays and Neutrals",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "grays-neutrals"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Earth Tones",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "earth-tones"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Skin Tone Ramps",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "skin-tone-ramps"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Pastels",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "pastels"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Brights",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "brights"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Metallic Gradients",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "metallic-gradients"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Perceptual Scales",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "perceptual-scales"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Harmony Sets",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "harmony-sets"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries",
-        "Gradients"
-      ],
-      "label": "Spectrum Gradients",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "spectrum-gradients"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries",
-        "Gradients"
-      ],
-      "label": "Sky Gradients",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "sky-gradients"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries",
-        "Gradients"
-      ],
-      "label": "Neutral Gradients",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "neutral-gradients"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries",
-        "Gradients"
-      ],
-      "label": "Duotone Gradients",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "duotone-gradients"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries",
-        "Gradients"
-      ],
-      "label": "Radial Glows",
-      "command": "window.swatchLibrary",
-      "params": {
-        "library": "radial-glows"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Other Library…",
-      "command": "window.swatchLibrary.other",
-      "params": null,
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Swatch Libraries"
-      ],
-      "label": "Save Swatch Library…",
-      "command": "ui.saveSwatchLibrary",
-      "params": null,
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Symbol Libraries"
-      ],
-      "label": "Plot Markers",
-      "command": "window.symbolLibrary",
-      "params": {
-        "library": "plot-markers"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Symbol Libraries"
-      ],
-      "label": "Arrows and Pointers",
-      "command": "window.symbolLibrary",
-      "params": {
-        "library": "arrows-pointers"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Symbol Libraries"
-      ],
-      "label": "Circuit Elements",
-      "command": "window.symbolLibrary",
-      "params": {
-        "library": "circuit-elements"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Symbol Libraries"
-      ],
-      "label": "Lab Equipment",
-      "command": "window.symbolLibrary",
-      "params": {
-        "library": "lab-equipment"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Symbol Libraries"
-      ],
-      "label": "Cells and Molecules",
-      "command": "window.symbolLibrary",
-      "params": {
-        "library": "cells-molecules"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Symbol Libraries"
-      ],
-      "label": "Annotations",
-      "command": "window.symbolLibrary",
-      "params": {
-        "library": "annotations"
-      },
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Symbol Libraries"
-      ],
-      "label": "Other Library…",
-      "command": "window.symbolLibrary.other",
-      "params": null,
-      "enabled": true,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Symbol Libraries"
-      ],
-      "label": "Save Symbol Library…",
-      "command": "ui.saveSymbolLibrary",
-      "params": null,
-      "enabled": true,
-      "shortcut": ""
     },
     {
       "path": [
@@ -12914,19 +12997,19 @@
       "id": "ui.variablesImport",
       "label": "Import Data Sets…",
       "shortcut": "",
-      "params": "{path?} Window › Variables › Import…: read data sets from a CSV, TSV or XML file (variables.import); no path: the open dialog"
+      "params": "{path?} Window › Document › Variables › Import…: read data sets from a CSV, TSV or XML file (variables.import); no path: the open dialog"
     },
     {
       "id": "ui.variablesExport",
       "label": "Export Data Sets…",
       "shortcut": "",
-      "params": "{path?} Window › Variables › Export…: write the variables and data sets as XML or CSV (variables.export); no path: the save dialog"
+      "params": "{path?} Window › Document › Variables › Export…: write the variables and data sets as XML or CSV (variables.export); no path: the save dialog"
     },
     {
       "id": "ui.variablesBatch",
       "label": "Batch Export Data Sets…",
       "shortcut": "",
-      "params": "{folder?, format?: \"pdf\"} Window › Variables › Batch Export…: one file per data set into a folder (variables.batch); no folder: the folder dialog"
+      "params": "{folder?, format?: \"pdf\"} Window › Document › Variables › Batch Export…: one file per data set into a folder (variables.batch); no folder: the folder dialog"
     },
     {
       "id": "threeD.materials",

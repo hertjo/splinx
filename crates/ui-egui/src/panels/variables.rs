@@ -1,4 +1,4 @@
-//! Variables panel (Window › Variables): data-driven graphics. The data set row picks, steps through, captures and
+//! Variables panel (Window › Document › Variables): data-driven graphics. The data set row picks, steps through, captures and
 //! deletes data sets; the list shows each variable with its kind and the object it is bound to; the buttons make the
 //! selection dynamic, bind, unbind and delete; Import…, Export… and Batch Export… read and write data sets and write
 //! one file per data set. Everything acts through the `variables.*` commands.
@@ -11,7 +11,7 @@ use super::{pstate, set_pstate};
 use crate::SplinxApp;
 use crate::widgets;
 
-/// The panel id (Window › Variables).
+/// The panel id (Window › Document › Variables).
 pub const ID: &str = "variables";
 /// Panel state: the selected row of the variable list.
 const ROW: &str = "vars-row";
@@ -216,7 +216,7 @@ mod tests {
         let shown = texts(&ctx, &mut app);
         assert!(shown.iter().any(|t| t.starts_with("title") && t.contains("Text")), "{shown:?}");
         assert!(shown.iter().any(|t| t == "Beta"), "the current data set: {shown:?}");
-        // Window › Variables opens it
+        // Window › Document › Variables opens it
         let entry = crate::menus::menu_entries(&app).into_iter().find(|e| e.label == "Variables").unwrap();
         assert_eq!(entry.params["panel"].as_str(), Some(ID));
         // Batch Export… with a folder: one file per data set

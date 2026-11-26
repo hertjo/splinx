@@ -1,4 +1,4 @@
-//! Window → Attributes: overprint, centre point display, image map, URL and note
+//! Window → Document → Attributes: overprint, centre point display, image map, URL and note
 //! (`attributes.set`), the fill rule (`path.setFillRule`) and, through `path.reverse`, the path
 //! direction. The panel reads everything back with `attributes.info` ([`super::overprint`]).
 

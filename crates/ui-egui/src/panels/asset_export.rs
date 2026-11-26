@@ -1,4 +1,4 @@
-//! Asset Export panel (Window → Asset Export): the document's assets as thumbnails with their
+//! Asset Export panel (Window → Document → Asset Export): the document's assets as thumbnails with their
 //! names. Art dragged in off the canvas becomes assets, one per object (with Alt held, one asset
 //! of them all), and so does the selection with the + button. Clicking selects assets (Shift or
 //! Cmd adds), double-clicking one renames it and the bin removes the selected ones. Below are the

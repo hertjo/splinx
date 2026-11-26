@@ -1,4 +1,4 @@
-//! Window → Flattener Preview: what flattening the document would touch (`flattener.preview`),
+//! Window → Document → Flattener Preview: what flattening the document would touch (`flattener.preview`),
 //! highlighted in red over a grey preview of the art. Refresh takes a new snapshot of the
 //! document; Highlight picks what shows; Overprints, the preset and the options (Show Options in
 //! the panel menu) set how it flattens. Click the preview to zoom in, Alt-click to zoom out, drag
@@ -24,7 +24,7 @@ use crate::dialogs::flatten::{options_editor, preset_dropdown};
 use crate::theme::Tokens;
 use crate::{SplinxApp, widgets};
 
-/// The panel id (Window → Flattener Preview).
+/// The panel id (Window → Document → Flattener Preview).
 pub const ID: &str = "flattenerPreview";
 
 /// The panel's settings (kept with the UI state).

@@ -1,4 +1,4 @@
-//! Brush and symbol libraries in the library panel (Window → Brush Libraries, Window → Symbol
+//! Brush and symbol libraries in the library panel (Window → Libraries → Brush Libraries, Window → Symbol
 //! Libraries, and Open Brush Library / Open Symbol Library in the Brushes and Symbols panel menus).
 //! A plain click on a brush adds it and applies it to the selected paths; on a symbol, adds it and
 //! places an instance. Engine: `brush.addFromLibrary`, `symbol.addFromLibrary` and the other
@@ -56,7 +56,7 @@ fn other(app: &mut SplinxApp, path: Option<String>, load: &str, open: &str) -> R
     }
 }
 
-/// Window → Brush Libraries.
+/// Window → Libraries → Brush Libraries.
 pub(crate) fn brush_window_menu() -> Vec<Item> {
     let mut items: Vec<Item> = BRUSH_LIBRARIES.iter().map(|b| Item::Cmd(b.name, BrushLibraries::OPEN, json!({ "library": b.id }))).collect();
     items.extend([
@@ -67,7 +67,7 @@ pub(crate) fn brush_window_menu() -> Vec<Item> {
     items
 }
 
-/// Window → Symbol Libraries.
+/// Window → Libraries → Symbol Libraries.
 pub(crate) fn symbol_window_menu() -> Vec<Item> {
     let mut items: Vec<Item> = SYMBOL_LIBRARIES.iter().map(|b| Item::Cmd(b.name, SymbolLibraries::OPEN, json!({ "library": b.id }))).collect();
     items.extend([

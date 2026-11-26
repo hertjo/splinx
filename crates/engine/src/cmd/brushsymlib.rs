@@ -1,4 +1,4 @@
-//! Brush and symbol libraries (Window → Brush Libraries, Window → Symbol Libraries, and the
+//! Brush and symbol libraries (Window → Libraries → Brush Libraries, Window → Libraries → Symbol Libraries, and the
 //! library buttons of the Brushes and Symbols panels): read-only sets the library panel shows.
 //! The built-in ones are drawn in code ([`splinx_brush::libraries`], [`splinx_doc::symbol_libs`]);
 //! User Defined ones are the `.sxbrushes` and `.sxsymbols` files of the user library folders

@@ -154,6 +154,6 @@ fn the_shortcut_table_maps_f6_to_color() {
     press(&mut app, egui::Key::F9, Modifiers::COMMAND);
     assert_eq!(app.ui.open_panel.as_deref(), Some("gradient"));
     // The Window menu lists them.
-    let color = crate::menus::menu_entries(&app).into_iter().find(|e| e.path == ["Window"] && e.label == "Color").unwrap();
+    let color = crate::menus::menu_entries(&app).into_iter().find(|e| e.path == ["Window", "Color and Paint"] && e.label == "Color").unwrap();
     assert_eq!(color.shortcut, "F6");
 }

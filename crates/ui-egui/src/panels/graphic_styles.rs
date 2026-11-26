@@ -757,7 +757,7 @@ pub(crate) fn other_library(app: &mut SplinxApp, path: Option<String>) -> Result
     }
 }
 
-/// The id prefix of the Window → Graphic Style Libraries → User Defined slots.
+/// The id prefix of the Window → Libraries → Graphic Style Libraries → User Defined slots.
 pub(crate) const USER_SLOT: &str = "window.userGraphicStyleLibrary";
 
 /// The User Defined library slot `id` (`window.userGraphicStyleLibrary3`) stands for.
@@ -765,7 +765,7 @@ pub(crate) fn user_library(app: &SplinxApp, id: &str) -> Option<LibraryInfo> {
     library_panel::user_slot(id, USER_SLOT, stylelib::libraries(&app.session))
 }
 
-/// Window → Graphic Style Libraries.
+/// Window → Libraries → Graphic Style Libraries.
 pub(crate) fn window_menu() -> Vec<Item> {
     const SLOTS: [&str; 10] = [
         "window.userGraphicStyleLibrary1",

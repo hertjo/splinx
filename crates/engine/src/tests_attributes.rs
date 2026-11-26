@@ -1,4 +1,4 @@
-//! Window → Attributes (`attributes.set`, `attributes.info`, `path.setFillRule`, `path.reverse`)
+//! Window → Document → Attributes (`attributes.set`, `attributes.info`, `path.setFillRule`, `path.reverse`)
 //! and the links SVG export writes for objects with a URL.
 
 use serde_json::{Value, json};

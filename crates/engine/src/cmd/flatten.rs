@@ -17,7 +17,7 @@
 //! preferences ([`crate::Prefs::flattener_presets`]); a `preset` named anywhere options are taken
 //! finds both.
 //!
-//! Window → Flattener Preview: the same plan, worked out without rendering, reports what flattening
+//! Window → Document → Flattener Preview: the same plan, worked out without rendering, reports what flattening
 //! the document would touch ([`FlattenReport`], `flattener.preview`).
 
 use std::collections::BTreeSet;
@@ -576,7 +576,7 @@ impl Overprints {
     }
 }
 
-/// What flattening would do (Window → Flattener Preview, `flattener.preview`).
+/// What flattening would do (Window → Document → Flattener Preview, `flattener.preview`).
 #[derive(Clone, Debug, Default)]
 pub struct FlattenReport {
     /// Top-level objects with transparency of their own.

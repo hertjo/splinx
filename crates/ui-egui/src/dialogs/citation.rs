@@ -138,7 +138,7 @@ fn cite_body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     if total == 0 {
         widgets::dim_label(ui, tl!("The bibliography has no works yet."));
         ui.add_space(6.0);
-        ui.label(tl!("Import a .bib or CSL-JSON file, paste BibTeX, or add a work by its DOI in Window › Bibliography."));
+        ui.label(tl!("Import a .bib or CSL-JSON file, paste BibTeX, or add a work by its DOI in Window › Document › Bibliography."));
         ui.add_space(8.0);
         let mut close = false;
         ui.horizontal(|ui| {

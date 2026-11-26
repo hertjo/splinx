@@ -628,8 +628,8 @@ pub fn menu_scroll<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> R
 const MENU_EDGE_GAP: f32 = 12.0;
 
 /// How tall a popup's list may be: the room below where it starts with the popup at its anchor
-/// (beside the item that opened a submenu, its first item level with that item; below a menu's
-/// title), or for a context menu below or above the point it was opened at, whichever is larger.
+/// (below a menu's title), the window's height for a submenu, or for a context menu below or
+/// above the point it was opened at, whichever is larger.
 ///
 /// egui places a popup at its anchor, moves it up when last frame's size ran past the window and
 /// tries another side of the anchor when it does not fit there. Sizing the list from where the
@@ -652,7 +652,11 @@ fn menu_room(ui: &Ui) -> f32 {
     let anchor = ui.ctx().viewport(|v| {
         v.prev_pass.widgets.layers().flat_map(|(_, ws)| ws.iter()).find_map(|w| {
             if w.id.with("submenu") == layer {
-                Some(w.interact_rect.top())
+                // A submenu may be as tall as the window: one that doesn't fit below its item
+                // opens upwards or is moved up by egui, as native submenus are, instead of
+                // scrolling in the room below its item (in Studio the Window menu opens halfway
+                // down the window). The height still doesn't depend on where the popup ends up.
+                Some(window.top() + MENU_EDGE_GAP + 2.0 * inset)
             } else if w.id.with("popup") == layer {
                 Some(w.interact_rect.bottom() + inset)
             } else {

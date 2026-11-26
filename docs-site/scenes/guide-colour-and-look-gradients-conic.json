@@ -77,19 +77,22 @@
    ]
   },
   {
+   "wait": 0.4
+  },
+  {
+   "click": "Color and Paint"
+  },
+  {
+   "wait": 0.3
+  },
+  {
    "move": [
-    390,
-    540
+    600,
+    405
    ]
   },
   {
-   "scroll": [
-    0,
-    -640
-   ]
-  },
-  {
-   "wait": 1.0
+   "wait": 0.2
   },
   {
    "click": "Gradient"
