@@ -380,14 +380,25 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
         ui.allocate_rect(ctx.content_rect(), egui::Sense::click());
     });
     let heading = (spec.heading)(&d);
-    egui::Window::new(heading.as_str())
+    // Where it sits: centred, moved by as far as it was dragged (kept per kind while the app runs), so
+    // a dialog with a live preview (an effect, an SVG filter) can be moved off the art it changes.
+    // Kept as an offset from the centre, it stays centred when the window or the UI scale changes.
+    let win_id = egui::Id::new(("dialog", d.kind.as_str()));
+    let offset_id = win_id.with("offset");
+    let offset = ctx.data(|m| m.get_temp::<egui::Vec2>(offset_id)).unwrap_or_default();
+    let centre = ctx.content_rect().center() + egui::vec2(0.0, -40.0);
+    let shown = egui::Window::new(heading.as_str())
         // One window per kind, so a dialog never inherits another dialog's size.
-        .id(egui::Id::new(("dialog", d.kind.as_str())))
+        .id(win_id)
         .order(egui::Order::Foreground)
         .collapsible(false)
         .resizable(false)
         .title_bar(false)
-        .anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
+        // Dragged by its background; it stays inside the window.
+        .pivot(egui::Align2::CENTER_CENTER)
+        .current_pos(centre + offset)
+        .movable(true)
+        .constrain(true)
         .frame(egui::Frame::window(&ctx.global_style()).fill(t.panel).inner_margin(egui::Margin::same(MARGIN)))
         .show(ctx, |ui| {
             // Never wider than the window (a large UI scale in a small window): the text wraps.
@@ -427,6 +438,13 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
                 }
             });
         });
+    // A drag moved it: remember by how much. (Being pushed back inside the window is not a move.)
+    if let Some(r) = shown
+        && ctx.input(|i| i.pointer.primary_down())
+        && (r.response.rect.center() - (centre + offset)).length() > 0.5
+    {
+        ctx.data_mut(|m| m.insert_temp(offset_id, r.response.rect.center() - centre));
+    }
     if spec.ok.is_some() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
         ok = true;
     }
