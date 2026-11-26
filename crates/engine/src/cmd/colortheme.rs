@@ -1,4 +1,4 @@
-//! Window → Color Themes: five-colour themes made on a harmony wheel, kept in a local library in the
+//! Window → Color and Paint → Color Themes: five-colour themes made on a harmony wheel, kept in a local library in the
 //! preferences (no online service). `colorTheme.addToSwatches` adds a theme to the Swatches panel as a
 //! colour group.
 

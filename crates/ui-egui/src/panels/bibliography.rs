@@ -1,4 +1,4 @@
-//! Window › Bibliography: the document's works, its citation style, and the tools to fill it.
+//! Window › Document › Bibliography: the document's works, its citation style, and the tools to fill it.
 //!
 //! The style and locale pickers, numbering and footnote marks at the top; a search field and the
 //! works below (each with its number or a mark when cited); the selected work's fields to edit; and

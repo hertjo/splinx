@@ -146,7 +146,7 @@ pub(crate) fn add_look(s: &mut Session, label: &str, kind: NodeKind, look: NewAr
     add_look_with(s, label, kind, look, name, None)
 }
 
-/// [`add_look`], the new object carrying `attrs` (Window → Attributes) from the start.
+/// [`add_look`], the new object carrying `attrs` (Window → Document → Attributes) from the start.
 fn add_look_with(
     s: &mut Session,
     label: &str,

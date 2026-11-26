@@ -1,4 +1,4 @@
-//! Window › SVG Interactivity: JavaScript event handlers and a `<title>` on objects, and the JavaScript files a
+//! Window › Document › SVG Interactivity: JavaScript event handlers and a `<title>` on objects, and the JavaScript files a
 //! document links, all written out by SVG export (`svg.setInteractivity`, `svg.interactivity`, `svg.setScripts`).
 
 use std::collections::BTreeMap;

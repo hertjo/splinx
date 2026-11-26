@@ -1,4 +1,4 @@
-//! UV Map panel (Window › UV Map): the selected solid's mesh laid out flat in UV space, every face's
+//! UV Map panel (Window › Arrange and Shape › UV Map): the selected solid's mesh laid out flat in UV space, every face's
 //! edges at its texture coordinates. The islands (front, back, sides) are side by side, each at its own
 //! coordinates, so one sees where art placed on an island (Map Art) lands on the solid.
 
@@ -10,7 +10,7 @@ use crate::SplinxApp;
 use crate::theme::Tokens;
 use crate::widgets::{self, dim_label};
 
-/// The panel id (Window › UV Map).
+/// The panel id (Window › Arrange and Shape › UV Map).
 pub const ID: &str = "uvMap";
 
 pub fn show(app: &mut SplinxApp, ui: &mut Ui) {

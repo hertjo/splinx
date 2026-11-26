@@ -690,7 +690,7 @@ def safe_areas(index: int = 0, action: float = 90, title: float = 80) -> dict:
 
 
 def interactive(obj, title: str | None = None, replace: bool = False, **events):
-    """Give a drawn object JavaScript event handlers and an SVG ``<title>`` for SVG output (Window › SVG Interactivity).
+    """Give a drawn object JavaScript event handlers and an SVG ``<title>`` for SVG output (Window › Document › SVG Interactivity).
 
     ``events`` are SVG event attributes and their code, e.g. ``onclick="show('A')"``, ``onmouseover="…"`` (the
     ``on`` may be left off: ``click=…``); ``None`` or ``""`` removes one. ``title`` is the tooltip a browser shows

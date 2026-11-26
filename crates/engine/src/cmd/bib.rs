@@ -1,4 +1,4 @@
-//! Window › Bibliography and Type › Insert Citation / Insert Footnote / Insert Bibliography /
+//! Window › Document › Bibliography and Type › Insert Citation / Insert Footnote / Insert Bibliography /
 //! Lists: the document's works (BibTeX, CSL-JSON, DOI, edited by hand), its citation style, live
 //! citations and footnotes in text, the generated reference list, and bulleted and numbered lists.
 //! Labels, notes and numbers are set by [`super::fields`] after every edit.

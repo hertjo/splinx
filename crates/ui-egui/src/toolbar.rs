@@ -5,7 +5,7 @@
 //! - the tool dock (Studio, `window.toolDock`): one row floating at the bottom centre of the
 //!   canvas, the categories apart, the fill/stroke proxy at its right end; flyouts open upwards.
 //!
-//! Window → Toolbars → Advanced shows every tool group.
+//! Window → Interface → Toolbars → Advanced shows every tool group.
 
 use egui::{Color32, CornerRadius, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::json;

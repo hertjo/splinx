@@ -1,4 +1,4 @@
-//! Window → CSS Properties: the CSS web pages style objects with ([`splinx_svg::css_rules`],
+//! Window → Document → CSS Properties: the CSS web pages style objects with ([`splinx_svg::css_rules`],
 //! which writes each property as SVG export writes it), for the selection or the whole document,
 //! and the `.css` file with the pictures of the art it rasterizes.
 

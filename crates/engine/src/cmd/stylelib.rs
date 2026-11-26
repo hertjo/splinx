@@ -1,4 +1,4 @@
-//! Graphic style libraries (Window → Graphic Style Libraries, the Graphic Styles panel's library
+//! Graphic style libraries (Window → Libraries → Graphic Style Libraries, the Graphic Styles panel's library
 //! button): read-only sets of graphic styles the library panel shows. The built-in libraries are
 //! generated in [`splinx_doc::style_libs`]; User Defined ones are the `.sxstyles` files in the
 //! user library folder ([`Libraries`]), and Other Library… loads more from files.
@@ -61,7 +61,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Other Library…",
             ["Window", "Graphic Style Libraries"],
             None,
-            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .sxstyles library, or the graphic styles of any document Splinx opens (see document.formats), for the library panel (Window → Graphic Style Libraries lists it until the app quits) → {library: id, name, count}",
+            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .sxstyles library, or the graphic styles of any document Splinx opens (see document.formats), for the library panel (Window → Libraries → Graphic Style Libraries lists it until the app quits) → {library: id, name, count}",
             always,
             load
         ),

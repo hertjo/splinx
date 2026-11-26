@@ -155,7 +155,7 @@ fn theme_toggle(app: &mut SplinxApp, ui: &mut Ui) {
     }
 }
 
-/// The Control bar (Window → Control), context-sensitive like Illustrator's.
+/// The Control bar (Window → Interface → Control), context-sensitive like Illustrator's.
 pub fn control_bar(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     egui::Panel::top("control_bar")

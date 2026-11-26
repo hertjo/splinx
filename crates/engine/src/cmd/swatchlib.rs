@@ -1,4 +1,4 @@
-//! Swatch libraries (Window → Swatch Libraries, the Swatches panel's library button): read-only
+//! Swatch libraries (Window → Libraries → Swatch Libraries, the Swatches panel's library button): read-only
 //! sets of swatches the library panel shows. The built-in libraries are computed in
 //! [`splinx_color::libraries`]; User Defined ones are the library files in the user library
 //! folder ([`Libraries`]), and Other Library… loads more from files. `swatch.library.add` copies
@@ -69,7 +69,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Other Library…",
             ["Window", "Swatch Libraries"],
             None,
-            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .sxswatches or .gpl library, or the swatches of any document Splinx opens (see document.formats), for the library panel (Window → Swatch Libraries lists it until the app quits) → {library: id, name, count}",
+            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .sxswatches or .gpl library, or the swatches of any document Splinx opens (see document.formats), for the library panel (Window → Libraries → Swatch Libraries lists it until the app quits) → {library: id, name, count}",
             always,
             load
         ),

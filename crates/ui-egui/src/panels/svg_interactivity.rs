@@ -1,4 +1,4 @@
-//! SVG Interactivity panel (Window › SVG Interactivity): the selected object's JavaScript event handlers (an event
+//! SVG Interactivity panel (Window › Document › SVG Interactivity): the selected object's JavaScript event handlers (an event
 //! picked from the SVG event attributes, its code) and its SVG `<title>`, and the JavaScript files the document links.
 //! SVG export writes them; everything acts through `svg.setInteractivity` and `svg.setScripts`.
 
@@ -10,7 +10,7 @@ use super::first_selected;
 use crate::SplinxApp;
 use crate::widgets;
 
-/// The panel id (Window › SVG Interactivity).
+/// The panel id (Window › Document › SVG Interactivity).
 pub const ID: &str = "svgInteractivity";
 const LABEL_W: f32 = 58.0;
 /// Panel state: the event the Event menu shows (an index into [`SVG_EVENTS`]).
@@ -135,7 +135,7 @@ mod tests {
         for want in ["onclick: highlight(evt)", "figure.js", "Sample A", "Clear Events"] {
             assert!(shown.iter().any(|t| t == want), "{want} not drawn: {shown:?}");
         }
-        // Window › SVG Interactivity opens it
+        // Window › Document › SVG Interactivity opens it
         let entry = crate::menus::menu_entries(&app).into_iter().find(|e| e.label == "SVG Interactivity").unwrap();
         assert_eq!((entry.command.as_deref(), entry.params["panel"].as_str()), (Some("window.panel"), Some(ID)));
     }

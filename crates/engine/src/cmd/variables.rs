@@ -1,4 +1,4 @@
-//! Window › Variables (`variables.*`): variables bound to objects, data sets of their values, applying a data set,
+//! Window › Document › Variables (`variables.*`): variables bound to objects, data sets of their values, applying a data set,
 //! importing and exporting data sets as CSV or XML, and a batch export that writes one file per data set. The model
 //! is [`splinx_doc::variables`].
 

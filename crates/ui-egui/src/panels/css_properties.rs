@@ -1,4 +1,4 @@
-//! CSS Properties panel (Window → CSS Properties): the CSS web pages style the selected objects
+//! CSS Properties panel (Window → Document → CSS Properties): the CSS web pages style the selected objects
 //! with (`css.selection`), or after Generate CSS, while nothing is selected, the whole document's
 //! (`css.generate`), in a code view. Copy Selected Style copies it (`css.copy`); Export Selected
 //! CSS… and Export All… write a `.css` file with the pictures of rasterized art next to it

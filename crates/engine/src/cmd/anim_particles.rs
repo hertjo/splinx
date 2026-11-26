@@ -74,7 +74,7 @@ fn particles(s: &mut Session, p: &Value) -> Result<Value> {
         let name = v.as_str().ok_or_else(|| bad(C, "symbol: a symbol's name"))?;
         let st = s.doc()?;
         if !st.doc.symbols.iter().any(|y| y.name == name) {
-            return Err(bad(C, format!("no symbol {name:?} (Window › Symbols)")));
+            return Err(bad(C, format!("no symbol {name:?} (Window › Color and Paint › Symbols)")));
         }
         given.insert("symbol".into(), json!(name));
         given.entry("shape").or_insert(json!("symbol"));

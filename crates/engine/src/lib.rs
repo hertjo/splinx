@@ -1040,16 +1040,16 @@ pub struct Session {
     pub recent_colors: Vec<Color>,
     /// A paint applied by a live preview: remembered when the interaction commits.
     pub(crate) pending_paint: Option<Paint>,
-    /// User Defined and loaded swatch libraries (Window → Swatch Libraries); not saved.
+    /// User Defined and loaded swatch libraries (Window → Libraries → Swatch Libraries); not saved.
     pub swatch_libraries: cmd::swatchlib::Libraries,
     /// The selected freeform gradient point (`paint.freeform.selectPoint`) and whose gradient it
     /// was selected on: read it with [`Session::selected_freeform_point`].
     pub(crate) freeform_point: Option<(usize, cmd::gradient::StopOwner)>,
-    /// User Defined and loaded graphic style libraries (Window → Graphic Style Libraries); not saved.
+    /// User Defined and loaded graphic style libraries (Window → Libraries → Graphic Style Libraries); not saved.
     pub style_libraries: cmd::stylelib::Libraries,
-    /// User Defined and loaded brush libraries (Window → Brush Libraries); not saved.
+    /// User Defined and loaded brush libraries (Window → Libraries → Brush Libraries); not saved.
     pub brush_libraries: cmd::brushsymlib::BrushLibraries,
-    /// User Defined and loaded symbol libraries (Window → Symbol Libraries); not saved.
+    /// User Defined and loaded symbol libraries (Window → Libraries → Symbol Libraries); not saved.
     pub symbol_libraries: cmd::brushsymlib::SymbolLibraries,
     /// Spell checking: words ignored this session and the dictionaries read from files; not saved.
     pub spell: cmd::spell::SpellState,

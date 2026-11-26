@@ -356,7 +356,7 @@ pub struct UiState {
     /// Color Guide panel: variation kind, steps and amount (Color Guide Options).
     #[serde(default)]
     pub color_guide: splinx_color::harmony::GuideOptions,
-    /// The library open in the library panel (Window → Swatch Libraries).
+    /// The library open in the library panel (Window → Libraries → Swatch Libraries).
     #[serde(default)]
     pub library_panel: Option<crate::panels::library_panel::OpenLibrary>,
     /// Flattener Preview panel: highlight, overprints, preset and options (`ui.flattenerPreview`).

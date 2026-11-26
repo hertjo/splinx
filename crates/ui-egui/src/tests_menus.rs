@@ -80,6 +80,15 @@ impl Window {
         self.find(text).unwrap_or_else(|| panic!("{text:?} isn't drawn")).0.center()
     }
 
+    /// Whether a menu item labelled `label` is drawn whole and inside the window (an item that can be on or off
+    /// has a check mark or its room before the label).
+    fn item_visible(&self, label: &str) -> bool {
+        let screen = Rect::from_min_size(Pos2::ZERO, self.size);
+        self.texts.iter().any(|(t, r, c)| {
+            t.trim_start_matches(['✓', ' ']) == label && c.height() >= r.height() - 0.5 && screen.contains_rect(*r)
+        })
+    }
+
     /// Whether `text` is drawn whole and inside the window.
     fn visible(&self, text: &str) -> bool {
         let screen = Rect::from_min_size(Pos2::ZERO, self.size);
@@ -177,20 +186,61 @@ fn long_menus_and_submenus_stay_in_the_window_and_scroll() {
     let plugins = w.at("Plug-ins");
     w.hover(plugins);
     assert!(w.visible("Install Plug-in…"), "the Plug-ins submenu shows inside the window");
-    // Studio's compact menu: the Window submenu, taller than the window, scrolls too.
+    // Studio's compact menu: the Object submenu, taller than the window, scrolls too.
+    let mut w = studio_menu();
+    let object = w.at("Object");
+    w.hover(object);
+    let last = last_item("Object");
+    // an item of it (not one opening a submenu), right of the compact menu
+    let group = w.texts.iter().filter(|(t, r, _)| t == "Group" && r.left() > object.x + 60.0).map(|(_, r, _)| r.center()).next();
+    let at = group.unwrap_or_else(|| panic!("the Object submenu: {:?}", open_popups(&w))) + vec2(60.0, 0.0);
+    w.hover(at);
+    assert!(!w.visible(last));
+    let reached = w.scroll_to(at, last, 30);
+    let low: Vec<_> = w.texts.iter().filter(|(_, r, _)| r.left() > object.x + 60.0 && r.top() > 560.0).map(|(t, r, c)| (t.clone(), r.top(), c.height())).collect();
+    assert!(reached, "{last} is reached in the submenu at {at:?}: {:?}; near the bottom: {low:?}", open_popups(&w));
+}
+
+/// Studio's window, 1000 × 640 pt, with its compact menu open.
+fn studio_menu() -> Window {
     let mut w = Window::new(1000.0, 640.0, "Studio");
     let mut top: Vec<Rect> = rects(&w, vec2(28.0, 28.0)).into_iter().filter(|r| r.top() < 40.0).collect();
     top.sort_by(|a, b| a.left().total_cmp(&b.left()));
     // the Home mark, then the menu button
     let menu = top[1];
     w.click(menu.center());
+    w
+}
+
+/// The Window menu fits a 640 pt window whole, in Studio (where it opens halfway down, from
+/// the compact menu) and in Classic: every item shows without scrolling, 3D and Materials too.
+#[test]
+fn the_window_menu_fits_a_640_pt_window() {
+    let tree = crate::menus::menu_tree();
+    let items: Vec<&str> = tree
+        .iter()
+        .find(|(t, _)| *t == "Window")
+        .unwrap()
+        .1
+        .iter()
+        .filter_map(|it| match it {
+            crate::menus::Item::Cmd(l, ..) | crate::menus::Item::Sub(l, _) => Some(*l),
+            _ => None,
+        })
+        .collect();
+    assert!(items.len() <= 18, "{} items: {items:?}", items.len());
+    let mut w = studio_menu();
     let window = w.at("Window");
     w.hover(window);
-    let last = last_item("Window");
-    let at = w.at("Workspace") + vec2(60.0, 0.0);
-    w.hover(at);
-    assert!(!w.visible(last));
-    assert!(w.scroll_to(at, last, 30), "{last} is reached in the submenu");
+    for label in &items {
+        assert!(w.item_visible(label), "Studio: {label} shows without scrolling: {:?}", open_popups(&w));
+    }
+    let mut w = Window::new(1000.0, 640.0, "Classic");
+    let title = w.texts.iter().filter(|(t, r, _)| t == "Window" && r.top() < 40.0).map(|(_, r, _)| r.center()).next().expect("the Window title");
+    w.click(title);
+    for label in &items {
+        assert!(w.item_visible(label), "Classic: {label} shows without scrolling: {:?}", open_popups(&w));
+    }
 }
 
 #[test]
@@ -317,9 +367,9 @@ fn open_popups(w: &Window) -> Vec<Rect> {
 
 #[test]
 fn an_open_menu_taller_than_the_window_stays_still() {
-    // Studio's compact menu, its Window submenu taller than a 640 pt window and the pointer resting
-    // in it (as the docs' clips do): no input, so nothing may move. The submenu used to come down a
-    // few points a frame and jump back up, over and over.
+    // Studio's compact menu, its Window submenu moved up to fit a 640 pt window and the pointer
+    // resting in it (as the docs' clips do): no input, so nothing may move. A submenu taller than
+    // the room below its item used to come down a few points a frame and jump back up, over and over.
     let mut w = Window::new(1000.0, 640.0, "Studio");
     let mut top: Vec<Rect> = rects(&w, vec2(28.0, 28.0)).into_iter().filter(|r| r.top() < 40.0).collect();
     top.sort_by(|a, b| a.left().total_cmp(&b.left()));
@@ -328,7 +378,7 @@ fn an_open_menu_taller_than_the_window_stays_still() {
     w.hover(window);
     w.frame(vec![Event::PointerMoved(Pos2::new(330.0, 292.0))]);
     w.settle();
-    let item = |w: &Window| w.texts.iter().find(|(t, ..)| t.ends_with("Contextual Task Bar")).map(|(_, r, _)| r.top());
+    let item = |w: &Window| w.texts.iter().find(|(t, ..)| t.ends_with("3D and Materials")).map(|(_, r, _)| r.top());
     let (popups, at) = (open_popups(&w), item(&w));
     assert!(at.is_some(), "the Window submenu is open");
     let submenu = *popups.iter().max_by(|a, b| a.height().total_cmp(&b.height())).unwrap();

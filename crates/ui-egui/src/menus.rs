@@ -747,19 +747,19 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "ui.variablesImport",
         "Import Data Sets…",
         "",
-        "{path?} Window › Variables › Import…: read data sets from a CSV, TSV or XML file (variables.import); no path: the open dialog",
+        "{path?} Window › Document › Variables › Import…: read data sets from a CSV, TSV or XML file (variables.import); no path: the open dialog",
     ),
     (
         "ui.variablesExport",
         "Export Data Sets…",
         "",
-        "{path?} Window › Variables › Export…: write the variables and data sets as XML or CSV (variables.export); no path: the save dialog",
+        "{path?} Window › Document › Variables › Export…: write the variables and data sets as XML or CSV (variables.export); no path: the save dialog",
     ),
     (
         "ui.variablesBatch",
         "Batch Export Data Sets…",
         "",
-        "{folder?, format?: \"pdf\"} Window › Variables › Batch Export…: one file per data set into a folder (variables.batch); no folder: the folder dialog",
+        "{folder?, format?: \"pdf\"} Window › Document › Variables › Batch Export…: one file per data set into a folder (variables.batch); no folder: the folder dialog",
     ),
     (
         "threeD.materials",
@@ -3592,48 +3592,102 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Next Document", "window.nextDocument"),
                 c("Previous Document", "window.previousDocument"),
                 sub("Workspace", crate::workspaces::menu_items()),
+                // The bars and the menu: which parts of the window show.
+                sub(
+                    "Interface",
+                    vec![
+                        c("Control", "window.control"),
+                        c("Contextual Task Bar", "window.taskBar"),
+                        c("Tools", "window.toolbar"),
+                        sub("Toolbars", vec![c("Advanced", "window.toolbarAdvanced"), c("Single / Double Column", "window.toolbarColumns")]),
+                        c("Tool Dock", "window.toolDock"),
+                        c("Panel Icons", "window.iconColumn"),
+                        c("Compact Menu", "window.compactMenu"),
+                        c("Quiet Status Bar", "window.quietChrome"),
+                    ],
+                ),
                 Sep,
-                c("Control", "window.control"),
-                c("Contextual Task Bar", "window.taskBar"),
-                c("Tools", "window.toolbar"),
-                sub("Toolbars", vec![c("Advanced", "window.toolbarAdvanced"), c("Single / Double Column", "window.toolbarColumns")]),
-                c("Tool Dock", "window.toolDock"),
-                c("Panel Icons", "window.iconColumn"),
-                c("Compact Menu", "window.compactMenu"),
-                c("Quiet Status Bar", "window.quietChrome"),
-                Sep,
-                panel("3D and Materials", crate::panels::three_d::ID),
-                panel("Actions", "actions"),
+                // The panels used most stay at the top level; the others are grouped below, so the
+                // whole menu fits a 640 pt window without scrolling. Script, a submenu too, comes
+                // last: the pointer reaches the items above it without passing over it.
+                panel("Inspector", "properties"),
+                panel("Layers", "layers"),
                 c("Agent", "agent.panel"),
                 c("Timeline", "timeline.show"),
-                panel("Align", "align"),
-                panel("Appearance", "appearance"),
-                panel("Artboards", "artboards"),
-                panel("Asset Export", crate::panels::asset_export::ID),
-                panel("Attributes", "attributes"),
-                panel("Bibliography", crate::panels::bibliography::ID),
-                panel("Brushes", "brushes"),
-                panel("Color", "color"),
-                panel("Color Guide", "colorGuide"),
-                panel("Color Themes", "colorThemes"),
-                panel("CSS Properties", crate::panels::css_properties::ID),
-                panel("Document Info", "docInfo"),
-                panel("Flattener Preview", crate::panels::flattener_preview::ID),
-                panel("Gradient", "gradient"),
-                panel("Graphic Styles", "graphicStyles"),
-                panel("History", "history"),
-                panel("Image Trace", "imageTrace"),
-                panel("Info", "info"),
-                panel("Layers", "layers"),
-                panel("Insert", "libraries"),
-                panel("Links", crate::panels::links::ID),
-                panel("Magic Wand", "magicWand"),
                 panel("Narration", "narration"),
                 c("Audio Tracks", "narration.tracks"),
-                panel("Navigator", "navigator"),
-                panel("Pathfinder", "pathfinder"),
-                panel("Pattern Options", "patternOptions"),
-                panel("Inspector", "properties"),
+                panel("3D and Materials", crate::panels::three_d::ID),
+                Sep,
+                sub(
+                    "Color and Paint",
+                    vec![
+                        panel("Appearance", "appearance"),
+                        panel("Brushes", "brushes"),
+                        panel("Color", "color"),
+                        panel("Color Guide", "colorGuide"),
+                        panel("Color Themes", "colorThemes"),
+                        panel("Gradient", "gradient"),
+                        panel("Graphic Styles", "graphicStyles"),
+                        panel("Pattern Options", "patternOptions"),
+                        panel("Stroke", "stroke"),
+                        panel("Swatches", "swatches"),
+                        panel("Symbols", "symbols"),
+                        panel("Transparency", "transparency"),
+                    ],
+                ),
+                sub(
+                    "Type",
+                    vec![
+                        panel("Character", "character"),
+                        panel("Character Styles", "charStyles"),
+                        panel("Glyphs", "glyphs"),
+                        panel("OpenType", "openType"),
+                        panel("Paragraph", "paragraph"),
+                        panel("Paragraph Styles", "paraStyles"),
+                        panel("Tabs", "tabs"),
+                    ],
+                ),
+                sub(
+                    "Arrange and Shape",
+                    vec![
+                        panel("Align", "align"),
+                        panel("Artboards", "artboards"),
+                        panel("Image Trace", "imageTrace"),
+                        panel("Magic Wand", "magicWand"),
+                        panel("Pathfinder", "pathfinder"),
+                        panel("Transform", "transform"),
+                        panel("UV Map", crate::panels::uv_map::ID),
+                    ],
+                ),
+                sub(
+                    "Document",
+                    vec![
+                        panel("Actions", "actions"),
+                        panel("Asset Export", crate::panels::asset_export::ID),
+                        panel("Attributes", "attributes"),
+                        panel("Bibliography", crate::panels::bibliography::ID),
+                        panel("CSS Properties", crate::panels::css_properties::ID),
+                        panel("Document Info", "docInfo"),
+                        panel("Flattener Preview", crate::panels::flattener_preview::ID),
+                        panel("History", "history"),
+                        panel("Info", "info"),
+                        panel("Insert", "libraries"),
+                        panel("Links", crate::panels::links::ID),
+                        panel("Navigator", "navigator"),
+                        panel("Separations Preview", "separations"),
+                        panel("SVG Interactivity", crate::panels::svg_interactivity::ID),
+                        panel("Variables", crate::panels::variables::ID),
+                    ],
+                ),
+                sub(
+                    "Libraries",
+                    vec![
+                        sub("Brush Libraries", crate::panels::brush_symbol_libraries::brush_window_menu()),
+                        sub("Graphic Style Libraries", crate::panels::graphic_styles::window_menu()),
+                        sub("Swatch Libraries", crate::panels::swatches::window_menu()),
+                        sub("Symbol Libraries", crate::panels::brush_symbol_libraries::symbol_window_menu()),
+                    ],
+                ),
                 sub(
                     "Script",
                     vec![
@@ -3652,32 +3706,6 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Show Source Line", "script.sourceOf"),
                     ],
                 ),
-                panel("Separations Preview", "separations"),
-                panel("Stroke", "stroke"),
-                panel("SVG Interactivity", crate::panels::svg_interactivity::ID),
-                panel("Swatches", "swatches"),
-                panel("Symbols", "symbols"),
-                panel("Transform", "transform"),
-                panel("Transparency", "transparency"),
-                sub(
-                    "Type",
-                    vec![
-                        panel("Character", "character"),
-                        panel("Character Styles", "charStyles"),
-                        panel("Glyphs", "glyphs"),
-                        panel("OpenType", "openType"),
-                        panel("Paragraph", "paragraph"),
-                        panel("Paragraph Styles", "paraStyles"),
-                        panel("Tabs", "tabs"),
-                    ],
-                ),
-                panel("UV Map", crate::panels::uv_map::ID),
-                panel("Variables", crate::panels::variables::ID),
-                Sep,
-                sub("Brush Libraries", crate::panels::brush_symbol_libraries::brush_window_menu()),
-                sub("Graphic Style Libraries", crate::panels::graphic_styles::window_menu()),
-                sub("Swatch Libraries", crate::panels::swatches::window_menu()),
-                sub("Symbol Libraries", crate::panels::brush_symbol_libraries::symbol_window_menu()),
             ],
         ),
         ("Help", vec![c("Search Commands…", "help.commandPalette"), c("Splinx Help…", "help.docs"), Sep, c("About Splinx", "help.about")]),
@@ -4973,13 +5001,13 @@ mod tests {
 
     #[test]
     fn long_menus_scroll_inside_a_short_window() {
-        // The Window menu is taller than a 600 pt window: it stops above the bottom edge and
+        // The Object menu is taller than a 600 pt window: it stops above the bottom edge and
         // scrolls instead of running off screen.
         let app = SplinxApp::new(splinx_engine::Session::new(), crate::Services::default());
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         let tree = menu_tree();
-        let (_, window) = tree.iter().find(|(t, _)| *t == "Window").unwrap();
+        let (_, window) = tree.iter().find(|(t, _)| *t == "Object").unwrap();
         let id = egui::Id::new("test-long-menu");
         let rect = |height: f32| {
             let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, height));
@@ -4996,7 +5024,7 @@ mod tests {
             ctx.memory(|m| m.area_rect(id)).unwrap()
         };
         let short = rect(600.0);
-        assert!(short.bottom() <= 600.0, "Window menu ends at {} in a 600 pt window", short.bottom());
+        assert!(short.bottom() <= 600.0, "Object menu ends at {} in a 600 pt window", short.bottom());
         // With room to spare it shows whole, taller than the short window allowed.
         let tall = rect(3000.0);
         assert!(tall.height() > short.height() + 100.0, "{} vs {}", tall.height(), short.height());

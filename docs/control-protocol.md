@@ -186,7 +186,7 @@ Graphic style libraries open in the same panel: `window.graphicStyleLibrary {lib
 name, apply: true, add}` (`add` with Alt), adding and applying it in one undo step; Shift/Cmd-clicks select styles
 for Add to Graphic Styles. `window.graphicStyleLibrary.other {path?}` loads a `.sxstyles` file (or another
 document's graphic styles) and opens it there; opening a `.sxstyles` file with `app.open` does the same. The User
-Defined libraries are `window.userGraphicStyleLibrary1`…`10` in Window → Graphic Style Libraries.
+Defined libraries are `window.userGraphicStyleLibrary1`…`10` in Window → Libraries → Graphic Style Libraries.
 `ui.saveGraphicStyleLibrary {names?}` opens the `saveGraphicStyleLibrary` dialog (fields `name`, `user`: save to the
 user library folder, `selectedOnly` with `names`); `ui.dialog.confirm` runs `graphicStyle.saveLibrary` (to a file it
 asks for a path).

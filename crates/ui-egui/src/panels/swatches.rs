@@ -1132,7 +1132,7 @@ pub(crate) fn other_library(app: &mut SplinxApp, path: Option<String>) -> Result
     }
 }
 
-/// The id prefix of the Window → Swatch Libraries → User Defined slots.
+/// The id prefix of the Window → Libraries → Swatch Libraries → User Defined slots.
 pub(crate) const USER_SLOT: &str = "window.userSwatchLibrary";
 
 /// The User Defined library slot `id` (`window.userSwatchLibrary3`) stands for.
@@ -1140,7 +1140,7 @@ pub(crate) fn user_library(app: &SplinxApp, id: &str) -> Option<swatchlib::Libra
     library_panel::user_slot(id, USER_SLOT, swatchlib::libraries(&app.session))
 }
 
-/// Window → Swatch Libraries.
+/// Window → Libraries → Swatch Libraries.
 pub(crate) fn window_menu() -> Vec<Item> {
     const SLOTS: [&str; 10] = [
         "window.userSwatchLibrary1",

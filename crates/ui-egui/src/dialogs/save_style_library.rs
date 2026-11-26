@@ -1,5 +1,5 @@
 //! Save Graphic Style Library: a name and where it goes: the user library folder (listed under
-//! Window → Graphic Style Libraries → User Defined) or a `.sxstyles` file picked in a save dialog
+//! Window → Libraries → Graphic Style Libraries → User Defined) or a `.sxstyles` file picked in a save dialog
 //! (a download on the web). OK runs `graphicStyle.saveLibrary`.
 //!
 //! Fields: `name`, `user` (save to the user library folder), `selectedOnly` and `names` (the styles

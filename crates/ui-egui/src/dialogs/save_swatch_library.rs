@@ -1,5 +1,5 @@
 //! Save Swatch Library: a name, a file format and where it goes: the user library folder (listed
-//! under Window → Swatch Libraries → User Defined) or a file picked in a save dialog (a download
+//! under Window → Libraries → Swatch Libraries → User Defined) or a file picked in a save dialog (a download
 //! on the web). OK runs `swatch.library.save`.
 //!
 //! Fields: `name`, `format` (`sxswatches`, `gpl` or `css`), `user` (save to the user library

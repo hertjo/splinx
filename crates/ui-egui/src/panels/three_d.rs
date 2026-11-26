@@ -188,7 +188,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         simulation(app, ui, index, &p);
         widgets::divider(ui);
         if widgets::flat_button(ui, tl!("Show UV Map"), 120.0)
-            .on_hover_text(tl!("The solid's mesh laid out flat in UV space (Window › UV Map)"))
+            .on_hover_text(tl!("The solid's mesh laid out flat in UV space (Window › Arrange and Shape › UV Map)"))
             .clicked()
         {
             app.run("window.panel", json!({"panel": "UV Map"})).ok();
