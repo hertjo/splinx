@@ -80,7 +80,9 @@ shape tool and its size dialog opens ([Shapes](/docs/guide/drawing/shapes#exact-
 
 ### Options in the Control bar
 
-Two tools put their options in the [Control bar](#the-control-bar):
+Four tools put their options in the [Control bar](#the-control-bar). When the Control bar is hidden, as in the
+Studio workspace, the same options sit under <Ui kind="panel">Tool Options</Ui> at the top of the Inspector while
+the tool is active.
 
 - <Ui kind="tool" icon="dt-mirror-cut">Mirror & Cut Tool</Ui>: <Ui kind="field">Axis:</Ui> is **Free** (along
   your drag), **Vertical** or **Horizontal**; <Ui kind="field">Keep:</Ui> says which side stays and is reflected,
@@ -88,6 +90,10 @@ Two tools put their options in the [Control bar](#the-control-bar):
 - <Ui kind="tool" icon="dt-puppet">Puppet Warp Tool</Ui>: <Ui kind="field">Expand:</Ui> is how far the mesh
   reaches past the art, <Ui kind="option">Show Mesh</Ui> draws the mesh, and
   <Click><Ui>Select All Pins</Ui></Click> selects every pin, to move or delete them together.
+- <Ui kind="tool" icon="dt-tangent-circle">Tangent Circle Tool</Ui>: <Ui kind="field">Radius:</Ui> is the radius of
+  the circles that touch two shapes ([Tangents and crossings](/docs/guide/drawing/constructions)).
+- <Ui kind="tool" icon="dt-common-tangents">Common Tangents Tool</Ui>: <Ui kind="field">Tangents:</Ui> is **All**,
+  **Outer** or **Inner**, and <Ui kind="option">Centre Line</Ui> also draws the line joining the two centres.
 
 Options set this way last when you switch tools and are kept with the preferences.
 

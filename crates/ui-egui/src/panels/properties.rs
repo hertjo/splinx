@@ -25,6 +25,12 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     };
     ui.label(egui::RichText::new(label).size(11.5).color(t.text_dim));
     ui.add_space(4.0);
+    // The active tool's options, when the Control bar that holds them is hidden (Studio).
+    if !app.ui.control_bar && crate::toolbar::has_tool_options(app.session.tool_id()) {
+        section_header(ui, tl!("Tool Options"));
+        ui.horizontal_wrapped(|ui| crate::toolbar::tool_options(app, ui));
+        divider(ui);
+    }
     if first.is_none() {
         document_sections(app, ui);
         return;

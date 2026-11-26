@@ -402,6 +402,19 @@ pub fn open_options(app: &mut SplinxApp, tool: &str) -> Result<serde_json::Value
 /// Warp's mesh and pins, the Tangent Circle tool's radius, and the lines the Common Tangents tool
 /// draws (set through `tool.setOption`).
 pub fn control_bar_options(app: &mut SplinxApp, ui: &mut Ui) {
+    if tool_options(app, ui) {
+        ui.separator();
+    }
+}
+
+/// Whether a tool has options shown in the Control bar ([`tool_options`]). With the Control bar
+/// hidden (the Studio workspace) the Inspector shows them instead.
+pub fn has_tool_options(tool: &str) -> bool {
+    matches!(tool, "mirrorCut" | "puppetWarp" | "tangentCircle" | "commonTangents")
+}
+
+/// The active tool's options, laid out left to right in `ui`. Returns whether it has any.
+pub fn tool_options(app: &mut SplinxApp, ui: &mut Ui) -> bool {
     /// (value, label) of each choice.
     type Choices = &'static [(&'static str, &'static str)];
     const MIRROR: [(&str, &str, Choices); 2] = [
@@ -409,26 +422,25 @@ pub fn control_bar_options(app: &mut SplinxApp, ui: &mut Ui) {
         ("keep", "Keep:", &[("left", "Left"), ("right", "Right"), ("top", "Top"), ("bottom", "Bottom")]),
     ];
     match app.session.tool_id() {
-        "puppetWarp" => return puppet_warp_options(app, ui),
-        "tangentCircle" => return tangent_circle_options(app, ui),
-        "commonTangents" => return common_tangents_options(app, ui),
-        _ => {}
-    }
-    if app.session.tool_id() != "mirrorCut" {
-        return;
-    }
-    let t = Tokens::get(ui.ctx());
-    let opts = app.session.tool_options();
-    for (key, label, choices) in MIRROR {
-        ui.label(egui::RichText::new(tl!(label)).size(12.0).color(t.text));
-        let cur = opts[key].as_str().unwrap_or_default();
-        let shown = choices.iter().find(|(v, _)| *v == cur).map_or(cur, |(_, l)| *l);
-        let labels: Vec<&str> = choices.iter().map(|(_, l)| *l).collect();
-        if let Some((value, _)) = widgets::dropdown(ui, ("cb-tool", key), shown, &labels, 96.0).and_then(|i| choices.get(i)) {
-            app.run("tool.setOption", json!({ "key": key, "value": value })).ok();
+        "puppetWarp" => puppet_warp_options(app, ui),
+        "tangentCircle" => tangent_circle_options(app, ui),
+        "commonTangents" => common_tangents_options(app, ui),
+        "mirrorCut" => {
+            let t = Tokens::get(ui.ctx());
+            let opts = app.session.tool_options();
+            for (key, label, choices) in MIRROR {
+                ui.label(egui::RichText::new(tl!(label)).size(12.0).color(t.text));
+                let cur = opts[key].as_str().unwrap_or_default();
+                let shown = choices.iter().find(|(v, _)| *v == cur).map_or(cur, |(_, l)| *l);
+                let labels: Vec<&str> = choices.iter().map(|(_, l)| *l).collect();
+                if let Some((value, _)) = widgets::dropdown(ui, ("cb-tool", key), shown, &labels, 96.0).and_then(|i| choices.get(i)) {
+                    app.run("tool.setOption", json!({ "key": key, "value": value })).ok();
+                }
+            }
         }
+        _ => return false,
     }
-    ui.separator();
+    true
 }
 
 fn bottom_controls(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
@@ -569,7 +581,6 @@ fn puppet_warp_options(app: &mut SplinxApp, ui: &mut Ui) {
     if widgets::flat_button(ui, "Select All Pins", 104.0).clicked() {
         app.run("tool.setOption", json!({ "key": "selectAllPins", "value": true })).ok();
     }
-    ui.separator();
 }
 
 /// The Tangent Circle tool's radius: the circles that touch two shapes have it (three shapes set
@@ -582,7 +593,6 @@ fn tangent_circle_options(app: &mut SplinxApp, ui: &mut Ui) {
     if let Some(v) = widgets::num_field(ui, ("cb-tool", "radius"), opts["radius"].as_f64(), unit, 64.0) {
         app.run("tool.setOption", json!({ "key": "radius", "value": v })).ok();
     }
-    ui.separator();
 }
 
 /// The Common Tangents tool's choice of lines, and whether it adds the line joining the centres.
@@ -601,7 +611,6 @@ fn common_tangents_options(app: &mut SplinxApp, ui: &mut Ui) {
     if widgets::check(ui, "Centre Line", centre, true) {
         app.run("tool.setOption", json!({ "key": "centerline", "value": !centre })).ok();
     }
-    ui.separator();
 }
 
 #[cfg(test)]
