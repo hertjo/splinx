@@ -142,9 +142,16 @@ impl Model {
                 vertex_colors.push(vec![t.iter().map(|i| c.get(*i).copied().unwrap_or([0.8; 3])).collect()]);
             }
         }
-        Mesh { faces, closed: true, vertex_normals: vec![], vertex_colors, concave: false }
+        // A small member is ordered face by face (where two triangles' pictures overlap, the farther one there is
+        // painted first), which an order by the faces' middles gets wrong where a long face reaches past a short one
+        // (a book's board over its pages); a large one keeps the order by middles, whose cost grows with its faces.
+        let concave = faces.len() <= ORDERED_FACES;
+        Mesh { faces, closed: true, vertex_normals: vec![], vertex_colors, concave }
     }
 }
+
+/// The most triangles a scene member ([`Model::mesh_anchored`]) may have to be painted face by face in depth order.
+pub const ORDERED_FACES: usize = 2048;
 
 /// Vertex colours as read, made 0–1: bytes (any above 1) are divided by 255; non-finite ones are grey.
 fn unit_colors(mut c: Vec<[f64; 3]>) -> Vec<[f64; 3]> {

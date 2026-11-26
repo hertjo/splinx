@@ -376,7 +376,10 @@ pub fn draw_mapped_with(
     let mut out: Vec<(u8, DrawnFace)> = Vec::with_capacity(mesh.faces.len());
     // the face each drawn piece belongs to
     let mut owner: Vec<usize> = Vec::with_capacity(mesh.faces.len());
-    let ordered = mesh.concave && mesh.closed && !see_through;
+    // a concave solid, or a small scene member ([`crate::model::ORDERED_FACES`]), open or closed: ordered face by face
+    let ordered = mesh.concave && !see_through;
+    // each face's corners on the page with their depths, for ordering triangles where their pictures overlap
+    let mut corners: Vec<Option<[[f64; 3]; 3]>> = if ordered { vec![None; mesh.faces.len()] } else { vec![] };
     for (fi, f) in mesh.faces.iter().enumerate() {
         let Some(first) = f.contours.first().and_then(|c| c.first()) else { continue };
         let n = apply(&m, f.normal);
@@ -393,6 +396,7 @@ pub fn draw_mapped_with(
         let far = see_through && mesh.closed && facing < 0.0;
         let n = if facing < 0.0 { [-n[0], -n[1], -n[2]] } else { n };
         let (mut sum, mut count) = (0.0, 0usize);
+        let mut at: Vec<[f64; 3]> = vec![];
         let contours: Vec<Vec<P2>> = f
             .contours
             .iter()
@@ -402,11 +406,15 @@ pub fn draw_mapped_with(
                         let (q, z) = project(*p);
                         sum += z;
                         count += 1;
+                        at.push([q[0], q[1], z]);
                         q
                     })
                     .collect()
             })
             .collect();
+        if let (Some(slot), [a, b, c]) = (corners.get_mut(fi), at.as_slice()) {
+            *slot = Some([*a, *b, *c]);
+        }
         let depth = sum / count.max(1) as f64;
         let rank = u8::from(!ordered && mesh.closed && !see_through && matches!(f.part, Part::Front | Part::Back));
         // a model with vertex colours: each face its own colour (its corners' mean), each vertex its own when smooth
@@ -485,7 +493,7 @@ pub fn draw_mapped_with(
         }
     }
     if ordered {
-        let place = behind_first(mesh, &out, &owner);
+        let place = behind_first(mesh, &out, &owner, &corners);
         let mut keyed: Vec<(usize, usize, DrawnFace)> = out.into_iter().zip(owner).enumerate().map(|(i, ((_, f), o))| (place[&o], i, f)).collect();
         keyed.sort_by_key(|k| (k.0, k.1));
         return keyed.into_iter().map(|(_, _, f)| f).collect();
@@ -494,29 +502,40 @@ pub fn draw_mapped_with(
     out.into_iter().map(|(_, f)| f).collect()
 }
 
-/// The order to paint a concave solid's visible faces in (their place by face index), farthest first: a face lying
-/// wholly behind another's plane, where their pictures overlap, is painted before it (Newell, Newell and Sancha's
-/// test); the rest by depth, which also breaks any cycle.
-fn behind_first(mesh: &Mesh, drawn: &[(u8, DrawnFace)], owner: &[usize]) -> std::collections::HashMap<usize, usize> {
+/// The order to paint a concave solid's visible faces in (their place by face index), farthest first. Where two faces'
+/// pictures overlap, the farther is painted first: for two triangles, the one farther at a point of their overlap
+/// (`corners`: each face's corners on the page with their depths); for other faces of a closed solid, one lying wholly
+/// behind the other's plane (Newell, Newell and Sancha's test). The rest go by depth, which also breaks any cycle.
+fn behind_first(
+    mesh: &Mesh,
+    drawn: &[(u8, DrawnFace)],
+    owner: &[usize],
+    corners: &[Option<[[f64; 3]; 3]>],
+) -> std::collections::HashMap<usize, usize> {
     use std::collections::{BinaryHeap, HashMap};
-    // each visible face once: its depth and the box round its picture
+    // each visible face once (by its place k among them): its depth and the box round its picture
     let mut faces: Vec<usize> = vec![];
-    let mut info: HashMap<usize, (f64, [f64; 4])> = HashMap::new();
+    let mut depths: Vec<f64> = vec![];
+    let mut boxes: Vec<[f64; 4]> = vec![];
+    let mut at: HashMap<usize, usize> = HashMap::with_capacity(drawn.len());
     for ((_, d), &fi) in drawn.iter().zip(owner) {
         let b = d
             .contours
             .iter()
             .flatten()
             .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, q| [b[0].min(q[0]), b[1].min(q[1]), b[2].max(q[0]), b[3].max(q[1])]);
-        match info.get_mut(&fi) {
-            Some(e) => e.1 = [e.1[0].min(b[0]), e.1[1].min(b[1]), e.1[2].max(b[2]), e.1[3].max(b[3])],
+        match at.get(&fi) {
+            Some(&k) => boxes[k] = [boxes[k][0].min(b[0]), boxes[k][1].min(b[1]), boxes[k][2].max(b[2]), boxes[k][3].max(b[3])],
             None => {
+                at.insert(fi, faces.len());
                 faces.push(fi);
-                info.insert(fi, (d.depth, b));
+                depths.push(d.depth);
+                boxes.push(b);
             }
         }
     }
     let n = faces.len();
+    let tris: Vec<Option<[[f64; 3]; 3]>> = faces.iter().map(|fi| corners.get(*fi).copied().flatten()).collect();
     // all of `a`'s points on the far side of `b`'s plane (the viewer is on its normal's side)
     let behind = |a: usize, b: usize| {
         let (fa, fb) = (&mesh.faces[faces[a]], &mesh.faces[faces[b]]);
@@ -532,22 +551,29 @@ fn behind_first(mesh: &Mesh, drawn: &[(u8, DrawnFace)], owner: &[usize]) -> std:
     };
     // pairs whose pictures overlap, found by sweeping across x
     let mut by_x: Vec<usize> = (0..n).collect();
-    by_x.sort_by(|a, b| info[&faces[*a]].1[0].total_cmp(&info[&faces[*b]].1[0]));
+    by_x.sort_by(|a, b| boxes[*a][0].total_cmp(&boxes[*b][0]));
     let mut after: Vec<Vec<usize>> = vec![vec![]; n];
     let mut pending = vec![0usize; n];
     for (k, &a) in by_x.iter().enumerate() {
-        let ba = info[&faces[a]].1;
+        let ba = boxes[a];
         for &b in &by_x[k + 1..] {
-            let bb = info[&faces[b]].1;
-            if bb[0] > ba[2] {
+            let bb = boxes[b];
+            if bb[0] >= ba[2] {
                 break;
             }
-            if bb[1] > ba[3] || bb[3] < ba[1] {
+            if bb[1] >= ba[3] || bb[3] <= ba[1] {
                 continue;
             }
-            // a before b, b before a, or neither (coplanar, or straddling: depth decides)
-            let a_first = behind(a, b) || in_front(b, a);
-            let b_first = behind(b, a) || in_front(a, b);
+            // a before b, b before a, or neither (not overlapping, coplanar, or straddling: depth decides)
+            let (a_first, b_first) = match (&tris[a], &tris[b]) {
+                (Some(ta), Some(tb)) => match farther_where_overlapping(ta, tb) {
+                    Some(true) => (true, false),
+                    Some(false) => (false, true),
+                    None => (false, false),
+                },
+                _ if mesh.closed => (behind(a, b) || in_front(b, a), behind(b, a) || in_front(a, b)),
+                _ => (false, false),
+            };
             match (a_first, b_first) {
                 (true, false) => {
                     after[a].push(b);
@@ -561,7 +587,7 @@ fn behind_first(mesh: &Mesh, drawn: &[(u8, DrawnFace)], owner: &[usize]) -> std:
             }
         }
     }
-    // farthest first among those with nothing left to wait for; when every one waits (a cycle), the farthest
+    // farthest first among those with nothing left to wait for; when every one waits (a cycle), the farthest left
     #[derive(PartialEq)]
     struct Far(f64, usize);
     impl Eq for Far {}
@@ -575,31 +601,123 @@ fn behind_first(mesh: &Mesh, drawn: &[(u8, DrawnFace)], owner: &[usize]) -> std:
             o.0.total_cmp(&self.0).then(o.1.cmp(&self.1))
         }
     }
-    let depth = |i: usize| info[&faces[i]].0;
-    let mut ready: BinaryHeap<Far> = (0..n).filter(|i| pending[*i] == 0).map(|i| Far(depth(i), i)).collect();
+    let mut ready: BinaryHeap<Far> = (0..n).filter(|i| pending[*i] == 0).map(|i| Far(depths[i], i)).collect();
+    let mut left: BinaryHeap<Far> = (0..n).map(|i| Far(depths[i], i)).collect();
     let mut done = vec![false; n];
-    let mut place = HashMap::new();
+    let mut place = HashMap::with_capacity(n);
     let mut next = 0usize;
     while next < n {
         let i = match ready.pop() {
             Some(Far(_, i)) if !done[i] => i,
             Some(_) => continue,
-            None => match (0..n).filter(|i| !done[*i]).min_by(|a, b| depth(*a).total_cmp(&depth(*b))) {
-                Some(i) => i,
-                None => break,
-            },
+            None => loop {
+                match left.pop() {
+                    Some(Far(_, i)) if !done[i] => break Some(i),
+                    Some(_) => {}
+                    None => break None,
+                }
+            }
+            .unwrap_or(n),
         };
+        if i >= n {
+            break;
+        }
         done[i] = true;
         place.insert(faces[i], next);
         next += 1;
         for &j in &after[i] {
             pending[j] = pending[j].saturating_sub(1);
             if pending[j] == 0 && !done[j] {
-                ready.push(Far(depth(j), j));
+                ready.push(Far(depths[j], j));
             }
         }
     }
     place
+}
+
+/// Whether triangle `a` is farther than `b` where their pictures overlap (corners: page x, y and depth, larger nearer),
+/// read at the middle of the overlap; `None` where they don't overlap (or only along an edge) or are level there.
+fn farther_where_overlapping(a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]) -> Option<bool> {
+    let (overlap, len) = clip_triangle(a.map(|p| [p[0], p[1]]), &b.map(|p| [p[0], p[1]]));
+    let overlap = &overlap[..len];
+    if len < 3 {
+        return None;
+    }
+    let area = (0..len)
+        .map(|i| {
+            let (p, q) = (overlap[i], overlap[(i + 1) % len]);
+            p[0] * q[1] - q[0] * p[1]
+        })
+        .sum::<f64>()
+        .abs()
+        / 2.0;
+    if area < 1e-6 {
+        return None;
+    }
+    let n = len as f64;
+    let mid = [overlap.iter().map(|p| p[0]).sum::<f64>() / n, overlap.iter().map(|p| p[1]).sum::<f64>() / n];
+    let (za, zb) = (depth_in(a, mid)?, depth_in(b, mid)?);
+    if (za - zb).abs() < 1e-9 {
+        return None;
+    }
+    Some(za < zb)
+}
+
+/// The depth of triangle `t` (corners: x, y, depth) over page point `p`, by its barycentric coordinates there.
+fn depth_in(t: &[[f64; 3]; 3], p: P2) -> Option<f64> {
+    let [a, b, c] = t;
+    let d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+    if d.abs() < 1e-12 {
+        return None;
+    }
+    let l1 = ((b[1] - c[1]) * (p[0] - c[0]) + (c[0] - b[0]) * (p[1] - c[1])) / d;
+    let l2 = ((c[1] - a[1]) * (p[0] - c[0]) + (a[0] - c[0]) * (p[1] - c[1])) / d;
+    Some(l1 * a[2] + l2 * b[2] + (1.0 - l1 - l2) * c[2])
+}
+
+/// The triangle `poly` clipped to the triangle `tri` (Sutherland and Hodgman), either winding: at most 9 corners, in
+/// a fixed buffer with their count (no allocation: it runs for every overlapping pair of faces).
+fn clip_triangle(poly: [P2; 3], tri: &[P2; 3]) -> ([P2; 9], usize) {
+    let cross = |a: P2, b: P2, p: P2| (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    let sign = if cross(tri[0], tri[1], tri[2]) < 0.0 { -1.0 } else { 1.0 };
+    let mut cur = [[0.0; 2]; 9];
+    cur[..3].copy_from_slice(&poly);
+    let mut len = 3;
+    for i in 0..3 {
+        if len == 0 {
+            break;
+        }
+        let (a, b) = (tri[i], tri[(i + 1) % 3]);
+        let inside = |p: P2| sign * cross(a, b, p) >= 0.0;
+        let cut = |p: P2, q: P2| {
+            let (cp, cq) = (cross(a, b, p), cross(a, b, q));
+            let t = cp / (cp - cq);
+            [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]
+        };
+        let mut out = [[0.0; 2]; 9];
+        let mut m = 0;
+        let mut push = |p: P2| {
+            if m < 9 {
+                out[m] = p;
+                m += 1;
+            }
+        };
+        let mut s = cur[len - 1];
+        for &e in &cur[..len] {
+            if inside(e) {
+                if !inside(s) {
+                    push(cut(s, e));
+                }
+                push(e);
+            } else if inside(s) {
+                push(cut(s, e));
+            }
+            s = e;
+        }
+        cur = out;
+        len = m;
+    }
+    (cur, len)
 }
 
 #[cfg(test)]
