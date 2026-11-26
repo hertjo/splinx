@@ -203,6 +203,19 @@ fn heartbeats_hold_areas_where_the_store_has_no_locks() {
     assert_eq!(offered(&mut b), ["Untitled-1"]);
 }
 
+/// Wait until `area`'s lock is free again after its app let it go. The lock (flock) belongs to the open lock file,
+/// and a child process another test starts at that moment gets a copy of every open file until its program is
+/// loaded and the close-on-exec files are closed. On a busy machine loading the program takes a while, and until then
+/// the lock is still held, so the gone app reads as running. A real app offers the copies at the next list; the test
+/// waits for the lock (up to 10 s) instead of failing.
+fn released(store: &FolderStore, area: &str) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while matches!(store.lock(area), Ok(cmd::recovery::Lock::Busy)) {
+        assert!(std::time::Instant::now() < end, "{area} is still locked 10 s after its app let it go");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn folder_areas_are_locked_by_running_apps() {
     let tmp = splinx_testkit::temp_dir("recovery-locks");
@@ -230,6 +243,7 @@ fn folder_areas_are_locked_by_running_apps() {
     assert!(dir.join(&area).join("Untitled-1-1.splinx").is_file());
     // A crashes (its handle closes): B offers its copy, and restoring it tidies A's folder away.
     drop(a);
+    released(&store, &area);
     assert_eq!(offered(&mut b), ["Untitled-1"]);
     b.execute("file.recovery.restore", &json!({})).unwrap();
     assert!(!dir.join(&area).exists(), "the crashed app's folder is removed");
