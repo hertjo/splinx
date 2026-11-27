@@ -202,6 +202,16 @@ pub(crate) fn reshape_leaves(art: &mut Node, fx: &[&Effect]) {
     for e in fx {
         let Some(bounds) = art.geometric_bounds() else { break };
         let params = merged_params(&e.id, &e.params);
+        if e.id == crate::CONSTRUCTION {
+            // worked out once for the whole group, then each member drawn from it
+            let fig = crate::Figure::new(&params, bounds);
+            for_each_leaf(art, &mut |leaf| {
+                let Some((path, rule)) = leaf_geometry(leaf) else { return };
+                let out = fig.as_ref().map_or_else(|| path.clone(), |f| f.draw(&path, crate::part_of(leaf)));
+                set_geometry(leaf, out, rule);
+            });
+            continue;
+        }
         for_each_leaf(art, &mut |leaf| {
             let Some((path, rule)) = leaf_geometry(leaf) else { return };
             let out = apply_one(&e.id, &params, &path, bounds, &GeomContext::of(leaf));

@@ -35,9 +35,9 @@ pub mod arap;
 mod bake;
 mod clip;
 mod conformal;
+mod construction;
 mod distort;
 mod group;
-mod construction;
 mod linear;
 mod linear_space;
 mod live;
@@ -72,11 +72,14 @@ pub use adjust::{
 pub use bake::{StrokeArt, bake_appearance, bake_document, expand_art, expand_leaf, fresh_ids, needs_bake};
 pub use clip::clip_outline;
 pub use conformal::{CONFORMAL_KEYS, CONFORMAL_MAP, conformal_defaults, conformal_map};
+pub use construction::{
+    CONSTRUCTION, CONSTRUCTION_DOC, CONSTRUCTION_PART, Figure, KINDS_DOC, construction_defaults, construction_of, def_of, defs_of, part_of, val_json,
+    values_json,
+};
 pub use group::{
     OutlineHook, PATHFINDER_EFFECTS, evaluate_container, has_container_appearance, has_pathfinder, is_pathfinder, member_shapes, paints,
     pathfinder_children,
 };
-pub use construction::{CONSTRUCTION, KINDS_DOC, construction_of, def_of, defs_of, val_json, values_json};
 pub use linear::{
     LINEAR_DOC, LINEAR_MAP, LINEAR_PART, MAX_MATRICES, PART_DOC, fmt_num, linear_defaults, linear_map, linear_matrix, mat_of, matrices_of, mode_of,
     part_defaults, target_of,
@@ -323,6 +326,8 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         g(LINEAR_MAP, "Linear Map…", MATHEMATICS, LINEAR_DOC, linear_defaults()),
         g(LINEAR_PART, "Linear Map Part…", MATHEMATICS, PART_DOC, part_defaults()),
         g(LINEAR_SPACE, "Linear Map of Space…", MATHEMATICS, SPACE_DOC, space_defaults()),
+        g(CONSTRUCTION, "Construction…", MATHEMATICS, construction::CONSTRUCTION_DOC, construction_defaults()),
+        g(CONSTRUCTION_PART, "Construction Part…", MATHEMATICS, construction::PART_DOC, construction::part_defaults()),
         g(
             splinx_doc::animation::ECHO,
             "Echo…",
@@ -721,6 +726,9 @@ pub(crate) fn apply_one(id: &str, p: &Value, path: &PathData, b: Rect, ctx: &Geo
         LINEAR_MAP => linear::linear_map(path, b, p, ctx.part),
         // a part is drawn by its group's Linear Map; on its own it changes nothing
         LINEAR_PART => path.clone(),
+        CONSTRUCTION => construction::construction(path, b, p, None),
+        // a part is drawn by its group's Construction; on its own it changes nothing
+        CONSTRUCTION_PART => path.clone(),
         three::line::LINE => three::line::flat(path, p),
         // a text animator moves the glyphs of type (see `type_animate`); on other art it changes nothing
         type_animate::ID => path.clone(),
