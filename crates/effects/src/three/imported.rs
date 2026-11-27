@@ -95,6 +95,8 @@ pub(super) struct Tex {
     pub height: u32,
     pub wrap: [Wrap; 2],
     pub transform: Option<[f64; 6]>,
+    /// Its mean colour over the surface (sRGB 0–1), when the importer recorded it.
+    pub mean: Option<[f64; 3]>,
 }
 
 /// The base colour texture a member lays on its surface (`texture`).
@@ -123,15 +125,39 @@ fn image_param(p: &Value, key: &str) -> Option<Tex> {
         let m: Vec<f64> = a.iter().filter_map(Value::as_f64).filter(|v| v.is_finite()).collect();
         <[f64; 6]>::try_from(m).ok()
     });
-    Some(Tex { key, width: dim("width")?, height: dim("height")?, wrap: [wrap(0), wrap(1)], transform })
+    let mean = t.get("mean").and_then(Value::as_array).filter(|a| a.len() == 3).and_then(|a| {
+        let m: Vec<f64> = a.iter().filter_map(Value::as_f64).filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 1.0)).collect();
+        <[f64; 3]>::try_from(m).ok()
+    });
+    Some(Tex { key, width: dim("width")?, height: dim("height")?, wrap: [wrap(0), wrap(1)], transform, mean })
 }
 
 /// At most this many copies of a repeating texture are laid on one face.
 const MAX_TILES: i64 = 16;
-/// How far a piece reaches past its triangle (a share of its longest side, at most this many points), so neighbouring
-/// pieces overlap instead of leaving a hairline between them (they show the same image there).
-const GROW: f64 = 0.02;
-const MAX_GROW: f64 = 0.5;
+/// How far (points) a piece reaches past each edge it shares with another drawn face of the member, so that where a
+/// later piece's smooth edge only partly covers a pixel, the piece under it already covers that pixel in full: no
+/// hairline between them. Edges no other drawn face shares (the silhouette) don't reach, so nothing spills past it.
+const REACH: f64 = 1.0;
+
+/// Triangle `t` with each edge `i` (from `t[i]` to `t[i + 1]`) moved outwards by `reach[i]`, its corners bevelled:
+/// nothing reaches farther than its reach from the triangle (a mitre on a thin triangle would shoot far past it).
+fn bevelled_out(t: [Point; 3], reach: [f64; 3]) -> Vec<Point> {
+    let side = if (t[1] - t[0]).cross(t[2] - t[0]) >= 0.0 { 1.0 } else { -1.0 };
+    let normal = |i: usize| {
+        let d = t[(i + 1) % 3] - t[i];
+        kurbo::Vec2::new(d.y, -d.x) * (side / d.hypot().max(1e-12))
+    };
+    let mut out: Vec<Point> = Vec::with_capacity(6);
+    for v in 0..3 {
+        let a = (v + 2) % 3;
+        for p in [if reach[a] > 0.0 { t[v] + normal(a) * reach[a] } else { t[v] }, if reach[v] > 0.0 { t[v] + normal(v) * reach[v] } else { t[v] }] {
+            if out.last().is_none_or(|q| q.distance(p) > 1e-9) {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
 
 fn affine_between(s: [Point; 3], d: [Point; 3]) -> Option<kurbo::Affine> {
     let basis = |p: [Point; 3]| kurbo::Affine::new([p[1].x - p[0].x, p[1].y - p[0].y, p[2].x - p[0].x, p[2].y - p[0].y, p[0].x, p[0].y]);
@@ -144,10 +170,26 @@ fn affine_between(s: [Point; 3], d: [Point; 3]) -> Option<kurbo::Affine> {
 }
 
 /// The texture over drawn `faces` of `mesh` (back to front): each triangle's piece of the image under the affine map
-/// its corners take from texture space to the page, in one group multiplied onto the lit faces below (the pieces
-/// overlap a hair, showing the same image, so no seams; the group multiplies once). `None` without a visible face.
+/// its corners take from texture space to the page, in one group multiplied onto the lit faces below. A piece reaches
+/// [`REACH`] past the edges it shares with other drawn faces, so neighbours overlap where they meet and leave no
+/// seam (the group multiplies once). `None` without a visible face.
 pub(super) fn texture_layer(n: &Node, mesh: &Mesh, faces: &[DrawnFace], tex: &Tex) -> Option<Arc<Node>> {
     let (w, h) = (f64::from(tex.width), f64::from(tex.height));
+    // the drawn triangles' edges on the page, by their corners (a corner shared by two faces is drawn at exactly the
+    // same point), and how many triangles have each
+    let corner = |q: &[f64; 2]| q.map(|v| (if v == 0.0 { 0.0 } else { v }).to_bits());
+    let edge = |a: &[f64; 2], b: &[f64; 2]| {
+        let (a, b) = (corner(a), corner(b));
+        if a <= b { (a, b) } else { (b, a) }
+    };
+    let mut shared: HashMap<([u64; 2], [u64; 2]), u32> = HashMap::with_capacity(faces.len() * 3);
+    for f in faces {
+        if let Some(c) = f.contours.first().filter(|c| c.len() == 3 && f.face.is_some()) {
+            for k in 0..3 {
+                *shared.entry(edge(&c[k], &c[(k + 1) % 3])).or_insert(0) += 1;
+            }
+        }
+    }
     let mut pieces = vec![];
     for f in faces {
         let (Some(fi), Some(page)) = (f.face, f.contours.first()) else { continue };
@@ -161,17 +203,22 @@ pub(super) fn texture_layer(n: &Node, mesh: &Mesh, faces: &[DrawnFace], tex: &Te
         // texture space in image units (0–1 across the image)
         let src = [0, 1, 2].map(|k| Point::new(uv[k][0] / UV_SPAN, uv[k][1] / UV_SPAN));
         let Some(to_page) = affine_between(src, dst) else { continue };
-        // the triangle grown a hair about its centre, as the clip
-        let c = Point::new((dst[0].x + dst[1].x + dst[2].x) / 3.0, (dst[0].y + dst[1].y + dst[2].y) / 3.0);
-        let grow = (dst[0].distance(dst[1]).max(dst[1].distance(dst[2])).max(dst[2].distance(dst[0])) * GROW).min(MAX_GROW);
-        let tri: Vec<Point> = dst
-            .iter()
-            .map(|p| {
-                let v = *p - c;
-                let len = v.hypot();
-                if len > 1e-12 { *p + v * (grow / len) } else { *p }
-            })
-            .collect();
+        // the triangle, its shared edges moved out, as the clip: by [`REACH`], but never by more than one texel of the
+        // image (past its edge the piece shows its own map carried on, which is the neighbour's only where the
+        // surface's texture coordinates run on evenly)
+        let inv = to_page.inverse();
+        let reach = [0, 1, 2].map(|k| {
+            if !shared.get(&edge(&page[k], &page[(k + 1) % 3])).is_some_and(|n| *n > 1) {
+                return 0.0;
+            }
+            let d = dst[(k + 1) % 3] - dst[k];
+            let normal = kurbo::Vec2::new(d.y, -d.x) / d.hypot().max(1e-12);
+            let c = inv.as_coeffs();
+            let (du, dv) = (c[0] * normal.x + c[2] * normal.y, c[1] * normal.x + c[3] * normal.y);
+            let texels = (du * w).hypot(dv * h);
+            if texels > 1e-12 { REACH.min(1.0 / texels) } else { REACH }
+        });
+        let tri = bevelled_out(dst, reach);
         let mut clip = Node::path(n.id, PathData::single(SubPath::polyline(&tri, true)), Default::default());
         if let NodeKind::Path { clipping, .. } = &mut clip.kind {
             *clipping = true;
@@ -219,7 +266,44 @@ pub(super) fn texture_layer(n: &Node, mesh: &Mesh, faces: &[DrawnFace], tex: &Te
     if pieces.is_empty() {
         return None;
     }
-    let mut layer = Node::group(n.id, pieces);
+    // clipped by the drawn faces together (each triangle turned the same way round, filled non-zero: one smooth edge
+    // round the whole member, none between its faces), so a piece reaching past a shared edge never shows past the
+    // member's outline
+    let outline: Vec<SubPath> = faces
+        .iter()
+        .filter_map(|f| f.contours.first().filter(|c| c.len() == 3 && f.face.is_some()))
+        .map(|c| {
+            let mut q: Vec<Point> = c.iter().map(|p| Point::new(p[0], p[1])).collect();
+            if (q[1] - q[0]).cross(q[2] - q[0]) < 0.0 {
+                q.swap(1, 2);
+            }
+            SubPath::polyline(&q, true)
+        })
+        .collect();
+    let mut clip = Node::path(n.id, PathData::new(outline), Default::default());
+    if let NodeKind::Path { clipping, .. } = &mut clip.kind {
+        *clipping = true;
+    }
+    // under the pieces, the outline in the texture's mean colour: where pieces still meet with a hairline of partial
+    // coverage, the mean shows through instead of the untextured face
+    let under = tex.mean.or_else(|| registered_mean(&tex.key)).map(|m| {
+        let fill = splinx_doc::color::Paint::solid(splinx_doc::color::Color::rgb(m[0] as f32, m[1] as f32, m[2] as f32));
+        let mut u = clip.clone();
+        if let NodeKind::Path { clipping, .. } = &mut u.kind {
+            *clipping = false;
+        }
+        u.appearance = splinx_doc::Appearance::basic(fill, splinx_doc::color::Paint::None, 0.0);
+        Arc::new(u)
+    });
+    pieces.insert(0, Arc::new(clip));
+    if let Some(u) = under {
+        pieces.insert(1, u);
+    }
+    let mut clipped = Node::group(n.id, pieces);
+    if let NodeKind::Group { clip, .. } = &mut clipped.kind {
+        *clip = true;
+    }
+    let mut layer = Node::group(n.id, vec![Arc::new(clipped)]);
     layer.blend = BlendMode::Multiply;
     layer.isolate = true;
     Some(Arc::new(layer))
@@ -248,6 +332,31 @@ pub fn register_texture(key: &str, width: usize, height: usize, rgba: &[u8]) -> 
         t.insert(key.to_string(), (width, height, Arc::new(texels)));
     }
     Ok(())
+}
+
+/// The mean colour (sRGB 0–1, averaged in linear light) of the registered texture `key`, worked out once.
+fn registered_mean(key: &str) -> Option<[f64; 3]> {
+    static MEANS: OnceLock<Mutex<HashMap<String, [f64; 3]>>> = OnceLock::new();
+    let means = MEANS.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(m) = means.lock().ok()?.get(key) {
+        return Some(*m);
+    }
+    let (_, _, texels) = textures().lock().ok()?.get(key).cloned()?;
+    if texels.is_empty() {
+        return None;
+    }
+    let lut: Vec<f64> = (0..256).map(|v| splinx_three::gltf::space::linear_of(f64::from(v as u8) / 255.0)).collect();
+    let mut sum = [0.0; 3];
+    for p in texels.iter() {
+        for k in 0..3 {
+            sum[k] += lut.get(usize::from(p[k])).copied().unwrap_or(0.0);
+        }
+    }
+    let m = sum.map(|v| splinx_three::gltf::space::srgb(v / texels.len() as f64));
+    if let Ok(mut t) = means.lock() {
+        t.insert(key.to_string(), m);
+    }
+    Some(m)
 }
 
 /// Is a texture known under `key`?
@@ -513,7 +622,8 @@ mod tests {
         assert_eq!((tex.width, tex.height, tex.wrap), (64, 32, [Wrap::Repeat; 2]));
         let layer = texture_layer(&n, &b.mesh, &faces, &tex).unwrap();
         assert_eq!(layer.blend, BlendMode::Multiply);
-        let pieces = layer.children().unwrap();
+        // one clip group: the faces' outline, then the pieces
+        let pieces = &layer.children().unwrap()[0].children().unwrap()[1..];
         // one piece per drawn face whose texture coordinates span a triangle (the cube's sides map to lines)
         let spans = |f: &&DrawnFace| {
             let uv = &b.mesh.faces[f.face.unwrap()].uv[0];

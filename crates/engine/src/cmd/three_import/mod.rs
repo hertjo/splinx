@@ -886,14 +886,25 @@ impl Ctx<'_> {
         if let Some(d) = self.detail {
             params["detail"] = json!(d);
         }
+        // a laid image's mean colour over the surface (sRGB): vector drawings put it under the image's pieces
+        let mean_of = |t: &Tex| {
+            let px = bake::Pixels { width: t.width as usize, height: t.height as usize, rgba: &t.rgba };
+            bake::mean_color(uv_out.as_deref(), &triangles, &px, t.wrap).map(|m| m.map(space::srgb))
+        };
         if let (Some(t), true) = (&tex, use_image) {
             params["texture"] = t.param(None);
+            if let Some(m) = mean_of(t) {
+                params["texture"]["mean"] = json!(m);
+            }
         }
         for (key, v) in maps {
             params[key] = v;
         }
         if let Some(t) = shade {
             params["shade"] = t.param(None);
+            if let Some(m) = mean_of(&t) {
+                params["shade"]["mean"] = json!(m);
+            }
         }
         if !material.ignored.is_empty() {
             let note = format!("{}: {} not used", material.name, material.ignored.join(", "));
