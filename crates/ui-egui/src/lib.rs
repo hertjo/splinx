@@ -45,6 +45,7 @@ pub mod prefs_dialog;
 pub mod present;
 pub mod print;
 pub mod puppet_pins;
+pub mod construction_points;
 pub mod recovery;
 pub mod render_worker;
 pub mod script;

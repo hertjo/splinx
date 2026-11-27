@@ -136,6 +136,7 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
         None if splinx_effects::is_adjustment(&id) => adjust_fields(ui, d),
         None if id == splinx_effects::SVG_FILTER => svg_filter_fields(app, ui, d),
         None if id == splinx_effects::LINEAR_MAP => linear_map_fields(ui, d, app.session.general_unit()),
+        None if id == splinx_effects::CONSTRUCTION => construction_fields(ui, d, app.session.general_unit()),
         None => form::param_fields(ui, d, &|k| splinx_effects::is_length(&id, k, relative), app.session.general_unit()),
     };
     ui.add_space(6.0);
@@ -206,6 +207,87 @@ fn linear_map_fields(ui: &mut egui::Ui, d: &mut Dialog, unit: splinx_doc::Unit) 
     changed |= form::param_fields(ui, d, &|_| false, unit);
     for (k, v) in held {
         d.fields.insert(k, v);
+    }
+    changed
+}
+
+/// Construction: the free numbers of the construction as drag fields (a free point's x and y, a point on an object's
+/// t, a rotation's angle, a translation's t), the other objects with what they are built from and their values now,
+/// then the window. With Preview on, dragging a field moves the figure at once. Returns whether anything changed.
+fn construction_fields(ui: &mut egui::Ui, d: &mut Dialog, unit: splinx_doc::Unit) -> bool {
+    let mut changed = false;
+    let objects = d.fields.get("objects").and_then(Value::as_object).cloned().unwrap_or_default();
+    let built = splinx_effects::construction_of(&json!({"objects": objects}));
+    let values = match &built {
+        Ok(c) => splinx_effects::values_json(c, &c.eval()),
+        Err(e) => {
+            ui.colored_label(egui::Color32::from_rgb(0xe0, 0x60, 0x60), e);
+            serde_json::Map::new()
+        }
+    };
+    ui.label(tl!("Free points"));
+    let mut edited = objects.clone();
+    egui::Grid::new("fx-construction-free").num_columns(3).spacing([8.0, 6.0]).show(ui, |ui| {
+        for (name, def) in &objects {
+            let keys: &[&str] = match def.get("kind").and_then(Value::as_str) {
+                Some("point") => &["x", "y"],
+                Some("on" | "translate") => &["t"],
+                Some("rotate") => &["angle"],
+                _ => continue,
+            };
+            ui.label(name);
+            for k in keys {
+                let mut x = def.get(*k).and_then(Value::as_f64).unwrap_or(0.0);
+                let speed = if *k == "angle" { 0.5 } else { 0.01 };
+                let r = ui.add(egui::DragValue::new(&mut x).speed(speed).max_decimals(3).prefix(format!("{k} ")));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::DragValue, true, format!("construction {name} {k}")));
+                if r.changed()
+                    && let Some(o) = edited.get_mut(name).and_then(Value::as_object_mut)
+                {
+                    o.insert((*k).into(), json!(x));
+                    changed = true;
+                }
+            }
+            if keys.len() == 1 {
+                ui.label("");
+            }
+            ui.end_row();
+        }
+    });
+    if changed {
+        d.fields.insert("objects".into(), Value::Object(edited));
+    }
+    // what the rest is built from, with its value now
+    let others: Vec<(String, String)> = objects
+        .iter()
+        .filter(|(_, def)| !matches!(def.get("kind").and_then(Value::as_str), Some("point" | "on" | "rotate" | "translate")))
+        .map(|(name, def)| {
+            let kind = def.get("kind").and_then(Value::as_str).unwrap_or("?");
+            let of: Vec<&str> = def.get("of").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+            let v = match values.get(name) {
+                Some(Value::Null) | None => tl!("undefined").to_string(),
+                Some(Value::Number(n)) => splinx_effects::fmt_num(n.as_f64().unwrap_or(0.0)),
+                Some(o) if o.get("degrees").is_some() => format!("{}°", splinx_effects::fmt_num(o["degrees"].as_f64().unwrap_or(0.0))),
+                Some(_) => String::new(),
+            };
+            (name.clone(), format!("{kind}({}) {v}", of.join(", ")))
+        })
+        .collect();
+    if !others.is_empty() {
+        egui::CollapsingHeader::new(tl!("Built from them")).default_open(false).show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
+                for (name, text) in &others {
+                    ui.label(format!("{name} = {text}"));
+                }
+            });
+        });
+    }
+    ui.add_space(4.0);
+    // the window through the generic form (the objects are kept as they are)
+    let held = d.fields.remove("objects");
+    changed |= form::param_fields(ui, d, &|_| false, unit);
+    if let Some(v) = held {
+        d.fields.insert("objects".into(), v);
     }
     changed
 }
