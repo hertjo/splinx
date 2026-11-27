@@ -146,6 +146,11 @@ impl Animation {
         self.channels.iter().filter(move |c| c.node == node && c.path != Path::Weights).filter_map(|c| Some((c, self.samplers.get(c.sampler)?)))
     }
 
+    /// The sampler of `node`'s morph weights, if the clip animates them.
+    pub fn weights(&self, node: usize) -> Option<&Sampler> {
+        self.channels.iter().find(|c| c.node == node && c.path == Path::Weights).and_then(|c| self.samplers.get(c.sampler))
+    }
+
     /// Does the clip move `node`?
     pub fn animates(&self, node: usize) -> bool {
         self.moves(node).next().is_some()

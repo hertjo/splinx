@@ -560,3 +560,92 @@ fn a_child_turning_under_an_unevenly_scaled_parent_is_placed_exactly() {
     }
     assert!(close(placed(&at1), exact(75.0)), "{at1}");
 }
+
+/// The value of member `id`'s keyed effect number `param` at `t` (linear between its keys), if it has keys.
+fn keyed(s: &Session, id: u64, param: &str, t: f64) -> Option<f64> {
+    use splinx_doc::animation::{AnimValue, Prop};
+    let d = &s.doc().unwrap().doc;
+    let prop = Prop::Effect { effect: "threeD.model".into(), param: param.into() };
+    let tr = d.animation.as_deref()?.tracks.iter().find(|t| t.node == NodeId(id) && t.prop == prop)?;
+    let num = |k: &splinx_doc::animation::Key| match k.value {
+        AnimValue::Number(x) => x,
+        _ => f64::NAN,
+    };
+    let i = tr.keys.iter().position(|k| k.t >= t - 1e-9).unwrap_or(tr.keys.len() - 1);
+    if i == 0 || (tr.keys[i].t - t).abs() < 1e-9 {
+        return Some(num(&tr.keys[i]));
+    }
+    let (a, b) = (&tr.keys[i - 1], &tr.keys[i]);
+    Some(num(a) + (num(b) - num(a)) * (t - a.t) / (b.t - a.t))
+}
+
+/// A skinned strip whose second joint turns 90° about z, and a triangle with a morph target whose weight goes 0 → 1:
+/// both bend as the clip plays. The members keep their base shapes and what bends them; the keyed joint matrices and
+/// weights give the specification's positions (Σ wⱼ Jⱼ·IBMⱼ·p, p + Σ mₖ Δₖ).
+#[test]
+fn skins_and_morph_targets_bend_as_the_clip_plays() {
+    let mut b = B::default();
+    let strip = b.floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 0.1, 0.0], "VEC3", true);
+    let strip_idx = b.indices(&[0, 1, 2, 0, 2, 3]);
+    let joints = b.floats(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0], "VEC4", false);
+    let weights = b.floats(&[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0], "VEC4", false);
+    let tri = b.floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0], "VEC3", true);
+    let lift = b.floats(&[0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "VEC3", true);
+    let tri_idx = b.indices(&[0, 1, 2]);
+    let times = b.floats(&[0.0, 1.0], "SCALAR", true);
+    let h = std::f32::consts::FRAC_PI_4;
+    let turn = b.floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, h.sin(), h.cos()], "VEC4", false);
+    let grow = b.floats(&[0.0, 1.0], "SCALAR", false);
+    let file = b.gltf(json!({
+        "nodes": [
+            {"name": "Rig", "children": [1, 3, 4]},
+            {"name": "Root joint", "children": [2]},
+            {"name": "Tip joint", "translation": [1.0, 0.0, 0.0]},
+            {"name": "Strip", "mesh": 0, "skin": 0},
+            {"name": "Leaf", "mesh": 1, "translation": [0.0, 0.0, 2.0]},
+        ],
+        "meshes": [
+            {"primitives": [{"attributes": {"POSITION": strip, "JOINTS_0": joints, "WEIGHTS_0": weights}, "indices": strip_idx}]},
+            {"primitives": [{"attributes": {"POSITION": tri}, "indices": tri_idx, "targets": [{"POSITION": lift}]}], "weights": [0.0]},
+        ],
+        "skins": [{"joints": [1, 2]}],
+        "animations": [{"samplers": [{"input": times, "output": turn}, {"input": times, "output": grow}],
+            "channels": [{"sampler": 0, "target": {"node": 2, "path": "rotation"}}, {"sampler": 1, "target": {"node": 4, "path": "weights"}}]}],
+    }));
+    let mut s = new_doc();
+    let r = import(&mut s, &file, json!({"scale": 100}));
+    assert!(!r["warnings"].to_string().contains("isn't imported"), "{r}");
+    // the strip: its base shape and skin kept, rest matrices in its parameters
+    let strip_id = member(&r, "Strip")["id"].as_u64().unwrap();
+    let p = params(&s, strip_id);
+    let key = p["deform"]["key"].as_str().unwrap().to_string();
+    assert_eq!(p["deform"]["joints"].as_array().unwrap().len(), 2, "{p}");
+    let blob = s.doc().unwrap().doc.images.get(&key).unwrap().bytes.clone();
+    let d = splinx_render::effects::Deform::parse(&blob).unwrap();
+    assert_eq!((d.vertices, d.joints.len(), d.targets.len()), (4, 4, 0));
+    // at 1 s: the tip joint at (1, 0, 0) turned 90° about z, its inverse bind matrix the identity
+    let mats: Vec<[f64; 12]> = (0..2)
+        .map(|j| {
+            std::array::from_fn(|e| {
+                keyed(&s, strip_id, &format!("/deform/joints/{j}/{e}"), 1.0).unwrap_or(p["deform"]["joints"][j][e].as_f64().unwrap())
+            })
+        })
+        .collect();
+    let base = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 0.1, 0.0]];
+    let bent = d.apply(&base, &[], &mats).unwrap();
+    let want = [1.0 - 0.1, 2.0, 0.0];
+    assert!((0..3).all(|k| (bent[3][k] - want[k]).abs() < 1e-3), "{:?} vs {want:?}", bent[3]);
+    assert!((0..3).all(|k| (bent[2][k] - [1.0, 2.0, 0.0][k]).abs() < 1e-3), "{:?}", bent[2]);
+    // the leaf: its weight keyed 0 → 1, its node still posed (translation as before)
+    let leaf_id = member(&r, "Leaf")["id"].as_u64().unwrap();
+    let lp = params(&s, leaf_id);
+    assert_eq!(lp["deform"]["morph"], json!([0.0]), "{lp}");
+    let tracks: Vec<String> =
+        s.doc().unwrap().doc.animation.as_deref().unwrap().tracks.iter().map(|t| format!("{} {:?} {}", t.node.0, t.prop, t.keys.len())).collect();
+    assert!(keyed(&s, leaf_id, "/deform/morph/0", 0.5).is_some(), "leaf {leaf_id}: {tracks:?} {r}");
+    assert!((keyed(&s, leaf_id, "/deform/morph/0", 0.5).unwrap() - 0.5).abs() < 1e-6);
+    assert!((keyed(&s, leaf_id, "/deform/morph/0", 1.0).unwrap() - 1.0).abs() < 1e-6);
+    // without the clip, both are baked at rest as before
+    let r = import(&mut s, &file, json!({"scale": 100, "animation": false}));
+    assert!(params(&s, member(&r, "Strip")["id"].as_u64().unwrap()).get("deform").is_none());
+}

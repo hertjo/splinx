@@ -11,11 +11,13 @@ use splinx_doc::{Appearance, AppearanceItem, FillLayer, Node, NodeKind, StrokeLa
 use splinx_geom::{FillRule, PathData, Point, SubPath};
 use splinx_three::{Bevel, Camera, Light, Lighting, Material, MaterialKind, Mesh, P2};
 
+mod deform;
 mod imported;
 pub mod line;
 mod presets;
 mod splats;
 mod trace;
+pub use deform::{Deform, register_deform};
 pub use imported::{eye_size, has_texture, register_texture};
 pub use presets::{MaterialPreset, material_preset, material_presets, preset_params};
 pub use splats::{
@@ -445,7 +447,7 @@ fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
     let sig = {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (key, detail, method.name(), smooth, charts).hash(&mut h);
+        (key, detail, method.name(), smooth, charts, deform::signature(p)).hash(&mut h);
         match &anchor {
             Some(a) => (a.unit.to_bits(), a.axes.name()).hash(&mut h),
             None => [frame.x0, frame.y0, frame.x1, frame.y1].map(f64::to_bits).hash(&mut h),
@@ -460,9 +462,17 @@ fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
         return finish((*hit.1).clone());
     }
     let Some(full) = r.parsed.get(key).cloned() else { return Mesh::default() };
-    let model = match r.simplified.get(&(key.to_string(), detail)) {
-        Some(m) => m.clone(),
-        None => {
+    // a bending member: its stored mesh bent by its numbers now (then simplified, if it must be, every time)
+    let bent = deform::deform_of(p).and_then(|(d, morph, joints)| {
+        let positions = d.apply(&full.positions, &morph, &joints)?;
+        let mut m = splinx_three::Model { positions, ..(*full).clone() };
+        m.simplify(detail);
+        Some(Arc::new(m))
+    });
+    let cached = r.simplified.get(&(key.to_string(), detail)).cloned();
+    let model = match (bent, cached) {
+        (Some(m), _) | (None, Some(m)) => m,
+        (None, None) => {
             let mut m = (*full).clone();
             m.simplify(detail);
             let m = Arc::new(m);

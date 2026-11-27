@@ -185,6 +185,61 @@ pub(super) fn key(
             keys += n;
         }
     }
+    // bending members: their morph weights and skin matrices, sampled where the clip has keys (every 1/30 s where a
+    // joint turns), thinned like the rest
+    for m in members {
+        let Some(b) = m.deform else { continue };
+        let skin = b.skin.and_then(|s| g.skins.get(s));
+        let mut nodes = vec![m.node];
+        nodes.extend(skin.map(|k| k.joints.clone()).unwrap_or_default());
+        let mut t: Vec<f64> = vec![];
+        for n in &nodes {
+            t.extend(times(g, *n, clip));
+        }
+        // the weights' own keys (with every key of a cubic spline's in and out tangents, sampled between)
+        if let Some(w) = clip.weights(m.node) {
+            t.extend(w.times.iter().copied());
+            if w.interpolation == Interpolation::CubicSpline {
+                for p in w.times.windows(2) {
+                    let n = (((p[1] - p[0]) * RATE).ceil() as usize).clamp(1, MAX_SAMPLES);
+                    t.extend((1..n).map(|k| p[0] + (p[1] - p[0]) * k as f64 / n as f64));
+                }
+            }
+        }
+        t.sort_by(f64::total_cmp);
+        t.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        t.truncate(MAX_SAMPLES);
+        if t.is_empty() {
+            continue;
+        }
+        // (a STEP key's jump is kept by the sample just before it)
+        let hold = false;
+        let mut n = 0;
+        if b.targets > 0 {
+            let rest = g.morph_weights(m.node, b.targets);
+            let w: Vec<Vec<f64>> = t.iter().map(|time| g.morph_weights_at(m.node, b.targets, clip, *time)).collect();
+            for (k, r) in rest.iter().enumerate() {
+                let prop = Prop::Effect { effect: fx::THREE_D_MODEL.into(), param: format!("/deform/morph/{k}") };
+                let v: Vec<f64> = w.iter().map(|x| x.get(k).copied().unwrap_or(0.0)).collect();
+                n += write(a, m.id, prop, &t, &v, (*r, 1e-3), hold);
+            }
+        }
+        if let Some(skin) = skin {
+            let rest = g.skin_matrices(skin, None, 0.0);
+            let mats: Vec<Vec<[f64; 12]>> = t.iter().map(|time| g.skin_matrices(skin, Some(clip), *time)).collect();
+            for (j, r) in rest.iter().enumerate() {
+                for (e, re) in r.iter().enumerate() {
+                    let prop = Prop::Effect { effect: fx::THREE_D_MODEL.into(), param: format!("/deform/joints/{j}/{e}") };
+                    let v: Vec<f64> = mats.iter().map(|x| x.get(j).map_or(0.0, |m| m[e])).collect();
+                    n += write(a, m.id, prop, &t, &v, (*re, 1e-5), hold);
+                }
+            }
+        }
+        if n > 0 {
+            moved += 1;
+            keys += n;
+        }
+    }
     // the camera's move
     if let Some((ci, scene, centre, extent, _board)) = camera
         && g.moved_by(ci, clip)
