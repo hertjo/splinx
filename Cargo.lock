@@ -5814,6 +5814,7 @@ dependencies = [
  "splinx-eps",
  "splinx-format",
  "splinx-geom",
+ "splinx-math",
  "splinx-pdf",
  "splinx-plugins",
  "splinx-render",
