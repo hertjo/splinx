@@ -219,6 +219,18 @@ pub static ITEMS: &[Item] = &[
     it("linear-map", "Linear map", "Math", "matrix shear plane grid basis determinant transformation", true, linear_map),
     it("eigenvectors", "Eigenvectors", "Math", "eigenvalue eigenline matrix symmetric", true, eigenvectors),
     it("svd", "Singular values", "Math", "svd ellipse unit circle matrix decomposition", true, svd_plane),
+    it(
+        "construction",
+        "Construction",
+        "Math",
+        "dynamic geometry euclid compass ruler circle intersection drag point equilateral",
+        true,
+        construction,
+    ),
+    it("proof-thales", "Thales' theorem", "Math", "proof geometry semicircle right angle diameter circle", true, proof_thales),
+    it("proof-angle-sum", "Angle sum", "Math", "proof geometry triangle angles 180 parallel alternate", true, proof_angle_sum),
+    it("proof-pythagoras", "Pythagoras", "Math", "proof geometry right triangle squares rearrangement hypotenuse", true, proof_pythagoras),
+    it("proof-inscribed-angle", "Inscribed angle", "Math", "proof geometry circle central angle twice arc", true, proof_inscribed),
     it("panels-2", "Two panels (a)(b)", "Layout", "subfigure multipanel side by side", false, panels2),
     it("panels-4", "Four panels (a)–(d)", "Layout", "subfigure multipanel 2x2 grid", false, panels4),
     it("title", "Title and subtitle", "Layout", "heading", true, title),
@@ -594,6 +606,55 @@ fn eigenvectors(b: &mut B) -> Result<()> {
 /// The unit circle to an ellipse, with the singular vectors.
 fn svd_plane(b: &mut B) -> Result<()> {
     plane_item(b, json!({"matrix": [[1.5, 1], [0.5, 1]], "svd": true, "cell": false, "det": false}))
+}
+
+/// Euclid I.1: the equilateral triangle on a segment, from two circles that meet; drag A or B.
+fn construction(b: &mut B) -> Result<()> {
+    let u = b.u;
+    let (w, h) = b.area.unwrap_or((24.0 * u, 16.0 * u));
+    let objects = json!({
+        "A": {"kind": "point", "x": -1.5, "y": -1.2},
+        "B": {"kind": "point", "x": 1.5, "y": -1.2},
+        "ca": {"kind": "circle", "of": ["A", "B"]},
+        "cb": {"kind": "circle", "of": ["B", "A"]},
+        "C": {"kind": "intersect", "of": ["ca", "cb"], "which": 0},
+        "tri": {"kind": "polygon", "of": ["A", "B", "C"], "style": {"fill": "#1EAAF3", "width": 2.0}},
+        "t1": {"kind": "ticks", "of": ["A", "B"], "n": 1},
+        "t2": {"kind": "ticks", "of": ["B", "C"], "n": 1},
+        "t3": {"kind": "ticks", "of": ["C", "A"], "n": 1},
+    });
+    let p = json!({"x": 0, "y": -h, "width": w, "height": h, "span": 9, "objects": objects, "lineWidth": b.w() * 1.2, "labelSize": (1.2 * u).max(6.0), "pointSize": (0.3 * u).max(2.0)});
+    let r = b.run("math.construction.create", p)?;
+    b.keep(&r)?;
+    Ok(())
+}
+
+/// A proof template (`math.proof.template`) in the item's area: the figure and its statements.
+fn proof_item(b: &mut B, name: &str) -> Result<()> {
+    let u = b.u;
+    let (w, h) = b.area.unwrap_or((32.0 * u, 18.0 * u));
+    let r = b.run("math.proof.template", json!({"name": name, "x": 0, "y": -h, "width": w, "height": h}))?;
+    b.keep(&r)?;
+    if let Some(e) = r.get("equation").and_then(Value::as_u64) {
+        b.ids.push(NodeId(e));
+    }
+    Ok(())
+}
+
+fn proof_thales(b: &mut B) -> Result<()> {
+    proof_item(b, "thales")
+}
+
+fn proof_angle_sum(b: &mut B) -> Result<()> {
+    proof_item(b, "angleSum")
+}
+
+fn proof_pythagoras(b: &mut B) -> Result<()> {
+    proof_item(b, "pythagoras")
+}
+
+fn proof_inscribed(b: &mut B) -> Result<()> {
+    proof_item(b, "inscribedAngle")
 }
 
 // ---------- Layout ----------
