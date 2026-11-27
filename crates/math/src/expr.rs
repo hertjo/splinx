@@ -13,6 +13,17 @@
 //! - names: `z`, `i`, `pi`, `e`, `tau`, locals, and any other name is a parameter;
 //! - functions: see [`FUNCTIONS`]. `log` and `ln` are both the principal natural logarithm (as numpy).
 //!
+//! **Real fields** ([`Program::compile_real`]): the same language on real numbers, with named variables (`x`, `y`,
+//! `t`, …) in place of z, and a vector of values written in square brackets as the last line:
+//!
+//! ```text
+//! [y, -sin(x) - damping*y]         # the damped pendulum: (x', y'); damping is a parameter
+//! r2 = x^2 + y^2; [-y/r2, x/r2]    # locals are shared by the components
+//! ```
+//!
+//! There `i` is not a name (the values are real); `log` and `sqrt` of a negative number are not numbers, and
+//! `atan2(y, x)`, `min`, `max` join the functions.
+//!
 //! Text compiles once to a [`Program`]: a flat list of operations, each reading earlier ones, constants folded and
 //! whole powers turned into products. Evaluating it allocates nothing beyond a scratch list the caller keeps, and is
 //! a pure function of z and the parameters. The same list is what the GPU kernel's code is written from.
@@ -149,7 +160,116 @@ pub const FUNCTIONS: &[(&str, usize, &str)] = &[
     ("im", 1, "imaginary part"),
     ("abs", 1, "modulus |z|"),
     ("arg", 1, "argument, −π to π"),
+    ("atan2", 2, "atan2(y, x): the angle of the point (x, y), −π to π (real parts)"),
+    ("min", 2, "the smaller of two numbers (real parts)"),
+    ("max", 2, "the larger of two numbers (real parts)"),
 ];
+
+/// A function of two real arguments (on complex values: of their real parts).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum F2 {
+    Atan2,
+    Min,
+    Max,
+}
+
+impl F2 {
+    /// Its value at (a, b).
+    pub fn apply(self, a: f64, b: f64) -> f64 {
+        match self {
+            F2::Atan2 => a.atan2(b),
+            F2::Min => {
+                if a.is_nan() || b.is_nan() {
+                    f64::NAN
+                } else {
+                    a.min(b)
+                }
+            }
+            F2::Max => {
+                if a.is_nan() || b.is_nan() {
+                    f64::NAN
+                } else {
+                    a.max(b)
+                }
+            }
+        }
+    }
+
+    /// Its name in expressions.
+    pub fn name(self) -> &'static str {
+        match self {
+            F2::Atan2 => "atan2",
+            F2::Min => "min",
+            F2::Max => "max",
+        }
+    }
+}
+
+fn f2_named(name: &str) -> Option<F2> {
+    Some(match name {
+        "atan2" => F2::Atan2,
+        "min" => F2::Min,
+        "max" => F2::Max,
+        _ => return None,
+    })
+}
+
+/// Is `name` a built-in function?
+fn is_function(name: &str) -> bool {
+    f1_named(name).is_some() || f2_named(name).is_some() || name == "pow" || name == "mobius"
+}
+
+impl F1 {
+    /// Its value at a real x: the real function where it is defined (`log`, `sqrt` of a negative number: not a
+    /// number), the real part of the complex one for Γ and ζ.
+    pub fn apply_real(self, x: f64) -> f64 {
+        match self {
+            F1::Exp => x.exp(),
+            F1::Ln => x.ln(),
+            F1::Sqrt => x.sqrt(),
+            F1::Sin => x.sin(),
+            F1::Cos => x.cos(),
+            F1::Tan => x.tan(),
+            F1::Sinh => x.sinh(),
+            F1::Cosh => x.cosh(),
+            F1::Tanh => x.tanh(),
+            F1::Asin => x.asin(),
+            F1::Acos => x.acos(),
+            F1::Atan => x.atan(),
+            F1::Gamma => C::real(x).gamma().re,
+            F1::Zeta => C::real(x).zeta().re,
+            F1::Conj | F1::Re => x,
+            F1::Im => 0.0,
+            F1::Abs => x.abs(),
+            F1::Arg => {
+                if x < 0.0 {
+                    std::f64::consts::PI
+                } else if x.is_nan() {
+                    f64::NAN
+                } else {
+                    0.0
+                }
+            }
+        }
+    }
+}
+
+/// x to a whole power, as products (the same on every machine, unlike a library's powi).
+pub fn powi_real(x: f64, n: i32) -> f64 {
+    let mut base = if n < 0 { 1.0 / x } else { x };
+    let mut k = n.unsigned_abs();
+    let mut acc = 1.0;
+    while k > 0 {
+        if k & 1 == 1 {
+            acc *= base;
+        }
+        k >>= 1;
+        if k > 0 {
+            base *= base;
+        }
+    }
+    acc
+}
 
 fn f1_named(name: &str) -> Option<F1> {
     Some(match name {
@@ -181,6 +301,8 @@ fn f1_named(name: &str) -> Option<F1> {
 pub enum Op {
     /// The variable z.
     Z,
+    /// Variable `k` of a real field (see [`Program::compile_real`]).
+    Var(u8),
     Const(C),
     /// Named parameter `k` (see [`Program::params`]).
     Param(u16),
@@ -194,6 +316,7 @@ pub enum Op {
     /// A whole power, as a product.
     PowI(u32, i32),
     F1(F1, u32),
+    F2(F2, u32, u32),
     /// (a z + b)/(c z + d): z, a, b, c, d.
     Mobius([u32; 5]),
 }
@@ -204,7 +327,12 @@ pub struct Program {
     ops: Vec<Op>,
     result: u32,
     params: Vec<String>,
+    /// The values a real field's program gives (one, or the components of its vector).
+    outputs: Vec<u32>,
 }
+
+/// The most components a vector value may have.
+pub const MAX_COMPONENTS: usize = 3;
 
 impl Program {
     /// Compile `src`.
@@ -213,9 +341,69 @@ impl Program {
             return Err(ExprError::new(format!("longer than {MAX_SOURCE} characters"), MAX_SOURCE));
         }
         let toks = lex(src)?;
-        let mut p = Parser { toks, pos: 0, b: Builder::default(), locals: vec![], depth: 0 };
+        let mut p = Parser { toks, pos: 0, b: Builder::default(), locals: vec![], depth: 0, vars: vec![], real: false };
         let result = p.statements()?;
-        Ok(Program { ops: p.b.ops, result, params: p.b.params })
+        if result.len() != 1 {
+            return Err(ExprError::new("f(z) is one value, not a vector", 0));
+        }
+        Ok(Program { ops: p.b.ops, result: result[0], params: p.b.params, outputs: result })
+    }
+
+    /// Compile `src` as a real field of the variables `vars` (e.g. `["x", "y", "t"]`): its value is a number or, when
+    /// the last line is `[a, b, …]`, a vector of up to [`MAX_COMPONENTS`] numbers ([`Program::outputs`]).
+    pub fn compile_real(src: &str, vars: &[&str]) -> Result<Program, ExprError> {
+        if src.len() > MAX_SOURCE {
+            return Err(ExprError::new(format!("longer than {MAX_SOURCE} characters"), MAX_SOURCE));
+        }
+        let toks = lex(src)?;
+        let vars = vars.iter().take(8).map(|v| v.to_string()).collect();
+        let mut p = Parser { toks, pos: 0, b: Builder::default(), locals: vec![], depth: 0, vars, real: true };
+        let outputs = p.statements()?;
+        Ok(Program { ops: p.b.ops, result: outputs[0], params: p.b.params, outputs })
+    }
+
+    /// The values a real field's program gives: its vector's components (one for a number).
+    pub fn outputs(&self) -> &[u32] {
+        &self.outputs
+    }
+
+    /// Does the value depend on variable `k`?
+    pub fn uses_var(&self, k: u8) -> bool {
+        self.ops.contains(&Op::Var(k))
+    }
+
+    /// A real field's values at the variables `vars` with these parameter values (missing ones 0), into `out` (one
+    /// per output; extra slots untouched), using `scratch` for the intermediate values. Every operation is the plain
+    /// f64 one (powers by products), so the numbers are the same on every machine except where a library function
+    /// (`sin`, `exp`, …) rounds differently.
+    pub fn eval_real(&self, vars: &[f64], params: &[f64], scratch: &mut Vec<f64>, out: &mut [f64]) {
+        scratch.clear();
+        let at = |s: &Vec<f64>, i: u32| s.get(i as usize).copied().unwrap_or(0.0);
+        for op in &self.ops {
+            let v = match *op {
+                Op::Z => 0.0,
+                Op::Var(k) => vars.get(usize::from(k)).copied().unwrap_or(0.0),
+                Op::Const(k) => k.re,
+                Op::Param(k) => params.get(usize::from(k)).copied().unwrap_or(0.0),
+                Op::Neg(a) => -at(scratch, a),
+                Op::Add(a, b) => at(scratch, a) + at(scratch, b),
+                Op::Sub(a, b) => at(scratch, a) - at(scratch, b),
+                Op::Mul(a, b) => at(scratch, a) * at(scratch, b),
+                Op::Div(a, b) => at(scratch, a) / at(scratch, b),
+                Op::Pow(a, b) => at(scratch, a).powf(at(scratch, b)),
+                Op::PowI(a, n) => powi_real(at(scratch, a), n),
+                Op::F1(f, a) => f.apply_real(at(scratch, a)),
+                Op::F2(f, a, b) => f.apply(at(scratch, a), at(scratch, b)),
+                Op::Mobius([q, a, b, cc, d]) => {
+                    let q = at(scratch, q);
+                    (at(scratch, a) * q + at(scratch, b)) / (at(scratch, cc) * q + at(scratch, d))
+                }
+            };
+            scratch.push(v);
+        }
+        for (o, &i) in out.iter_mut().zip(&self.outputs) {
+            *o = at(scratch, i);
+        }
     }
 
     /// The operations, in order.
@@ -250,6 +438,7 @@ impl Program {
         for op in &self.ops {
             let v = match *op {
                 Op::Z => z,
+                Op::Var(_) => C::ZERO,
                 Op::Const(k) => k,
                 Op::Param(k) => params.get(usize::from(k)).copied().unwrap_or_default(),
                 Op::Neg(a) => -at(scratch, a),
@@ -260,6 +449,7 @@ impl Program {
                 Op::Pow(a, b) => at(scratch, a).pow(at(scratch, b)),
                 Op::PowI(a, n) => at(scratch, a).powi(n),
                 Op::F1(f, a) => f.apply(at(scratch, a)),
+                Op::F2(f, a, b) => C::real(f.apply(at(scratch, a).re, at(scratch, b).re)),
                 Op::Mobius([q, a, b, cc, d]) => mobius(at(scratch, q), at(scratch, a), at(scratch, b), at(scratch, cc), at(scratch, d)),
             };
             scratch.push(v);
@@ -286,6 +476,8 @@ enum Tok {
     Pow,
     LParen,
     RParen,
+    LBracket,
+    RBracket,
     Comma,
     Assign,
     /// A line break or `;` (outside brackets).
@@ -375,6 +567,16 @@ fn lex(src: &str) -> Result<Vec<(Tok, usize)>, ExprError> {
                 out.push((Tok::RParen, start));
                 i += 1;
             }
+            b'[' => {
+                depth += 1;
+                out.push((Tok::LBracket, start));
+                i += 1;
+            }
+            b']' => {
+                depth = depth.saturating_sub(1);
+                out.push((Tok::RBracket, start));
+                i += 1;
+            }
             b',' => {
                 out.push((Tok::Comma, start));
                 i += 1;
@@ -412,13 +614,13 @@ impl Builder {
         // every argument a constant: the value now
         let args: Vec<u32> = match op {
             Op::Neg(a) | Op::PowI(a, _) | Op::F1(_, a) => vec![a],
-            Op::Add(a, b) | Op::Sub(a, b) | Op::Mul(a, b) | Op::Div(a, b) | Op::Pow(a, b) => vec![a, b],
+            Op::Add(a, b) | Op::Sub(a, b) | Op::Mul(a, b) | Op::Div(a, b) | Op::Pow(a, b) | Op::F2(_, a, b) => vec![a, b],
             Op::Mobius(v) => v.to_vec(),
-            Op::Z | Op::Const(_) | Op::Param(_) => vec![],
+            Op::Z | Op::Var(_) | Op::Const(_) | Op::Param(_) => vec![],
         };
         let op = if !args.is_empty() && args.iter().all(|&a| self.konst(a).is_some()) {
             let mut scratch = vec![];
-            let tmp = Program { ops: self.ops.clone(), result: 0, params: vec![] };
+            let tmp = Program { ops: self.ops.clone(), result: 0, params: vec![], outputs: vec![] };
             let mut t = tmp;
             t.ops.push(op);
             t.result = (t.ops.len() - 1) as u32;
@@ -463,6 +665,9 @@ struct Parser {
     b: Builder,
     locals: Vec<(String, u32)>,
     depth: usize,
+    /// A real field's variables (empty: f(z)).
+    vars: Vec<String>,
+    real: bool,
 }
 
 const RESERVED: [&str; 5] = ["z", "i", "pi", "e", "tau"];
@@ -485,8 +690,8 @@ impl Parser {
         }
     }
 
-    fn statements(&mut self) -> Result<u32, ExprError> {
-        let mut last = None;
+    fn statements(&mut self) -> Result<Vec<u32>, ExprError> {
+        let mut last: Option<Vec<u32>> = None;
         loop {
             while self.eat(&Tok::Sep) {}
             if self.peek().is_none() {
@@ -494,7 +699,7 @@ impl Parser {
             }
             // name = …
             if let (Some((Tok::Name(n), at)), Some((Tok::Assign, _))) = (self.toks.get(self.pos).cloned(), self.toks.get(self.pos + 1)) {
-                if RESERVED.contains(&n.as_str()) || f1_named(&n).is_some() || n == "pow" || n == "mobius" {
+                if RESERVED.contains(&n.as_str()) || self.vars.contains(&n) || is_function(&n) {
                     return Err(ExprError::new(format!("{n} is a built-in name"), at));
                 }
                 self.pos += 2;
@@ -502,8 +707,25 @@ impl Parser {
                 self.locals.retain(|(m, _)| *m != n);
                 self.locals.push((n, v));
                 last = None;
+            } else if self.peek() == Some(&Tok::LBracket) {
+                let at = self.at();
+                self.pos += 1;
+                let mut items = vec![self.expr()?];
+                while self.eat(&Tok::Comma) {
+                    items.push(self.expr()?);
+                }
+                if !self.eat(&Tok::RBracket) {
+                    return Err(ExprError::new("expected , or ]", self.at()));
+                }
+                if !self.real {
+                    return Err(ExprError::new("f(z) is one value, not a vector", at));
+                }
+                if items.len() > MAX_COMPONENTS {
+                    return Err(ExprError::new(format!("a vector has at most {MAX_COMPONENTS} components"), at));
+                }
+                last = Some(items);
             } else {
-                last = Some(self.expr()?);
+                last = Some(vec![self.expr()?]);
             }
             match self.peek() {
                 None | Some(Tok::Sep) => {}
@@ -628,13 +850,23 @@ impl Parser {
                 if let Some((_, v)) = self.locals.iter().rev().find(|(m, _)| *m == n) {
                     return Ok(*v);
                 }
+                if let Some(k) = self.vars.iter().position(|v| *v == n) {
+                    return self.b.push(Op::Var(k as u8), at);
+                }
+                if self.real && (n == "i" || n == "z") {
+                    let vars = self.vars.join(", ");
+                    return Err(ExprError::new(
+                        if n == "i" { "i: a field's values are real numbers".to_string() } else { format!("z is not a variable here ({vars})") },
+                        at,
+                    ));
+                }
                 match n.as_str() {
                     "z" => self.b.push(Op::Z, at),
                     "i" => self.b.push(Op::Const(C::I), at),
                     "pi" => self.b.push(Op::Const(C::real(std::f64::consts::PI)), at),
                     "tau" => self.b.push(Op::Const(C::real(std::f64::consts::TAU)), at),
                     "e" => self.b.push(Op::Const(C::real(std::f64::consts::E)), at),
-                    _ if f1_named(&n).is_some() || n == "pow" || n == "mobius" => Err(ExprError::new(format!("{n} is a function: {n}(…)"), at)),
+                    _ if is_function(&n) => Err(ExprError::new(format!("{n} is a function: {n}(…)"), at)),
                     _ => self.b.param(&n, at),
                 }
             }
@@ -654,6 +886,10 @@ impl Parser {
         match (name, args) {
             ("pow", [a, b]) => self.b.push(Op::Pow(*a, *b), at),
             ("mobius", [q, a, b, cc, d]) => self.b.push(Op::Mobius([*q, *a, *b, *cc, *d]), at),
+            (_, [a, b]) => match f2_named(name) {
+                Some(f) => self.b.push(Op::F2(f, *a, *b), at),
+                None => Err(ExprError::new(format!("no function {name}"), at)),
+            },
             (_, [a]) => match f1_named(name) {
                 Some(f) => self.b.push(Op::F1(f, *a), at),
                 None => Err(ExprError::new(format!("no function {name}"), at)),

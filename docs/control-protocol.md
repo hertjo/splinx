@@ -870,6 +870,28 @@ Dynamic geometry: a construction is a map of named objects, each built from othe
   statements?, start?}` → `{id, equation, steps, end, readouts}`: a classical proof with its figure (a live
   construction with exact readouts) and statements.
 
+### Flows
+
+A vector field is text in the same syntax on real numbers: `[u, v]` in `x`, `y` and `t` for the plane, `[u, v, w]` in
+`x`, `y`, `z` and `t` for space (`[y, -sin(x) - damping*y]`), or a list of component texts. `i` is not a name there;
+`atan2(y, x)`, `min` and `max` join the functions, and `log` and `sqrt` of a negative number are not numbers. Any other
+name is a parameter, given in `params` (`{damping: 0.3}`). Instead of `f`, `preset` names a system with its usual
+parameters: `pendulum`, `dipole`, `vortex`, `saddle`, `vanDerPol`, `duffing`, `predatorPrey` in the plane, `lorenz`
+(`sigma`, `rho`, `beta`) and `rossler` (`a`, `b`, `c`) in space. Integration is RK4 with a fixed step, plain f64 in a
+fixed order, so a field of + − × ÷ alone (Lorenz, Rössler) gives the same numbers on every machine.
+
+- `math.integrate {f | preset, params?, start?, t0?: 0, t1?: t0 + 10, dt?, method?: rk4|rk45, tol?: 1e-8, every?: 1}`
+  → `{t, points, steps, rejected, end}`: a trajectory; `rk45` is adaptive Dormand–Prince 5(4) with each step's error
+  under `tol`.
+- `math.fixedPoints {f | preset, params?, window?, seeds?: 24, nullclines?, separatrices?, t?: 20}` → `{points: [{at,
+  name, kind, stable, trace, det, jacobian, eigenvalues, eigenvectors}], nullclines?: {u, v}, separatrices?: [{at,
+  stable, unstable}]}`: Newton's method from a grid of seeds, each point classified by the trace and determinant of
+  its Jacobian (saddle, node, spiral, centre, star, degenerate node, non-isolated; stable when the trace is negative).
+  The `jacobian` goes straight into `math.linearPlane {matrix}` to show the linearisation.
+- `math.separation {f | preset (lorenz), params?, start?, delta?: [1e-8, 0, 0], t1?: 30, dt?, every?: 10,
+  lyapunov?: true}` → `{t, distance, log10, lyapunov?, doubling?}`: two trajectories delta apart side by side, and the
+  largest Lyapunov exponent (Benettin's method).
+
 ## TikZ figures
 
 `file.importTikz` compiles TikZ code with tectonic and places the figure as one group (named `TikZ figure`) at its

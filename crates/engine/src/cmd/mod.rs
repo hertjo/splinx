@@ -60,6 +60,7 @@ pub mod expand;
 pub(crate) mod fileinfo;
 pub mod fileio;
 pub mod flatten;
+pub mod flows;
 mod fonts;
 pub(crate) mod freeform;
 pub mod globaledit;
@@ -402,6 +403,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(linear::specs());
         v.extend(construction::specs());
         v.extend(proof::specs());
+        v.extend(flows::specs());
         v.extend(bib::specs());
         v.extend(narration::specs());
         v.extend(narration_mix::specs());
