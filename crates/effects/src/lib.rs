@@ -34,6 +34,7 @@ mod adjust;
 pub mod arap;
 mod bake;
 mod clip;
+mod conformal;
 mod distort;
 mod group;
 mod live;
@@ -67,6 +68,7 @@ pub use adjust::{
 };
 pub use bake::{StrokeArt, bake_appearance, bake_document, expand_art, expand_leaf, fresh_ids, needs_bake};
 pub use clip::clip_outline;
+pub use conformal::{CONFORMAL_KEYS, CONFORMAL_MAP, conformal_defaults, conformal_map};
 pub use group::{
     OutlineHook, PATHFINDER_EFFECTS, evaluate_container, has_container_appearance, has_pathfinder, is_pathfinder, member_shapes, paints,
     pathfinder_children,
@@ -308,6 +310,7 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
             splinx_doc::animation::particle_defaults(),
         ),
         g(DOMAIN_COLOR, "Domain Coloring…", MATHEMATICS, math::DOMAIN_DOC, domain_defaults()),
+        g(CONFORMAL_MAP, "Conformal Map…", MATHEMATICS, conformal::CONFORMAL_DOC, conformal_defaults()),
         g(
             splinx_doc::animation::ECHO,
             "Echo…",
@@ -698,6 +701,7 @@ pub(crate) fn apply_one(id: &str, p: &Value, path: &PathData, b: Rect, ctx: &Geo
             splinx_pathops::offset_path(path, off, join(p, "joins"), num(p, "miterLimit", 4.0).clamp(1.0, 500.0))
         }
         "path.trim" => trim::trim(path, p),
+        CONFORMAL_MAP => conformal::conformal_map(path, b, p),
         three::line::LINE => three::line::flat(path, p),
         // a text animator moves the glyphs of type (see `type_animate`); on other art it changes nothing
         type_animate::ID => path.clone(),

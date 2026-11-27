@@ -769,6 +769,17 @@ the negative reals. Any other name is a complex parameter: `a` reads the numbers
   already there; one undo step. Every number is keyable (`anim.setKey {prop: "effect:math.domainColor:/a"}`). The
   canvas colours on the GPU when there is one (the CPU otherwise), at half resolution while it changes; exports, PDF, SVG and Expand
   Appearance colour on the CPU (an embedded image at the document's raster resolution).
+- `math.conformalMap {ids, f?, t?, homotopy?, k?, cx?, cy?, span?, tolerance?, clip?, <parameter>?}` → `{ids,
+  params}`: the live effect `math.conformalMap` (Effect › Mathematics › Conformal Map), a geometry effect, on any
+  art: its box is read as the window centred on (`cx`, `cy`), `span` wide, and each point z goes to M_t(z), fills and
+  strokes kept. `homotopy`: `linear` ((1 − t) z + t f(z)), `power` (z^(1 + (k − 1) t), angles at 0 opening evenly),
+  `custom` (f with its parameter `t` set to `t`). Each segment is halved where the middle of its image strays more
+  than `tolerance` pt from the chord; lines break where the map is not finite or runs off, and where one small step
+  carries nearly all of a long one (a branch cut); `clip` cuts the result to the box (closed shapes as polygons).
+  `t` and every parameter are keyable (`effect:math.conformalMap:/t`).
+- `math.grid {x?, y?, width?, height?, cx?, cy?, span?, step?: 0.5, minor?: 2, axes?: true, lineWidth?: 1, colors?,
+  f?, t?, …}` → `{id, lines, params}`: a group of the window's grid lines (x = c sky, y = c violet, minor ones at 45 %
+  and half width, the axes) with the Conformal Map effect on it; one undo step.
 
 ## TikZ figures
 

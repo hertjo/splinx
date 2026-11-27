@@ -37,6 +37,24 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             domain_color
         ),
+        cmd!(
+            "math.conformalMap",
+            "Conformal Map",
+            [],
+            None,
+            "{ids: [id], f?: text (as math.eval), t?: 0–1 (1; 0: the art as it is), homotopy?: linear ((1 − t) z + t f(z)) | power (z^(1 + (k − 1) t), f unused) | custom (f with its parameter t set to t), k?: 2, cx?, cy?: the window's centre (0, 0), span?: its width across the art's box (4), tolerance?: pt (0.25), clip?: bool (true: cut to the art's box), <parameter>?: number (each name f uses, and <name>Im)} an Effect › Mathematics › Conformal Map live effect: the art (paths, type, groups) pushed through a complex map, fills and strokes kept, sampled where its image bends so lines stay smooth, broken at poles and branch cuts; settings merge into an effect already there. Every number is keyable (effect:math.conformalMap:/t); one undo step → {ids, params}",
+            has_doc,
+            conformal_map
+        ),
+        cmd!(
+            "math.grid",
+            "Conformal Grid",
+            [],
+            None,
+            "{x?, y?, width?: 400, height?: 400 (centred on the first artboard), cx?, cy?, span?: the window (as math.conformalMap; the height follows the box), step?: data units between lines (0.5), minor?: lines between (2), axes?: true, lineWidth?: pt (1), colors?: [x = c lines, y = c lines, axes] (sky, violet, soft), f?, t?, homotopy?, k?, tolerance?, clip?, <parameter>?} a grid of the window's lines x = c and y = c (minor ones fainter, the axes) grouped, with a Conformal Map effect on the group; one undo step → {id, lines, params}",
+            has_doc,
+            grid
+        ),
     ]
 }
 
@@ -281,6 +299,145 @@ fn domain_color(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"ids": targets.iter().map(|i| i.0).collect::<Vec<_>>(), "params": uses}))
 }
 
+/// The conformal map's settings that are numbers.
+const MAP_NUMBERS: [(&str, f64, f64); 6] =
+    [("t", -10.0, 10.0), ("k", -64.0, 64.0), ("cx", -1e12, 1e12), ("cy", -1e12, 1e12), ("span", 1e-12, 1e12), ("tolerance", 0.01, 10.0)];
+
+/// The compiled f of a conformal map's settings (its parameters' names), checked.
+fn map_uses(cmd: &str, p: &Value) -> Result<Vec<String>> {
+    if p.get("homotopy").is_some_and(|h| !h.as_str().is_some_and(|h| ["linear", "power", "custom"].contains(&h))) {
+        return Err(bad(cmd, "homotopy: linear, power or custom"));
+    }
+    let Some(f) = p.get("f") else { return Ok(vec![]) };
+    let src = f.as_str().ok_or_else(|| bad(cmd, "f: an expression in z"))?;
+    let prog = splinx_math::Program::compile(src).map_err(|e| bad(cmd, format!("f: {e}")))?;
+    let custom = p.get("homotopy").and_then(Value::as_str) == Some("custom");
+    if let Some(k) = prog.params().iter().find(|k| effects::CONFORMAL_KEYS.contains(&k.as_str()) && !(custom && *k == "t")) {
+        return Err(bad(cmd, format!("f: {k} is one of the effect's own settings; call the parameter something else")));
+    }
+    Ok(prog.params().iter().filter(|k| *k != "t").cloned().collect())
+}
+
+fn conformal_map(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "math.conformalMap";
+    let uses = map_uses(CMD, p)?;
+    let given = effect_params(CMD, p, &["f", "homotopy"], &MAP_NUMBERS, &["clip"], &["ids"], &uses)?;
+    if p.get("ids").is_none() {
+        return Err(bad(CMD, "ids: the objects to map (math.grid makes a grid)"));
+    }
+    let label = "Conformal Map";
+    let targets = one_step(s, label, |s| {
+        let targets = targets_or_rect(s, CMD, p, (0.0, 0.0))?;
+        put_effect(s, label, &targets, effects::CONFORMAL_MAP, &given)?;
+        Ok(targets)
+    })?;
+    Ok(json!({"ids": targets.iter().map(|i| i.0).collect::<Vec<_>>(), "params": uses}))
+}
+
+/// The grid's colours: lines x = c, lines y = c, the axes.
+const GRID_COLOURS: [&str; 3] = ["#1EAAF3", "#6B67EE", "#9C9AE8"];
+
+fn grid(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "math.grid";
+    let uses = map_uses(CMD, p)?;
+    let given = effect_params(
+        CMD,
+        p,
+        &["f", "homotopy"],
+        &MAP_NUMBERS,
+        &["clip"],
+        &["x", "y", "width", "height", "step", "minor", "axes", "colors", "lineWidth"],
+        &uses,
+    )?;
+    let step = f64_or(p, "step", 0.5);
+    let minor = p.get("minor").map_or(Some(2), Value::as_u64).filter(|m| *m <= 10).ok_or_else(|| bad(CMD, "minor: subdivisions 0–10"))?;
+    let lw = f64_or(p, "lineWidth", 1.0);
+    if !(lw > 0.0 && lw < 50.0) {
+        return Err(bad(CMD, "lineWidth: pt, above 0"));
+    }
+    let axes = bool_or(p, "axes", true);
+    let colours: Vec<String> = match p.get("colors") {
+        None => GRID_COLOURS.iter().map(|c| c.to_string()).collect(),
+        Some(v) => {
+            let a: Vec<String> = v.as_array().map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect()).unwrap_or_default();
+            if a.len() != 3 {
+                return Err(bad(CMD, "colors: [lines x = c, lines y = c, axes] as hex"));
+            }
+            a
+        }
+    };
+    let centre = s.doc()?.doc.artboards.first().map(|a| a.rect.center()).unwrap_or_default();
+    let (w, h) = (f64_or(p, "width", 400.0), f64_or(p, "height", 400.0));
+    if !(w > 0.0 && h > 0.0 && w < 1e6 && h < 1e6) {
+        return Err(bad(CMD, "width, height: positive sizes in pt"));
+    }
+    let (x, y) = (f64_or(p, "x", centre.x - w / 2.0), f64_or(p, "y", centre.y - h / 2.0));
+    let span = given.get("span").and_then(Value::as_f64).unwrap_or(4.0);
+    let (cx, cy) = (given.get("cx").and_then(Value::as_f64).unwrap_or(0.0), given.get("cy").and_then(Value::as_f64).unwrap_or(0.0));
+    let k = w / span;
+    let (half_w, half_h) = (span / 2.0, span * h / w / 2.0);
+    let fine = step / (minor as f64 + 1.0);
+    if !(step > 0.0 && (2.0 * half_w / fine) <= 400.0 && (2.0 * half_h / fine) <= 400.0) {
+        return Err(bad(CMD, "step: data units between lines, at most 400 lines across"));
+    }
+    // the lines, in data units: x = c (vertical) and y = c (horizontal); major every step, minor between, the axes
+    let px = |u: f64| x + (u - (cx - half_w)) * k;
+    let py = |v: f64| y + ((cy + half_h) - v) * k;
+    let mut paths: Vec<(String, String, f64, f64)> = vec![]; // (d, colour, width, opacity)
+    let lines = |vertical: bool| {
+        let (lo, hi) = if vertical { (cx - half_w, cx + half_w) } else { (cy - half_h, cy + half_h) };
+        let (mut major, mut minor_d, mut axis) = (String::new(), String::new(), String::new());
+        let first = (lo / fine).ceil() as i64;
+        let last = (hi / fine).floor() as i64;
+        for n in first..=last {
+            let c = n as f64 * fine;
+            let seg = if vertical {
+                format!("M{:.3} {:.3} L{:.3} {:.3} ", px(c), y, px(c), y + h)
+            } else {
+                format!("M{:.3} {:.3} L{:.3} {:.3} ", x, py(c), x + w, py(c))
+            };
+            let is_major = n % (minor as i64 + 1) == 0;
+            if n == 0 && axes {
+                axis.push_str(&seg);
+            } else if is_major {
+                major.push_str(&seg);
+            } else {
+                minor_d.push_str(&seg);
+            }
+        }
+        let col = colours[usize::from(!vertical)].clone();
+        (major, minor_d, axis, col)
+    };
+    for vertical in [true, false] {
+        let (major, minor_d, axis, col) = lines(vertical);
+        if !minor_d.is_empty() {
+            paths.push((minor_d, col.clone(), 0.5 * lw, 0.45));
+        }
+        if !major.is_empty() {
+            paths.push((major, col, lw, 1.0));
+        }
+        if !axis.is_empty() {
+            paths.push((axis, colours[2].clone(), 1.4 * lw, 1.0));
+        }
+    }
+    let label = "Conformal Grid";
+    let id = one_step(s, label, |s| {
+        let mut ids = vec![];
+        for (d, col, width, opacity) in &paths {
+            let r = s.execute(
+                "path.create",
+                &json!({"d": d.trim(), "closed": false, "appearance": {"fill": null, "stroke": col, "width": width, "opacity": opacity * 100.0}}),
+            )?;
+            ids.push(r.get("id").and_then(Value::as_u64).ok_or_else(|| bad(CMD, "a line wasn't made"))?);
+        }
+        let g = s.execute("object.group", &json!({"ids": ids}))?;
+        let gid = g.get("id").and_then(Value::as_u64).map(NodeId).ok_or_else(|| bad(CMD, "the grid wasn't grouped"))?;
+        put_effect(s, label, &[gid], effects::CONFORMAL_MAP, &given)?;
+        Ok(gid)
+    })?;
+    Ok(json!({"id": id.0, "lines": paths.len(), "params": uses}))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -400,5 +557,63 @@ mod tests {
         let doc = &s.doc().unwrap().doc;
         let n = doc.node(NodeId(id)).unwrap();
         assert!(matches!(n.kind, splinx_doc::NodeKind::Image(_)), "{:?}", n.kind);
+    }
+
+    #[test]
+    fn grid_bends_through_f_as_t_is_keyed() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 64, "height": 32})).unwrap();
+        s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 64, "height": 32, "appearance": {"fill": "#FFFFFF", "stroke": null}})).unwrap();
+        let r = s
+            .execute(
+                "math.grid",
+                &json!({"x": 0, "y": 0, "width": 64, "height": 32, "f": "z^2 + c", "c": 0.25, "t": 0, "step": 0.5, "minor": 0, "lineWidth": 1.5}),
+            )
+            .unwrap();
+        let g = NodeId(r["id"].as_u64().unwrap());
+        assert_eq!(r["params"], json!(["c"]));
+        let n = s.doc().unwrap().doc.node(g).cloned().unwrap();
+        assert!(matches!(n.kind, splinx_doc::NodeKind::Group { .. }));
+        assert_eq!(n.appearance.effects[0].id, effects::CONFORMAL_MAP);
+        // one undo step takes the whole grid away
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert!(s.doc().unwrap().doc.node(g).is_none());
+        s.execute("edit.redo", &json!({})).unwrap();
+        s.execute("anim.settings", &json!({"duration": 1, "fps": 2, "loop": false})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [g.0], "prop": "effect:math.conformalMap:/t", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [g.0], "prop": "effect:math.conformalMap:/t", "t": 1, "value": 1})).unwrap();
+        let f = frames(&mut s, "grid");
+        // at t = 0 the vertical lines are straight: a column on a line is dark from top to bottom
+        let dark = |f: &Vec<u8>, x: usize, y: usize| f[(y * 64 + x) * 3] < 200;
+        let straight = |f: &Vec<u8>| (0..64).any(|x| (0..32).all(|y| dark(f, x, y)));
+        assert!(straight(&f[0]), "the identity keeps lines straight");
+        assert!(!straight(f.last().unwrap()), "through z^2 + c the lines bend");
+    }
+
+    #[test]
+    fn conformal_map_takes_any_art_and_checks_settings() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 64, "height": 32})).unwrap();
+        let id = s.execute("shape.ellipse", &json!({"x": 10, "y": 6, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        let r = s.execute("math.conformalMap", &json!({"ids": [id], "f": "exp(z)", "t": 0.5})).unwrap();
+        assert_eq!(r["ids"], json!([id]));
+        s.execute("math.conformalMap", &json!({"ids": [id], "homotopy": "power", "k": 3})).unwrap();
+        let n = s.doc().unwrap().doc.node(NodeId(id)).unwrap().clone();
+        let e = &n.appearance.effects[0];
+        assert_eq!((e.params["f"].as_str(), e.params["homotopy"].as_str(), e.params["t"].as_f64()), (Some("exp(z)"), Some("power"), Some(0.5)));
+        for bad_p in [
+            json!({"f": "z"}),
+            json!({"ids": [id], "f": "z + t"}),
+            json!({"ids": [id], "homotopy": "spiral"}),
+            json!({"ids": [id], "tolerance": 0}),
+            json!({"ids": [id], "q": 1}),
+        ] {
+            assert!(s.execute("math.conformalMap", &bad_p).is_err(), "{bad_p}");
+        }
+        // custom: f may use t
+        s.execute("math.conformalMap", &json!({"ids": [id], "f": "z + t * z^2", "homotopy": "custom"})).unwrap();
+        for bad_p in [json!({"step": 0}), json!({"step": 0.001}), json!({"minor": 20}), json!({"colors": ["#000"]})] {
+            assert!(s.execute("math.grid", &bad_p).is_err(), "{bad_p}");
+        }
     }
 }
