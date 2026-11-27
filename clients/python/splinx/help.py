@@ -242,6 +242,12 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   sm.winding_number(γ | pts, z0) → int   sm.circle_contour(c, r, turns=1)  sm.ellipse_contour(c, a, b, angle)
   C = sm.ContourIntegral(P, f, γ, panel=Q, poles=[…], family=False)  sx.add(C); C.trace() → I(s) in Q, ends at
     2πi Σ Res (ringed); γ(t, λ) with family=True: C.deform(λ), jumps by 2πi·Res as a pole is swept   C.expected()
+LIVE COMPLEX  (native, keyable effects in the document; f as text: "(z^2 - a)/(z^2 + 1)", other names = parameters)
+  d = sm.live_domain(P, f, a=1, a_im=0, palette="splinx"|"perceptual"|"classic", modulus="lines"|"shade"|"none",
+    phase_lines=0, marks=False, functions=[…], step=0)  d.key("a", t, v)  d.expression("a", "sin(t)")  d.set(…)
+  g = sm.conformal_grid(P, "exp(z)", t=1, step=0.5, minor=2, homotopy="linear"|"power"|"custom", k=2)  g.key("t", …)
+  sm.conformal_map(obj, f, P=None, t=1)  any art through f   sm.domain_color(P, "z^3 - 1", live=True)
+  sm.ceval(f, z, **params) → complex / array   sm.zeros_poles(f, box, cells=64) → ([(z, order)], [(z, order)])
 """,
     "math-dynamics": r"""DYNAMICS, CHAOS, FRACTALS  (import splinx.math as sm; every name also sx.<name>; dark, glowing at the edges)
   sm.fractal(P, "mandelbrot" | "julia", c=-0.8+0.156j, iters="auto", res="auto", coloring="glow"|"density"|"bands",
