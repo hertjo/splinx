@@ -122,8 +122,16 @@ fn parse_step(s: &Session, c: &str, v: &Value) -> Result<Step> {
     })
 }
 
-/// A statement with its tag (LaTeX text).
+/// A statement with its tag (LaTeX text). A statement with no `$…$` is words: a thin space in maths keeps the
+/// equation from reading the whole line as maths.
 fn tagged(kind: &str, n: usize, text: &str) -> String {
+    let words;
+    let text = if text.contains('$') {
+        text
+    } else {
+        words = format!("{text}$\\,$");
+        words.as_str()
+    };
     match kind {
         "given" => format!("\\textbf{{Given.}}~{text}"),
         "construct" => format!("\\textbf{{Construct.}}~{text}"),
@@ -705,6 +713,13 @@ mod tests {
         for bad_steps in [json!([{"show": ["Z"]}]), json!([{"move": {"M": {"x": 1}}}]), json!([{"kind": "lemma"}]), json!([])] {
             assert!(s.execute("math.proof", &json!({"id": g, "statements": false, "steps": bad_steps})).is_err(), "{bad_steps}");
         }
+    }
+
+    #[test]
+    fn statements_in_words_stay_words() {
+        assert_eq!(tagged("step", 2, "Slide the triangles."), "\\textbf{2.}~Slide the triangles.$\\,$");
+        assert_eq!(tagged("claim", 0, "$a = b$"), "\\textbf{Claim.}~$a = b$");
+        assert!(tagged("qed", 0, "Done.").ends_with("\\rule{0.55em}{0.55em}"));
     }
 
     #[test]
