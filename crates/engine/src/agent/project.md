@@ -76,6 +76,7 @@ Read the matching skill before you start: `splinx-figures` (static figures), `sp
 `splinx-math-prob` (probability, optimal transport, simplices, diffusion),
 `splinx-math-motion` (derivations on the Timeline: equation steps that rewrite a live equation, timed to narration),
 `splinx-math-complex` (native complex functions: domain colouring, conformal maps of grids and art, keyable),
+`splinx-math-linear` (native linear maps: a plane or space under a matrix, eigenvectors, det, SVD, sequences, keyable),
 `splinx-slides` (any deck, talk or lecture: always the lecture template, `sx.deck.new`),
 `splinx-3d` (live 3D solids, models, materials and textures),
 `splinx-narration` (voice-overs and dialogue for an animation: the script, voices, timing, captions, music, review).
