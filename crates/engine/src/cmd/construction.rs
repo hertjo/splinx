@@ -288,6 +288,11 @@ fn part_node(d: &mut splinx_doc::Document, r: Rect, (name, look, part): &Member)
 }
 
 /// Members by object: {name: {shape, label, sector}}.
+pub(crate) fn parts_of(doc: &splinx_doc::Document, id: NodeId) -> Map<String, Value> {
+    parts(doc, id)
+}
+
+/// Members by object: {name: {shape, label, sector}}.
 fn parts(doc: &splinx_doc::Document, id: NodeId) -> Map<String, Value> {
     let mut out = Map::new();
     let Some(n) = doc.node(id) else { return out };
