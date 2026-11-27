@@ -46,7 +46,7 @@ TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
 PLAIN TEXT  (ordinary fonts, as glyph outlines: Write, Transform and FadeIn(lag=) work glyph by glyph like LaTeX)
   sx.text(s, x, y, size=12, color, anchor, valign, font="Inter", weight="regular"|"semibold"|100–900, italic=False,
     style=None, tracking=0 (1/1000 em), features=["smcp"], bg=None, maxw=None, colors={"part": col}) → width
-  sx.textbox(s, size) → {w, h, ascent, descent}  sx.textw  sx.fonts()  sx.bibliography(f) sx.cite(k) → [1] sx.citations()
+  sx.textbox(s, size) → {w, h, ascent, descent}  sx.textw  sx.fonts()  sx.add_font("f.ttf")  sx.bibliography(f) sx.cite(k) → [1] sx.citations()
 
 PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside the box
   P.X(x) P.Y(y) P.P(xs, ys) → pt     P.frame(xt=[(v, "$v$")], yt=[…], xl=, yl=, grid=True, box=False)

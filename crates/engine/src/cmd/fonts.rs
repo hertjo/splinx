@@ -1,6 +1,7 @@
 //! Type → Find Font: the fonts a document uses (flagging missing ones), replacing one font with
 //! another everywhere or in the selection, and selecting the text that uses a font. Also the fonts
-//! available (the bundled and installed ones) and rescanning the installed fonts.
+//! available (the bundled and installed ones), rescanning the installed fonts, and adding a font
+//! from a file without installing it.
 
 use std::collections::BTreeMap;
 
@@ -47,6 +48,15 @@ pub fn specs() -> Vec<CommandSpec> {
             "{family?} → {families: [names]} sorted: the bundled fonts, fonts added and the fonts installed on the system (none on the web), as the font menus list them (without the system's hidden families, whose names start with a dot; they still resolve by name); with family: {family, styles: [names]} (upright styles by weight, then italics; an error when the family isn't available)",
             always,
             font_list
+        ),
+        cmd!(
+            "text.addFont",
+            "Add Font",
+            [],
+            None,
+            "{path (a font file: TTF, OTF, TTC; or a folder, whose font files are added) | dataBase64 (a font file's bytes)} make fonts that aren't installed available until the app quits; text set in them redraws → {families: [the families in the files, sorted], faces: faces added (0 when they were all there already)}",
+            always,
+            add_font
         ),
         cmd!(
             "text.rescanFonts",
@@ -211,14 +221,98 @@ fn font_list(_: &mut Session, p: &Value) -> Result<Value> {
     }
 }
 
+/// The largest font file read (collections of CJK faces run to tens of megabytes).
+#[cfg(not(target_arch = "wasm32"))]
+const MAX_FONT_BYTES: u64 = 128 << 20;
+/// The most font files taken from one folder.
+#[cfg(not(target_arch = "wasm32"))]
+const MAX_FOLDER_FONTS: usize = 2000;
+
+/// The font file at `path`, or the font files directly in the folder at `path` (other files, files
+/// too large and unreadable ones are skipped there; for a single file they are errors).
+#[cfg(not(target_arch = "wasm32"))]
+fn read_font_files(c: &str, path: &str) -> Result<Vec<(Vec<u8>, Option<std::path::PathBuf>)>> {
+    let root = std::path::Path::new(path);
+    let folder = std::fs::metadata(root).map_err(|e| bad(c, format!("{path}: {e}")))?.is_dir();
+    let mut paths = vec![];
+    if folder {
+        let font = |f: &std::path::Path| {
+            f.extension().and_then(|e| e.to_str()).is_some_and(|e| ["ttf", "otf", "ttc", "otc"].iter().any(|x| e.eq_ignore_ascii_case(x)))
+        };
+        for entry in std::fs::read_dir(root).map_err(|e| bad(c, format!("{path}: {e}")))?.flatten() {
+            let f = entry.path();
+            if f.is_file() && font(&f) {
+                paths.push(f);
+            }
+        }
+        paths.sort();
+        paths.truncate(MAX_FOLDER_FONTS);
+    } else {
+        paths.push(root.to_path_buf());
+    }
+    let mut files = vec![];
+    for f in paths {
+        let len = std::fs::metadata(&f).map(|m| m.len()).unwrap_or(0);
+        if len > MAX_FONT_BYTES {
+            if folder {
+                continue;
+            }
+            return Err(bad(c, format!("{}: larger than {} MB", f.display(), MAX_FONT_BYTES >> 20)));
+        }
+        match std::fs::read(&f) {
+            Ok(bytes) => files.push((bytes, Some(f))),
+            Err(_) if folder => {}
+            Err(e) => return Err(bad(c, format!("{}: {e}", f.display()))),
+        }
+    }
+    Ok(files)
+}
+
+fn add_font(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "text.addFont";
+    let files: Vec<(Vec<u8>, Option<std::path::PathBuf>)> = match (str_param(p, "path"), str_param(p, "dataBase64")) {
+        #[cfg(not(target_arch = "wasm32"))]
+        (Some(path), None) => read_font_files(C, path)?,
+        #[cfg(target_arch = "wasm32")]
+        (Some(_), None) => return Err(bad(C, "there is no file system here: pass `dataBase64`")),
+        (None, Some(b64)) => vec![(splinx_format::base64_decode(b64).ok_or_else(|| bad(C, "bad dataBase64"))?, None)],
+        _ => return Err(bad(C, "pass `path` or `dataBase64`")),
+    };
+    let db = splinx_text::FontDb::global();
+    let (mut faces, mut families) = (0, Vec::<String>::new());
+    for (bytes, path) in files {
+        let (added, found) = db.add_font_file(bytes, path.as_deref());
+        faces += added;
+        for f in found {
+            if !families.contains(&f) {
+                families.push(f);
+            }
+        }
+    }
+    if families.is_empty() {
+        return Err(bad(C, "no font found: expected a TTF, OTF or TTC file, or a folder of them"));
+    }
+    if faces > 0 {
+        redraw_type(s);
+    }
+    families.sort();
+    Ok(json!({ "families": families, "faces": faces }))
+}
+
 fn rescan(s: &mut Session, _: &Value) -> Result<Value> {
     let db = splinx_text::FontDb::global();
     #[cfg(not(target_arch = "wasm32"))]
     let faces = db.load_system_fonts();
     #[cfg(target_arch = "wasm32")]
     let faces = 0;
-    // The canvas redraws type in the fonts available now (renderers lay it out again when the
-    // fonts change), and the bounds follow; that isn't an edit to save.
+    redraw_type(s);
+    Ok(json!({ "families": db.menu_family_list().len(), "faces": faces }))
+}
+
+/// After the fonts available changed: the canvas redraws type in the fonts there are now
+/// (renderers lay it out again when the fonts change), and the bounds follow. That isn't an edit
+/// to save.
+fn redraw_type(s: &mut Session) {
     for d in &mut s.docs {
         let mut texts = vec![];
         d.doc.walk(|n| {
@@ -240,7 +334,6 @@ fn rescan(s: &mut Session, _: &Value) -> Result<Value> {
         }
         d.revision += 1;
     }
-    Ok(json!({ "families": db.menu_family_list().len(), "faces": faces }))
 }
 
 #[cfg(test)]

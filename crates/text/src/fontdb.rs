@@ -1005,6 +1005,20 @@ impl FontDb {
         Some(first)
     }
 
+    /// Add the font file `bytes` (TTF/OTF/TTC), read from `path` when that is known. Returns the
+    /// number of faces added and the families the file holds, whether its faces were new or there
+    /// already, so a caller can name the font it asked for. Both are empty when the bytes are not
+    /// a font.
+    pub fn add_font_file(&self, bytes: Vec<u8>, path: Option<&Path>) -> (usize, Vec<String>) {
+        let mut families: Vec<String> = vec![];
+        for (_, spec) in enumerate_faces(&bytes) {
+            if !families.iter().any(|f| f.eq_ignore_ascii_case(&spec.family)) {
+                families.push(spec.family);
+            }
+        }
+        (self.add_font_from(bytes, path), families)
+    }
+
     /// [`FontDb::add_font`] for the bytes of the file at `path` (when known).
     fn add_font_from(&self, bytes: Vec<u8>, path: Option<&Path>) -> usize {
         let data = Arc::new(bytes);

@@ -1,5 +1,5 @@
 //! The fonts available (`text.fontList`), the installed ones listed without asking for them (#36),
-//! and Refresh Font List (`text.rescanFonts`).
+//! Refresh Font List (`text.rescanFonts`) and adding a font from a file (`text.addFont`).
 
 use serde_json::{Value, json};
 use splinx_text::{FontDb, system_font_dirs};
@@ -43,4 +43,45 @@ fn refreshing_the_font_list_redraws_type_without_editing_the_document() {
     let d = s.doc().unwrap();
     assert!(d.revision > revision, "the canvas redraws");
     assert!(!d.is_dirty(), "nothing to save");
+}
+
+#[test]
+fn adding_a_font_file_folder_or_bytes_names_its_families() {
+    let mut s = Session::new();
+    let font = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/Inter-Regular.ttf");
+    let r = s.execute("text.addFont", &json!({"path": font})).unwrap();
+    assert_eq!(names(&r["families"]), ["Inter"]);
+    assert_eq!(r["faces"], 0, "bundled already");
+    let b64 = splinx_format::base64_encode(&std::fs::read(font).unwrap());
+    assert_eq!(names(&s.execute("text.addFont", &json!({"dataBase64": b64})).unwrap()["families"]), ["Inter"]);
+    // A folder: its font files; other files and broken fonts in it are skipped.
+    let dir = std::env::temp_dir().join(format!("splinx-addfont-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(font, dir.join("a.TTF")).unwrap();
+    std::fs::write(dir.join("notes.txt"), b"not a font").unwrap();
+    std::fs::write(dir.join("broken.otf"), b"not a font").unwrap();
+    let r = s.execute("text.addFont", &json!({"path": dir.to_str().unwrap()}));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(names(&r.unwrap()["families"]), ["Inter"]);
+}
+
+#[test]
+fn adding_a_font_fails_clearly_on_bad_input() {
+    let mut s = Session::new();
+    let font = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/Inter-Regular.ttf");
+    let empty = std::env::temp_dir().join(format!("splinx-addfont-empty-{}", std::process::id()));
+    std::fs::create_dir_all(&empty).unwrap();
+    let cases = [
+        json!({}),
+        json!({"path": "/no/such/font.ttf"}),
+        json!({"path": empty.to_str().unwrap()}),
+        json!({"dataBase64": "!!!"}),
+        json!({"dataBase64": "AAAA"}),
+        json!({"path": font, "dataBase64": "AAAA"}),
+        json!({"path": concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")}),
+    ];
+    for p in cases {
+        assert!(s.execute("text.addFont", &p).is_err(), "{p}");
+    }
+    let _ = std::fs::remove_dir_all(&empty);
 }

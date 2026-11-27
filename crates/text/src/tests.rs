@@ -68,6 +68,13 @@ fn add_font_rejects_garbage_and_duplicates() {
 }
 
 #[test]
+fn add_font_file_names_the_families_in_the_file() {
+    let bytes = include_bytes!("../../../assets/fonts/Inter-Regular.ttf").to_vec();
+    assert_eq!(db().add_font_file(bytes, None), (0, vec!["Inter".to_string()]), "bundled already, named all the same");
+    assert_eq!(db().add_font_file(vec![1, 2, 3], None), (0, vec![]), "not a font");
+}
+
+#[test]
 fn glyph_count_and_advances() {
     let l = layout(db(), &point("Hello", style(24.0)));
     assert_eq!(l.glyphs.len(), 5);

@@ -119,3 +119,24 @@ def test_parts_of_plain_text_are_coloured_tagged_and_paired_by_key_map(engine):
     from splinx.transitions import TransformMatchingTex
     q = Sequence().add(a).play(TransformMatchingTex(a, b, key_map={"area": "A"}), duration=1, ease="linear")
     assert np.allclose(bbox(capture(lambda: q.at(1)).items), bbox(capture(b).items), atol=0.05)
+
+
+def test_a_font_file_is_added_by_path_and_stays_after_the_engine_restarts(tmp_path):
+    import os
+    import shutil
+
+    from splinx import plaintext
+    src = os.path.join(os.path.dirname(__file__), "..", "..", "..", "assets", "fonts", "JetBrainsMono-Regular.ttf")
+    one = tmp_path / "fonts" / "mono.ttf"
+    one.parent.mkdir()
+    shutil.copy(src, one)
+    assert sx.add_font(one) == ["JetBrains Mono"]
+    assert sx.add_font(one.parent) == ["JetBrains Mono"], "a folder gives the families of the files in it"
+    mono, inter = sx.textw("iiii", 20, font=str(one)), sx.textw("iiii", 20)
+    assert mono == pytest.approx(sx.textw("iiii", 20, font="JetBrains Mono")), "a font file stands for its family"
+    assert mono > 1.5 * inter, "set in the monospaced font, not in the default"
+    plaintext._ENGINE.clear()
+    plaintext._LAYOUTS.clear()
+    assert sx.textw("iiii", 20, font="JetBrains Mono") == pytest.approx(mono), "a new engine loads it again"
+    with pytest.raises(Exception, match="no font|not found|No such"):
+        sx.add_font(tmp_path / "missing.ttf")
