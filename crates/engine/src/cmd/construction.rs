@@ -766,7 +766,7 @@ mod tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
         let g = s.execute("math.construction.create", &json!({"objects": thales(), "background": false})).unwrap()["id"].as_u64().unwrap();
-        let r = s.execute("math.construction.add", &json!({"id": g, "objects": {"M": {"kind": "midpoint", "of": ["P", "B"]}, "L": {"kind": "locus", "of": ["M", "P"], "from": 0, "to": 6.283}}})).unwrap();
+        let r = s.execute("math.construction.add", &json!({"id": g, "objects": {"M": {"kind": "midpoint", "of": ["P", "B"]}, "L": {"kind": "locus", "of": ["M", "P"], "from": 0, "to": 6}}})).unwrap();
         assert!(r["parts"]["M"]["shape"].is_u64() && r["parts"]["L"]["shape"].is_u64());
         let e = s.execute("math.construction.add", &json!({"id": g, "objects": {"M": {"kind": "point"}}})).unwrap_err().to_string();
         assert!(e.contains("already"), "{e}");
