@@ -135,6 +135,7 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
         Some(plugin) => form::schema_fields(ui, d, &plugin.manifest().params),
         None if splinx_effects::is_adjustment(&id) => adjust_fields(ui, d),
         None if id == splinx_effects::SVG_FILTER => svg_filter_fields(app, ui, d),
+        None if id == splinx_effects::LINEAR_MAP => linear_map_fields(ui, d, app.session.general_unit()),
         None => form::param_fields(ui, d, &|k| splinx_effects::is_length(&id, k, relative), app.session.general_unit()),
     };
     ui.add_space(6.0);
@@ -153,6 +154,60 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
         let _ = app.session.cancel_interaction();
     }
     false
+}
+
+/// Matrices one click away in the Linear Map dialog: (label, [[a, b], [c, d]]).
+pub(crate) const LINEAR_PRESETS: [(&str, [f64; 4]); 6] = [
+    ("Identity", [1.0, 0.0, 0.0, 1.0]),
+    ("Shear", [1.0, 1.0, 0.0, 1.0]),
+    ("Quarter Turn", [0.0, -1.0, 1.0, 0.0]),
+    ("Stretch", [2.0, 0.0, 0.0, 0.5]),
+    ("Reflect", [-1.0, 0.0, 0.0, 1.0]),
+    ("Symmetric", [2.0, 1.0, 1.0, 2.0]),
+];
+
+/// Linear Map: the matrix as a 2 × 2 grid of entries (`a b` over `c d`), a row of presets, its determinant, then the
+/// other settings. Returns whether anything changed.
+fn linear_map_fields(ui: &mut egui::Ui, d: &mut Dialog, unit: splinx_doc::Unit) -> bool {
+    let mut changed = false;
+    ui.label(tl!("Matrix"));
+    egui::Grid::new("fx-matrix").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+        for row in [["a", "b"], ["c", "d"]] {
+            for k in row {
+                let mut x = d.fields.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+                if ui.add(egui::DragValue::new(&mut x).speed(0.02).max_decimals(3)).changed() {
+                    d.fields.insert(k.into(), json!(x));
+                    changed = true;
+                }
+            }
+            ui.end_row();
+        }
+    });
+    ui.horizontal_wrapped(|ui| {
+        for (name, m) in LINEAR_PRESETS {
+            if ui.small_button(tl!(name)).clicked() {
+                for (k, v) in ["a", "b", "c", "d"].iter().zip(m) {
+                    d.fields.insert((*k).into(), json!(v));
+                }
+                d.fields.remove("matrices");
+                changed = true;
+            }
+        }
+    });
+    let det = {
+        let g = |k: &str| d.fields.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+        g("a") * g("d") - g("b") * g("c")
+    };
+    ui.label(format!("det = {}", splinx_effects::fmt_num(det)));
+    ui.add_space(4.0);
+    // the rest through the generic form (a sequence of matrices is kept as it is)
+    let held: Vec<(String, Value)> =
+        ["a", "b", "c", "d", "matrices"].iter().filter_map(|k| d.fields.remove(*k).map(|v| ((*k).to_string(), v))).collect();
+    changed |= form::param_fields(ui, d, &|_| false, unit);
+    for (k, v) in held {
+        d.fields.insert(k, v);
+    }
+    changed
 }
 
 /// A maths effect's dialog gets a field for each parameter its f uses (`a` and its imaginary part `aIm`), so
