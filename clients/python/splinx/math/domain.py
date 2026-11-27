@@ -240,14 +240,24 @@ def _coverage(d, gl, width, ppt=1.0):
 
 def domain_color(P, f, mode: str = "raster", res: float | str = "auto", modulus: str | None = "lines",
                  base: float = 2.0, line_width: float = 1.1, strength: float = 0.55, phase_lines: int = 0,
-                 brightness: float = 0.92, stops=None, name: str = "domain", colouring=None, **vector):
+                 brightness: float = 0.92, stops=None, name: str = "domain", colouring=None, live: bool = False,
+                 **vector):
     """Paint the domain colouring of a complex function over a plot's window, as a raster or as vector sectors.
 
     ``f`` takes and returns numpy complex arrays. ``mode="raster"`` gives one image, smooth (the renderer blends its
     pixels) and quick enough for every frame of an animation (see :func:`domain_rgb` for the options;
     ``colouring=sm.colouring(…)`` shares them with RiemannSphere, SphereMap and PowerSeriesDisc). ``mode="vector"``
     gives crisp phase sectors as paths, for stills and PDFs (see :func:`domain_color_vector`; ``n=`` sectors).
-    Returns what was placed."""
+    ``live=True`` with ``f`` as text (``"(z^2 - 1)/(z^2 + 1)"``) places the app's native, keyable effect instead
+    (:func:`~splinx.math.live.live_domain`; parameters of f by keyword in ``vector``) and returns its
+    :class:`~splinx.math.live.LiveEffect`. Returns what was placed."""
+    if live:
+        from .live import live_domain
+        if not isinstance(f, str):
+            raise TypeError("live=True needs f as text, e.g. \"(z^2 - 1)/(z^2 + 1)\"")
+        mod = "none" if modulus is None else modulus
+        return live_domain(P, f, modulus=mod, base=base, line_width=line_width, strength=strength,
+                           phase_lines=phase_lines, brightness=brightness, **vector)
     if colouring is not None:
         own = {"stops": stops, "modulus": modulus, "base": base, "line_width": line_width, "strength": strength,
                "phase_lines": phase_lines, "brightness": brightness}
