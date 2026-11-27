@@ -92,7 +92,12 @@ pub fn supported(scene: &TraceScene, options: &TraceOptions) -> bool {
         && options.caustics.is_none()
         && !scene.is_empty()
         && scene.solids.iter().all(|l| {
-            l.textures.is_empty() && l.image.is_none() && l.material.detail.is_none() && !l.material.dispersive() && l.material.translucent() <= 0.0
+            l.textures.is_empty()
+                && l.image.is_none()
+                && l.surface.is_none()
+                && l.material.detail.is_none()
+                && !l.material.dispersive()
+                && l.material.translucent() <= 0.0
         })
 }
 

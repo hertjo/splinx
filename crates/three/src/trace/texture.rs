@@ -133,27 +133,42 @@ impl Texture {
     }
 }
 
-/// An image on a solid's surface through its UVs (an imported model's texture): linear RGB texels, rows top to
-/// bottom, the image spanning `span` UV points each way and repeated past them by `wrap`. It multiplies the solid's
-/// colour (a glTF base colour texture times its factor).
+/// sRGB-encoded bytes as linear light, by byte.
+fn srgb_table() -> &'static [f32; 256] {
+    static T: std::sync::OnceLock<[f32; 256]> = std::sync::OnceLock::new();
+    T.get_or_init(|| std::array::from_fn(|v| crate::gltf::space::linear_of(v as f64 / 255.0) as f32))
+}
+
+/// An image on a solid's surface through its UVs (an imported model's texture): 8-bit RGBA texels, rows top to
+/// bottom, the image spanning `span` UV points each way and repeated past them by `wrap`. A colour image (`srgb`) is
+/// read as linear light; a data image (a normal, occlusion or metallic-roughness map) as its values 0–1. `transform`
+/// takes the surface's texture coordinates (0–1 across the image) to this image's, for a map laid with another
+/// `KHR_texture_transform` than the coordinates the mesh keeps.
 #[derive(Clone, Debug)]
 pub struct SurfaceImage {
     pub width: usize,
     pub height: usize,
-    pub texels: std::sync::Arc<Vec<[f32; 3]>>,
+    pub texels: std::sync::Arc<Vec<[u8; 4]>>,
+    pub srgb: bool,
     pub span: f64,
     pub wrap: [crate::gltf::Wrap; 2],
+    pub transform: Option<[f64; 6]>,
 }
 
 impl SurfaceImage {
-    /// The image's colour at UV point `uv` (bilinear, linear RGB); `None` for an empty image.
+    /// The image at UV point `uv` (bilinear; linear RGB for a colour image, values for a data image); `None` for an
+    /// empty image.
     pub fn sample(&self, uv: P2) -> Option<[f64; 3]> {
         let (w, h) = (self.width, self.height);
         if w == 0 || h == 0 || self.texels.len() < w * h || self.span.is_nan() || self.span <= 0.0 {
             return None;
         }
-        let u = self.wrap[0].apply(uv[0] / self.span) * w as f64 - 0.5;
-        let v = self.wrap[1].apply(uv[1] / self.span) * h as f64 - 0.5;
+        let (mut u, mut v) = (uv[0] / self.span, uv[1] / self.span);
+        if let Some([a, b, c, d, e, f]) = self.transform {
+            (u, v) = (a * u + c * v + e, b * u + d * v + f);
+        }
+        let u = self.wrap[0].apply(u) * w as f64 - 0.5;
+        let v = self.wrap[1].apply(v) * h as f64 - 0.5;
         let (x0, y0) = (u.floor(), v.floor());
         let (tx, ty) = (u - x0, v - y0);
         let wrap_i = |i: f64, n: usize, mode: crate::gltf::Wrap| -> usize {
@@ -165,9 +180,15 @@ impl SurfaceImage {
             };
             k as usize
         };
+        let lut = srgb_table();
         let at = |x: f64, y: f64| -> [f32; 3] {
             let (x, y) = (wrap_i(x, w, self.wrap[0]), wrap_i(y, h, self.wrap[1]));
-            self.texels.get(y * w + x).copied().unwrap_or([0.0; 3])
+            let p = self.texels.get(y * w + x).copied().unwrap_or([0; 4]);
+            if self.srgb {
+                [lut[usize::from(p[0])], lut[usize::from(p[1])], lut[usize::from(p[2])]]
+            } else {
+                [0, 1, 2].map(|k| f32::from(p[k]) / 255.0)
+            }
         };
         let (a, b, c, d) = (at(x0, y0), at(x0 + 1.0, y0), at(x0, y0 + 1.0), at(x0 + 1.0, y0 + 1.0));
         Some([0, 1, 2].map(|k| {
@@ -175,5 +196,39 @@ impl SurfaceImage {
             let bottom = f64::from(c[k]) * (1.0 - tx) + f64::from(d[k]) * tx;
             top * (1.0 - ty) + bottom * ty
         }))
+    }
+}
+
+/// The maps of an imported material beyond its base colour, per texel, for the ray tracer: a tangent-space normal map,
+/// ambient occlusion, metalness and roughness, and emission. Each is optional; the factors come with them.
+#[derive(Clone, Debug, Default)]
+pub struct SurfaceMaps {
+    /// The normal map (data: x, y, z in 0–1 for −1…1) and the scale on its x and y.
+    pub normal: Option<SurfaceImage>,
+    pub normal_scale: f64,
+    /// The occlusion map (data: red) and its strength (0–1): it dims the light arriving from all round (the
+    /// surroundings and light bounced off other surfaces), not the lights' direct light.
+    pub occlusion: Option<SurfaceImage>,
+    pub occlusion_strength: f64,
+}
+
+impl SurfaceMaps {
+    /// Whether any map is set.
+    pub fn any(&self) -> bool {
+        self.normal.is_some() || self.occlusion.is_some()
+    }
+
+    /// The tangent-space normal at `uv` (unit, z out of the surface), if there is a normal map.
+    pub fn normal_at(&self, uv: P2) -> Option<crate::V3> {
+        let t = self.normal.as_ref()?.sample(uv)?;
+        let k = if self.normal_scale.is_finite() { self.normal_scale } else { 1.0 };
+        crate::unit([(2.0 * t[0] - 1.0) * k, (2.0 * t[1] - 1.0) * k, 2.0 * t[2] - 1.0])
+    }
+
+    /// The share of the light from all round that reaches the point at `uv` (1 without an occlusion map).
+    pub fn occlusion_at(&self, uv: P2) -> f64 {
+        let Some(t) = self.occlusion.as_ref().and_then(|o| o.sample(uv)) else { return 1.0 };
+        let s = self.occlusion_strength.clamp(0.0, 1.0);
+        (1.0 + s * (t[0].clamp(0.0, 1.0) - 1.0)).clamp(0.0, 1.0)
     }
 }

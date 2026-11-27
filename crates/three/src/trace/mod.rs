@@ -36,6 +36,8 @@ mod view;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_maps;
 
 pub use accel::{Accelerator, accelerator, gpu_exports, set_accelerator, set_gpu_exports};
 pub use environment::Environment;
@@ -46,7 +48,7 @@ pub use light::TraceLights;
 pub use photons::PhotonMap;
 pub(crate) use scene::triangles as face_triangles;
 pub use scene::{TraceScene, TraceSolid};
-pub use texture::SurfaceImage;
+pub use texture::{SurfaceImage, SurfaceMaps};
 pub use view::TraceView;
 
 use crate::V3;
