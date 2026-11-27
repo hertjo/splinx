@@ -2,6 +2,7 @@
 
 import { RootProvider } from 'fumadocs-ui/provider/next';
 import type { ReactNode } from 'react';
+import StaticSearchDialog from './search';
 
 /**
  * The site's providers. The theme library sets the light or dark theme with a small inline script before the page
@@ -11,5 +12,5 @@ import type { ReactNode } from 'react';
  */
 export function Providers({ children }: { children: ReactNode }) {
   const scriptProps = typeof window === 'undefined' ? undefined : ({ type: 'application/json' } as const);
-  return <RootProvider theme={{ scriptProps }}>{children}</RootProvider>;
+  return <RootProvider theme={{ scriptProps }} search={{ SearchDialog: StaticSearchDialog }}>{children}</RootProvider>;
 }
