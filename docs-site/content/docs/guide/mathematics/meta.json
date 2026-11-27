@@ -2,7 +2,8 @@
   "title": "Mathematics",
   "pages": [
     "index",
-    "complex-functions"
+    "complex-functions",
+    "linear-maps"
   ],
   "icon": "dt-spiral"
 }

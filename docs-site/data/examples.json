@@ -11043,6 +11043,111 @@
   },
   "picture": true
  },
+ "math.eigen": {
+  "ok": true,
+  "result": {
+   "kind": "distinct",
+   "values": [
+    [
+     3.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "lines": [
+    {
+     "lambda": 3.0,
+     "vector": [
+      0.7071,
+      0.7071
+     ]
+    },
+    {
+     "lambda": 1.0,
+     "vector": [
+      0.7071,
+      -0.7071
+     ]
+    }
+   ],
+   "r": 0.0,
+   "theta": 0.0,
+   "det": 3.0,
+   "trace": 4.0,
+   "inverse": [
+    [
+     0.6667,
+     -0.3333
+    ],
+    [
+     -0.3333,
+     0.6667
+    ]
+   ],
+   "svd": {
+    "u": [
+     [
+      0.7071,
+      0.7071
+     ],
+     [
+      0.7071,
+      -0.7071
+     ]
+    ],
+    "s": [
+     3.0,
+     1.0
+    ],
+    "vt": [
+     [
+      0.7071,
+      0.7071
+     ],
+     [
+      0.7071,
+      -0.7071
+     ]
+    ]
+   },
+   "polar": {
+    "r": [
+     [
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0
+     ]
+    ],
+    "s": [
+     [
+      2.0,
+      1.0
+     ],
+     [
+      1.0,
+      2.0
+     ]
+    ]
+   },
+   "log": [
+    [
+     0.5493,
+     0.5493
+    ],
+    [
+     0.5493,
+     0.5493
+    ]
+   ]
+  },
+  "picture": false
+ },
  "math.eval": {
   "ok": true,
   "result": {
@@ -11071,6 +11176,247 @@
    "params": []
   },
   "picture": true
+ },
+ "math.linearMap": {
+  "ok": true,
+  "result": {
+   "ids": [
+    3
+   ],
+   "matrix": [
+    [
+     1.0,
+     0.5
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "picture": true
+ },
+ "math.linearPlane": {
+  "ok": true,
+  "result": {
+   "id": 26,
+   "parts": {
+    "Background": 3,
+    "Grid before": 4,
+    "Grid minor fading": 5,
+    "Grid minor": 6,
+    "Grid major fading": 7,
+    "Grid": 8,
+    "Axes": 9,
+    "Unit cell (pos)": 10,
+    "Unit cell (neg)": 11,
+    "Eigenline glow (pos)": 12,
+    "Eigenlines (pos)": 13,
+    "Eigenline glow (neg)": 14,
+    "Eigenlines (neg)": 15,
+    "Eigenvector 1": 16,
+    "Eigenvector 2": 17,
+    "î": 18,
+    "ĵ": 19,
+    "Label i": 20,
+    "Label j": 21,
+    "λ labels (pos)": 22,
+    "λ labels (neg)": 23,
+    "det (pos)": 24,
+    "det (neg)": 25
+   },
+   "matrix": [
+    [
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "picture": true
+ },
+ "math.linearSequence": {
+  "ok": true,
+  "result": {
+   "id": 18,
+   "matrices": [
+    [
+     [
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0
+     ]
+    ],
+    [
+     [
+      1.0,
+      1.0
+     ],
+     [
+      0.0,
+      1.0
+     ]
+    ],
+    [
+     [
+      0.0,
+      -1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    [
+     [
+      1.0,
+      1.0
+     ],
+     [
+      0.0,
+      1.0
+     ]
+    ],
+    [
+     [
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   "times": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     1.5,
+     2.5
+    ],
+    [
+     3.0,
+     4.0
+    ],
+    [
+     4.5,
+     5.5
+    ]
+   ],
+   "equation": null
+  },
+  "picture": false
+ },
+ "math.linearSpace": {
+  "ok": true,
+  "result": {
+   "id": 35,
+   "parts": {
+    "Lattice 0 -1 0": 4,
+    "Lattice 0 0 -1": 5,
+    "Axis x": 6,
+    "Lattice 0 0 1": 7,
+    "Lattice 0 1 0": 8,
+    "Lattice 1 -1 0": 9,
+    "Lattice 1 0 -1": 10,
+    "Axis y": 11,
+    "Lattice 1 0 1": 12,
+    "Lattice 1 1 0": 13,
+    "Lattice 2 -1 0": 14,
+    "Lattice 2 0 -1": 15,
+    "Axis z": 16,
+    "Lattice 2 0 1": 17,
+    "Lattice 2 1 0": 18,
+    "Cube edge 0-1": 19,
+    "Cube edge 0-2": 20,
+    "Cube edge 0-4": 21,
+    "Cube edge 1-3": 22,
+    "Cube edge 1-5": 23,
+    "Cube edge 2-3": 24,
+    "Cube edge 2-6": 25,
+    "Cube edge 3-7": 26,
+    "Cube edge 4-5": 27,
+    "Cube edge 4-6": 28,
+    "Cube edge 5-7": 29,
+    "Cube edge 6-7": 30,
+    "e1": 31,
+    "e2": 32,
+    "e3": 33,
+    "det": 34
+   },
+   "matrix": [
+    [
+     1.0,
+     0.0,
+     0.8
+    ],
+    [
+     0.0,
+     1.0,
+     0.5
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "picture": true
+ },
+ "math.matrixPath": {
+  "ok": true,
+  "result": {
+   "path": "polar",
+   "note": "the straight path would shrink the plane on the way: polar path instead",
+   "matrices": [
+    [
+     [
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0
+     ]
+    ],
+    [
+     [
+      1.047,
+      -0.7546
+     ],
+     [
+      0.7546,
+      1.047
+     ]
+    ],
+    [
+     [
+      0.5,
+      -1.5
+     ],
+     [
+      1.5,
+      0.5
+     ]
+    ]
+   ],
+   "det": [
+    1.0,
+    1.6656,
+    2.5
+   ]
+  },
+  "picture": false
  },
  "math.zeros": {
   "ok": true,

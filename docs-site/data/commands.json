@@ -3750,6 +3750,13 @@
   "params": "{family?} → {families: [names]} sorted: the bundled fonts, fonts added and the fonts installed on the system (none on the web), as the font menus list them (without the system's hidden families, whose names start with a dot; they still resolve by name); with family: {family, styles: [names]} (upright styles by weight, then italics; an error when the family isn't available)"
  },
  {
+  "id": "text.addFont",
+  "label": "Add Font",
+  "menu": [],
+  "shortcut": null,
+  "params": "{path (a font file: TTF, OTF, TTC; or a folder, whose font files are added) | dataBase64 (a font file's bytes)} make fonts that aren't installed available until the app quits; text set in them redraws → {families: [the families in the files, sorted], faces: faces added (0 when they were all there already)}"
+ },
+ {
   "id": "text.rescanFonts",
   "label": "Refresh Font List",
   "menu": [],
@@ -7068,6 +7075,48 @@
   "menu": [],
   "shortcut": null,
   "params": "{x?, y?, width?: 400, height?: 400 (centred on the first artboard), cx?, cy?, span?: the window (as math.conformalMap; the height follows the box), step?: data units between lines (0.5), minor?: lines between (2), axes?: true, lineWidth?: pt (1), colors?: [x = c lines, y = c lines, axes] (sky, violet, soft), f?, t?, homotopy?, k?, tolerance?, clip?, <parameter>?} a grid of the window's lines x = c and y = c (minor ones fainter, the axes) grouped, with a Conformal Map effect on the group; one undo step → {id, lines, params}"
+ },
+ {
+  "id": "math.eigen",
+  "label": "Eigenvalues",
+  "menu": [],
+  "shortcut": null,
+  "params": "{matrix: [[a, b], [c, d]] or a 3×3 [[…], […], […]]} what the matrix does → {kind: distinct|defective (a repeated eigenvalue short of lines: a shear)|scalar (λI)|complex (a rotation-scaling: λ = r e^{±iθ}), values: [[re, im]] (real ones first, descending), lines: [{lambda, vector: unit}] (each real eigenline), r, theta: degrees (the complex pair), det, trace, inverse: rows | null (singular), svd: {u, s: singular values descending, vt} (M = U Σ Vᵀ: the unit circle goes to an ellipse with semi-axes s_k u_k, the images of the rows of vt), polar: {r: rotation (or reflection), s: symmetric stretch} (M = R S), log: rows | null (the principal logarithm: exp of it is M; none when an eigenvalue is ≤ 0)}"
+ },
+ {
+  "id": "math.matrixPath",
+  "label": "Matrix Path",
+  "menu": [],
+  "shortcut": null,
+  "params": "{to: [[a, b], [c, d]] (or 3×3), from?: same size (the identity), path?: auto|linear|polar|exp (auto: a rotation turns rigidly (exp), shears and stretches go straight, polar when the straight path would pass through det 0 or shrink the plane on the way; an explicit mode always wins), t?: 0–1 or a list of them (at most 1000; default [0, 0.25, 0.5, 0.75, 1])} the matrices along a path between two matrices, as math.linearMap moves a plane → {path: the mode used, note: why auto chose it (empty when straight), matrices: [rows] (one per t), det: [number] (one per t)}"
+ },
+ {
+  "id": "math.linearMap",
+  "label": "Linear Map",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids: [id], matrix?: [[a, b], [c, d]] (or a, b, c, d), matrices?: [[[a, b], [c, d]], …] (a sequence, at most 64; [] removes it), step?: 0…n−1 (the sequence's place), t?: 0–1 (1: along the path from the identity), path?: auto|linear|polar|exp, cx?, cy?: the window's centre (0, 0), span?: the window's width in data units across the art's box (10), grid?: data units between major grid lines (1), minor?: 0–10 (2), minGap?: pt (6)} an Effect › Mathematics › Linear Map live effect: the art (paths, type, groups) through a 2×2 matrix about the window's origin, curves kept exactly; settings merge into an effect already there. Every number is keyable (effect:math.linearMap:/a, /t, /step); one undo step → {ids, matrix: the matrix applied now}"
+ },
+ {
+  "id": "math.linearPlane",
+  "label": "Linear Map Plane",
+  "menu": [],
+  "shortcut": null,
+  "params": "{x?, y?, width?: 480, height?: 300 (pt, centred on the first artboard), cx?, cy?, span?: 10 (the window, data units), matrix?: [[a, b], [c, d]] ([[1, 1], [0, 1]]), matrices?, step?, t?, path? (as math.linearMap), grid?: 1, minor?: 2, ghost?: true (the grid before the map, faint), basis?: true (î and ĵ), cell?: true (the unit square's image, sky while det > 0, violet below), det?: true (the det readout), labels?: true (î, ĵ), circle?: false (the unit circle, an ellipse after), orientation?: false (a turning arrow in the unit cell: it runs the other way once det < 0), eigen?: false (eigenlines by the sign of λ, glowing, with λ, and the target's eigenvectors), svd?: false (the circle, σ₁u₁ and σ₂u₂ on the ellipse, v₁ and v₂ on the circle, σ labels), rows?: false (the row view: r₁, r₂ and the lines r · x = k), probe?: [x, y] (a vector, its image and the column walk x₁c₁ + x₂c₂), theme?: dark|light, background?: true, lineWidth?: pt (1), arrowWidth?: pt (2), labelSize?: pt (12)} a plane under a matrix as a clip group with a Linear Map effect: every piece is a member drawn from the matrix each frame, so keying the group's a, b, c, d, t or step moves them all; one undo step → {id, parts: {name: id}, matrix}"
+ },
+ {
+  "id": "math.linearSequence",
+  "label": "Linear Map Sequence",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id: a plane (math.linearPlane), art with a Linear Map, or a scene with a Linear Map of Space, matrices?: [M₀, M₁, …] (the whole sequence), apply?: [A, B, …] (each map composed onto what is there: M₀ = the matrix now, then A M₀, B A M₀, …), inverse?: bool (then the inverses, step by step, back to M₀), start?: s (0), duration?: s per step (1), hold?: s between steps (0.5), ease?: (smooth), path?: auto|linear|polar|exp, equation?: bool or {x, y, size, color} (a live equation showing each matrix, its steps timed to the plane's, so the typeset matrix morphs with the shape; needs LaTeX)} a sequence of matrices played step by step: sets the effect's matrices and keys its step (0 → 1 → … over the steps; old step keys replaced); one undo step → {id, matrices, times: [[from, to], …], equation: id | null}"
+ },
+ {
+  "id": "math.linearSpace",
+  "label": "Linear Map of Space",
+  "menu": [],
+  "shortcut": null,
+  "params": "{scene?: id (a 3D scene to add to; default: a new scene centred on the first artboard), matrix?: 3×3 ([[1, 0.5, 0], [0, 1, 0], [0, 0, 1]]), matrices?, step?, t?, path?, unit?: pt per data unit (40), lattice?: 0–5 (2: lines through the whole points of [−n, n] on the three coordinate planes; 0: none), cube?: true (the unit cube's edges: a parallelepiped after), basis?: true (e₁ sky, e₂ violet, e₃ lilac), eigen?: false (lines through the real eigenvectors), det?: true (the signed volume, upright), rotateX?, rotateZ?: the camera (−60, 30), theme?: dark|light, lineWidth?: pt (1), arrowWidth?: pt (2)} a 3×3 linear map in a 3D scene: lines in space drawn from the matrix each frame, sharing the scene's camera and depth order (keyed rotateZ orbits). Keys: effect:math.linearSpace:/t, /step, /matrix/0/1 → {id: the scene, parts: {name: id}, matrix}"
  },
  {
   "id": "bib.import",
