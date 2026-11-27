@@ -179,7 +179,7 @@ PACK_SHEETS = {
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
   more sx.help(…): "math-calculus", "math-dynamics" (fractals), "math-number" (primes, zeta), "math-geometry" (proofs),
-    "math-symmetry" (groups), "math-curves" (Frenet), "math-mesh" (curvature, papercraft), "math-prob", "math-manifold"
+    "math-symmetry" (groups), "math-curves", "math-mesh", "math-prob", "math-manifold", "math-live" (native, keyable)
 LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
   L = sm.LinearMap(P, M=None, mode="auto", ghost=True, basis=True, cell=True, det=True)  sx.add(L)
     bent grid, î sky / ĵ violet, unit cell filled by det sign, det readout; M: array, sx.Value or sm.Matrix (live)
@@ -242,6 +242,8 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   sm.winding_number(γ | pts, z0) → int   sm.circle_contour(c, r, turns=1)  sm.ellipse_contour(c, a, b, angle)
   C = sm.ContourIntegral(P, f, γ, panel=Q, poles=[…], family=False)  sx.add(C); C.trace() → I(s) in Q, ends at
     2πi Σ Res (ringed); γ(t, λ) with family=True: C.deform(λ), jumps by 2πi·Res as a pole is swept   C.expected()
+""",
+    "math-live": r"""LIVE MATHS  (import splinx.math as sm; native effects in the document: editable in the app, every number a Timeline track)
 LIVE COMPLEX  (native, keyable effects in the document; f as text: "(z^2 - a)/(z^2 + 1)", other names = parameters)
   d = sm.live_domain(P, f, a=1, a_im=0, palette="splinx"|"perceptual"|"classic", modulus="lines"|"shade"|"none",
     phase_lines=0, marks=False, functions=[…], step=0)  d.key("a", t, v)  d.expression("a", "sin(t)")  d.set(…)
@@ -254,6 +256,14 @@ LIVE LINEAR  (native Linear Map effect; the matrix is a Timeline track, moves fo
   L.to(M, at=None, duration=1)  L.apply(M)  L.inverse()  (step keys)   L.parts {name: id}   L.key("t", …)
   sm.LinearMap(P, M, live=True): the same plane, .to/.apply record steps   sm.linear_map(obj, M, P=None, t=1)
   sm.eigen(M) → {kind, values, lines, det, svd, polar, log}   sm.matrix_path(M, t, path, start) → {path, note, matrices}
+LIVE GEOMETRY  (native Construction effect; free points drag in the app and are Timeline tracks)
+  G = sm.construction(P, objects=None, theme="dark")   or   G = sm.Construction(P, live=True)
+  A = G.point(x, y, "A")  G.on(c, t)  G.midpoint(A, B)  G.foot(Q, l)  G.intersect(a, b, which)  G.circle(O, A | r)
+  G.segment/line/ray(A, B)  G.perpendicular(l, Q)  G.parallel(l, Q)  G.bisector(A, B)  G.tangent(c, P, which)
+  G.polygon(*pts)  G.reflect/rotate/translate(…)  G.angle(A, V, B, arcs=1, readout=False)  G.length/area/calc(…)
+  G.locus(point, driver, a, b, trace=True)  G.equal_ticks(seg, n)  G.move(name, x=…, t=…, to=…, at=…)
+  G.key(name, "x", t, v)  G.reveal(name, t)  G.values()  G.proof(steps)   sm.proof_template("thales"|"angleSum"|
+  "pythagoras"|"inscribedAngle", narrate=False)   sm.construction_eval(objects) → values
 """,
     "math-dynamics": r"""DYNAMICS, CHAOS, FRACTALS  (import splinx.math as sm; every name also sx.<name>; dark, glowing at the edges)
   sm.fractal(P, "mandelbrot" | "julia", c=-0.8+0.156j, iters="auto", res="auto", coloring="glow"|"density"|"bands",

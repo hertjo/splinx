@@ -234,9 +234,20 @@ class Construction:
     It lives on the plot ``P`` (data coordinates, y up; None: page points, y down). ``scale`` is the size of points,
     lines and labels (1 for a 960 × 540 canvas). Every method returns an object that draws itself when called (pass
     it to ``sx.add``, ``sx.Create``, ``sx.FadeIn``…) and has ``value()``; objects take ``label`` (math text) and style
-    keywords (``col``, ``w``, ``dash``, ``glow``, ``fill``, ``r``, ``size``…)."""
+    keywords (``col``, ``w``, ``dash``, ``glow``, ``fill``, ``r``, ``size``…).
 
-    def __init__(self, P=None, scale: float = 1.0):
+    With ``live=True`` the construction is the document's own Construction effect instead
+    (:func:`~splinx.math.live.construction`): the same builders return names, its free points can be dragged in the
+    app and keyed on the Timeline, and :meth:`~splinx.math.live.LiveConstruction.proof` plays a proof on it."""
+
+    def __new__(cls, P=None, scale: float = 1.0, live: bool = False, **settings):
+        # live: the document's own Construction effect (splinx.math.live.construction), draggable in the app
+        if live:
+            from .live import construction
+            return construction(P, **settings)
+        return super().__new__(cls)
+
+    def __init__(self, P=None, scale: float = 1.0, live: bool = False, **settings):
         self.P, self.scale = P, float(scale)
         self._ticks: dict = {}       # ticks count → {id: mark}, to catch one count on unequal segments
         self._warned: set = set()
