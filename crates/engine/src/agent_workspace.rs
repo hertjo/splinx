@@ -335,8 +335,13 @@ mod tests {
         let complex: Vec<&str> = crate::cmd::math::specs().iter().map(|c| c.id).collect();
         // constructions and proofs have their own skill
         let geometry: Vec<&str> = crate::cmd::construction::specs().iter().chain(crate::cmd::proof::specs().iter()).map(|c| c.id).collect();
+        // flows get their own skill
+        let flows: Vec<&str> = crate::cmd::flows::specs().iter().map(|c| c.id).collect();
         for id in crate::cmd::command_specs().iter().map(|c| c.id).filter(|id| id.starts_with("math.")) {
-            assert!(linear.contains(&id) || complex.contains(&id) || geometry.contains(&id), "{id} is in no maths skill's command list");
+            assert!(
+                linear.contains(&id) || complex.contains(&id) || geometry.contains(&id) || flows.contains(&id),
+                "{id} is in no maths skill's command list"
+            );
         }
         let (_, maths) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
         assert!(maths.contains("splinx-math-linear"));
