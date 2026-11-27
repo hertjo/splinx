@@ -26,7 +26,7 @@ way round det 0) one step after another:
     L.inverse()                               # and back again: its inverse, step by step
     sm.eigen([[2, 1], [1, 2]])["values"]      # [[3, 0], [1, 0]]
 
-Settings are the effects' parameters (``sx.help("math.live")``), in snake_case or camelCase: ``palette``
+Settings are the effects' parameters (``sx.help("math-live")``), in snake_case or camelCase: ``palette``
 ("splinx", "perceptual", "classic"), ``modulus`` ("lines", "shade", "none"), ``base``, ``phase_lines``,
 ``line_width``, ``strength``, ``brightness``, ``background``, ``marks``, ``mark_color``, ``functions`` and ``step``
 (a sequence of functions, blended), and for the map ``homotopy`` ("linear", "power", "custom"), ``k``,
@@ -39,7 +39,7 @@ import re
 import numpy as np
 
 __all__ = ["LiveEffect", "live_domain", "conformal_grid", "conformal_map", "ceval", "zeros_poles", "LivePlane", "linear_plane",
-           "linear_map", "eigen", "matrix_path"]
+           "linear_map", "eigen", "matrix_path", "LiveConstruction", "construction", "construction_eval", "proof_template"]
 
 DOMAIN = "math.domainColor"
 MAP = "math.conformalMap"
@@ -288,3 +288,255 @@ def matrix_path(M, t=None, path: str = "auto", start=None) -> dict:
     if t is not None:
         p["t"] = [float(v) for v in np.atleast_1d(t)]
     return _session().ex("math.matrixPath", **p)
+
+
+# ---------------------------------------------------------------- constructions and proofs
+CONSTRUCTION = "math.construction"
+PART = "math.constructionPart"
+
+
+def _style(style: dict, point: bool = False) -> dict:
+    """The Python construction's style keywords as the engine's (``col``, ``w``, ``fill``, ``dash``, ``r``…)."""
+    out = {}
+    for k, v in style.items():
+        if v is None:
+            continue
+        if k == "col":
+            out["fill" if point else "stroke"] = v
+        elif k == "w":
+            out["width"] = float(v)
+        elif k == "dash":
+            out["dash"] = bool(v)
+        elif k in ("fill", "stroke", "width", "opacity", "r", "label", "show", "radius", "arcs", "right", "offset",
+                   "digits", "x", "y"):
+            out[k] = list(v) if isinstance(v, tuple) else v
+    return out
+
+
+class LiveConstruction(LiveEffect):
+    r"""A construction in the document (:func:`construction`): a clip group with a Construction effect whose members
+    are drawn from it every frame, so moving a free point (:meth:`move`, a key, or a drag on the canvas) moves
+    everything built from it. The builders mirror :class:`~splinx.math.construct.Construction` and return the new
+    object's name, which later builders take as input:
+
+        G = sm.construction(P)
+        A, B = G.point(-2, 0, "A"), G.point(2, 0, "B")
+        c = G.circle(A, B)
+        X = G.intersect(c, G.circle(B, A), 0, "X")
+        G.move("B", t=None, x=3, at=2)          # keyed: B slides to x = 3 by 2 s, X follows
+
+    ``parts`` maps each object to its members' ids (``shape``, ``label``, ``sector``)."""
+
+    def __init__(self, oid: int, parts: dict):
+        super().__init__(oid, CONSTRUCTION)
+        self.parts = dict(parts)
+        self._n = 0
+
+    # ------------------------------------------------------------ building
+    def _name(self, label):
+        if label:
+            return str(label)
+        self._n += 1
+        return f"o{self._n}"
+
+    def add(self, name: str, kind: str, of=(), style=None, **params) -> str:
+        """Add one object ``{kind, of, …}`` (``math.construction.add``) and return its name."""
+        d = {"kind": kind, "of": [str(o) for o in of], **params}
+        if style:
+            d["style"] = style
+        s = _session()
+        _flush(s)
+        r = s.ex("math.construction.add", id=self.id, objects={name: d})
+        self.parts = r.get("parts", self.parts)
+        return name
+
+    def point(self, x, y, label=None, **style) -> str:
+        """A free point (keyable: ``key(name, "x", t, v)``)."""
+        return self.add(self._name(label), "point", (), _style(style, True), x=float(x), y=float(y))
+
+    def on(self, obj, t, label=None, **style) -> str:
+        """A point on a circle (``t`` radians), an arc or a line (0 at its first point, 1 at its second)."""
+        return self.add(self._name(label), "on", (obj,), _style(style, True), t=float(t))
+
+    def midpoint(self, A, B, label=None, **style) -> str:
+        return self.add(self._name(label), "midpoint", (A, B), _style(style, True))
+
+    def foot(self, Q, line, label=None, **style) -> str:
+        return self.add(self._name(label), "foot", (Q, line), _style(style, True))
+
+    def intersect(self, a, b, which: int = 0, label=None, **style) -> str:
+        """An intersection of two lines or circles; ``which`` keeps its branch while the figure moves."""
+        return self.add(self._name(label), "intersect", (a, b), _style(style, True), which=int(which))
+
+    def centroid(self, A, B, C, label=None, **style) -> str:
+        return self.add(self._name(label), "centroid", (A, B, C), _style(style, True))
+
+    def circumcenter(self, A, B, C, label=None, **style) -> str:
+        return self.add(self._name(label), "circumcenter", (A, B, C), _style(style, True))
+
+    def orthocenter(self, A, B, C, label=None, **style) -> str:
+        return self.add(self._name(label), "orthocenter", (A, B, C), _style(style, True))
+
+    def incenter(self, A, B, C, label=None, **style) -> str:
+        return self.add(self._name(label), "incenter", (A, B, C), _style(style, True))
+
+    def line(self, A, B, label=None, **style) -> str:
+        return self.add(self._name(label), "line", (A, B), _style(style))
+
+    def segment(self, A, B, label=None, **style) -> str:
+        return self.add(self._name(label), "segment", (A, B), _style(style))
+
+    def ray(self, A, B, label=None, **style) -> str:
+        return self.add(self._name(label), "ray", (A, B), _style(style))
+
+    def perpendicular(self, line, Q, label=None, **style) -> str:
+        return self.add(self._name(label), "perpendicular", (line, Q), _style(style))
+
+    def parallel(self, line, Q, label=None, **style) -> str:
+        return self.add(self._name(label), "parallel", (line, Q), _style(style))
+
+    def bisector(self, A, B, label=None, **style) -> str:
+        return self.add(self._name(label), "bisector", (A, B), _style(style))
+
+    def angle_bisector(self, A, V, B, label=None, **style) -> str:
+        return self.add(self._name(label), "angleBisector", (A, V, B), _style(style))
+
+    def tangent(self, circle, P, which: int = 0, label=None, **style) -> str:
+        """A tangent from ``P`` to ``circle`` (from a point on it: the tangent there)."""
+        return self.add(self._name(label), "tangent", (circle, P), _style(style), which=int(which))
+
+    def circle(self, center, through, label=None, **style) -> str:
+        """The circle about ``center`` through a point, or of radius ``through`` (a number)."""
+        if isinstance(through, (int, float, np.floating)):
+            return self.add(self._name(label), "circle", (center,), _style(style), r=float(through))
+        return self.add(self._name(label), "circle", (center, through), _style(style))
+
+    def circumcircle(self, A, B, C, label=None, **style) -> str:
+        return self.add(self._name(label), "circumcircle", (A, B, C), _style(style))
+
+    def incircle(self, A, B, C, label=None, **style) -> str:
+        return self.add(self._name(label), "incircle", (A, B, C), _style(style))
+
+    def arc(self, O, A, B, label=None, **style) -> str:
+        """The arc about ``O`` from ``A`` counter-clockwise to the ray ``O B``."""
+        return self.add(self._name(label), "arc", (O, A, B), _style(style))
+
+    def polygon(self, *points, label=None, **style) -> str:
+        return self.add(self._name(label), "polygon", points, _style(style))
+
+    def reflect(self, obj, mirror, label=None, **style) -> str:
+        """``obj`` reflected in a line, or turned half way round a point."""
+        return self.add(self._name(label), "reflect", (obj, mirror), _style(style))
+
+    def rotate(self, obj, center, angle: float, label=None, **style) -> str:
+        """``obj`` turned ``angle`` degrees about ``center`` (keyable: ``key(name, "angle", …)``)."""
+        return self.add(self._name(label), "rotate", (obj, center), _style(style), angle=float(angle))
+
+    def translate(self, obj, A, B, t: float = 1.0, label=None, **style) -> str:
+        """``obj`` moved by ``t`` times the vector from ``A`` to ``B`` (keyable ``t``)."""
+        return self.add(self._name(label), "translate", (obj, A, B), _style(style), t=float(t))
+
+    def angle(self, A, V, B, label=None, readout: bool = False, arcs: int = 1, **style) -> str:
+        """The angle $AVB$: arcs (a square when right) and a wedge; ``readout`` labels it with its degrees."""
+        st = _style(style)
+        st["arcs"] = int(arcs)
+        name = self._name(label)
+        if readout:
+            st["label"] = f"{{{name}}}"
+        return self.add(name, "angle", (A, V, B), st)
+
+    def length(self, A, B=None, label=None, **style) -> str:
+        return self.add(self._name(label), "length", (A,) if B is None else (A, B), _style(style))
+
+    def area(self, obj, label=None, **style) -> str:
+        return self.add(self._name(label), "area", (obj,), _style(style))
+
+    def calc(self, expr: str, label=None, **style) -> str:
+        """A formula of measures by name (``"a + b + g"``); its label shows the value."""
+        return self.add(self._name(label), "calc", (), _style(style), expr=expr)
+
+    def locus(self, point, driver, start: float, end: float, n: int = 240, trace: bool = False, param: str = "t",
+              label=None, **style) -> str:
+        """The path of ``point`` while ``param`` of ``driver`` (a free point's ``x``/``y``, an on-point's ``t``)
+        runs from ``start`` to ``end``; ``trace`` draws it only up to the driver's value now."""
+        return self.add(self._name(label), "locus", (point, driver), _style(style), param=param, **{"from": float(start)},
+                        to=float(end), n=int(n), trace=bool(trace))
+
+    def equal_ticks(self, seg, n: int = 1, B=None, label=None, **style) -> str:
+        return self.add(self._name(label), "ticks", (seg,) if B is None else (seg, B), _style(style), n=int(n))
+
+    def parallel_marks(self, seg, n: int = 1, B=None, label=None, **style) -> str:
+        return self.add(self._name(label), "parallelMarks", (seg,) if B is None else (seg, B), _style(style), n=int(n))
+
+    # ------------------------------------------------------------ moving and asking
+    def move(self, name: str, x=None, y=None, t=None, angle=None, to=None, at: float | None = None,
+             ease: str | None = None) -> dict:
+        """Move a free number (``math.construction.move``); ``to`` is a page point (a point on a circle or line goes
+        to the nearest place on it); with ``at`` the numbers are keyed there."""
+        p = {"id": self.id, "name": name}
+        for k, v in (("x", x), ("y", y), ("t", t), ("angle", angle)):
+            if v is not None:
+                p[k] = float(v)
+        if to is not None:
+            p["to"] = [float(to[0]), float(to[1])]
+        if at is not None:
+            p["at"] = float(at)
+        if ease is not None:
+            p["ease"] = ease
+        s = _session()
+        _flush(s)
+        return s.ex("math.construction.move", **p)
+
+    def key(self, name: str, param: str, t: float, value: float, ease: str | None = None) -> dict:
+        """Key a free number: ``key("A", "x", 1.5, 2.0)`` (``effect:math.construction:/objects/A/x``)."""
+        from ..anim import keys
+        return keys.key(self.id, f"effect:{CONSTRUCTION}:/objects/{name}/{param}", t, value, ease)
+
+    def reveal(self, name: str, t: float, duration: float = 0.9, ease: str = "smooth") -> None:
+        """Draw ``name``'s members on from ``t`` over ``duration`` (keys of their ``draw``)."""
+        from ..anim import keys
+        for mid in self.parts.get(name, {}).values():
+            keys.key(mid, f"effect:{PART}:/draw", t, 0.0, ease)
+            keys.key(mid, f"effect:{PART}:/draw", t + duration, 1.0)
+
+    def values(self) -> dict:
+        """Every object's value now (``math.construction.list``)."""
+        return _session().ex("math.construction.list", id=self.id)["values"]
+
+    def proof(self, steps, **opts) -> dict:
+        """Play a proof on this construction (``math.proof``): steps as dicts with ``kind``, ``statement``, ``show``,
+        ``mark``, ``highlight``, ``hide``, ``move``, ``t`` | ``word`` | ``say`` and ``at``, ``duration``."""
+        s = _session()
+        _flush(s)
+        return s.ex("math.proof", id=self.id, steps=list(steps), **_settings(opts))
+
+    def __repr__(self) -> str:
+        return f"LiveConstruction({self.id}, {len(self.parts)} objects)"
+
+
+def construction(P, objects: dict | None = None, **settings) -> LiveConstruction:
+    r"""Place a construction on a Plot's box over its window (or a rect ``(x, y, w, h)``), as the app's Construction
+    effect (``math.construction.create``). ``objects`` may define everything at once (``{name: {kind, of, …}}``);
+    the builders of :class:`LiveConstruction` add more. Settings: ``theme`` ("dark", "light"), ``background``,
+    ``labels``, ``line_width``, ``point_size``, ``label_size``."""
+    s = _session()
+    _flush(s)
+    r = s.ex("math.construction.create", **_window(P), objects=objects or {}, **_settings(settings))
+    return LiveConstruction(r["id"], r.get("parts", {}))
+
+
+def construction_eval(objects: dict, set: dict | None = None) -> dict:
+    """Every object of a construction worked out by the engine, without a document (``math.construction.eval``)."""
+    p = {"objects": objects}
+    if set:
+        p["set"] = set
+    return _session().ex("math.construction.eval", **p)["values"]
+
+
+def proof_template(name: str, **settings) -> dict:
+    """A classical proof ready to play (``math.proof.template``): ``"thales"``, ``"angleSum"``, ``"pythagoras"``,
+    ``"inscribedAngle"``; ``narrate=True`` says a line per step and starts each on its word. Returns ``{id,
+    equation, steps, end, readouts}``."""
+    s = _session()
+    _flush(s)
+    return s.ex("math.proof.template", name=name, **_settings(settings))
