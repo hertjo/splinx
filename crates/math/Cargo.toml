@@ -1,0 +1,9 @@
+[package]
+name = "splinx-math"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Splinx maths: complex functions (Γ, ζ, Möbius), a compiler for f(z) typed as text, zeros and poles by the argument principle"
+
+[lints]
+workspace = true

@@ -55,6 +55,7 @@ mod edit;
 mod effectcmd;
 pub mod eqsteps;
 pub mod equation;
+pub mod math;
 pub mod expand;
 pub(crate) mod fileinfo;
 pub mod fileio;
@@ -394,6 +395,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(splats::specs());
         v.extend(equation::specs());
         v.extend(eqsteps::specs());
+        v.extend(math::specs());
         v.extend(bib::specs());
         v.extend(narration::specs());
         v.extend(narration_mix::specs());
