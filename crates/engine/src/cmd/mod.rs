@@ -69,6 +69,7 @@ mod halftone;
 pub mod insert;
 mod layer;
 mod layerpanel;
+pub mod construction;
 pub mod layoutcheck;
 pub mod linear;
 pub mod links;
@@ -398,6 +399,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(eqsteps::specs());
         v.extend(math::specs());
         v.extend(linear::specs());
+        v.extend(construction::specs());
         v.extend(bib::specs());
         v.extend(narration::specs());
         v.extend(narration_mix::specs());

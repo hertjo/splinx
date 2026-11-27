@@ -37,6 +37,7 @@ mod clip;
 mod conformal;
 mod distort;
 mod group;
+mod construction;
 mod linear;
 mod linear_space;
 mod live;
@@ -75,6 +76,7 @@ pub use group::{
     OutlineHook, PATHFINDER_EFFECTS, evaluate_container, has_container_appearance, has_pathfinder, is_pathfinder, member_shapes, paints,
     pathfinder_children,
 };
+pub use construction::{CONSTRUCTION, KINDS_DOC, construction_of, def_of, defs_of, val_json, values_json};
 pub use linear::{
     LINEAR_DOC, LINEAR_MAP, LINEAR_PART, MAX_MATRICES, PART_DOC, fmt_num, linear_defaults, linear_map, linear_matrix, mat_of, matrices_of, mode_of,
     part_defaults, target_of,
