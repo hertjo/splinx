@@ -284,7 +284,7 @@ fn follow(
                 // (glowing surfaces: the equiangular estimate above counts their light scattered in the fog)
                 light = add(
                     light,
-                    direct(scene, lights, options, (x, None, false), (&phase, Some(&density)), (throughput, rough), s, &mut dim, (eps, far)),
+                    direct(scene, lights, options, (x, None, false), (&phase, Some(&density)), (throughput, rough, 1.0), s, &mut dim, (eps, far)),
                 );
                 if depth == options.bounces {
                     break;
@@ -357,6 +357,9 @@ fn follow(
         if depth == 0 && passes == 0 {
             guide = Some(Guide { albedo: base, normal: surf.ns, depth: t });
         }
+        // an occlusion map: the share of the light from all round (the surroundings, light bounced off other surfaces)
+        // that reaches this point
+        let occlusion = look.surface.as_ref().map_or(1.0, |m| m.occlusion_at(surf.uv));
         let mut bsdf = Bsdf::new(&material, base, lights.gloss);
         let mut wo = neg(ray.d);
         // a glowing surface: its light, all of it when only a mirror or glass could have led here, else weighed
@@ -479,7 +482,7 @@ fn follow(
                 // the coat's glint where the light goes in (plastic)
                 let coat = |wi: V3| bsdf.eval_coat(surf.ns, wo, wi);
                 let at = (add(surf.p, scale(surf.ng, eps * 4.0)), Some(surf.ng), true);
-                light = add(light, direct(scene, lights, options, at, (&coat, None), (throughput, rough), s, &mut dim, (eps, far)));
+                light = add(light, direct(scene, lights, options, at, (&coat, None), (throughput, rough, 1.0), s, &mut dim, (eps, far)));
                 let Some(walk) = subsurface::walk(scene, &surf, base, material.scatter.max(1e-3), s, &mut dim, eps) else { break };
                 throughput = mul(throughput, walk.weight);
                 surf = walk.exit;
@@ -493,7 +496,7 @@ fn follow(
         let whole = |wi: V3| bsdf.eval(surf.ns, wo, wi);
         let density = |wi: V3| bsdf.pdf(surf.ns, wo, wi);
         let at = (add(surf.p, scale(surf.ng, eps * 4.0)), Some(surf.ng), true);
-        light = add(light, direct(scene, lights, options, at, (&whole, Some(&density)), (throughput, rough), s, &mut dim, (eps, far)));
+        light = add(light, direct(scene, lights, options, at, (&whole, Some(&density)), (throughput, rough, occlusion), s, &mut dim, (eps, far)));
         let origin = add(surf.p, scale(surf.ng, eps * 4.0));
         // caustics: the focused light photons brought here, as the surface's diffuse part sees it
         if let Some(map) = &options.caustics
@@ -514,7 +517,7 @@ fn follow(
         if dot(next.wi, surf.ng) <= 0.0 {
             break;
         }
-        throughput = mul(throughput, next.weight);
+        throughput = scale(mul(throughput, next.weight), occlusion);
         rough = true;
         last_pdf = bsdf.pdf(surf.ns, wo, next.wi);
         specular = false;
@@ -563,8 +566,9 @@ fn splits(scene: &TraceScene, n: V3, wo: V3, (here, beyond): (Option<usize>, Opt
 }
 
 /// The light the suns bring to `surf` towards `wo`, by `eval` (BSDF × cosine), each through a shadow ray to a point of
-/// its disc, the path's (`throughput`, `rough`) applied; with the surface's sampling density `pdf`, also the light of
-/// a point of the glowing surfaces, weighed against the surface finding it itself (power heuristic).
+/// its disc, the path's (`throughput`, `rough`) applied, the environment's dimmed by the surface's `occlusion`; with
+/// the surface's sampling density `pdf`, also the light of a point of the glowing surfaces, weighed against the
+/// surface finding it itself (power heuristic).
 #[allow(clippy::too_many_arguments)]
 fn direct(
     scene: &TraceScene,
@@ -572,7 +576,7 @@ fn direct(
     options: &TraceOptions,
     (origin, ng, glowing): (V3, Option<V3>, bool),
     (eval, pdf): Scatter<'_>,
-    (throughput, rough): ([f64; 3], bool),
+    (throughput, rough, occlusion): ([f64; 3], bool, f64),
     s: &Sampler,
     dim: &mut u32,
     (eps, far): (f64, f64),
@@ -621,7 +625,7 @@ fn direct(
                 let pass = scale(pass, fogged(options, &shadow, far));
                 let pb = pdf(wi);
                 let w = pe * pe / (pe * pe + pb * pb).max(1e-300);
-                let e = mul(mul(f, radiance), pass).map(|c| c * w / pe);
+                let e = mul(mul(f, radiance), pass).map(|c| c * w * occlusion / pe);
                 light = add(light, clamp_bounced(mul(throughput, e), rough));
             }
         }

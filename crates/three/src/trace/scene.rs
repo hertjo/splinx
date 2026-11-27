@@ -4,7 +4,7 @@ use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
 use super::bvh::{Bvh, Hit};
 use super::media::{Media, priority};
-use super::texture::{SurfaceImage, Texture};
+use super::texture::{SurfaceImage, SurfaceMaps, Texture};
 use super::{Ray, cross, linear};
 use crate::mesh::inside;
 use crate::{Island, MapArt, Material, Mesh, P2, V3, dot, newell, sub, unit};
@@ -19,6 +19,8 @@ pub struct TraceSolid {
     pub maps: Vec<MapArt>,
     /// An image on its surface through its UVs, multiplying its colour (an imported model's texture).
     pub image: Option<SurfaceImage>,
+    /// Its material's other maps through its UVs (an imported model's normal and occlusion maps…).
+    pub surface: Option<std::sync::Arc<SurfaceMaps>>,
 }
 
 /// How a solid looks: its colour (linear), material, how its body absorbs (see-through ones), and its maps.
@@ -29,6 +31,7 @@ pub(crate) struct Look {
     pub absorb: [f64; 3],
     pub textures: Vec<Texture>,
     pub image: Option<SurfaceImage>,
+    pub surface: Option<std::sync::Arc<SurfaceMaps>>,
 }
 
 impl Look {
@@ -71,6 +74,8 @@ pub(crate) struct Tri {
     pub island: Island,
     /// Its corners' own colours (linear), when its solid's model has vertex colours.
     pub rgb: Option<[[f32; 3]; 3]>,
+    /// Its corners' tangents in [`TraceScene::tangents`] (when its solid has a normal map), else `u32::MAX`.
+    pub tangent: u32,
 }
 
 /// Solids ready to be traced: their triangles in a bounding volume hierarchy.
@@ -85,6 +90,8 @@ pub struct TraceScene {
     pub(crate) solid_bounds: Vec<(V3, V3)>,
     /// The glowing solids' triangles, to send shadow rays to.
     pub(crate) emitters: Emitters,
+    /// Per corner of a triangle of a normal-mapped solid: its tangent (x, y, z) and the bitangent's handedness (w).
+    pub(crate) tangents: Vec<[[f32; 4]; 3]>,
 }
 
 /// The triangles of the glowing solids, to sample points of in proportion to the light each gives (area ×
@@ -171,6 +178,7 @@ impl TraceScene {
         let mut corners: Vec<[V3; 3]> = Vec::new();
         let mut solid_bounds = vec![([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]); solids.len()];
         let mut tris: Vec<Tri> = Vec::new();
+        let mut tangents: Vec<[[f32; 4]; 3]> = Vec::new();
         for (si, s) in solids.iter().enumerate() {
             let first = tris.len();
             for (fi, f) in s.mesh.faces.iter().enumerate() {
@@ -205,7 +213,7 @@ impl TraceScene {
                         }
                     }
                     corners.push(c);
-                    tris.push(Tri { normals: t.0, geometric: g, uv: t.1, solid: si as u32, island: f.island, rgb });
+                    tris.push(Tri { normals: t.0, geometric: g, uv: t.1, solid: si as u32, island: f.island, rgb, tangent: u32::MAX });
                 }
             }
             // Outside must be outside: a refracting body needs to know whether a ray goes in or out. A profile
@@ -224,6 +232,13 @@ impl TraceScene {
                     }
                     t.normals = t.normals.map(|n| [-n[0], -n[1], -n[2]]);
                     t.geometric = [-t.geometric[0], -t.geometric[1], -t.geometric[2]];
+                }
+            }
+            if s.surface.as_ref().is_some_and(|m| m.normal.is_some()) {
+                let at = tangents.len();
+                tangents.extend(tangent_frames(&corners[first..], &tris[first..]));
+                for (k, t) in tris[first..].iter_mut().enumerate() {
+                    t.tangent = u32::try_from(at + k).unwrap_or(u32::MAX);
                 }
             }
         }
@@ -255,6 +270,7 @@ impl TraceScene {
                 absorb: absorb(s),
                 textures: s.maps.iter().filter_map(Texture::paint).collect(),
                 image: s.image.clone(),
+                surface: s.surface.clone(),
             })
             .collect();
         // the glowing triangles, each weighted by its area × its brightness
@@ -271,7 +287,7 @@ impl TraceScene {
             emitters.tris.push((*c, t.solid));
             emitters.cdf.push(run);
         }
-        TraceScene { bvh: Bvh::build(&corners), tris, solids, bounds: (lo, hi), solid_bounds, emitters }
+        TraceScene { bvh: Bvh::build(&corners), tris, solids, bounds: (lo, hi), solid_bounds, emitters, tangents }
     }
 
     /// How many triangles.
@@ -345,6 +361,11 @@ impl TraceScene {
         let w = [1.0 - h.u - h.v, h.u, h.v];
         let ns = unit([0, 1, 2].map(|k| w[0] * t.normals[0][k] + w[1] * t.normals[1][k] + w[2] * t.normals[2][k])).unwrap_or(t.geometric);
         let uv = [0, 1].map(|k| w[0] * t.uv[0][k] + w[1] * t.uv[1][k] + w[2] * t.uv[2][k]);
+        // a normal map tilts the shading normal in the frame of the surface's tangent, bitangent and normal
+        let ns = match (self.tangents.get(t.tangent as usize), self.solids[t.solid as usize].surface.as_ref().and_then(|m| m.normal_at(uv))) {
+            (Some(frame), Some(m)) => mapped_normal(ns, frame, w, m).unwrap_or(ns),
+            _ => ns,
+        };
         let front = dot(ray.d, t.geometric) < 0.0;
         let flip = |v: V3| if front { v } else { [-v[0], -v[1], -v[2]] };
         let ng = flip(t.geometric);
@@ -354,6 +375,81 @@ impl TraceScene {
         let rgb = t.rgb.map(|c| [0, 1, 2].map(|k| w[0] * f64::from(c[0][k]) + w[1] * f64::from(c[1][k]) + w[2] * f64::from(c[2][k])));
         Surface { p: ray.at(h.t), ng, ns, front, uv, island: t.island, solid: t.solid as usize, rgb }
     }
+}
+
+/// The shading normal `n` (unit) tilted by the tangent-space normal `m` in the frame interpolated from a triangle's
+/// corner `frame`s at barycentric weights `w`: the tangent made square to `n` (Gram–Schmidt), the bitangent
+/// w·(n × t), the result t·mₓ + b·m_y + n·m_z.
+fn mapped_normal(n: V3, frame: &[[f32; 4]; 3], w: [f64; 3], m: V3) -> Option<V3> {
+    let t = [0, 1, 2].map(|k| w[0] * f64::from(frame[0][k]) + w[1] * f64::from(frame[1][k]) + w[2] * f64::from(frame[2][k]));
+    let t = unit(sub(t, [n[0] * dot(n, t), n[1] * dot(n, t), n[2] * dot(n, t)]))?;
+    let hand = if frame[0][3] < 0.0 { -1.0 } else { 1.0 };
+    let b = cross(n, t).map(|v| v * hand);
+    unit([0, 1, 2].map(|k| t[k] * m[0] + b[k] * m[1] + n[k] * m[2]))
+}
+
+/// Per corner of each triangle (`corners`, with their shading normals and texture coordinates in `tris`), the
+/// tangent along increasing u and the handedness of the bitangent along the image's up, as MikkTSpace builds them:
+/// each triangle's (∂p/∂u, ∂p/∂v) from its corners and texture coordinates, normalised, summed with the angle at each
+/// corner over the corners that share a place, texture point, normal and handedness, then made square to the
+/// corner's normal.
+fn tangent_frames(corners: &[[V3; 3]], tris: &[Tri]) -> Vec<[[f32; 4]; 3]> {
+    use std::collections::HashMap;
+    // each triangle's tangent and bitangent (the image's up is −v: texture rows run down)
+    let face: Vec<Option<(V3, V3)>> = corners
+        .iter()
+        .zip(tris)
+        .map(|(c, t)| {
+            let (e1, e2) = (sub(c[1], c[0]), sub(c[2], c[0]));
+            let (du1, dv1) = (t.uv[1][0] - t.uv[0][0], -(t.uv[1][1] - t.uv[0][1]));
+            let (du2, dv2) = (t.uv[2][0] - t.uv[0][0], -(t.uv[2][1] - t.uv[0][1]));
+            let r = du1 * dv2 - du2 * dv1;
+            if r.abs() <= 1e-12 || r.is_nan() {
+                return None;
+            }
+            let tu = [0, 1, 2].map(|k| (e1[k] * dv2 - e2[k] * dv1) / r);
+            let tv = [0, 1, 2].map(|k| (e2[k] * du1 - e1[k] * du2) / r);
+            Some((unit(tu)?, unit(tv)?))
+        })
+        .collect();
+    let key = |p: V3, uv: P2, n: V3, hand: bool| -> [u64; 9] {
+        let b = |v: f64| (if v == 0.0 { 0.0 } else { v }).to_bits();
+        // normals to about 1e-5, so the same normal computed twice still matches
+        let q = |v: f64| (v * 1e5).round().to_bits();
+        [b(p[0]), b(p[1]), b(p[2]), b(uv[0]), b(uv[1]), q(n[0]), q(n[1]), q(n[2]), u64::from(hand)]
+    };
+    let hand_of = |n: V3, f: (V3, V3)| dot(cross(n, f.0), f.1) >= 0.0;
+    let mut sums: HashMap<[u64; 9], (V3, V3)> = HashMap::new();
+    for ((c, t), f) in corners.iter().zip(tris).zip(&face) {
+        let Some(f) = f else { continue };
+        for k in 0..3 {
+            let (a, b) = (sub(c[(k + 1) % 3], c[k]), sub(c[(k + 2) % 3], c[k]));
+            let angle = match (unit(a), unit(b)) {
+                (Some(a), Some(b)) => dot(a, b).clamp(-1.0, 1.0).acos(),
+                _ => 0.0,
+            };
+            let e = sums.entry(key(c[k], t.uv[k], t.normals[k], hand_of(t.normals[k], *f))).or_insert(([0.0; 3], [0.0; 3]));
+            for j in 0..3 {
+                e.0[j] += f.0[j] * angle;
+                e.1[j] += f.1[j] * angle;
+            }
+        }
+    }
+    corners
+        .iter()
+        .zip(tris)
+        .zip(&face)
+        .map(|((c, t), f)| {
+            std::array::from_fn(|k| {
+                let n = t.normals[k];
+                let Some(f) = f else { return [0.0; 4] };
+                let (tu, tv) = sums.get(&key(c[k], t.uv[k], n, hand_of(n, *f))).copied().unwrap_or(*f);
+                let tu = unit(sub(tu, n.map(|v| v * dot(n, tu)))).or_else(|| unit(sub(f.0, n.map(|v| v * dot(n, f.0))))).unwrap_or(super::basis(n).0);
+                let hand = if dot(cross(n, tu), tv) < 0.0 { -1.0 } else { 1.0 };
+                [tu[0] as f32, tu[1] as f32, tu[2] as f32, hand]
+            })
+        })
+        .collect()
 }
 
 /// A triangle's corners, and per corner its shading normal and UV.

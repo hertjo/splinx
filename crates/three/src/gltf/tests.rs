@@ -467,7 +467,7 @@ fn cameras_lights_and_materials_with_extensions() {
             json!({
                 "cameras": [{"type": "perspective", "perspective": {"yfov": 0.6, "aspectRatio": 1.5, "znear": 0.1}}, {"name": "Top", "type": "orthographic", "orthographic": {"xmag": 2, "ymag": 1, "znear": 0, "zfar": 10}}],
                 "extensions": {"KHR_lights_punctual": {"lights": [{"type": "directional", "intensity": 3}, {"name": "Bulb", "type": "spot", "color": [1, 0.5, 0], "intensity": 80, "spot": {"outerConeAngle": 0.5}}]}},
-                "materials": [{"name": "Glass", "doubleSided": true, "alphaMode": "BLEND", "emissiveFactor": [1, 1, 0], "normalTexture": {"index": 0},
+                "materials": [{"name": "Glass", "doubleSided": true, "alphaMode": "BLEND", "emissiveFactor": [1, 1, 0], "normalTexture": {"index": 0, "scale": 0.5}, "occlusionTexture": {"index": 0, "strength": 0.25},
                     "pbrMetallicRoughness": {"baseColorFactor": [0.2, 0.2, 0.2, 0.5], "metallicFactor": 0},
                     "extensions": {"KHR_materials_transmission": {"transmissionFactor": 0.9}, "KHR_materials_ior": {"ior": 1.33}, "KHR_materials_emissive_strength": {"emissiveStrength": 4}, "KHR_materials_clearcoat": {}}}],
             }),
@@ -483,7 +483,11 @@ fn cameras_lights_and_materials_with_extensions() {
     assert_eq!(g.lights[1].kind, LightKind::Spot { inner: 0.0, outer: 0.5 });
     let m = &g.materials[0];
     assert_eq!((m.transmission, m.ior, m.emissive_strength, m.double_sided, m.alpha_mode), (0.9, 1.33, 4.0, true, AlphaMode::Blend));
-    assert!(m.ignored.iter().any(|i| i.contains("normal")) && m.ignored.iter().any(|i| i == "KHR_materials_clearcoat"));
+    assert!(m.ignored.iter().any(|i| i == "KHR_materials_clearcoat"));
+    // normal and occlusion maps are read, with their scale and strength (the cube file has no textures array: no
+    // texture 0, so no references)
+    assert!(!m.ignored.iter().any(|i| i.contains("normal") || i.contains("occlusion")), "{:?}", m.ignored);
+    assert_eq!((m.normal_scale, m.occlusion_strength), (0.5, 0.25));
     let look = bake::look(m);
     assert_eq!(look.kind, crate::MaterialKind::Water);
     assert!((look.emission - 4.0).abs() < 1e-12);

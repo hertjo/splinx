@@ -25,7 +25,7 @@ fn ball(r: f64, at: [f64; 3]) -> Mesh {
 }
 
 fn solid(mesh: Mesh, color: [f64; 3], material: Material) -> TraceSolid {
-    TraceSolid { mesh, color, material, maps: vec![], image: None }
+    TraceSolid { mesh, color, material, maps: vec![], image: None, surface: None }
 }
 
 /// A floor, and on it a plastic, a metal, a glass and a frosted ball, and a glowing one.

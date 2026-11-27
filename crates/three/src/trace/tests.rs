@@ -36,7 +36,14 @@ fn a_rays_hit_is_where_the_vector_drawing_puts_the_point() {
         let (c, s) = (m.center(), m.size());
         let view = TraceView::new(&camera, c, s);
         let pr = camera.projector(c, s);
-        let scene = TraceScene::new(&[TraceSolid { mesh: m.clone(), color: [1.0; 3], material: Material::default(), maps: vec![], image: None }]);
+        let scene = TraceScene::new(&[TraceSolid {
+            mesh: m.clone(),
+            color: [1.0; 3],
+            material: Material::default(),
+            maps: vec![],
+            image: None,
+            surface: None,
+        }]);
         // the front cap's centre and a corner region point: the ray through its projection meets it
         for p in [[50.0, 50.0, 0.0], [20.0, 70.0, 0.0]] {
             let (q, _) = pr.project(p);
@@ -56,6 +63,7 @@ fn rendering_is_the_same_whatever_the_threads_and_in_steps() {
         material: Material::default(),
         maps: vec![],
         image: None,
+        surface: None,
     }]);
     let camera = Camera::default();
     let view = TraceView::new(&camera, [25.0, 25.0, -25.0], 90.0);
@@ -85,6 +93,7 @@ fn a_white_matte_surface_under_the_sky_alone_shows_the_sky() {
         material: Material::of(crate::MaterialKind::Matte),
         maps: vec![],
         image: None,
+        surface: None,
     }]);
     let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
     let view = TraceView::new(&camera, [0.0; 3], 10.0);
@@ -107,6 +116,7 @@ fn clear_glass_shows_the_page_behind_and_coloured_glass_tints_its_shadow() {
         material: Material::of(crate::MaterialKind::Glass),
         maps: vec![],
         image: None,
+        surface: None,
     };
     let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
     let view = TraceView::new(&camera, [20.0, 20.0, -20.0], 70.0);
@@ -167,8 +177,15 @@ fn denoising_a_few_samples_comes_closer_to_the_converged_render() {
     );
     ball.smooth(60.0);
     let scene = TraceScene::new(&[
-        TraceSolid { mesh: cube([-60.0, 10.0], 40.0), color: [0.8, 0.3, 0.2], material: Material::default(), maps: vec![], image: None },
-        TraceSolid { mesh: ball, color: [0.3, 0.5, 0.9], material: Material::default(), maps: vec![], image: None },
+        TraceSolid {
+            mesh: cube([-60.0, 10.0], 40.0),
+            color: [0.8, 0.3, 0.2],
+            material: Material::default(),
+            maps: vec![],
+            image: None,
+            surface: None,
+        },
+        TraceSolid { mesh: ball, color: [0.3, 0.5, 0.9], material: Material::default(), maps: vec![], image: None, surface: None },
     ]);
     let camera = Camera::default();
     let view = TraceView::new(&camera, [0.0, 20.0, -20.0], 140.0);
@@ -214,14 +231,15 @@ fn denoising_a_few_samples_takes_out_the_fireflies() {
     let mut glass = Material::of(crate::MaterialKind::Glass);
     glass.opacity = 0.06;
     let scene = TraceScene::new(&[
-        TraceSolid { mesh: wall, color: [0.9; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None },
-        TraceSolid { mesh: ball(30.0, [0.0, 0.0, 40.0]), color: [0.95, 0.97, 1.0], material: glass, maps: vec![], image: None },
+        TraceSolid { mesh: wall, color: [0.9; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None, surface: None },
+        TraceSolid { mesh: ball(30.0, [0.0, 0.0, 40.0]), color: [0.95, 0.97, 1.0], material: glass, maps: vec![], image: None, surface: None },
         TraceSolid {
             mesh: ball(15.0, [50.0, 0.0, 20.0]),
             color: [0.9, 0.7, 0.3],
             material: Material::of(crate::MaterialKind::Metal),
             maps: vec![],
             image: None,
+            surface: None,
         },
     ]);
     let camera = Camera { x: -13.0, y: -4.0, z: 0.0, perspective: 22.0 };
@@ -281,8 +299,8 @@ fn a_glass_ball_focuses_light_into_a_bright_caustic_on_the_floor() {
     let cz = ball.center()[2];
     floor.translate([0.0, 0.0, cz - 30.0]);
     let scene = TraceScene::new(&[
-        TraceSolid { mesh: ball, color: [1.0; 3], material: Material::of(crate::MaterialKind::Glass), maps: vec![], image: None },
-        TraceSolid { mesh: floor, color: [0.8; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None },
+        TraceSolid { mesh: ball, color: [1.0; 3], material: Material::of(crate::MaterialKind::Glass), maps: vec![], image: None, surface: None },
+        TraceSolid { mesh: floor, color: [0.8; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None, surface: None },
     ]);
     let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
     let view = TraceView::new(&camera, [0.0; 3], 200.0);
@@ -318,7 +336,7 @@ fn a_ray_along_an_axis_on_a_boxs_face_still_hits() {
         360.0,
         48,
     );
-    let scene = TraceScene::new(&[TraceSolid { mesh: m, color: [1.0; 3], material: Material::default(), maps: vec![], image: None }]);
+    let scene = TraceScene::new(&[TraceSolid { mesh: m, color: [1.0; 3], material: Material::default(), maps: vec![], image: None, surface: None }]);
     for o in [[5.0, 0.0, 60.0], [0.0, 0.0, 60.0], [0.0, 7.0, 60.0]] {
         assert!(scene.hit(&Ray { o, d: [0.0, 0.0, -1.0] }, 1e-6, 1e9).is_some(), "{o:?}");
     }
@@ -415,7 +433,7 @@ mod subsurface_walk {
     /// straight above enters its top's middle.
     fn slab(w: f64, h: f64) -> (TraceScene, scene::Surface) {
         let mesh = extrude(&[vec![[-w / 2.0, 0.0], [w / 2.0, 0.0], [w / 2.0, h], [-w / 2.0, h]]], w, true);
-        let scene = TraceScene::new(&[TraceSolid { mesh, color: [1.0; 3], material: Material::default(), maps: vec![], image: None }]);
+        let scene = TraceScene::new(&[TraceSolid { mesh, color: [1.0; 3], material: Material::default(), maps: vec![], image: None, surface: None }]);
         let (lo, hi) = scene.bounds;
         let z = (lo[2] + hi[2]) / 2.0;
         let (_, entry) = scene.hit(&Ray { o: [0.0, -100.0, z], d: [0.0, 1.0, 0.0] }, 1e-6, 1e9).unwrap();
@@ -484,8 +502,8 @@ fn a_glowing_ball_lights_the_floor_as_much_as_a_sphere_of_its_brightness_should(
     floor.translate([0.0, 0.0, cz - 40.0]);
     let glow = Material { emission: 20.0, ..Material::of(crate::MaterialKind::Matte) };
     let scene = TraceScene::new(&[
-        TraceSolid { mesh: ball, color: [1.0; 3], material: glow, maps: vec![], image: None },
-        TraceSolid { mesh: floor, color: [1.0; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None },
+        TraceSolid { mesh: ball, color: [1.0; 3], material: glow, maps: vec![], image: None, surface: None },
+        TraceSolid { mesh: floor, color: [1.0; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None, surface: None },
     ]);
     // where the floor's top is, and so the ball's height above it
     let top = scene.hit(&Ray { o: [30.0, 0.0, 1e4], d: [0.0, 0.0, -1.0] }, 1e-6, 1e9).unwrap().1.p[2];
@@ -561,8 +579,8 @@ fn a_dispersive_glass_ball_focuses_blue_nearer_than_red() {
         let mut floor = extrude(&[vec![[-300.0, -300.0], [300.0, -300.0], [300.0, 300.0], [-300.0, 300.0]]], 2.0, true);
         floor.translate([0.0, 0.0, cz - depth]);
         let scene = TraceScene::new(&[
-            TraceSolid { mesh: ball.clone(), color: [1.0; 3], material: glass, maps: vec![], image: None },
-            TraceSolid { mesh: floor, color: [0.8; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None },
+            TraceSolid { mesh: ball.clone(), color: [1.0; 3], material: glass, maps: vec![], image: None, surface: None },
+            TraceSolid { mesh: floor, color: [0.8; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None, surface: None },
         ]);
         let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
         let view = TraceView::new(&camera, [0.0; 3], 300.0);
@@ -642,8 +660,8 @@ fn dispersive_glass_over_a_plain_wall_leaves_no_colour_grain() {
     wall.translate([0.0, 0.0, cz - 120.0]);
     let glass = Material { dispersion: 1.0, ..Material::of(crate::MaterialKind::Glass) };
     let scene = TraceScene::new(&[
-        TraceSolid { mesh: ball, color: [1.0; 3], material: glass, maps: vec![], image: None },
-        TraceSolid { mesh: wall, color: [0.9; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None },
+        TraceSolid { mesh: ball, color: [1.0; 3], material: glass, maps: vec![], image: None, surface: None },
+        TraceSolid { mesh: wall, color: [0.9; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None, surface: None },
     ]);
     let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 30.0 };
     let view = TraceView::new(&camera, [0.0, 0.0, cz], 200.0);
@@ -673,8 +691,14 @@ fn dispersive_glass_over_a_plain_wall_leaves_no_colour_grain() {
 fn a_white_wall_under_an_environment_shows_the_light_it_gathers_from_all_round() {
     // a white matte wall facing the viewer, lit by nothing but the sunset surrounding (its low sun included)
     let wall = extrude(&[vec![[-300.0, -300.0], [300.0, -300.0], [300.0, 300.0], [-300.0, 300.0]]], 2.0, true);
-    let scene =
-        TraceScene::new(&[TraceSolid { mesh: wall, color: [1.0; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None }]);
+    let scene = TraceScene::new(&[TraceSolid {
+        mesh: wall,
+        color: [1.0; 3],
+        material: Material::of(crate::MaterialKind::Matte),
+        maps: vec![],
+        image: None,
+        surface: None,
+    }]);
     let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
     let view = TraceView::new(&camera, [0.0; 3], 200.0);
     let mut lights = TraceLights::new(&Lighting { ambient: 0.0, lights: vec![] }, &view);
@@ -787,6 +811,7 @@ mod fog_render {
             material: Material::of(crate::MaterialKind::Matte),
             maps: vec![],
             image: None,
+            surface: None,
         }]);
         let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
         let view = TraceView::new(&camera, [0.0; 3], 200.0);
@@ -845,8 +870,8 @@ fn a_lamp_in_fog_glows_as_much_as_single_scattering_says() {
     wall.translate([0.0, 0.0, c[2] - 100.0]);
     let glow = Material { emission: 400.0, ..Material::of(crate::MaterialKind::Matte) };
     let scene = TraceScene::new(&[
-        TraceSolid { mesh: ball, color: [1.0; 3], material: glow, maps: vec![], image: None },
-        TraceSolid { mesh: wall, color: [0.0; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None },
+        TraceSolid { mesh: ball, color: [1.0; 3], material: glow, maps: vec![], image: None, surface: None },
+        TraceSolid { mesh: wall, color: [0.0; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None, surface: None },
     ]);
     let wall_z = scene.hit(&Ray { o: [0.0, 50.0, 1e4], d: [0.0, 0.0, -1.0] }, 1e-6, 1e9).unwrap().1.p[2];
     let fog = Fog { sigma_t: 0.004, albedo: [0.9; 3], g: 0.4, lo: [-300.0, -300.0, wall_z], hi: [300.0, 300.0, c[2] + 150.0], smoke: None };
@@ -916,8 +941,8 @@ mod environment_light {
         let mut floor = extrude(&[vec![[-200.0, -200.0], [200.0, -200.0], [200.0, 200.0], [-200.0, 200.0]]], 2.0, true);
         floor.translate([0.0, 0.0, cz - 30.0]);
         let scene = TraceScene::new(&[
-            TraceSolid { mesh: b, color: [1.0; 3], material: Material::of(crate::MaterialKind::Glass), maps: vec![], image: None },
-            TraceSolid { mesh: floor, color: [0.8; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None },
+            TraceSolid { mesh: b, color: [1.0; 3], material: Material::of(crate::MaterialKind::Glass), maps: vec![], image: None, surface: None },
+            TraceSolid { mesh: floor, color: [0.8; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![], image: None, surface: None },
         ]);
         let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
         let view = TraceView::new(&camera, [0.0; 3], 200.0);
@@ -943,6 +968,7 @@ mod environment_light {
             material: Material::of(crate::MaterialKind::Matte),
             maps: vec![],
             image: None,
+            surface: None,
         }]);
         let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
         let view = TraceView::new(&camera, c, 200.0);
@@ -983,8 +1009,14 @@ fn glass_focuses_light_onto_the_page_itself() {
     );
     b.smooth(60.0);
     let cz = b.center()[2];
-    let scene =
-        TraceScene::new(&[TraceSolid { mesh: b, color: [1.0; 3], material: Material::of(crate::MaterialKind::Glass), maps: vec![], image: None }]);
+    let scene = TraceScene::new(&[TraceSolid {
+        mesh: b,
+        color: [1.0; 3],
+        material: Material::of(crate::MaterialKind::Glass),
+        maps: vec![],
+        image: None,
+        surface: None,
+    }]);
     let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
     let view = TraceView::new(&camera, [0.0; 3], 200.0);
     let lighting = Lighting { ambient: 0.2, lights: vec![crate::Light { dir: [0.0, 0.0, 1.0], ..Default::default() }] };
@@ -1020,7 +1052,7 @@ fn dispersive_glass_lets_the_page_through_like_plain_glass() {
     let lights = TraceLights::new(&Lighting { ambient: 0.3, lights: vec![crate::Light { dir: [0.0, 0.0, 1.0], ..Default::default() }] }, &view);
     let coverage = |dispersion: f64| {
         let glass = Material { dispersion, ..Material::of(crate::MaterialKind::Glass) };
-        let scene = TraceScene::new(&[TraceSolid { mesh: ball.clone(), color: [1.0; 3], material: glass, maps: vec![], image: None }]);
+        let scene = TraceScene::new(&[TraceSolid { mesh: ball.clone(), color: [1.0; 3], material: glass, maps: vec![], image: None, surface: None }]);
         let mut film = Film::new(Region { x0: -20.0, y0: -4.0, px: 4.0, w: 10, h: 2 });
         film.denoise = false;
         render(&scene, &view, &lights, &TraceOptions { bounces: 4, ..Default::default() }, &mut film, 32);
@@ -1042,7 +1074,14 @@ fn a_models_vertex_colours_colour_where_the_ray_hits() {
     let camera = Camera::default();
     let (c, s) = (mesh.center(), mesh.size());
     let (view, pr) = (TraceView::new(&camera, c, s), camera.projector(c, s));
-    let scene = TraceScene::new(&[TraceSolid { mesh: mesh.clone(), color: [0.5; 3], material: Material::default(), maps: vec![], image: None }]);
+    let scene = TraceScene::new(&[TraceSolid {
+        mesh: mesh.clone(),
+        color: [0.5; 3],
+        material: Material::default(),
+        maps: vec![],
+        image: None,
+        surface: None,
+    }]);
     let at = |x: f64| {
         let (q, _) = pr.project([x, 50.0, 0.0]);
         scene.hit(&view.ray(q[0], q[1]), 1e-9, 1e9).expect("hits the square").1.rgb.expect("coloured")
@@ -1058,6 +1097,7 @@ fn a_models_vertex_colours_colour_where_the_ray_hits() {
         material: Material::default(),
         maps: vec![],
         image: None,
+        surface: None,
     }]);
     assert!(plain.tris.iter().all(|t| t.rgb.is_none()));
 }

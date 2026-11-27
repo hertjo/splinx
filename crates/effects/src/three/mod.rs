@@ -895,7 +895,7 @@ fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: 
 
 /// A built solid's drawn faces as art: [`face_nodes`], with its texture (an imported model's) multiplied over them.
 fn solid_face_nodes(n: &Node, b: &Built, faces: Vec<splinx_three::DrawnFace>) -> Vec<Arc<Node>> {
-    let layer = imported::texture_of(&b.p).and_then(|t| imported::texture_layer(n, &b.mesh, &faces, &t));
+    let layer = imported::shade_of(&b.p).and_then(|t| imported::texture_layer(n, &b.mesh, &faces, &t));
     let mut out = face_nodes(n, faces, b.material.see_through());
     out.extend(layer);
     out

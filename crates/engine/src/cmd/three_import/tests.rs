@@ -373,3 +373,92 @@ fn every_light_of_the_file_lights_the_scene_from_its_own_direction() {
     assert!(r["warnings"].as_array().unwrap().iter().all(|w| !w.as_str().unwrap().contains("lights")), "{r}");
     assert!(splinx_render::effects::three_d_art(scene).is_some());
 }
+
+/// A PNG of `w` × `h` RGBA pixels as a data URI.
+fn png_uri(w: u32, h: u32, px: &[[u8; 4]]) -> String {
+    let img = image::RgbaImage::from_fn(w, h, |x, y| image::Rgba(px[(y * w + x) as usize]));
+    let mut bytes = vec![];
+    img.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).unwrap();
+    format!("data:image/png;base64,{}", splinx_format::base64_encode(&bytes))
+}
+
+/// A textured square (two triangles, texture coordinates over the whole image) whose material has a base colour
+/// texture, a normal map laid with a texture transform of its own and an occlusion map; `extra` merged into the
+/// material.
+fn mapped_square(material: Value) -> Vec<u8> {
+    let mut b = B::default();
+    let pos = b.floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0], "VEC3", true);
+    let uv = b.floats(&[0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0], "VEC2", false);
+    let idx = b.indices(&[0, 1, 2, 0, 2, 3]);
+    let base = png_uri(2, 1, &[[200, 120, 40, 255], [40, 120, 200, 255]]);
+    let normal = png_uri(1, 1, &[[200, 128, 230, 255]]);
+    // occlusion in red: open on the left, half on the right
+    let ao = png_uri(2, 1, &[[255, 0, 0, 255], [128, 0, 0, 255]]);
+    b.gltf(json!({
+        "nodes": [{"name": "Square", "mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": pos, "TEXCOORD_0": uv}, "indices": idx, "material": 0}]}],
+        "materials": [material],
+        "textures": [{"source": 0}, {"source": 1}, {"source": 2}],
+        "images": [{"uri": base}, {"uri": normal}, {"uri": ao}],
+    }))
+}
+
+/// Normal and occlusion maps reach the member for the ray tracer (decoded, registered, with their scale, strength and
+/// the transform between their coordinates and the base colour texture's); vector drawings get the texture darkened
+/// by the occlusion (`shade`).
+#[test]
+fn normal_and_occlusion_maps_are_kept_per_texel() {
+    let mut s = new_doc();
+    let material = json!({"name": "Leather",
+        "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}},
+        "normalTexture": {"index": 1, "scale": 0.7, "extensions": {"KHR_texture_transform": {"scale": [4, 4]}}},
+        "occlusionTexture": {"index": 2, "strength": 0.8}});
+    let r = import(&mut s, &mapped_square(material), json!({}));
+    let id = member(&r, "Square")["id"].as_u64().unwrap();
+    let p = params(&s, id);
+    assert!(!r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("not used")), "{r}");
+    let normal = &p["normalMap"];
+    assert_eq!(normal["scale"], 0.7);
+    assert_eq!(normal["transform"], json!([4.0, 0.0, 0.0, 4.0, 0.0, 0.0]), "the normal map repeats four times over the base texture's coordinates");
+    let ao = &p["occlusionMap"];
+    assert_eq!(ao["strength"], 0.8);
+    assert!(ao.get("transform").is_none());
+    for m in [normal, ao] {
+        assert!(splinx_render::effects::has_texture(m["image"].as_str().unwrap()), "registered for the ray tracer: {m}");
+    }
+    // the shade: the base texture, its right half dimmed by 0.5 (share) × 0.8 (strength) × (1 − 128/255) in linear
+    // light, its left half as it was
+    let shade = p["shade"]["image"].as_str().unwrap();
+    assert!(shade.starts_with(super::SHADE_PREFIX));
+    assert!(!splinx_render::effects::has_texture(shade), "the tracer reads the occlusion map itself");
+    let blob = s.doc().unwrap().doc.images.get(shade).unwrap().clone();
+    let img = image::load_from_memory(&blob.bytes).unwrap().to_rgba8();
+    assert_eq!(img.dimensions(), (2, 1));
+    let lin = |v: u8| splinx_three::gltf::space::linear_of(f64::from(v) / 255.0);
+    let left = img.get_pixel(0, 0).0;
+    assert!((i32::from(left[0]) - 200).abs() <= 3, "{left:?}");
+    let right = img.get_pixel(1, 0).0;
+    let dim = 1.0 - 0.5 * 0.8 * (1.0 - 128.0 / 255.0);
+    let want = splinx_three::gltf::space::srgb(lin(200) * dim) * 255.0;
+    // the right texel's centre is a quarter of the way into the occlusion's blend from its left texel
+    assert!(f64::from(right[2]) < 200.0 && (f64::from(right[2]) - want).abs() < 12.0, "{right:?} vs {want}");
+    // the texture coordinates are kept in the stored mesh
+    let key = p["key"].as_str().unwrap();
+    let ply = s.doc().unwrap().doc.images.get(key).unwrap().bytes.clone();
+    assert!(String::from_utf8_lossy(&ply[..300]).contains("property float u"));
+}
+
+/// Without a base colour texture, the maps still lay on the surface through their own coordinates, and vector drawings
+/// multiply the occlusion alone; a map on another set of coordinates is left out with a warning.
+#[test]
+fn maps_without_a_base_texture() {
+    let mut s = new_doc();
+    let r = import(&mut s, &mapped_square(json!({"name": "Plain", "occlusionTexture": {"index": 2}})), json!({}));
+    let p = params(&s, member(&r, "Square")["id"].as_u64().unwrap());
+    assert!(p.get("texture").is_none() && p["occlusionMap"].is_object() && p["shade"].is_object(), "{p}");
+    let material = json!({"name": "Plain", "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2, "texCoord": 1}});
+    let r = import(&mut s, &mapped_square(material), json!({}));
+    let p = params(&s, member(&r, "Square")["id"].as_u64().unwrap());
+    assert!(p["normalMap"].is_object() && p.get("occlusionMap").is_none() && p.get("shade").is_none(), "{p}");
+    assert!(r["warnings"].to_string().contains("another set of texture coordinates"), "{r}");
+}

@@ -133,6 +133,13 @@ pub struct Material {
     pub metallic_roughness_texture: Option<TextureRef>,
     /// The emissive texture (sRGB), times `emissive`.
     pub emissive_texture: Option<TextureRef>,
+    /// The tangent-space normal map (linear; x along the texture's u, y up the image, z out of the surface) and the
+    /// scale on its x and y.
+    pub normal_texture: Option<TextureRef>,
+    pub normal_scale: f64,
+    /// The ambient occlusion map (red, linear: 1 open, 0 fully occluded) and its strength (0–1).
+    pub occlusion_texture: Option<TextureRef>,
+    pub occlusion_strength: f64,
     pub metallic: f64,
     pub roughness: f64,
     pub emissive: V3,
@@ -145,8 +152,16 @@ pub struct Material {
     pub transmission: f64,
     /// `KHR_materials_ior` (1.5 without it).
     pub ior: f64,
-    /// Parts of the material Splinx doesn't use (normal maps, occlusion, other extensions…), for the import report.
+    /// Parts of the material Splinx doesn't use (clearcoat, sheen, other extensions…), for the import report.
     pub ignored: Vec<String>,
+}
+
+impl Material {
+    /// The texture whose coordinates a primitive keeps: the base colour texture's, else the first other map's (normal,
+    /// occlusion, metallic-roughness, emissive). Maps that use another set of coordinates can't be laid on the surface.
+    pub fn uv_map(&self) -> Option<TextureRef> {
+        self.base_texture.or(self.normal_texture).or(self.occlusion_texture).or(self.metallic_roughness_texture).or(self.emissive_texture)
+    }
 }
 
 impl Default for Material {
@@ -157,6 +172,10 @@ impl Default for Material {
             base_texture: None,
             metallic_roughness_texture: None,
             emissive_texture: None,
+            normal_texture: None,
+            normal_scale: 1.0,
+            occlusion_texture: None,
+            occlusion_strength: 1.0,
             metallic: 1.0,
             roughness: 1.0,
             emissive: [0.0; 3],
@@ -177,7 +196,8 @@ pub struct Primitive {
     pub positions: Vec<V3>,
     pub triangles: Vec<[usize; 3]>,
     pub normals: Option<Vec<V3>>,
-    /// The texture coordinates the material's base colour texture uses (glTF's: v down the image), per vertex.
+    /// The texture coordinates the material's textures use ([`Material::uv_map`]'s set; glTF's: v down the image), per
+    /// vertex.
     pub uvs: Option<Vec<P2>>,
     /// Vertex colours (`COLOR_0`), linear RGBA.
     pub colors: Option<Vec<[f64; 4]>>,
@@ -265,8 +285,8 @@ pub struct Gltf {
     pub meshes: Vec<Mesh>,
     pub materials: Vec<Material>,
     pub textures: Vec<Texture>,
-    /// The images the materials' base colour, metallic-roughness and emissive textures use (others are not read:
-    /// `None`).
+    /// The images the materials' textures use (base colour, metallic-roughness, emissive, normal, occlusion; others
+    /// are not read: `None`).
     pub images: Vec<Option<Image>>,
     pub cameras: Vec<Camera>,
     pub lights: Vec<Light>,
@@ -516,10 +536,13 @@ impl Gltf {
             m.alpha_cutoff = f64_of(v, "alphaCutoff").unwrap_or(0.5);
             m.double_sided = v.get("doubleSided").and_then(Value::as_bool).unwrap_or(false);
             m.emissive_texture = v.get("emissiveTexture").and_then(|t| texture_ref(t, textures));
-            for (key, what) in [("normalTexture", "normal map"), ("occlusionTexture", "occlusion map")] {
-                if v.get(key).is_some() {
-                    m.ignored.push(what.into());
-                }
+            if let Some(t) = v.get("normalTexture") {
+                m.normal_texture = texture_ref(t, textures);
+                m.normal_scale = f64_of(t, "scale").unwrap_or(1.0).clamp(-10.0, 10.0);
+            }
+            if let Some(t) = v.get("occlusionTexture") {
+                m.occlusion_texture = texture_ref(t, textures);
+                m.occlusion_strength = f64_of(t, "strength").unwrap_or(1.0).clamp(0.0, 1.0);
             }
             if let Some(exts) = v.get("extensions").and_then(Value::as_object) {
                 for k in exts.keys().filter(|k| !KNOWN.contains(&k.as_str())) {
@@ -586,7 +609,7 @@ impl Gltf {
         }
         let attr = |key: &str| -> Option<Accessor> { usize_of(attrs, key).and_then(|a| data.accessor(a).ok()).filter(|a| a.count() == n) };
         let material = usize_of(p, "material").filter(|m| *m < self.materials.len());
-        let set = material.and_then(|m| self.materials.get(m)).and_then(|m| m.base_texture).map_or(0, |t| t.tex_coord);
+        let set = material.and_then(|m| self.materials.get(m)).and_then(Material::uv_map).map_or(0, |t| t.tex_coord);
         let normals = attr("NORMAL").map(|a| (0..n).map(|i| a.get::<3>(i)).collect());
         let uvs = attr(&format!("TEXCOORD_{set}")).map(|a| (0..n).map(|i| a.get::<2>(i)).collect());
         let colors = attr("COLOR_0").map(|a| {
@@ -612,7 +635,7 @@ impl Gltf {
         Ok(Some(Primitive { positions, triangles, normals, uvs, colors, joints, weights, targets, material }))
     }
 
-    /// The textures, and the images the materials' base colours use (read now: only those).
+    /// The textures, and the images the materials use (read now: only those).
     fn read_textures(&mut self, json: &Value, data: &Data, resolve: &Resolve) {
         let images = arr(json, "images");
         for t in arr(json, "textures").iter().take(MAX_ITEMS) {
@@ -626,7 +649,7 @@ impl Gltf {
         let used: Vec<usize> = self
             .materials
             .iter()
-            .flat_map(|m| [m.base_texture, m.metallic_roughness_texture, m.emissive_texture])
+            .flat_map(|m| [m.base_texture, m.metallic_roughness_texture, m.emissive_texture, m.normal_texture, m.occlusion_texture])
             .flatten()
             .filter_map(|t| self.textures.get(t.texture))
             .filter_map(|t| t.image)

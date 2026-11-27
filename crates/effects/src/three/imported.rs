@@ -9,7 +9,11 @@
 //! - **Textures.** `texture: {image, width, height, wrap: [s, t]}` names an image in the document's blobs laid on the
 //!   surface through the model's texture coordinates ([`splinx_three::UV_SPAN`] points per image). Vector drawings
 //!   lay the image over each visible face (one affine map per triangle), multiplied onto the lit faces; the ray tracer
-//!   samples it ([`register_texture`]).
+//!   samples it ([`register_texture`]). `shade` (same shape) replaces it in vector drawings: the texture darkened by
+//!   the material's occlusion map.
+//! - **Material maps.** `normalMap` (with `scale`) and `occlusionMap` (with `strength`), each an image as above plus
+//!   an optional `transform` (the affine map from the mesh's texture coordinates to the map's), are read by the ray
+//!   tracer per texel ([`splinx_three::trace::SurfaceMaps`]).
 //! - **Eye distance.** A scene's `eyeDistance` (points) puts its perspective eye that far from the target, whatever
 //!   the scene's size: an imported camera's view, exactly.
 
@@ -81,17 +85,32 @@ pub fn eye_size(p: &Value, size: f64) -> f64 {
     size
 }
 
-/// A member's texture: the image's key and size, how it repeats.
+/// A member's texture: the image's key and size, how it repeats, and (a map laid with a texture transform of its
+/// own) the affine map from the mesh's texture coordinates to the image's.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Tex {
     pub key: String,
     pub width: u32,
     pub height: u32,
     pub wrap: [Wrap; 2],
+    pub transform: Option<[f64; 6]>,
 }
 
+/// The base colour texture a member lays on its surface (`texture`).
 pub(super) fn texture_of(p: &Value) -> Option<Tex> {
-    let t = p.get("texture").filter(|t| t.is_object())?;
+    image_param(p, "texture")
+}
+
+/// The image vector drawings multiply onto a member's faces: `shade` (its base colour texture darkened by its occlusion
+/// map, made at import), else its base colour texture.
+pub(super) fn shade_of(p: &Value) -> Option<Tex> {
+    image_param(p, "shade").or_else(|| texture_of(p))
+}
+
+/// The texture under `key` in a model effect's parameters: `{image, width, height, wrap?: [s, t], transform?: [a, b,
+/// c, d, e, f]}`.
+fn image_param(p: &Value, key: &str) -> Option<Tex> {
+    let t = p.get(key).filter(|t| t.is_object())?;
     let key = t.get("image").and_then(Value::as_str).filter(|k| !k.is_empty())?.to_string();
     let dim = |k: &str| t.get(k).and_then(Value::as_u64).and_then(|v| u32::try_from(v).ok()).filter(|v| (1..=1 << 15).contains(v));
     let wrap = |i: usize| match t.get("wrap").and_then(|w| w.get(i)).and_then(Value::as_str) {
@@ -99,7 +118,11 @@ pub(super) fn texture_of(p: &Value) -> Option<Tex> {
         Some("mirror") => Wrap::Mirror,
         _ => Wrap::Repeat,
     };
-    Some(Tex { key, width: dim("width")?, height: dim("height")?, wrap: [wrap(0), wrap(1)] })
+    let transform = t.get("transform").and_then(Value::as_array).filter(|a| a.len() == 6).and_then(|a| {
+        let m: Vec<f64> = a.iter().filter_map(Value::as_f64).filter(|v| v.is_finite()).collect();
+        <[f64; 6]>::try_from(m).ok()
+    });
+    Some(Tex { key, width: dim("width")?, height: dim("height")?, wrap: [wrap(0), wrap(1)], transform })
 }
 
 /// At most this many copies of a repeating texture are laid on one face.
@@ -201,10 +224,10 @@ pub(super) fn texture_layer(n: &Node, mesh: &Mesh, faces: &[DrawnFace], tex: &Te
     Some(Arc::new(layer))
 }
 
-/// Decoded textures by their blob's key, for the ray tracer (linear RGB): the engine decodes a document's texture
-/// blobs and registers them ([`register_texture`]).
-/// A decoded texture: width, height, linear RGB texels.
-type Texels = (usize, usize, Arc<Vec<[f32; 3]>>);
+/// Decoded textures by their blob's key, for the ray tracer: the engine decodes a document's texture blobs and
+/// registers them ([`register_texture`]). A decoded texture: width, height, RGBA texels as stored (a colour image is
+/// made linear as it is sampled; a normal, occlusion or metallic-roughness map is data).
+type Texels = (usize, usize, Arc<Vec<[u8; 4]>>);
 
 fn textures() -> &'static Mutex<HashMap<String, Texels>> {
     static T: OnceLock<Mutex<HashMap<String, Texels>>> = OnceLock::new();
@@ -219,9 +242,7 @@ pub fn register_texture(key: &str, width: usize, height: usize, rgba: &[u8]) -> 
     if width == 0 || height == 0 || width.saturating_mul(height) > MAX_TEXELS || rgba.len() < width * height * 4 {
         return Err(format!("texture {key}: {width} × {height} isn't an image Splinx keeps"));
     }
-    let lut: Vec<f32> = (0..256).map(|v| splinx_three::gltf::space::linear_of(f64::from(v as u8) / 255.0) as f32).collect();
-    let texels: Vec<[f32; 3]> =
-        rgba.as_chunks::<4>().0.iter().take(width * height).map(|p| [0, 1, 2].map(|k| lut.get(usize::from(p[k])).copied().unwrap_or(0.0))).collect();
+    let texels: Vec<[u8; 4]> = rgba.as_chunks::<4>().0.iter().take(width * height).copied().collect();
     if let Ok(mut t) = textures().lock() {
         t.insert(key.to_string(), (width, height, Arc::new(texels)));
     }
@@ -235,9 +256,28 @@ pub fn has_texture(key: &str) -> bool {
 
 /// The surface image a member's texture makes for the ray tracer, if its image is registered.
 pub(super) fn surface_image(p: &Value) -> Option<splinx_three::trace::SurfaceImage> {
-    let tex = texture_of(p)?;
+    registered(&texture_of(p)?, true)
+}
+
+/// The registered image of `tex` for the ray tracer: a colour image (`srgb`) or data.
+fn registered(tex: &Tex, srgb: bool) -> Option<splinx_three::trace::SurfaceImage> {
     let (width, height, texels) = textures().lock().ok()?.get(&tex.key).cloned()?;
-    Some(splinx_three::trace::SurfaceImage { width, height, texels, span: UV_SPAN, wrap: tex.wrap })
+    Some(splinx_three::trace::SurfaceImage { width, height, texels, srgb, span: UV_SPAN, wrap: tex.wrap, transform: tex.transform })
+}
+
+/// A member's material maps beyond its base colour for the ray tracer: `normalMap` (`scale`), `occlusionMap`
+/// (`strength`), each `{image, width, height, wrap, transform?}`; `None` without any registered one.
+pub(super) fn surface_maps(p: &Value) -> Option<Arc<splinx_three::trace::SurfaceMaps>> {
+    let factor = |key: &str, k: &str, lo: f64, hi: f64| {
+        p.get(key).and_then(|t| t.get(k)).and_then(Value::as_f64).filter(|v| v.is_finite()).map_or(1.0, |v| v.clamp(lo, hi))
+    };
+    let maps = splinx_three::trace::SurfaceMaps {
+        normal: image_param(p, "normalMap").and_then(|t| registered(&t, false)),
+        normal_scale: factor("normalMap", "scale", -10.0, 10.0),
+        occlusion: image_param(p, "occlusionMap").and_then(|t| registered(&t, false)),
+        occlusion_strength: factor("occlusionMap", "strength", 0.0, 1.0),
+    };
+    maps.any().then(|| Arc::new(maps))
 }
 
 #[cfg(test)]
@@ -489,5 +529,29 @@ mod tests {
         let img = surface_image(&b.p).unwrap();
         assert!(img.sample([0.25 * UV_SPAN, 0.5 * UV_SPAN]).unwrap()[0] > 0.99);
         assert!(register_texture("texture-y", 4, 4, &[0; 8]).is_err(), "too few pixels");
+    }
+
+    /// A member's normal and occlusion maps reach the ray tracer as data images (not made linear), with their scale,
+    /// strength and transform; vector drawings multiply its `shade` instead of its texture.
+    #[test]
+    fn material_maps_reach_the_tracer_and_the_shade_the_vector_drawing() {
+        let p = json!({
+            "texture": {"image": "texture-base", "width": 2, "height": 1},
+            "shade": {"image": "shade-base", "width": 2, "height": 1},
+            "normalMap": {"image": "texture-nrm", "width": 1, "height": 1, "scale": 0.5, "transform": [2, 0, 0, 2, 0, 0]},
+            "occlusionMap": {"image": "texture-ao", "width": 1, "height": 1, "strength": 0.75},
+        });
+        assert!(surface_maps(&p).is_none(), "nothing registered yet");
+        register_texture("texture-nrm", 1, 1, &[255, 128, 255, 255]).unwrap();
+        register_texture("texture-ao", 1, 1, &[64, 0, 0, 255]).unwrap();
+        let maps = surface_maps(&p).unwrap();
+        let n = maps.normal.as_ref().unwrap();
+        assert!(!n.srgb && n.transform == Some([2.0, 0.0, 0.0, 2.0, 0.0, 0.0]) && maps.normal_scale == 0.5);
+        // data, not colour: 128 reads 0.502, not 0.216
+        assert!((n.sample([0.0, 0.0]).unwrap()[1] - 128.0 / 255.0).abs() < 1e-6);
+        assert!((maps.occlusion_at([0.0, 0.0]) - (1.0 - 0.75 * (1.0 - 64.0 / 255.0))).abs() < 1e-6);
+        assert_eq!(shade_of(&p).unwrap().key, "shade-base");
+        assert_eq!(texture_of(&p).unwrap().key, "texture-base");
+        assert_eq!(shade_of(&json!({"texture": {"image": "texture-base", "width": 2, "height": 1}})).unwrap().key, "texture-base");
     }
 }

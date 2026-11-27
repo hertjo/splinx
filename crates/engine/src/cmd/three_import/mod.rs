@@ -192,7 +192,7 @@ enum Mean {
     Color,
 }
 
-/// A material's texture, decoded once.
+/// A texture decoded and kept as a blob (once per texture).
 #[derive(Clone)]
 struct Tex {
     key: String,
@@ -200,7 +200,86 @@ struct Tex {
     height: u32,
     rgba: Arc<Vec<u8>>,
     wrap: [gltf::Wrap; 2],
-    map: gltf::TextureRef,
+}
+
+impl Tex {
+    /// As a model effect's image parameter (`texture`, `normalMap`…), with the map from the mesh's texture
+    /// coordinates to this image's when it has its own.
+    fn param(&self, transform: Option<[f64; 6]>) -> Value {
+        let mut v = json!({"image": self.key, "width": self.width, "height": self.height, "wrap": self.wrap.map(gltf::Wrap::name)});
+        if let Some(t) = transform {
+            v["transform"] = json!(t);
+        }
+        v
+    }
+}
+
+/// How the vector drawing's texture is darkened by an occlusion map: the share of a face's light that is ambient in
+/// the default lighting (`Lighting::ambient`), the light an occlusion map dims.
+const SHADE_SHARE: f64 = 0.5;
+
+/// The prefix of a texture darkened by its occlusion map for vector drawings (not registered for the ray tracer, which
+/// reads the occlusion map itself).
+pub const SHADE_PREFIX: &str = "shade-";
+
+/// The affine map from texture coordinates laid by `from` to those `to` uses (`to`'s transform after `from`'s
+/// inverse); `Ok(None)` when they are the same, `Err` when `to` reads another set of coordinates or `from` can't be
+/// inverted.
+fn relative_transform(from: gltf::TextureRef, to: gltf::TextureRef) -> std::result::Result<Option<[f64; 6]>, ()> {
+    if from.tex_coord != to.tex_coord {
+        return Err(());
+    }
+    if from.transform == to.transform {
+        return Ok(None);
+    }
+    const ID: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+    let [a, b, c, d, e, f] = from.transform.unwrap_or(ID);
+    let det = a * d - b * c;
+    if det.abs() <= 1e-12 || det.is_nan() {
+        return Err(());
+    }
+    // the inverse of u' = a·u + c·v + e, v' = b·u + d·v + f
+    let inv = [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+    let [p, q, r, s, t, w] = to.transform.unwrap_or(ID);
+    // to ∘ inv
+    Ok(Some([
+        p * inv[0] + r * inv[1],
+        q * inv[0] + s * inv[1],
+        p * inv[2] + r * inv[3],
+        q * inv[2] + s * inv[3],
+        p * inv[4] + r * inv[5] + t,
+        q * inv[4] + s * inv[5] + w,
+    ]))
+}
+
+/// The base colour texture `base` (RGBA, `w` × `h`; or plain white without one) darkened by the occlusion map `ao`
+/// (its red, sampled at the same texture point) by `share` × `strength` of the way to black: what vector drawings
+/// multiply onto the faces.
+fn shade_image(base: Option<(&[u8], usize, usize)>, ao: (&[u8], usize, usize), strength: f64, share: f64) -> image::RgbaImage {
+    let (aw, ah) = (ao.1.max(1), ao.2.max(1));
+    let (w, h) = base.map_or((aw, ah), |b| (b.1.max(1), b.2.max(1)));
+    let k = (share * strength).clamp(0.0, 1.0);
+    let lut: Vec<f64> = (0..256).map(|v| space::linear_of(f64::from(v as u8) / 255.0)).collect();
+    // the occlusion at a texel's centre (bilinear over the map)
+    let occlusion = |x: usize, y: usize| -> f64 {
+        let u = (x as f64 + 0.5) / w as f64 * aw as f64 - 0.5;
+        let v = (y as f64 + 0.5) / h as f64 * ah as f64 - 0.5;
+        let (x0, y0) = (u.floor().max(0.0) as usize, v.floor().max(0.0) as usize);
+        let (x1, y1) = ((x0 + 1).min(aw - 1), (y0 + 1).min(ah - 1));
+        let (tx, ty) = ((u - x0 as f64).clamp(0.0, 1.0), (v - y0 as f64).clamp(0.0, 1.0));
+        let r = |x: usize, y: usize| f64::from(ao.0.get((y.min(ah - 1) * aw + x.min(aw - 1)) * 4).copied().unwrap_or(255)) / 255.0;
+        let top = r(x0, y0) * (1.0 - tx) + r(x1, y0) * tx;
+        let bottom = r(x0, y1) * (1.0 - tx) + r(x1, y1) * tx;
+        top * (1.0 - ty) + bottom * ty
+    };
+    image::RgbaImage::from_fn(w as u32, h as u32, |x, y| {
+        let (x, y) = (x as usize, y as usize);
+        let dim = 1.0 - k * (1.0 - occlusion(x, y).clamp(0.0, 1.0));
+        let px = base.and_then(|b| b.0.get((y * w + x) * 4..(y * w + x) * 4 + 4)).map_or([255; 4], |p| [p[0], p[1], p[2], p[3]]);
+        // darkened in linear light
+        let c = |v: u8| (space::srgb(lut.get(usize::from(v)).copied().unwrap_or(0.0) * dim) * 255.0).round().clamp(0.0, 255.0) as u8;
+        image::Rgba([c(px[0]), c(px[1]), c(px[2]), px[3]])
+    })
 }
 
 struct Ctx<'a> {
@@ -211,8 +290,9 @@ struct Ctx<'a> {
     textures_as_image: bool,
     path: String,
     blobs: Blobs,
+    /// Textures kept as blobs, by texture index.
     tex: HashMap<usize, Option<Tex>>,
-    /// Textures averaged over the surface (metallic-roughness, emissive), decoded, by texture index.
+    /// Textures decoded, by texture index.
     decoded: HashMap<usize, Option<Decoded>>,
     /// The paths of names given so far: a name a file repeats under one parent gets ` (2)`, ` (3)`… in its path, so
     /// every member and group has its own (a refresh matches by it).
@@ -344,7 +424,7 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
     for (key, blob) in &cx.blobs.list {
         if blob.mime.starts_with("model/") {
             fx::register_model(key, &blob.bytes).map_err(|e| bad(IMPORT, format!("{name}: {e}")))?;
-        } else if !fx::has_texture(key) {
+        } else if key.starts_with(TEXTURE_PREFIX) && !fx::has_texture(key) {
             let _ = register_texture(key, &blob.bytes);
         }
     }
@@ -673,14 +753,46 @@ impl Ctx<'_> {
         }
         let look = bake::look(&material);
         let base_lin = [material.base[0], material.base[1], material.base[2]];
-        // the texture: laid on the surface, or averaged into vertex colours
-        let tex = prim.material.and_then(|m| self.texture(m));
-        let uvs: Option<Vec<[f64; 2]>> = match (&tex, &prim.uvs) {
-            (Some(t), Some(uv)) => Some(uv.iter().map(|q| t.map.map(*q)).collect()),
+        // the texture: laid on the surface, or averaged into vertex colours; the coordinates kept are those of the base
+        // colour texture (else of the first other map), through its transform
+        let tex = material.base_texture.and_then(|r| self.tex(r.texture));
+        let uv_map = material.uv_map();
+        let uvs: Option<Vec<[f64; 2]>> = match (uv_map, &prim.uvs) {
+            (Some(r), Some(uv)) => Some(uv.iter().map(|q| r.map(*q)).collect()),
             _ => None,
         };
         let too_big = prim.triangles.len() > self.faces;
         let use_image = tex.is_some() && uvs.is_some() && self.textures_as_image && !too_big;
+        // the normal and occlusion maps, read per texel by the ray tracer, need the coordinates too
+        let mut maps: Vec<(&str, Value)> = vec![];
+        let mut shade: Option<Tex> = None;
+        let wants_maps = material.normal_texture.is_some() || material.occlusion_texture.is_some();
+        if wants_maps && (uvs.is_none() || too_big) {
+            self.warnings.push(format!(
+                "{name}: its normal and occlusion maps are left out ({})",
+                if too_big { "the mesh was simplified" } else { "it has no texture coordinates" }
+            ));
+        } else if let Some(base) = uv_map.filter(|_| wants_maps) {
+            for (key, r) in [("normalMap", material.normal_texture), ("occlusionMap", material.occlusion_texture)] {
+                let Some(r) = r else { continue };
+                let Ok(transform) = relative_transform(base, r) else {
+                    self.warnings.push(format!("{name}: its {key} uses another set of texture coordinates: left out"));
+                    continue;
+                };
+                let Some(t) = self.tex(r.texture) else { continue };
+                let mut v = t.param(transform);
+                if key == "normalMap" {
+                    v["scale"] = json!(material.normal_scale);
+                } else {
+                    v["strength"] = json!(material.occlusion_strength);
+                    // vector drawings: the texture (or white) darkened by the occlusion, where the two line up
+                    if transform.is_none() && (use_image || tex.is_none()) {
+                        shade = self.shade(tex.as_ref().filter(|_| use_image), &t, material.occlusion_strength);
+                    }
+                }
+                maps.push((key, v));
+            }
+        }
         let mut colors_lin: Option<Vec<[f64; 3]>> = prim.colors.as_ref().map(|c| c.iter().map(|c| [c[0], c[1], c[2]]).collect());
         let mut texture_mode = None;
         if let (Some(t), Some(uv), false) = (&tex, &uvs, use_image) {
@@ -699,6 +811,7 @@ impl Ctx<'_> {
         // vertex colours replace the solid's colour: the base colour factor goes into them
         let colors: Option<Vec<[f64; 3]>> = colors_lin.map(|c| c.iter().map(|c| [0, 1, 2].map(|k| space::srgb(c[k] * base_lin[k]))).collect());
         let flat = prim.normals.as_ref().is_some_and(|n| faceted(&positions, &prim.triangles, n));
+        let keep_uvs = use_image || !maps.is_empty();
         let (model_positions, triangles, uv_out, colors_out) = if too_big {
             let mut m = splinx_three::Model {
                 positions: positions.clone(),
@@ -710,7 +823,7 @@ impl Ctx<'_> {
             self.warnings.push(format!("{name}: simplified from {} to {} triangles (faces)", prim.triangles.len(), m.triangles.len()));
             (m.positions, m.triangles, None, m.colors)
         } else {
-            (positions, prim.triangles.clone(), if use_image { uvs } else { None }, colors)
+            (positions, prim.triangles.clone(), if keep_uvs { uvs } else { None }, colors)
         };
         let ply = bake::ply(&model_positions, &triangles, uv_out.as_deref(), colors_out.as_deref());
         let key = format!("model-{}", splinx_doc::links::hash_bytes(&ply));
@@ -754,7 +867,13 @@ impl Ctx<'_> {
             params["detail"] = json!(d);
         }
         if let (Some(t), true) = (&tex, use_image) {
-            params["texture"] = json!({"image": t.key, "width": t.width, "height": t.height, "wrap": t.wrap.map(gltf::Wrap::name)});
+            params["texture"] = t.param(None);
+        }
+        for (key, v) in maps {
+            params[key] = v;
+        }
+        if let Some(t) = shade {
+            params["shade"] = t.param(None);
         }
         if !material.ignored.is_empty() {
             let note = format!("{}: {} not used", material.name, material.ignored.join(", "));
@@ -766,22 +885,13 @@ impl Ctx<'_> {
     }
 
     /// The mean of `f` over the surface `prim` covers, of texture `r` (decoded once per texture; [`bake::mean_over`]).
-    /// The primitive's coordinates are its base colour texture's set; for a texture using another, the whole image's
-    /// mean.
+    /// The primitive's coordinates are those of the material's [`gltf::Material::uv_map`]; for a texture using another
+    /// set, the whole image's mean.
     fn mean_of(&mut self, m: usize, r: gltf::TextureRef, prim: &gltf::Primitive, f: Mean) -> Option<[f64; 3]> {
         let g = self.g;
-        let base_set = g.materials.get(m)?.base_texture.map_or(0, |b| b.tex_coord);
+        let base_set = g.materials.get(m)?.uv_map().map_or(0, |b| b.tex_coord);
         let wrap = g.textures.get(r.texture)?.wrap;
-        let decoded = self
-            .decoded
-            .entry(r.texture)
-            .or_insert_with(|| {
-                let img = g.images.get(g.textures.get(r.texture)?.image?)?.as_ref()?;
-                let px = image::load_from_memory(&img.bytes).ok()?.to_rgba8();
-                Some((px.width() as usize, px.height() as usize, Arc::new(px.into_raw())))
-            })
-            .clone();
-        let (w, h, rgba) = decoded?;
+        let (w, h, rgba) = self.decode(r.texture)?;
         let uvs: Option<Vec<[f64; 2]>> = prim.uvs.as_ref().filter(|_| r.tex_coord == base_set).map(|u| u.iter().map(|q| r.map(*q)).collect());
         let px = bake::Pixels { width: w, height: h, rgba: &rgba };
         match f {
@@ -790,41 +900,82 @@ impl Ctx<'_> {
         }
     }
 
-    /// Material `m`'s base colour texture, decoded and kept as a blob (once per material).
-    fn texture(&mut self, m: usize) -> Option<Tex> {
-        if let Some(t) = self.tex.get(&m) {
+    /// Texture `i`'s image decoded (once per texture).
+    fn decode(&mut self, i: usize) -> Option<Decoded> {
+        if let Some(d) = self.decoded.get(&i) {
+            return d.clone();
+        }
+        let g = self.g;
+        let made = (|| {
+            let img = g.images.get(g.textures.get(i)?.image?)?.as_ref()?;
+            match image::load_from_memory(&img.bytes) {
+                Ok(px) => {
+                    let px = px.to_rgba8();
+                    Some((px.width() as usize, px.height() as usize, Arc::new(px.into_raw())))
+                }
+                Err(e) => {
+                    self.warnings.push(format!("texture {}: {e} (left out)", img.name));
+                    None
+                }
+            }
+        })();
+        self.decoded.insert(i, made.clone());
+        made
+    }
+
+    /// Texture `i` decoded and kept as a blob (once per texture).
+    fn tex(&mut self, i: usize) -> Option<Tex> {
+        if let Some(t) = self.tex.get(&i) {
             return t.clone();
         }
         let g = self.g;
         let made = (|| {
-            let r = g.materials.get(m)?.base_texture?;
-            let t = g.textures.get(r.texture)?;
+            let (width, height, rgba) = self.decode(i)?;
+            let t = g.textures.get(i)?;
             let img = g.images.get(t.image?)?.as_ref()?;
-            let decoded = match image::load_from_memory(&img.bytes) {
-                Ok(d) => d.to_rgba8(),
-                Err(e) => {
-                    self.warnings.push(format!("texture {}: {e} (left out)", img.name));
-                    return None;
-                }
-            };
-            let (width, height) = decoded.dimensions();
             // kept as the file has it where Splinx draws that format, else as PNG
             let (mime, bytes) = match image::guess_format(&img.bytes) {
                 Ok(image::ImageFormat::Png) => ("image/png", img.bytes.clone()),
                 Ok(image::ImageFormat::Jpeg) => ("image/jpeg", img.bytes.clone()),
                 Ok(image::ImageFormat::WebP) => ("image/webp", img.bytes.clone()),
                 _ => {
+                    let px = image::RgbaImage::from_raw(u32::try_from(width).ok()?, u32::try_from(height).ok()?, rgba.to_vec())?;
                     let mut png = vec![];
-                    decoded.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+                    px.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
                     ("image/png", png)
                 }
             };
             let key = format!("{TEXTURE_PREFIX}{}", splinx_doc::links::hash_bytes(&bytes));
             self.blobs.add(&key, ImageBlob::new(mime, bytes));
-            Some(Tex { key, width, height, rgba: Arc::new(decoded.into_raw()), wrap: t.wrap, map: r })
+            Some(Tex { key, width: u32::try_from(width).ok()?, height: u32::try_from(height).ok()?, rgba, wrap: t.wrap })
         })();
-        self.tex.insert(m, made.clone());
+        self.tex.insert(i, made.clone());
         made
+    }
+
+    /// The image vector drawings multiply onto a member's faces when its material has an occlusion map: `base` (or
+    /// white) darkened by `ao` ([`shade_image`]), kept as a blob (JPEG, or PNG where the texture has see-through
+    /// texels).
+    fn shade(&mut self, base: Option<&Tex>, ao: &Tex, strength: f64) -> Option<Tex> {
+        let img = shade_image(
+            base.map(|b| (b.rgba.as_slice(), b.width as usize, b.height as usize)),
+            (ao.rgba.as_slice(), ao.width as usize, ao.height as usize),
+            strength,
+            SHADE_SHARE,
+        );
+        let clear = img.pixels().any(|p| p.0[3] < 255);
+        let mut bytes = vec![];
+        let mime = if clear {
+            img.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).ok()?;
+            "image/png"
+        } else {
+            let rgb = image::DynamicImage::ImageRgba8(img.clone()).to_rgb8();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut std::io::Cursor::new(&mut bytes), 90).encode_image(&rgb).ok()?;
+            "image/jpeg"
+        };
+        let key = format!("{SHADE_PREFIX}{}", splinx_doc::links::hash_bytes(&bytes));
+        self.blobs.add(&key, ImageBlob::new(mime, bytes));
+        Some(Tex { key, width: img.width(), height: img.height(), rgba: Arc::new(img.into_raw()), wrap: base.map_or(ao.wrap, |b| b.wrap) })
     }
 }
 
