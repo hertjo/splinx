@@ -38,6 +38,7 @@ mod conformal;
 mod construction;
 mod distort;
 mod flow;
+mod flow3d;
 mod group;
 mod linear;
 mod linear_space;
@@ -49,6 +50,7 @@ pub mod puppet;
 mod raster;
 mod reshape;
 pub mod selectors;
+mod separation;
 pub mod stroke;
 mod stylize;
 pub mod svg_filter;
@@ -79,6 +81,7 @@ pub use construction::{
     values_json,
 };
 pub use flow::{FLOW, FLOW_DOC, FLOW_KEYS, FlowJob, flow_defaults, flow_field, flow_image, flow_job, flow_of, has_flow};
+pub use flow3d::{FLOW3D, FLOW3D_DOC, FLOW3D_KEYS, flow3d_defaults, flow3d_field, flow3d_of, to_scene};
 pub use group::{
     OutlineHook, PATHFINDER_EFFECTS, evaluate_container, has_container_appearance, has_pathfinder, is_pathfinder, member_shapes, paints,
     pathfinder_children,
@@ -96,6 +99,7 @@ pub use phase::{
 };
 pub use raster::{DEPTH_BLUR, MAX_BLUR_LEVELS, RadiusField, RasterFx, blur_levels, level_weight, outset, outset_around, raster_effects};
 pub use reshape::{expand_outlined, needs_outline, outline_art, outline_text, reshape};
+pub use separation::{SEPARATION_DOC, SEPARATION_KEYS, SEPARATION_PLOT, curve as separation_curve, separation_defaults, separation_field};
 /// Writing 3D files (glTF, OBJ) from [`three_d_export_solids`].
 pub use splinx_three::{
     ExportOptions as ThreeDExportOptions, ExportSolid as ThreeDExportSolid, to_glb as three_d_to_glb, to_gltf as three_d_to_gltf,
@@ -337,6 +341,8 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         g(CONSTRUCTION_PART, "Construction Part…", MATHEMATICS, construction::PART_DOC, construction::part_defaults()),
         g(FIELD, "Vector Field…", MATHEMATICS, FIELD_DOC, field_defaults()),
         g(FIELD_PART, "Vector Field Part…", MATHEMATICS, FIELD_PART_DOC, field_part_defaults()),
+        g(FLOW3D, "Flow in Space…", MATHEMATICS, FLOW3D_DOC, flow3d_defaults()),
+        g(SEPARATION_PLOT, "Separation Plot…", MATHEMATICS, SEPARATION_DOC, separation_defaults()),
         g(
             splinx_doc::animation::ECHO,
             "Echo…",
@@ -742,6 +748,8 @@ pub(crate) fn apply_one(id: &str, p: &Value, path: &PathData, b: Rect, ctx: &Geo
         FIELD => phase::field(path, b, p, None),
         // a part is drawn by its group's Vector Field; on its own it changes nothing
         FIELD_PART => path.clone(),
+        FLOW3D => flow3d::flat(path, p),
+        SEPARATION_PLOT => separation::separation_plot(path, b, p),
         three::line::LINE => three::line::flat(path, p),
         // a text animator moves the glyphs of type (see `type_animate`); on other art it changes nothing
         type_animate::ID => path.clone(),

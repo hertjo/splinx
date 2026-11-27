@@ -891,6 +891,34 @@ fixed order, so a field of + − × ÷ alone (Lorenz, Rössler) gives the same n
 - `math.separation {f | preset (lorenz), params?, start?, delta?: [1e-8, 0, 0], t1?: 30, dt?, every?: 10,
   lyapunov?: true}` → `{t, distance, log10, lyapunov?, doubling?}`: two trajectories delta apart side by side, and the
   largest Lyapunov exponent (Benettin's method).
+- `math.streamlines {f | preset, params?, window?, spacing?, test?: 0.5, t?: 0}` → `{lines, speed, spacing}`: evenly
+  spaced stream lines (Jobard–Lefer): each line stops `test` spacings from another, new seeds sit one spacing beside
+  the lines already drawn.
+- `math.field {f? | preset? (pendulum), params?, <parameter>?, x?, y?, width?, height?, cx?, cy?, span?, time?,
+  spacing?: 16, bands?: 5, arrowGap?, arrowSize?, streak?, phase?, draw?, theme?, lineWidth?, streamlines?, arrows?,
+  streaks?, quiver?, nullclines?, separatrices?, eigen?, points?, trajectories?, duration?, dt?, background?, name?}`
+  → `{id, parts, params, points}`: a phase portrait as a clip group with the live effect `math.field` (Effect ›
+  Mathematics › Vector Field); its members carry `math.fieldPart {part, band?, kind?, sign?, which?, start?,
+  duration?, draw?}` and are drawn from one portrait per frame: `streamlines` and `arrows` and `streaks` per speed
+  band, `quiver`, `nullclineU`, `nullclineV`, `points` (stable filled, unstable open, saddle crossed, centre dotted),
+  `eigen`, `separatrices`, `trajectory`. Keys: `effect:math.field:/<parameter>`, `/time`, `/phase`, `/draw`;
+  `effect:math.fieldPart:/draw`.
+- `math.flow {ids? | over? | x?, y?, width?, height?, f? | preset? (vortex), params?, cx?, cy?, span?, count?: 3000,
+  life?: 3, trail?: 0.4, dt?, seed?, seeds?: region|grid|ball|points, ballX?, ballY?, radius?, points?, spread?, size?,
+  width?, opacity?, colors?, speedMax?, blend?: normal|add, fade?, rate?, time?, clock?, name?}` → `{ids, params}`:
+  the raster effect `math.flow` (Effect › Mathematics › Flowing Particles): particles born at seeded places every
+  `life`, moved by RK4 steps from their birth, so a frame depends on the time alone; `/time` gets the expression `t`.
+  Drawn at the output's resolution, on the GPU on the canvas, on the CPU in exports (embedded as an image).
+- `math.flow3d {scene?, preset? (lorenz) | f?, params?, mode?: trajectory|cloud, start?, pair?, origin?, unit?,
+  centre?, up?: z|y, dt?, chunks?: 64, fade?: 0.15, trail?, count?, radius?, seed?, rate?, time?, clock?, orbit?,
+  rotateX?, rotateZ?, colors?, lineWidth?, name?}` → `{id, members, params}`: members of a `threeD.scene` with the
+  effect `math.flow3d` (Effect › Mathematics › Flow in Space), each drawn every frame as lines in space through the
+  scene's camera: a trajectory in depth-sorted pieces with a fading tail, or a cloud of comets. `orbit` gives the
+  scene's `rotateZ` an expression of `t`.
+- `math.separationPlot {x?, y?, width?, height?, preset? (lorenz) | f?, params?, start?, delta?: [1e-9, 0, 0], t1?: 30,
+  dt?, yMin?: -10, yMax?: 2, slope?: true, theme?, labelSize?, rate?, time?, clock?, name?}` → `{id, lyapunov,
+  final}`: axes and the geometry effect `math.separationPlot` (log10 distance of two nearby trajectories against
+  time, drawn up to `/time`; `show: slope` the line of growth at the Lyapunov exponent).
 
 ## TikZ figures
 
