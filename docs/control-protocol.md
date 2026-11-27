@@ -781,6 +781,21 @@ the negative reals. Any other name is a complex parameter: `a` reads the numbers
   f?, t?, …}` → `{id, lines, params}`: a group of the window's grid lines (x = c sky, y = c violet, minor ones at 45 %
   and half width, the axes) with the Conformal Map effect on it; one undo step.
 
+### Linear maps
+
+2×2 and 3×3 matrices are given as rows (`[[a, b], [c, d]]`); the maths is `splinx_math::linalg`, ported from
+`splinx.math.linalg` (numpy), so paths and eigenvectors agree with the Python figures.
+
+- `math.eigen {matrix}` → `{kind, values: [[re, im]], lines: [{lambda, vector}], r, theta, det, trace, inverse,
+  svd: {u, s, vt}, polar: {r, s}, log}`: `kind` is `distinct`, `defective` (a repeated eigenvalue short of lines: a
+  shear), `scalar` (λI) or `complex` (a rotation-scaling r e^{±iθ}, `theta` in degrees); `log` is the principal
+  logarithm (null when an eigenvalue is ≤ 0), `inverse` null when singular.
+- `math.matrixPath {to, from?: I, path?: auto, t?: number | [numbers] (default 0, 0.25 … 1)}` → `{path, note,
+  matrices, det}`: the matrices along a path. `linear` blends entries; `polar` turns the rotation of the polar
+  decomposition by angle and blends the stretch; `exp` is A exp(t log(A⁻¹B)); `auto` takes exp when A⁻¹B is a
+  rotation, else linear unless the straight path would pass det 0 or shrink the plane (det^{1/n} more than 5 % below
+  the blend of the ends'), else polar, and `note` says why.
+
 ## TikZ figures
 
 `file.importTikz` compiles TikZ code with tectonic and places the figure as one group (named `TikZ figure`) at its
