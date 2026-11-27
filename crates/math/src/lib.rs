@@ -14,6 +14,7 @@
 //! - [`ode`]: RK4 with a fixed step and adaptive Dormand–Prince 5(4); nearby trajectories separating, Lyapunov
 //!   exponents.
 //! - [`stream`]: evenly spaced stream lines (Jobard–Lefer). [`contour`]: marching squares.
+//! - [`particles`]: particles carried by a field, seeded so frames reproduce, drawn with integer sums per pixel.
 //! - [`phase`]: fixed points classified by their Jacobian, nullclines and separatrices.
 //!
 //! Plain `f64`, deterministic, no dependencies; input is untrusted, so sizes and counts are capped.
@@ -27,6 +28,7 @@ pub mod expr;
 pub mod field;
 pub mod linalg;
 pub mod ode;
+pub mod particles;
 pub mod phase;
 pub mod stream;
 pub mod wgsl;

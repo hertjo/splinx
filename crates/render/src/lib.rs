@@ -9,8 +9,10 @@
 mod brush_fx;
 mod depthblur;
 mod diamond;
+mod domain;
 pub mod encode;
 pub mod finish;
+mod flow;
 mod freeform;
 mod fx;
 mod group;
@@ -20,7 +22,6 @@ mod paint;
 mod pattern;
 pub mod proof;
 mod splats;
-mod domain;
 mod svgfilter;
 mod trace;
 
@@ -363,6 +364,8 @@ pub struct Renderer {
     splats: splats::SplatCache,
     /// Domain colourings drawn, per object.
     domains: domain::DomainCache,
+    /// Flowing particles drawn, per object.
+    flows: flow::FlowCache,
     /// Layers open around the drawing point in the current context: a non-isolated group can copy
     /// its backdrop only when there are none (see [`Self::group`]).
     nested: u32,
@@ -460,6 +463,7 @@ impl Renderer {
             traced: trace::TraceCache::default(),
             splats: splats::SplatCache::default(),
             domains: domain::DomainCache::default(),
+            flows: flow::FlowCache::default(),
             nested: 0,
             backdrop: None,
             blends: PtrMap::default(),

@@ -53,6 +53,15 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             vector_field
         ),
+        cmd!(
+            "math.flow",
+            "Flowing Particles",
+            [],
+            None,
+            "{ids?: [id] (else a new rectangle: x?, y?, width?: 480, height?: 270, centred on the first artboard) | over?: a math.field group (its field, parameters and window, on a rectangle of its size), f?: text [u, v] (as math.integrate) | preset? (default vortex), params?, <parameter>?: number, cx?, cy?, span?: the window (the preset's, fitted), count?: 3000 (at most 100000), life?: time units between births (3; 0: all born at the start), trail?: time units of tail (0.4; 0: dots), dt?: RK4 step, seed?: 0, seeds?: region|grid|ball|points, ballX?, ballY?, radius? (ball), points?: [[x, y], …], spread? (points), size?: pt head radius (1.4), width?: pt tail width (1.4), opacity?, colors?: [hex, …] slow to fast, speedMax?: speed at the last colour (0: automatic), blend?: normal|add, fade?: bool, rate?: flow time per second (1), time? (given: no clock), clock?: bool (true: /time gets the expression t), name?} an Effect › Mathematics › Flowing Particles live effect: particles carried by the field, seeded so every frame is the same each time; drawn on the GPU on the canvas and on the CPU in exports. Every number is keyable (effect:math.flow:/count, /trail, /sink); one undo step → {ids, params: [names f uses]}",
+            has_doc,
+            flow
+        ),
     ]
 }
 
@@ -625,6 +634,176 @@ fn vector_field(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"id": gid.0, "parts": parts, "params": vals.keys().collect::<Vec<_>>(), "points": points}))
 }
 
+/// Is `h` a colour as `#rrggbb`?
+pub(crate) fn is_hex(h: &str) -> bool {
+    h.len() == 7 && h.starts_with('#') && h[1..].chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// The Flowing Particles settings that are numbers, with their ranges.
+const FLOW_NUMBERS: [(&str, f64, f64); 18] = [
+    ("cx", -1e12, 1e12),
+    ("cy", -1e12, 1e12),
+    ("span", 1e-12, 1e12),
+    ("time", -1e9, 1e9),
+    ("rate", -1e6, 1e6),
+    ("count", 0.0, 100_000.0),
+    ("life", 0.0, 1e6),
+    ("trail", 0.0, 1e6),
+    ("dt", 1e-5, 100.0),
+    ("seed", 0.0, 1e15),
+    ("ballX", -1e12, 1e12),
+    ("ballY", -1e12, 1e12),
+    ("radius", 0.0, 1e12),
+    ("spread", 0.0, 1e12),
+    ("size", 0.0, 200.0),
+    ("width", 0.0, 200.0),
+    ("opacity", 0.0, 1.0),
+    ("speedMax", 0.0, 1e12),
+];
+
+fn flow(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "math.flow";
+    let mut q = p.clone();
+    if !q.is_object() {
+        q = json!({});
+    }
+    // over a vector field group: its field, parameters and window, on a rectangle of its size
+    let mut inherited = serde_json::Map::new();
+    if let Some(over) = p.get("over") {
+        let id = NodeId(over.as_u64().ok_or_else(|| bad(CMD, "over: the id of a vector field group"))?);
+        let doc = &s.doc()?.doc;
+        let g = doc.node(id).ok_or_else(|| bad(CMD, format!("no object {}", id.0)))?;
+        let fx = g.appearance.effects.iter().rev().find(|e| e.id == effects::FIELD).ok_or_else(|| bad(CMD, "over: a group made by math.field"))?;
+        let b = g.geometric_bounds().ok_or_else(|| bad(CMD, "over: the group is empty"))?;
+        let fp = effects::merged_params(effects::FIELD, &fx.params);
+        let field = effects::field_of(&fp).map_err(|e| bad(CMD, e))?;
+        inherited.insert("f".into(), fp["f"].clone());
+        for k in ["cx", "cy", "span"] {
+            inherited.insert(k.into(), fp[k].clone());
+        }
+        for n in field.param_names() {
+            inherited.insert(n.clone(), fp.get(n).cloned().unwrap_or(json!(0.0)));
+        }
+        if p.get("ids").is_none() {
+            for (k, v) in [("x", b.x0), ("y", b.y0), ("width", b.width()), ("height", b.height())] {
+                if q.get(k).is_none() {
+                    q[k] = json!(v);
+                }
+            }
+        }
+        if q.get("f").is_none() && q.get("preset").is_none() {
+            q["f"] = inherited["f"].clone();
+        }
+    }
+    if q.get("f").is_none() && q.get("preset").is_none() && p.get("ids").is_none() {
+        q["preset"] = json!("vortex");
+    }
+    let mut given = serde_json::Map::new();
+    let mut uses: Vec<String> = vec![];
+    if q.get("f").is_some() || q.get("preset").is_some() {
+        let (f, pre) = field_of(CMD, &q, 2)?;
+        if let Some(k) = f.param_names().iter().find(|k| effects::FLOW_KEYS.contains(&k.as_str()) || *k == "fade") {
+            return Err(bad(CMD, format!("f: {k} is one of the effect's own settings; call the parameter something else")));
+        }
+        let src = match q.get("f") {
+            Some(Value::String(s)) => s.clone(),
+            Some(Value::Array(a)) => format!("[{}]", a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")),
+            _ => pre.map(|pr| pr.f.to_string()).unwrap_or_default(),
+        };
+        given.insert("f".into(), json!(src));
+        for (n, v) in f.param_names().iter().zip(f.params()) {
+            let top = q.get(n.as_str()).and_then(Value::as_f64).filter(|x| x.is_finite());
+            let from_group = inherited.get(n).and_then(Value::as_f64).filter(|_| p.get("params").and_then(|m| m.get(n)).is_none());
+            given.insert(n.clone(), json!(top.or(from_group).unwrap_or(*v)));
+            uses.push(n.clone());
+        }
+        if let Some(pr) = pre.filter(|_| p.get("over").is_none()) {
+            let pw = pr.window;
+            given.insert("cx".into(), json!((pw[0] + pw[2]) / 2.0));
+            given.insert("cy".into(), json!((pw[1] + pw[3]) / 2.0));
+            let (w, h) = (f64_or(&q, "width", 480.0), f64_or(&q, "height", 270.0));
+            given.insert("span".into(), json!((pw[2] - pw[0]).max((pw[3] - pw[1]) * w / h.max(1e-9))));
+            if q.get("dt").is_none() {
+                given.insert("dt".into(), json!(pr.dt));
+            }
+        }
+    }
+    for k in ["cx", "cy", "span"] {
+        if let Some(v) = inherited.get(k) {
+            given.insert(k.into(), v.clone());
+        }
+    }
+    const OWN: [&str; 16] =
+        ["ids", "over", "x", "y", "width", "height", "f", "preset", "params", "seeds", "blend", "colors", "points", "fade", "clock", "name"];
+    if let Some(o) = q.as_object() {
+        for (k, v) in o {
+            if let Some((_, lo, hi)) = FLOW_NUMBERS.iter().find(|n| n.0 == k) {
+                let x = v.as_f64().filter(|x| (*lo..=*hi).contains(x)).ok_or_else(|| bad(CMD, format!("{k}: a number {lo}–{hi}")))?;
+                given.insert(k.clone(), json!(x));
+            } else if !OWN.contains(&k.as_str()) && !uses.contains(k) {
+                let known: Vec<&str> = OWN.iter().copied().chain(FLOW_NUMBERS.iter().map(|n| n.0)).collect();
+                return Err(bad(CMD, format!("unknown setting {k} (known: {}; any other name must be a parameter f uses)", known.join(", "))));
+            }
+        }
+    }
+    if let Some(v) = q.get("seeds") {
+        let ok = ["region", "grid", "ball", "points"];
+        given.insert("seeds".into(), json!(v.as_str().filter(|s| ok.contains(s)).ok_or_else(|| bad(CMD, "seeds: region, grid, ball or points"))?));
+    }
+    if let Some(v) = q.get("blend") {
+        given.insert("blend".into(), json!(v.as_str().filter(|s| ["normal", "add"].contains(s)).ok_or_else(|| bad(CMD, "blend: normal or add"))?));
+    }
+    if let Some(v) = q.get("fade") {
+        given.insert("fade".into(), json!(v.as_bool().ok_or_else(|| bad(CMD, "fade: true or false"))?));
+    }
+    if let Some(v) = q.get("colors") {
+        let ok = v.as_array().is_some_and(|a| !a.is_empty() && a.len() <= 16 && a.iter().all(|c| c.as_str().is_some_and(is_hex)));
+        if !ok {
+            return Err(bad(CMD, "colors: 1–16 colours as hex, slow to fast"));
+        }
+        given.insert("colors".into(), v.clone());
+    }
+    if let Some(v) = q.get("points") {
+        let ok = v.as_array().is_some_and(|a| {
+            a.len() <= 10_000
+                && a.iter().all(|q| q.as_array().is_some_and(|q| q.len() == 2 && q.iter().all(|x| x.as_f64().is_some_and(f64::is_finite))))
+        });
+        if !ok {
+            return Err(bad(CMD, "points: a list of [x, y] (at most 10000)"));
+        }
+        given.insert("points".into(), v.clone());
+    }
+    let clock = bool_or(&q, "clock", q.get("time").is_none());
+    let label = "Flowing Particles";
+    let targets = super::math::one_step(s, label, |s| {
+        let targets = super::math::targets_or_rect(s, CMD, &q, (480.0, 270.0))?;
+        super::math::put_effect(s, label, &targets, effects::FLOW, &given)?;
+        if clock {
+            s.edit(label, |d, _| {
+                let a = d.animation.get_or_insert_with(Default::default);
+                let prop = splinx_doc::animation::Prop::Effect { effect: effects::FLOW.into(), param: "/time".into() };
+                for id in &targets {
+                    a.track_mut(*id, &prop).expr = Some("t".into());
+                }
+                Ok(())
+            })?;
+        }
+        if let Some(name) = q.get("name").and_then(Value::as_str) {
+            let name = name.to_string();
+            s.edit(label, |d, _| {
+                for id in &targets {
+                    if let Some(n) = d.node_mut(*id) {
+                        n.name = Some(name.clone());
+                    }
+                }
+                Ok(())
+            })?;
+        }
+        Ok(targets)
+    })?;
+    Ok(json!({"ids": targets.iter().map(|i| i.0).collect::<Vec<_>>(), "params": uses}))
+}
+
 #[cfg(test)]
 mod tests {
     use splinx_doc::NodeId;
@@ -769,6 +948,60 @@ mod tests {
             (json!({"preset": "pendulum", "bands": 40}), "bands"),
         ] {
             let e = s.execute("math.field", &q).unwrap_err().to_string();
+            assert!(e.contains(needle), "{e}");
+        }
+    }
+
+    /// The frames of a document as PPM bodies (w × h).
+    fn frames(s: &mut Session, tag: &str, w: usize, h: usize) -> Vec<Vec<u8>> {
+        let dir = std::env::temp_dir().join(format!("splinx-flows-{tag}-{}", std::process::id()));
+        let r = s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "format": "ppm", "threads": 1})).unwrap();
+        let n = r["frames"].as_u64().or_else(|| r["count"].as_u64()).unwrap_or(0) as usize;
+        let mut out = vec![];
+        for k in 0..n.max(1) {
+            let f = std::fs::read(dir.join(format!("f-{:05}.ppm", k + 1))).unwrap();
+            out.push(f[f.len() - w * h * 3..].to_vec());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        out
+    }
+
+    #[test]
+    fn particles_flow_with_the_timeline_and_frames_reproduce() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 96, "height": 54})).unwrap();
+        s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 96, "height": 54, "appearance": {"fill": "#08072A", "stroke": null}})).unwrap();
+        let r = s.execute("math.flow", &json!({"x": 0, "y": 0, "width": 96, "height": 54, "count": 400, "size": 1.5})).unwrap();
+        assert_eq!(r["params"], json!(["core", "sink"]));
+        let id = NodeId(r["ids"][0].as_u64().unwrap());
+        // the clock is the Timeline's time
+        let a = s.doc().unwrap().doc.animation.as_deref().unwrap().tracks.iter().any(|t| t.node == id && t.expr.as_deref() == Some("t"));
+        assert!(a);
+        s.execute("anim.settings", &json!({"duration": 1, "fps": 2, "loop": false})).unwrap();
+        let f1 = frames(&mut s, "a", 96, 54);
+        assert!(f1.len() >= 2);
+        assert_ne!(f1[0], f1[1], "the particles moved");
+        // lit pixels over the dark background
+        assert!(f1[1].chunks(3).filter(|c| c != &[8, 7, 42]).count() > 100);
+        // the same frames again, exactly
+        assert_eq!(frames(&mut s, "b", 96, 54), f1);
+        // over a vector field group: its field and window
+        let g = s.execute("math.field", &json!({"x": 0, "y": 0, "width": 96, "height": 54, "preset": "dipole"})).unwrap();
+        let r = s.execute("math.flow", &json!({"over": g["id"], "count": 100, "trail": 0.2})).unwrap();
+        let n = s.doc().unwrap().doc.node(NodeId(r["ids"][0].as_u64().unwrap())).cloned().unwrap();
+        let fx = n.appearance.effects.iter().find(|e| e.id == effects::FLOW).unwrap();
+        assert_eq!(fx.params["d"], json!(1.0));
+        assert!(fx.params["f"].as_str().unwrap().contains("sqrt"));
+        // errors
+        for (q, needle) in [
+            (json!({"preset": "lorenz"}), "a system in space"),
+            (json!({"preset": "vortex", "count": 1e7}), "count"),
+            (json!({"preset": "vortex", "seeds": "edge"}), "seeds"),
+            (json!({"preset": "vortex", "colors": ["red"]}), "colors"),
+            (json!({"preset": "vortex", "wobble": 2}), "unknown setting"),
+            (json!({"over": 1}), "math.field"),
+        ] {
+            let e = s.execute("math.flow", &q).unwrap_err().to_string();
             assert!(e.contains(needle), "{e}");
         }
     }

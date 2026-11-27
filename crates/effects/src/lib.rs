@@ -37,6 +37,7 @@ mod clip;
 mod conformal;
 mod construction;
 mod distort;
+mod flow;
 mod group;
 mod linear;
 mod linear_space;
@@ -77,6 +78,7 @@ pub use construction::{
     CONSTRUCTION, CONSTRUCTION_DOC, CONSTRUCTION_PART, Figure, KINDS_DOC, construction_defaults, construction_of, def_of, defs_of, part_of, val_json,
     values_json,
 };
+pub use flow::{FLOW, FLOW_DOC, FLOW_KEYS, FlowJob, flow_defaults, flow_field, flow_image, flow_job, flow_of, has_flow};
 pub use group::{
     OutlineHook, PATHFINDER_EFFECTS, evaluate_container, has_container_appearance, has_pathfinder, is_pathfinder, member_shapes, paints,
     pathfinder_children,
@@ -326,6 +328,7 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
             splinx_doc::animation::particle_defaults(),
         ),
         g(DOMAIN_COLOR, "Domain Coloring…", MATHEMATICS, math::DOMAIN_DOC, domain_defaults()),
+        g(FLOW, "Flowing Particles…", MATHEMATICS, FLOW_DOC, flow_defaults()),
         g(CONFORMAL_MAP, "Conformal Map…", MATHEMATICS, conformal::CONFORMAL_DOC, conformal_defaults()),
         g(LINEAR_MAP, "Linear Map…", MATHEMATICS, LINEAR_DOC, linear_defaults()),
         g(LINEAR_PART, "Linear Map Part…", MATHEMATICS, PART_DOC, part_defaults()),
@@ -628,6 +631,7 @@ pub fn is_geometry(id: &str) -> bool {
         && id != splinx_doc::animation::ECHO
         && id != splinx_doc::animation::PARTICLES
         && id != DOMAIN_COLOR
+        && id != FLOW
         && id != LINEAR_SPACE
         && !is_three_d(id)
         && (catalog_index().contains_key(id) || splinx_plugins::effect::plugin_id(id).is_some())
