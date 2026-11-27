@@ -1323,6 +1323,11 @@ impl Session {
                 let _ = cmd::three_import::register_texture(key, &blob.bytes);
             }
         }
+        // what bends imported members (morph targets, skins)
+        for (key, blob) in d.doc.images.iter().filter(|(k, _)| k.starts_with(cmd::three_import::DEFORM_PREFIX)) {
+            // unreadable: the member shows its stored shape
+            let _ = splinx_render::effects::register_deform(key, &blob.bytes);
+        }
         // and the live Gaussian splat scenes
         for (key, blob) in d.doc.images.iter().filter(|(_, b)| b.mime.starts_with("splats/")) {
             if !splinx_render::effects::has_splats(key) {

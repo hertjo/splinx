@@ -702,4 +702,22 @@ mod tests {
         let want = [200.0 + 50.0 + 0.5 * 50.0, 300.0 + 50.0 + 0.5 * 50.0, 50.0];
         assert!(pts.iter().any(|p| (0..3).all(|k| (p[k] - want[k]).abs() < 1e-6)), "{want:?} not among {pts:?}");
     }
+
+    /// A bending member draws its stored mesh bent by its numbers now: here a morph target lifting every vertex half
+    /// a file unit, at weight 0.5 and 1.
+    #[test]
+    fn a_bending_member_draws_its_mesh_bent_by_its_numbers() {
+        let key = cube_key();
+        let deform = super::super::deform::Deform { vertices: 8, targets: vec![vec![[0.0, 0.0, 0.5]; 8]], ..Default::default() };
+        super::super::register_deform("deform-test-lift", &deform.to_bytes()).unwrap();
+        let top = |w: f64| {
+            let n =
+                member(2, json!({"key": key, "unit": 100.0, "axes": "page", "smooth": false, "deform": {"key": "deform-test-lift", "morph": [w]}}));
+            let b = build(&n, &n.appearance.effects[0], false);
+            points(&b.mesh).iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max)
+        };
+        assert!((top(0.0) - 50.0).abs() < 1e-6);
+        assert!((top(0.5) - 75.0).abs() < 1e-6);
+        assert!((top(1.0) - 100.0).abs() < 1e-6, "{}", top(1.0));
+    }
 }

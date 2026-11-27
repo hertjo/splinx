@@ -926,6 +926,41 @@ impl Gltf {
         (pos, false)
     }
 
+    /// Node `i`'s morph weights at rest, `targets` of them: the node's, else its mesh's, else 0.
+    pub fn morph_weights(&self, i: usize, targets: usize) -> Vec<f64> {
+        let node = self.nodes.get(i);
+        let w =
+            node.and_then(|n| n.weights.clone()).or_else(|| node.and_then(|n| n.mesh).and_then(|m| self.meshes.get(m)).map(|m| m.weights.clone()));
+        let w = w.unwrap_or_default();
+        (0..targets).map(|k| w.get(k).copied().filter(|v| v.is_finite()).unwrap_or(0.0)).collect()
+    }
+
+    /// Node `i`'s morph weights at `t` of `anim` (its weights channel, else its rest weights), `targets` of them.
+    pub fn morph_weights_at(&self, i: usize, targets: usize, anim: &Animation, t: f64) -> Vec<f64> {
+        let rest = self.morph_weights(i, targets);
+        match anim.weights(i) {
+            Some(s) => {
+                let v = s.at(t, false);
+                (0..targets).map(|k| v.get(k).copied().filter(|x| x.is_finite()).unwrap_or(0.0)).collect()
+            }
+            None => rest,
+        }
+    }
+
+    /// Each joint's skin matrix at `t` of `anim` (at rest without one): the joint's place in the scene times its
+    /// inverse bind matrix, the 3 × 4 part row by row (a vertex of the bind pose → where that joint holds it).
+    pub fn skin_matrices(&self, skin: &Skin, anim: Option<&Animation>, t: f64) -> Vec<[f64; 12]> {
+        skin.joints
+            .iter()
+            .zip(&skin.inverse_bind)
+            .map(|(j, ibm)| {
+                let m = space::mul(&self.world_at(*j, anim, t), ibm);
+                // column-major 4 × 4 → rows of the upper 3 × 4
+                [m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14]]
+            })
+            .collect()
+    }
+
     /// The scene's bounds at rest (glTF space), over every mesh the shown scene holds.
     pub fn bounds(&self) -> Option<(V3, V3)> {
         let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);

@@ -126,6 +126,14 @@ struct MemberPlan {
     fill: [f64; 3],
     triangles: usize,
     texture: Option<&'static str>,
+    deform: Option<Bend>,
+}
+
+/// What bends a member as its clip plays: its mesh's morph targets (how many) and its skin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Bend {
+    pub targets: usize,
+    pub skin: Option<usize>,
 }
 
 /// A member's place: its frame's centre on the page, its depth, its turn, and its stretch: the scale along the
@@ -239,6 +247,10 @@ impl Tex {
     }
 }
 
+/// The key prefix and MIME type of a bending member's data (morph targets, skin) in the document's blobs.
+pub const DEFORM_PREFIX: &str = "deform-";
+const DEFORM_MIME: &str = "application/x-splinx-deform";
+
 /// A member's stretch parameters off the diagonal (`shearXY`, `shearXZ`, `shearYZ`).
 pub(super) const SHEAR: [&str; 3] = ["shearXY", "shearXZ", "shearYZ"];
 
@@ -337,6 +349,8 @@ struct Ctx<'a> {
     /// every member and group has its own (a refresh matches by it).
     used: HashMap<String, usize>,
     warnings: Vec<String>,
+    /// The clip played, if any: meshes it bends (morph weights, skin joints) keep what bends them.
+    clip: Option<&'a gltf::Animation>,
 }
 
 fn import(s: &mut Session, p: &Value) -> Result<Value> {
@@ -442,6 +456,19 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
         }
     };
     let placing = Placing { axes, unit, origin };
+    // the clip played: one by name or index, or (true) every clip together (Blender exports each object's action as a
+    // clip of its own)
+    let anim_pick = Pick::parse(p, "animation", true)?;
+    let merged = merge_clips(&g.animations);
+    let clip: Option<&gltf::Animation> = match anim_pick {
+        Pick::No => None,
+        Pick::First => merged.as_ref(),
+        _ => anim_pick.choose(g.animations.iter().enumerate().map(|(i, a)| (i, a.name.as_str()))).and_then(|i| g.animations.get(i)),
+    };
+    if matches!(anim_pick, Pick::Name(_) | Pick::Index(_)) && clip.is_none() {
+        let names: Vec<&str> = g.animations.iter().map(|a| a.name.as_str()).collect();
+        return Err(bad(IMPORT, format!("no such animation in {name} (animations: {})", names.join(", "))));
+    }
     let mut cx = Ctx {
         g: &g,
         placing,
@@ -454,6 +481,7 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
         decoded: HashMap::new(),
         used: HashMap::new(),
         warnings: g.warnings.clone(),
+        clip,
     };
     let plans: Vec<Plan> = g.roots.iter().filter_map(|r| cx.plan(*r, "")).collect();
     if plans.is_empty() {
@@ -463,6 +491,8 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
     for (key, blob) in &cx.blobs.list {
         if blob.mime.starts_with("model/") {
             fx::register_model(key, &blob.bytes).map_err(|e| bad(IMPORT, format!("{name}: {e}")))?;
+        } else if key.starts_with(DEFORM_PREFIX) {
+            fx::register_deform(key, &blob.bytes).map_err(|e| bad(IMPORT, format!("{name}: {e}")))?;
         } else if key.starts_with(TEXTURE_PREFIX) && !fx::has_texture(key) {
             let _ = register_texture(key, &blob.bytes);
         }
@@ -502,26 +532,6 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
         warnings.extend(warn);
     }
     scene_params.insert("source".into(), json!({"path": path_text, "scale": unit, "origin": origin, "file": name}));
-
-    // the clip played: one by name or index, or (true) every clip together (Blender exports each object's action as a
-    // clip of its own)
-    let anim_pick = Pick::parse(p, "animation", true)?;
-    let merged = merge_clips(&g.animations);
-    let clip: Option<&gltf::Animation> = match anim_pick {
-        Pick::No => None,
-        Pick::First => merged.as_ref(),
-        _ => anim_pick.choose(g.animations.iter().enumerate().map(|(i, a)| (i, a.name.as_str()))).and_then(|i| g.animations.get(i)),
-    };
-    if matches!(anim_pick, Pick::Name(_) | Pick::Index(_)) && clip.is_none() {
-        let names: Vec<&str> = g.animations.iter().map(|a| a.name.as_str()).collect();
-        return Err(bad(IMPORT, format!("no such animation in {name} (animations: {})", names.join(", "))));
-    }
-    if g.animations.iter().any(|a| a.channels.iter().any(|c| c.path == gltf::Path::Weights)) {
-        warnings.push("morph target animation isn't imported yet (shapes show their default weights)".into());
-    }
-    if g.skins.iter().any(|_| true) && clip.is_some() {
-        warnings.push("skinned meshes show their rest pose: skeletal animation isn't imported yet".into());
-    }
 
     let scene_name = fileio::file_stem(&name);
     let parent = s.doc()?.insertion_parent();
@@ -639,6 +649,7 @@ pub(super) struct MemberMade {
     pub rest: Pose,
     pub triangles: usize,
     pub texture: Option<&'static str>,
+    pub deform: Option<Bend>,
 }
 
 #[derive(Default)]
@@ -717,6 +728,7 @@ fn realize(d: &mut Document, plan: &Plan, reuse: &mut HashMap<String, NodeId>, o
                 rest: m.pose,
                 triangles: m.triangles,
                 texture: m.texture,
+                deform: m.deform,
             });
             n
         }
@@ -766,8 +778,27 @@ impl Ctx<'_> {
         let g = self.g;
         let node = g.nodes.get(i)?;
         let (mut positions, world_space) = g.rest_positions(i, prim);
+        // a mesh the clip bends (its morph weights animated, or its skin's joints moved) keeps its base shape and what
+        // bends it; its numbers are keyed ([`anim::key`])
+        let skin = node.skin.filter(|_| prim.joints.is_some() && prim.weights.is_some()).and_then(|s| g.skins.get(s).map(|k| (s, k)));
+        let morphs =
+            self.clip.is_some_and(|c| c.channels.iter().any(|ch| ch.node == i && ch.path == gltf::Path::Weights)) && !prim.targets.is_empty();
+        let skinned = self.clip.is_some_and(|c| skin.is_some_and(|(_, k)| k.joints.iter().any(|j| g.moved_by(*j, c))));
+        let bend = (morphs || skinned).then_some(Bend { targets: prim.targets.len(), skin: skin.map(|(s, _)| s) });
+        let bend = bend.filter(|_| {
+            let fits = prim.triangles.len() <= self.faces;
+            if !fits {
+                self.warnings.push(format!("{name}: too many triangles to bend as the clip plays (faces): shown at rest"));
+            }
+            fits
+        });
+        if bend.is_some() {
+            positions = prim.positions.clone();
+        }
         // a skinned mesh (posed in the scene's space) or a transform that both shears and mirrors: baked into the mesh
         let posed = !world_space && self.placing.pose_exact(&node.world).is_some();
+        let world_space = world_space || (bend.is_some() && skin.is_some());
+        let posed = posed && !world_space;
         if !world_space && !posed {
             positions = positions.iter().map(|q| space::point(&node.world, *q)).collect();
             self.warnings.push(format!("{name}: its transform shears and mirrors; it is baked into the mesh and its animation left out"));
@@ -924,6 +955,11 @@ impl Ctx<'_> {
         if let Some(d) = self.detail {
             params["detail"] = json!(d);
         }
+        if let Some(b) = bend {
+            params["deform"] = self.deform_param(i, prim, b, skin.map(|(_, k)| k));
+            // drawn whole, so every frame bends the mesh it stores (a simplified one has other vertices)
+            params["detail"] = json!(triangles.len().max(self.detail.unwrap_or(0)).max(100));
+        }
         // a laid image's mean colour over the surface (sRGB): vector drawings put it under the image's pieces
         let mean_of = |t: &Tex| {
             let px = bake::Pixels { width: t.width as usize, height: t.height as usize, rgba: &t.rgba };
@@ -950,7 +986,19 @@ impl Ctx<'_> {
                 self.warnings.push(note);
             }
         }
-        Some(MemberPlan { name, source, node: i, posed, pose, half, params, fill: look.color, triangles: triangles.len(), texture: texture_mode })
+        Some(MemberPlan {
+            name,
+            source,
+            node: i,
+            posed,
+            pose,
+            half,
+            params,
+            fill: look.color,
+            triangles: triangles.len(),
+            texture: texture_mode,
+            deform: bend,
+        })
     }
 
     /// The mean of `f` over the surface `prim` covers, of texture `r` (decoded once per texture; [`bake::mean_over`]).
@@ -967,6 +1015,34 @@ impl Ctx<'_> {
             Mean::MetalRough => bake::metal_rough(uvs.as_deref(), &prim.triangles, &px, wrap).map(|(a, b)| [a, b, 0.0]),
             Mean::Color => bake::mean_color(uvs.as_deref(), &prim.triangles, &px, wrap),
         }
+    }
+
+    /// A bending member's `deform` parameter: its blob (the morph targets' offsets, the skin's joints and weights) and
+    /// its numbers at rest (the morph weights the node or mesh sets; each joint's matrix, its place in the scene times
+    /// its inverse bind matrix, 3 × 4 row by row).
+    fn deform_param(&mut self, i: usize, prim: &gltf::Primitive, b: Bend, skin: Option<&gltf::Skin>) -> Value {
+        let g = self.g;
+        let n = prim.positions.len();
+        let d = fx::Deform {
+            vertices: n,
+            targets: prim.targets.iter().map(|t| t.iter().map(|v| v.map(|x| x as f32)).collect()).collect(),
+            joints: if skin.is_some() {
+                prim.joints.as_ref().map(|j| j.iter().map(|q| q.map(|v| u16::try_from(v).unwrap_or(0))).collect()).unwrap_or_default()
+            } else {
+                vec![]
+            },
+            weights: if skin.is_some() {
+                prim.weights.as_ref().map(|w| w.iter().map(|q| q.map(|v| v as f32)).collect()).unwrap_or_default()
+            } else {
+                vec![]
+            },
+        };
+        let bytes = d.to_bytes();
+        let key = format!("{DEFORM_PREFIX}{}", splinx_doc::links::hash_bytes(&bytes));
+        self.blobs.add(&key, ImageBlob::new(DEFORM_MIME, bytes));
+        let morph = g.morph_weights(i, b.targets);
+        let joints: Vec<Value> = skin.map(|k| g.skin_matrices(k, None, 0.0)).unwrap_or_default().iter().map(|m| json!(m)).collect();
+        json!({"key": key, "morph": morph, "joints": joints})
     }
 
     /// Texture `i`'s image decoded (once per texture).

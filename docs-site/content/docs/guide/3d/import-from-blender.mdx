@@ -244,6 +244,8 @@ not part of the export, so the scene is turned by hand.
 | Camera (perspective or orthographic) | The stage camera: its turn, target, eye distance, field of view and zoom |
 | Sun, point and spot lights (`KHR_lights_punctual`) | The brightest as the key light; each of the others as a light from its own direction (`fileLights`), with its colour and its strength beside the key's |
 | Animation of location, rotation, scale (all three interpolations) | Keys on the members; a camera's move as keys on the scene's camera |
+| Armature (skin) animation | The member keeps its mesh in the bind pose and its skin; each joint's matrix is keyed (`deform/joints/<j>/<0…11>`) and the mesh bent from them on every frame |
+| Shape keys (morph targets) and their animation | The member keeps its base shape and the targets' offsets; each weight is keyed (`deform/morph/<k>`) |
 | Units: metres | `scale` points per metre; by default the scene fits 360 pt across |
 
 ## Limits
@@ -260,8 +262,11 @@ not part of the export, so the scene is turned by hand.
 - **Lights** keep their direction, colour and strength (up to nine lights), but become distant lights fixed to the
   view: a point or spot light shines as it does on the scene's centre, without falling off with distance or a
   spot's cone. Splinx scenes have no lights placed in space.
-- **Skinned meshes** (armatures) import in the pose the file shows at rest; skeletal animation is not imported yet.
-  **Shape keys** show their default weights; their animation is not imported yet.
+- **Skinned meshes and shape keys** bend as the clip plays: the joints' matrices and the shape keys' weights are
+  keyed and the mesh is bent from them on every frame. A bending member is drawn and stored whole, never simplified;
+  one with more triangles than `faces` (200,000) shows its rest pose. Without a clip (`animation=False`), skinned
+  meshes and shape keys are baked at rest. Normals of a bent mesh are worked out again from its faces, not taken from
+  the file's morph targets.
 - **Points and lines** are left out (surfaces only). **Draco or meshopt compression** is refused with a hint.
 - A child under a parent with **non-uniform scale** shears; the member carries that shear exactly (`shearXY`,
   `shearXZ`, `shearYZ`, keyed while it turns). One case is still approximated: a transform that both shears and
@@ -421,6 +426,30 @@ Each number is then thinned (Ramer–Douglas–Peucker): a sample stays only whe
 samples either side would miss it by more than 0.01 pt (places), 0.05° (turns) or 0.0001 (scale). Linear motion keeps
 just its keys; a turn keeps enough keys to follow the arc. Angles are unwrapped first, so a turn past 180° keeps
 going instead of jumping back.
+
+### Skins and shape keys
+
+A skinned vertex follows its joints. Each joint $j$ has a matrix $J_j(t)$, its place in the scene at time $t$, and an
+inverse bind matrix $B_j^{-1}$ that takes the mesh from the pose it was modelled in (the bind pose) into the joint's
+own frame. A vertex $\mathbf{p}$ with joints $j_1 \dots j_4$ and weights $w_1 \dots w_4$ lands at
+
+$$
+\mathbf{p}'(t) = \sum_{i=1}^{4} \frac{w_i}{\sum_k w_k}\, J_{j_i}(t)\, B_{j_i}^{-1}\, \mathbf{p},
+$$
+
+a weighted sum of rigid moves (linear blend skinning). Splinx keys the twelve numbers of the upper $3 \times 4$ part of
+each $M_j(t) = J_j(t)\,B_j^{-1}$ at the clip's key times (every 1/30 s where a joint turns), thinned to within
+$10^{-5}$, and bends the stored bind pose with them on every frame.
+
+A shape key moves each vertex by its own offset $\Delta_k(\mathbf{p})$, scaled by the key's weight $m_k(t)$:
+
+$$
+\mathbf{p}'(t) = \mathbf{p} + \sum_k m_k(t)\, \Delta_k(\mathbf{p}).
+$$
+
+The weights are keyed as they are. A mesh with both applies the shape keys first and the skin after, as glTF
+specifies. Per frame this costs one pass over the vertices; the faces' normals and the smooth shading are then
+worked out again from the bent mesh.
 
 ### The orrery and the shell
 
