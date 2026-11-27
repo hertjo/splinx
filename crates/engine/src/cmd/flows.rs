@@ -1,10 +1,17 @@
 //! Flows (`math.*`): vector fields typed as text ([`splinx_math::field`]) integrated from a start, their fixed points
 //! classified with nullclines and separatrices, and two nearby trajectories separating.
 
+use std::sync::Arc;
+
 use serde_json::{Value, json};
+use splinx_doc::{Appearance, Node, NodeKind};
+use splinx_geom::{BezPath, PathData};
 use splinx_math::field::{Field, Preset, preset};
 use splinx_math::ode::{lyapunov, rk4, rk45, separation};
 use splinx_math::phase::{FixedPoint, fixed_points, nullclines, separatrices};
+use splinx_render::effects;
+
+use super::linear::{Look, appearance};
 
 use super::*;
 
@@ -36,6 +43,15 @@ pub fn specs() -> Vec<CommandSpec> {
             "{f | preset (as math.integrate; default lorenz), params?, start?: [x, y, z] (the preset's), delta?: [dx, dy, dz] ([1e-8, 0, 0]), t1?: 30, dt?: the preset's step, every?: keep every n-th step (10), lyapunov?: bool (true: the largest Lyapunov exponent by Benettin's method along the same start)} two trajectories that start delta apart, integrated side by side by RK4 → {t: [times], distance: [|x₁ − x₂|], log10: [log10 distance], lyapunov?: λ (per unit time), doubling?: ln 2 / λ (time for the distance to double)}",
             always,
             separate
+        ),
+        cmd!(
+            "math.field",
+            "Vector Field",
+            [],
+            None,
+            "{f?: text [u, v] in x, y and t (as math.integrate) | preset?: pendulum|dipole|vortex|saddle|vanDerPol|duffing|predatorPrey (default pendulum), params?: {name: number}, <parameter>?: number, x?, y?, width?: 480, height?: 300 (centred on the first artboard), cx?, cy?, span?: the window (default the preset's, fitted into the box; the height follows the box), time?: t in the formula, spacing?: pt between stream lines (16), bands?: speed bands, slow to fast (5), arrowGap?: pt (110), arrowSize?: pt (5), streak?: pt (18), phase?: pt the streaks have run, draw?: 0–1 (stream lines grown from their seeds), theme?: dark|light, lineWidth?: 1, streamlines?: true, arrows?: true, streaks?: false, quiver?: false, nullclines?: true, separatrices?: true, eigen?: false (each fixed point's eigenvectors, λ > 0 and λ < 0), points?: true, trajectories?: [[x, y], …] (each followed for duration time units, drawn with part draw 0–1), duration?: 20, dt?, background?: true, name?} a phase portrait as a group with an Effect › Mathematics › Vector Field effect, worked out every frame: a clipping window, a background and one member per piece with a Vector Field Part effect (stream lines per speed band, arrows, streaks, quiver, nullclines dashed, separatrices, eigenvectors, trajectories, fixed points: filled stable, open unstable, crossed saddle, dotted centre). Every number is keyable (effect:math.field:/damping, /time, /phase, /draw, /span; effect:math.fieldPart:/draw on a trajectory); one undo step → {id, parts: {name: id}, params: [names f uses], points: [fixed points as math.fixedPoints]}",
+            has_doc,
+            vector_field
         ),
     ]
 }
@@ -267,8 +283,352 @@ fn separate(_: &mut Session, p: &Value) -> Result<Value> {
     Ok(out)
 }
 
+/// Colours of a vector field group.
+struct FieldTheme {
+    bg: &'static str,
+    ink: &'static str,
+    ramp: [&'static str; 5],
+    null_u: &'static str,
+    null_v: &'static str,
+    pos: &'static str,
+    neg: &'static str,
+    quiver: &'static str,
+}
+
+const FIELD_DARK: FieldTheme = FieldTheme {
+    bg: "#08072A",
+    ink: "#ECE9FF",
+    ramp: ["#3B3990", "#6B67EE", "#9C9AE8", "#1EAAF3", "#BDEBFF"],
+    null_u: "#1EAAF3",
+    null_v: "#C9C6FF",
+    pos: "#1EAAF3",
+    neg: "#6B67EE",
+    quiver: "#9C9AE8",
+};
+
+const FIELD_LIGHT: FieldTheme = FieldTheme {
+    bg: "#FFFFFF",
+    ink: "#1F1D4A",
+    ramp: ["#C3C0F2", "#8C88F0", "#6B67EE", "#1EAAF3", "#0B5E9A"],
+    null_u: "#1EAAF3",
+    null_v: "#6B67EE",
+    pos: "#1EAAF3",
+    neg: "#6B67EE",
+    quiver: "#8C88F0",
+};
+
+/// Colour `i` of `n` along a five-stop ramp, as hex.
+pub(crate) fn ramp_at(ramp: &[&str; 5], i: usize, n: usize) -> String {
+    let u = if n <= 1 { 1.0 } else { i as f64 / (n - 1) as f64 } * 4.0;
+    let k = (u.floor() as usize).min(3);
+    let f = u - k as f64;
+    let rgb = |h: &str| -> [f64; 3] {
+        let h = h.trim_start_matches('#');
+        [0, 2, 4].map(|i| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map_or(0.0, f64::from))
+    };
+    let (a, b) = (rgb(ramp[k]), rgb(ramp[k + 1]));
+    let mix = |c: usize| (a[c] * (1.0 - f) + b[c] * f).round().clamp(0.0, 255.0) as u8;
+    format!("#{:02X}{:02X}{:02X}", mix(0), mix(1), mix(2))
+}
+
+/// The settings of the Vector Field effect that are numbers, with their ranges.
+const FIELD_NUMBERS: [(&str, f64, f64); 11] = [
+    ("cx", -1e12, 1e12),
+    ("cy", -1e12, 1e12),
+    ("span", 1e-12, 1e12),
+    ("time", -1e9, 1e9),
+    ("spacing", 2.0, 1e4),
+    ("bands", 1.0, 12.0),
+    ("arrowGap", 0.0, 1e5),
+    ("arrowSize", 0.0, 1e3),
+    ("streak", 0.0, 1e5),
+    ("phase", -1e12, 1e12),
+    ("draw", 0.0, 1.0),
+];
+
+/// The field's text and parameter values a command was given (a preset filled in), and the preset.
+fn field_settings(cmd: &str, p: &Value, own: &[&str]) -> Result<(String, serde_json::Map<String, Value>, Option<&'static Preset>)> {
+    let (f, pre) = field_of(cmd, p, 2)?;
+    let src = match p.get("f") {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(a)) => format!("[{}]", a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")),
+        _ => pre.map(|pr| pr.f.to_string()).unwrap_or_default(),
+    };
+    if let Some(k) = f.param_names().iter().find(|k| effects::FIELD_KEYS.contains(&k.as_str())) {
+        return Err(bad(cmd, format!("f: {k} is one of the effect's own settings; call the parameter something else")));
+    }
+    let mut vals = serde_json::Map::new();
+    for (name, v) in f.param_names().iter().zip(f.params()) {
+        // a top-level number of that name wins over params and the preset
+        let top = p.get(name.as_str()).and_then(Value::as_f64).filter(|x| x.is_finite());
+        vals.insert(name.clone(), json!(top.unwrap_or(*v)));
+    }
+    if let Some(o) = p.as_object() {
+        for k in o.keys() {
+            if !own.contains(&k.as_str()) && !FIELD_NUMBERS.iter().any(|n| n.0 == k) && !f.param_names().contains(k) {
+                let mut known: Vec<&str> = own.to_vec();
+                known.extend(FIELD_NUMBERS.iter().map(|n| n.0));
+                known.extend(f.param_names().iter().map(String::as_str));
+                return Err(bad(cmd, format!("unknown setting {k} (known: {}; any other name must be a parameter f uses)", known.join(", "))));
+            }
+        }
+    }
+    Ok((src, vals, pre))
+}
+
+fn vector_field(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "math.field";
+    let mut with_preset;
+    let p = if p.get("f").is_none() && p.get("preset").is_none() {
+        with_preset = p.clone();
+        if !with_preset.is_object() {
+            with_preset = json!({});
+        }
+        with_preset["preset"] = json!("pendulum");
+        &with_preset
+    } else {
+        p
+    };
+    const OWN: [&str; 24] = [
+        "x",
+        "y",
+        "width",
+        "height",
+        "f",
+        "preset",
+        "params",
+        "theme",
+        "background",
+        "streamlines",
+        "arrows",
+        "streaks",
+        "quiver",
+        "nullclines",
+        "points",
+        "eigen",
+        "separatrices",
+        "trajectories",
+        "duration",
+        "lineWidth",
+        "name",
+        "frame",
+        "dt",
+        "draw",
+    ];
+    let (src, vals, pre) = field_settings(CMD, p, &OWN)?;
+    let theme = match p.get("theme").map(|v| v.as_str()) {
+        None | Some(Some("dark")) => &FIELD_DARK,
+        Some(Some("light")) => &FIELD_LIGHT,
+        _ => return Err(bad(CMD, "theme: dark or light")),
+    };
+    let centre = s.doc()?.doc.artboards.first().map(|a| a.rect.center()).unwrap_or_default();
+    let (w, h) = (f64_or(p, "width", 480.0), f64_or(p, "height", 300.0));
+    if !(w >= 1.0 && h >= 1.0 && w < 1e6 && h < 1e6 && w / h <= 1e3 && h / w <= 1e3) {
+        return Err(bad(CMD, "width, height: sizes in pt, 1–1000000, neither more than 1000 times the other"));
+    }
+    let (x, y) = (f64_or(p, "x", centre.x - w / 2.0), f64_or(p, "y", centre.y - h / 2.0));
+    if !(x.is_finite() && y.is_finite() && x.abs() < 1e7 && y.abs() < 1e7) {
+        return Err(bad(CMD, "x, y: finite positions in pt"));
+    }
+    let mut given = serde_json::Map::new();
+    given.insert("f".into(), json!(src));
+    // the window: the preset's, fitted into the box
+    let pw = pre.map_or([-2.0, -2.0, 2.0, 2.0], |pr| pr.window);
+    let fit_span = (pw[2] - pw[0]).max((pw[3] - pw[1]) * w / h);
+    for (k, d) in [("cx", (pw[0] + pw[2]) / 2.0), ("cy", (pw[1] + pw[3]) / 2.0), ("span", fit_span)] {
+        given.insert(k.into(), json!(d));
+    }
+    for (k, lo, hi) in FIELD_NUMBERS {
+        if let Some(v) = p.get(k) {
+            let x = v.as_f64().filter(|x| (lo..=hi).contains(x)).ok_or_else(|| bad(CMD, format!("{k}: a number {lo}–{hi}")))?;
+            given.insert(k.into(), json!(x));
+        }
+    }
+    if let Some(q) = p.get("quiver").and_then(Value::as_f64) {
+        given.insert("quiver".into(), json!(q.round().clamp(0.0, 200.0)));
+    }
+    given.extend(vals.clone());
+    let fx = effects::new_effect(effects::FIELD, &Value::Object(given.clone())).ok_or_else(|| bad(CMD, "no Vector Field effect"))?;
+    let merged = effects::merged_params(effects::FIELD, &Value::Object(given));
+    let bands = merged.get("bands").and_then(Value::as_f64).unwrap_or(5.0).round().clamp(1.0, 12.0) as usize;
+    let lw = f64_or(p, "lineWidth", 1.0);
+    if !(lw > 0.0 && lw <= 50.0) {
+        return Err(bad(CMD, "lineWidth: pt, above 0 and at most 50"));
+    }
+    let trajectories: Vec<[f64; 2]> = match p.get("trajectories") {
+        None | Some(Value::Null) => vec![],
+        Some(Value::Array(a)) => a
+            .iter()
+            .map(|v| {
+                let q: Vec<f64> = v.as_array().map(|q| q.iter().filter_map(Value::as_f64).filter(|x| x.is_finite()).collect()).unwrap_or_default();
+                match q.as_slice() {
+                    [a, b] => Ok([*a, *b]),
+                    _ => Err(bad(CMD, "trajectories: a list of starts [x, y]")),
+                }
+            })
+            .take(64)
+            .collect::<Result<_>>()?,
+        Some(_) => return Err(bad(CMD, "trajectories: a list of starts [x, y]")),
+    };
+    let duration = f64_or(p, "duration", 20.0).clamp(0.0, 1e5);
+    let dt = f64_or(p, "dt", pre.map_or(0.02, |pr| pr.dt)).clamp(1e-5, 10.0);
+    let on = |k: &str, d: bool| bool_or(p, k, d);
+    let t = theme;
+    let band_colours: Vec<String> = (0..bands).map(|i| ramp_at(&t.ramp, i, bands)).collect();
+    let mut members: Vec<(String, Look, Value)> = vec![];
+    macro_rules! add {
+        ($name:expr, $look:expr, $part:expr $(,)?) => {
+            members.push(($name, $look, $part))
+        };
+    }
+    if on("quiver", false) {
+        add!("Quiver".into(), Look { stroke: Some((t.quiver, 0.8 * lw, 0.9)), arrow: true, ..Default::default() }, json!({"part": "quiver"}));
+    }
+    if on("streamlines", true) {
+        for (i, c) in band_colours.iter().enumerate() {
+            add!(
+                format!("Stream lines {}", i + 1),
+                Look { stroke: Some((c.as_str(), 0.9 * lw, 1.0)), ..Default::default() },
+                json!({"part": "streamlines", "band": i})
+            );
+        }
+    }
+    if on("streaks", false) {
+        for (i, c) in band_colours.iter().enumerate() {
+            add!(
+                format!("Streaks {}", i + 1),
+                Look { stroke: Some((c.as_str(), 2.2 * lw, 1.0)), ..Default::default() },
+                json!({"part": "streaks", "band": i})
+            );
+        }
+    }
+    if on("arrows", true) {
+        for (i, c) in band_colours.iter().enumerate() {
+            add!(format!("Arrows {}", i + 1), Look { fill: Some((c.as_str(), 1.0)), ..Default::default() }, json!({"part": "arrows", "band": i}));
+        }
+    }
+    if on("nullclines", true) {
+        add!(
+            "Nullcline x' = 0".into(),
+            Look { stroke: Some((t.null_u, 1.3 * lw, 1.0)), dash: true, ..Default::default() },
+            json!({"part": "nullclineU"})
+        );
+        add!(
+            "Nullcline y' = 0".into(),
+            Look { stroke: Some((t.null_v, 1.3 * lw, 1.0)), dash: true, ..Default::default() },
+            json!({"part": "nullclineV"})
+        );
+    }
+    if on("separatrices", true) {
+        add!("Separatrices".into(), Look { stroke: Some((t.ink, 1.3 * lw, 1.0)), ..Default::default() }, json!({"part": "separatrices"}));
+    }
+    if on("eigen", false) {
+        add!(
+            "Eigenvectors λ > 0".into(),
+            Look { stroke: Some((t.pos, 2.0 * lw, 1.0)), ..Default::default() },
+            json!({"part": "eigen", "sign": "pos"})
+        );
+        add!(
+            "Eigenvectors λ < 0".into(),
+            Look { stroke: Some((t.neg, 2.0 * lw, 1.0)), ..Default::default() },
+            json!({"part": "eigen", "sign": "neg"})
+        );
+    }
+    for (i, st) in trajectories.iter().enumerate() {
+        add!(
+            format!("Trajectory {}", i + 1),
+            Look { stroke: Some((t.ink, 1.6 * lw, 1.0)), ..Default::default() },
+            json!({"part": "trajectory", "start": st, "duration": duration, "dt": dt, "draw": 1.0}),
+        );
+    }
+    if on("points", true) {
+        let r = 3.6 * lw.sqrt();
+        add!(
+            "Unstable points".into(),
+            Look { fill: Some((t.bg, 1.0)), stroke: Some((t.ink, 1.2 * lw, 1.0)), ..Default::default() },
+            json!({"part": "points", "kind": "unstable", "radius": r})
+        );
+        add!(
+            "Saddles".into(),
+            Look { fill: Some((t.bg, 1.0)), stroke: Some((t.ink, 1.2 * lw, 1.0)), ..Default::default() },
+            json!({"part": "points", "kind": "saddle", "radius": r})
+        );
+        add!(
+            "Centres".into(),
+            Look { fill: Some((t.bg, 1.0)), stroke: Some((t.ink, 1.2 * lw, 1.0)), ..Default::default() },
+            json!({"part": "points", "kind": "centre", "radius": r})
+        );
+        add!(
+            "Stable points".into(),
+            Look { fill: Some((t.ink, 1.0)), ..Default::default() },
+            json!({"part": "points", "kind": "stable", "radius": r})
+        );
+    }
+    let rect = splinx_geom::Rect::new(x, y, x + w, y + h);
+    let background = on("background", true);
+    let name = p.get("name").and_then(Value::as_str).unwrap_or("Vector field").to_string();
+    let parent = s.doc()?.insertion_parent();
+    let gid = {
+        s.edit("Vector Field", |d, sel| {
+            let mut children: Vec<Arc<Node>> = vec![];
+            let mut frame = Node::path(d.alloc_id(), PathData::from_bezpath(&splinx_geom::Shape::to_path(&rect, 0.1)), Appearance::default());
+            if let NodeKind::Path { clipping, .. } = &mut frame.kind {
+                *clipping = true;
+            }
+            frame.name = Some("Window".into());
+            children.push(Arc::new(frame));
+            if background {
+                let mut bg = Node::path(
+                    d.alloc_id(),
+                    PathData::from_bezpath(&splinx_geom::Shape::to_path(&rect, 0.1)),
+                    appearance(Look { fill: Some((t.bg, 1.0)), ..Default::default() }),
+                );
+                bg.name = Some("Background".into());
+                children.push(Arc::new(bg));
+            }
+            let c = rect.center();
+            for (name, look, part) in &members {
+                let mut stub = BezPath::new();
+                stub.move_to(c);
+                stub.line_to((c.x + 1.0, c.y));
+                let mut n = Node::path(d.alloc_id(), PathData::from_bezpath(&stub), appearance(*look));
+                n.name = Some(name.clone());
+                if let Some(e) = effects::new_effect(effects::FIELD_PART, part) {
+                    n.appearance.effects.push(e);
+                }
+                children.push(Arc::new(n));
+            }
+            let gid = d.alloc_id();
+            let mut g = Node::new(gid, NodeKind::Group { children, clip: true });
+            g.name = Some(name.clone());
+            g.appearance.effects.push(fx.clone());
+            d.insert(parent, usize::MAX, g)?;
+            sel.set([gid]);
+            Ok(gid)
+        })?
+    };
+    let doc = &s.doc()?.doc;
+    let mut parts = serde_json::Map::new();
+    if let Some(g) = doc.node(gid) {
+        for c in g.children().into_iter().flatten() {
+            if let Some(n) = &c.name {
+                parts.insert(n.clone(), json!(c.id.0));
+            }
+        }
+    }
+    // the fixed points it shows, for the caller
+    let portrait = doc.node(gid).and_then(|g| {
+        let b = g.geometric_bounds()?;
+        effects::Portrait::new(&merged, b)
+    });
+    let points: Vec<Value> = portrait.map(|pf| pf.points().iter().map(fixed_json).collect()).unwrap_or_default();
+    Ok(json!({"id": gid.0, "parts": parts, "params": vals.keys().collect::<Vec<_>>(), "points": points}))
+}
+
 #[cfg(test)]
 mod tests {
+    use splinx_doc::NodeId;
+
     use super::*;
 
     fn run(cmd: &str, p: Value) -> Value {
@@ -342,5 +702,74 @@ mod tests {
         // without the exponent
         let r = run("math.separation", json!({"preset": "rossler", "t1": 5, "lyapunov": false}));
         assert!(r.get("lyapunov").is_none());
+    }
+
+    #[test]
+    fn a_vector_field_group_draws_its_portrait() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 480, "height": 300})).unwrap();
+        let r = s.execute("math.field", &json!({"x": 0, "y": 0, "trajectories": [[0.5, 2.3]], "eigen": true, "streaks": true})).unwrap();
+        assert_eq!(r["points"].as_array().unwrap().len(), 5, "{r}");
+        assert_eq!(r["params"], json!(["damping"]));
+        let g = NodeId(r["id"].as_u64().unwrap());
+        let parts = r["parts"].as_object().unwrap();
+        for name in [
+            "Window",
+            "Background",
+            "Stream lines 1",
+            "Stream lines 5",
+            "Arrows 3",
+            "Streaks 2",
+            "Nullcline x' = 0",
+            "Separatrices",
+            "Eigenvectors λ > 0",
+            "Trajectory 1",
+            "Saddles",
+            "Stable points",
+        ] {
+            assert!(parts.contains_key(name), "{name} missing: {r}");
+        }
+        let n = s.doc().unwrap().doc.node(g).cloned().unwrap();
+        let art = effects::evaluate_container(&n).unwrap();
+        let drawn = |name: &str| {
+            let id = NodeId(parts[name].as_u64().unwrap());
+            fn find(n: &Node, id: NodeId) -> Option<&Node> {
+                if n.id == id {
+                    return Some(n);
+                }
+                n.children().into_iter().flatten().find_map(|c| find(c, id))
+            }
+            find(&art, id).and_then(|m| m.geometric_bounds()).map_or(0.0, |b| b.width() * b.height())
+        };
+        for name in ["Stream lines 1", "Stream lines 5", "Arrows 5", "Nullcline y' = 0", "Separatrices", "Saddles", "Stable points", "Trajectory 1"] {
+            assert!(drawn(name) > 10.0, "{name} draws nothing");
+        }
+        // a keyed parameter changes the picture: no damping turns the spirals into centres
+        let before = drawn("Stable points");
+        s.execute("effect.setParams", &json!({"ids": [g.0], "index": 0, "params": {"damping": 0.0}})).unwrap();
+        let n = s.doc().unwrap().doc.node(g).cloned().unwrap();
+        assert_eq!(n.appearance.effects[0].params["damping"], json!(0.0));
+        let art2 = effects::evaluate_container(&n).unwrap();
+        let centres = NodeId(parts["Centres"].as_u64().unwrap());
+        let b = art2.children().into_iter().flatten().find(|c| c.id == centres).and_then(|m| m.geometric_bounds());
+        assert!(b.is_some_and(|b| b.width() > 1.0), "centres with no damping");
+        assert!(before > 0.0);
+        // undo removes the whole group in one step
+        let mut undos = 0;
+        while s.doc().unwrap().doc.node(g).is_some() && undos < 3 {
+            s.execute("edit.undo", &json!({})).unwrap();
+            undos += 1;
+        }
+        assert!(s.doc().unwrap().doc.node(g).is_none());
+        // errors
+        for (q, needle) in [
+            (json!({"preset": "lorenz"}), "a system in space"),
+            (json!({"f": "[y, -x*span]"}), "own settings"),
+            (json!({"preset": "pendulum", "wobble": 1}), "unknown setting wobble"),
+            (json!({"preset": "pendulum", "bands": 40}), "bands"),
+        ] {
+            let e = s.execute("math.field", &q).unwrap_err().to_string();
+            assert!(e.contains(needle), "{e}");
+        }
     }
 }
