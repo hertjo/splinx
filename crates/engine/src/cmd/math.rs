@@ -145,7 +145,7 @@ const DOMAIN_NUMBERS: [(&str, f64, f64); 9] = [
 
 /// The objects a `math.*` command works on: `ids`, else a new rectangle (`x`, `y`, `width`, `height`; centred on the
 /// first artboard by default) with no paint of its own.
-fn targets_or_rect(s: &mut Session, cmd: &str, p: &Value, size: (f64, f64)) -> Result<Vec<NodeId>> {
+pub(crate) fn targets_or_rect(s: &mut Session, cmd: &str, p: &Value, size: (f64, f64)) -> Result<Vec<NodeId>> {
     if let Some(ids) = p.get("ids") {
         let list = ids.as_array().ok_or_else(|| bad(cmd, "ids: a list of object ids"))?;
         let doc = &s.doc()?.doc;
@@ -174,7 +174,7 @@ fn targets_or_rect(s: &mut Session, cmd: &str, p: &Value, size: (f64, f64)) -> R
 }
 
 /// Run `f` as one undo step labelled `label` (commands inside it join it).
-fn one_step<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
+pub(crate) fn one_step<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
     let opened = s.begin_transaction(label);
     let r = f(s);
     if opened {
@@ -188,7 +188,7 @@ fn one_step<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Session) -> Res
 }
 
 /// Put effect `id` with `given` (merged into what is there) on each node of `ids`, as the top effect of its kind.
-fn put_effect(s: &mut Session, label: &str, ids: &[NodeId], effect: &str, given: &Map<String, Value>) -> Result<()> {
+pub(crate) fn put_effect(s: &mut Session, label: &str, ids: &[NodeId], effect: &str, given: &Map<String, Value>) -> Result<()> {
     s.edit(label, |d, _| {
         for id in ids {
             let Some(n) = d.node_mut(*id) else { continue };
