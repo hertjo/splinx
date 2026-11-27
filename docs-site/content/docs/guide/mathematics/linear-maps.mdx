@@ -1,0 +1,242 @@
+---
+title: "Linear maps"
+description: "A plane or a 3D space under a matrix, with its grid, basis vectors, unit cell, eigenvectors, determinant and singular vectors, and any art pushed through a matrix, all moving along matrix paths that are Timeline tracks."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A $2 \times 2$ matrix is easiest to understand by what it does to the plane. Splinx draws that as a live effect:
+**Linear Map** pushes art through a matrix, and a plane made of it shows the bent grid, where the basis vectors
+land, the unit square's image and its signed area, the eigenvectors and the singular vectors. Every piece is drawn
+from the matrix on every frame, so keying the matrix, or a step through a list of matrices, moves all of them.
+
+<Clip name="guide/guide-maths-linear-shear" alt="A dark grid of the plane slides sideways into a slanted grid and back; a sky arrow stays on the x axis, a violet arrow leans over, a sky parallelogram shows the unit square's image and a readout says det = 1.00 throughout" caption="The shear [[1, 1], [0, 1]] and back: one Linear Map effect with t keyed from 0 to 1. î (sky) stays where it is and ĵ (violet) leans over to (1, 1). The unit cell keeps its area, so det stays 1, and the x axis is the one eigenline (λ = 1). Made by docs-site/guide-examples/guide-maths-linear-shear.py." />
+
+## Make a plane
+
+<Steps>
+<Step>
+<Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui kind="field">matrix</Ui><Ui kind="option">Linear map</Ui></Click>
+places a plane under a shear. **Eigenvectors** and **Singular values** are the same plane with those pieces shown.
+</Step>
+<Step>
+Select the plane and open its effect from the Appearance panel, or choose
+<Click><Ui kind="menu">Effect</Ui><Ui kind="menu">Mathematics</Ui><Ui>Linear Map…</Ui></Click> on any other art.
+</Step>
+<Step>
+Type the entries in the **Matrix** grid, or click a preset (**Shear**, **Quarter Turn**, **Stretch**, **Reflect**,
+**Symmetric**). The dialog shows det as you type; with **Preview** on, the plane follows every change.
+</Step>
+</Steps>
+
+From Python or the agent it is one command:
+
+```python
+s.ex("math.linearPlane", x=40, y=40, width=480, height=300, span=10, matrix=[[2, 1], [1, 2]], eigen=True)
+```
+
+The plane is a clip group: its frame is the window, `span` data units wide, with the origin at its centre (move it
+with `cx`, `cy`). Its members are the pieces. Each carries a small **Linear Map Part** effect that says what it is,
+so a piece can be restyled, hidden or deleted like any other object. The command returns their ids under `parts`.
+
+| Setting | Shows |
+|---|---|
+| `ghost` | the grid before the map, faint (on) |
+| `basis`, `labels` | î (sky) and ĵ (violet), the images of the basis vectors, with their names (on) |
+| `cell` | the image of the unit square: sky while det > 0, violet when det < 0 (on) |
+| `det` | the readout of det, in the colour of its sign (on) |
+| `eigen` | the real eigenlines, glowing sky for λ > 0 and violet for λ < 0, with λ; the target matrix's eigenvectors as lilac arrows |
+| `svd` | the unit circle and its ellipse, the right singular vectors $v_1, v_2$ (dashed), $\sigma_1 u_1$ and $\sigma_2 u_2$ with the singular values |
+| `rows` | the row view: the rows $r_1, r_2$ as vectors and the lines $r_i \cdot x = k$ |
+| `probe` | `[x, y]`: a vector, its image and the walk $x\,c_1 + y\,c_2$ along the columns |
+| `circle`, `orientation` | the unit circle; an arrow turning inside the unit cell |
+| `grid`, `minor` | data units between grid lines (1) and subdivisions (2) |
+| `theme` | `dark` (default) or `light` for white pages |
+
+The grid has no holes: it holds exactly the lines whose images cross the window, so a matrix that shrinks the
+plane brings more lines in. Where the lines crowd closer than `minGap` pt (near a singular matrix), the finer
+lines narrow and drop out, and the grid thins by halves.
+
+<PyExample file="guide-maths-linear-pieces" title="Four views of one matrix" alt="Four dark panels of the plane under the same matrix: the basis vectors and unit cell with det; the eigenlines with their eigenvalues; the unit circle, its ellipse and the singular vectors; and the row view with the two row vectors and their level lines" />
+
+### Any art
+
+The effect works on shapes, groups and type: their box is the window and the matrix acts about its centre. A
+linear map sends lines to lines and Bézier curves to Bézier curves, so the result is exact, with no sampling.
+
+```python
+s.ex("math.linearMap", ids=[star], matrix=[[1, 1], [0, 1]], t=0.5)
+```
+
+## Animate it
+
+The matrix moves along a **path** from the identity, and `t` (0 to 1) is the place on it. Key `t` to play it:
+
+```python
+g = s.ex("math.linearPlane", matrix=[[0.5, -1.5], [1.5, 0.5]], t=0, circle=True)["id"]
+s.ex("anim.setKey", ids=[g], prop="effect:math.linearMap:/t", t=0, value=0)
+s.ex("anim.setKey", ids=[g], prop="effect:math.linearMap:/t", t=3, value=1)
+```
+
+| `path` | Runs |
+|---|---|
+| `auto` (default) | `exp` when the move is a rotation, `linear` when the straight path stays invertible and doesn't shrink the plane, `polar` otherwise |
+| `linear` | $(1 - t)\,I + t\,M$: shears and stretches look right, and eigenvectors shared by both ends stay on their lines |
+| `polar` | the rotation part turned by angle, the stretch part blended: never flattens the plane when both ends keep orientation |
+| `exp` | $e^{t \log M}$: an even flow, a rotation turning at a constant rate |
+
+<Clip name="guide/guide-maths-linear-paths" alt="Two dark planes side by side, each turning into the same rotated and enlarged grid; on the left the circle first shrinks a little and grows only near the end, on the right it grows steadily while the plane turns" caption="The rotation-scaling [[0.5, −1.5], [1.5, 0.5]] reached two ways. Left, the straight path: its det first drops to 0.9 (at t = 0.2) and is only 1.1 half way, where the matrix is [[0.75, −0.75], [0.75, 0.75]], before it grows to 2.5. Right, auto picks the polar path: the plane turns by 71.6° while its stretch grows from 1 to 1.58, and the unit circle stays a circle." />
+
+`math.matrixPath` says which path `auto` takes and why, with the matrices along it:
+
+```python
+s.ex("math.matrixPath", to=[[1, 2], [3, 4]], t=[0, 0.5, 1])
+# {"path": "polar", "note": "the straight path would pass through a singular matrix: polar path instead", …}
+```
+
+### Eigenvectors
+
+`math.eigen` reports the eigenvalues, the eigenlines and the kind of matrix: `distinct` (two real eigenlines),
+`defective` (one repeated eigenvalue with a single line: a shear), `scalar` ($\lambda I$) or `complex` (no real line:
+a rotation-scaling $r e^{\pm i\theta}$). With `eigen` on, the plane draws the eigenlines of the matrix as it is now,
+and the eigenvectors of the end of its path as arrows.
+
+<Clip name="guide/guide-maths-linear-eigen" alt="A dark grid leans and stretches along a diagonal; two glowing lines along the diagonals stay fixed, labelled λ1 = 3.00 and λ2 = 1.00 at the end, and two lilac arrows on them only grow" caption="The symmetric [[2, 1], [1, 2]] on the straight path from I. Every matrix on the way is (1 − t) I + t M, which has the same eigenvectors as M, so the lilac arrows on y = x and y = −x stay on their lines and only grow: by 3 along y = x, not at all along y = −x." />
+
+### The determinant
+
+det is the signed area of the unit square's image. The cell is sky while det is positive and violet once it is
+negative; there the plane has been turned over. With `orientation` on, an arrow in the cell turns
+counter-clockwise, and clockwise once det < 0.
+
+<Clip name="guide/guide-maths-linear-det" alt="A sky parallelogram in a dark grid thins to a line and opens again in violet; a curved arrow inside it reverses direction; the readout runs from det = 1.00 through 0.00 to −1.00" caption="From I to [[1, 1.5], [1, 0.5]] (det −1) on the straight path. det(t) = 1 − t/2 − 3t²/2 reaches 0 at t = 2/3: the cell flattens to a segment and opens again violet, and the arrow inside it now turns clockwise. A path between matrices of opposite orientation has to pass det 0, whichever path it takes." />
+
+### Singular values
+
+`svd` shows what every matrix does to circles: the unit circle goes to an ellipse. The ellipse's semi-axes are
+$\sigma_1 u_1$ and $\sigma_2 u_2$, the images of two perpendicular unit vectors $v_1$ and $v_2$ on the circle.
+
+<Clip name="guide/guide-maths-linear-svd" alt="A lilac circle in a dark grid stretches into a tilted ellipse; two dashed arrows on the circle and two solid arrows along the ellipse's axes, labelled σ1 = 2.07 and σ2 = 0.48" caption="[[1.5, 1], [0.5, 1]] from I and back. The dashed arrows are the right singular vectors v₁ and v₂ on the circle; the solid ones are their images σ₁u₁ and σ₂u₂, the ellipse's semi-axes, with σ₁ = 2.07 and σ₂ = 0.48 at the end (σ₁σ₂ = |det| = 1)." />
+
+### Composition and inverses, step by step
+
+A list of matrices with one keyable `step` plays a sequence: between whole steps the plane moves along the path
+from one matrix to the next. `math.linearSequence` sets the list and keys `step` for you:
+
+```python
+s.ex("math.linearSequence", id=plane, apply=[[[1, 1], [0, 1]], [[0, -1], [1, 0]]], inverse=True,
+     duration=1.5, hold=0.6, equation={"x": 700, "y": 280, "size": 28})
+```
+
+- `apply` composes each map with what is there: the sequence is $M_0$, $A M_0$, $B A M_0$.
+- `inverse` adds the inverses after them, one step each, back to $M_0$.
+- `matrices` gives the whole list instead.
+- `equation` adds a live equation showing each matrix. Its [equation steps](/docs/guide/animation/equation-steps)
+  are timed to the plane's, so the typeset matrix changes while the grid does.
+
+<Clip name="guide/guide-maths-linear-sequence" alt="A dark plane shears, then turns a quarter turn, then turns back and unshears; beside it a typeset matrix changes in step: the identity, then (1 1; 0 1), then (0 −1; 1 1), then back" caption="A shear, then a quarter turn of what is there, then both undone in turn. The quarter turn turns rigidly (the auto path is the exp path for a rotation); the shear goes straight. The matrix on the right is a live equation whose steps fall on the plane's." />
+
+To drag the entries instead, key or drive `effect:math.linearMap:/a` … `/d` (an [expression](/docs/guide/animation/expressions)
+such as `1 + 0.5 * sin(tau * t)` works too). Use `step` for sequences and the entries for free play.
+
+## In space
+
+`math.linearSpace` puts a $3 \times 3$ map in a [3D scene](/docs/guide/3d): the lattice on the three coordinate
+planes, the basis arrows, the unit cube's edges and a det readout are lines in space drawn from the matrix each
+frame. They share the scene's camera and depth order, so a keyed `rotateZ` orbits round them and solids or labels
+placed in 3D sit among them.
+
+```python
+r = s.ex("math.linearSpace", matrix=[[1, 0, 0.8], [0, 1, 0.5], [0, 0, 1]], t=0, unit=60, lattice=2)
+s.ex("anim.setKey", ids=[r["id"]], prop="effect:math.linearSpace:/t", t=3, value=1)
+```
+
+<Clip name="guide/guide-maths-linear-space" alt="A dark 3D lattice with three coloured arrows and a lilac cube; the cube leans into a parallelepiped and back while the view turns round it" caption="The shear [[1, 0, 0.8], [0, 1, 0.5], [0, 0, 1]] of space with the camera turning. The top of the unit cube slides over its base, so the volume, det = 1, stays the same." />
+
+## From Python
+
+`splinx.math` places the same effects ([live linear maps](/docs/python/math/math-live)):
+
+```python
+import splinx.math as sm
+from splinx import draw as sx
+
+P = sx.Plot(40, 40, 600, 400, (-6, 6), (-4, 4))
+L = sm.linear_plane(P, eigen=True)
+L.to([[1, 1], [0, 1]], duration=1.5)     # step 0 → 1
+L.apply([[0, -1], [1, 0]])               # then a quarter turn of it, step 1 → 2
+L.inverse()                              # and back
+sm.eigen([[2, 1], [1, 2]])["values"]     # [[3, 0], [1, 0]]
+```
+
+`sm.LinearMap(P, M, live=True)` makes the numpy class hand over to the native plane, and `sm.linear_map(obj, M)`
+puts a matrix on any art.
+
+<Background>
+## Background
+
+### Eigenvectors
+
+A vector $v \ne 0$ with $Mv = \lambda v$ is an eigenvector: the matrix only stretches it, by the eigenvalue
+$\lambda$. The eigenvalues are the roots of $\lambda^2 - (\operatorname{tr} M)\,\lambda + \det M = 0$. Two real roots
+give two eigenlines; a double root gives one line (a shear) or every line ($\lambda I$); complex roots
+$r e^{\pm i\theta}$ give no real line, and the matrix turns every vector. With two eigenlines,
+$M = V \Lambda V^{-1}$: in the basis of eigenvectors the map is a stretch along each axis.
+
+<PyExample file="bg-linear-eigen" title="v and Mv as v turns: aligned at the eigenvectors" alt="Top: five small planes under [[2, 1], [1, 2]] with a unit vector v at 0°, 45°, 90°, 135° and 180° and its image Mv, the eigenlines glowing. Middle: the angle from v to Mv against the angle of v, crossing zero at 45° and 135°. Bottom: the length of Mv, 3 at 45° and 1 at 135°, marked λ = 3 and λ = 1" />
+
+The angle from $v$ to $Mv$ is zero exactly where $v$ lies on an eigenline, and there $|Mv| = |\lambda|$. On the
+straight path $(1 - t)I + tM$ the eigenvectors of $M$ are eigenvectors of every matrix on the way, with
+eigenvalues $1 - t + t\lambda$. That is why the eigenvectors stay on their lines in the clip above.
+
+### The determinant as signed area
+
+The image of the unit square is the parallelogram spanned by the columns of $M$; its area with a sign is $\det M =
+ad - bc$. The sign says whether the map keeps orientation: a counter-clockwise loop stays counter-clockwise when
+$\det M > 0$ and runs clockwise when $\det M < 0$. Every area is scaled by $|\det M|$, and in space every volume.
+
+<PyExample file="bg-linear-det" title="The unit cell along the straight path, and det" alt="Top: four small planes along the straight path from I to [[1, 1.5], [1, 0.5]] with the unit cell and a turning arrow: sky cells at t = 0 and 1/3, a flat segment at 2/3, a violet cell at 1 with the arrow reversed. Bottom: det against t, shaded sky above zero and violet below, crossing zero at t = 2/3 (orange dot)" />
+
+det is a continuous function of the entries, so it cannot jump from $+1$ to $-1$: every path between matrices of
+opposite sign passes a singular matrix, where the plane flattens onto a line. The `auto` path keeps away from
+det 0 when both ends have the same sign, and goes straight through it otherwise.
+
+### The polar decomposition, and why that path looks natural
+
+Every matrix factors as $M = RS$ with $R$ orthogonal (a rotation, or a reflection when $\det M < 0$) and $S$
+symmetric positive semi-definite: a stretch along perpendicular axes followed by a turn. The polar path turns
+$R$ by angle, $R(t) = e^{tK}$ with $K = \log R$, and blends the stretch, $S(t) = (1 - t)I + tS$, so that
+$M(t) = R(t)\,S(t)$.
+
+<PyExample file="bg-linear-paths" title="The straight path and the polar path to a rotation-scaling" alt="Top row: five small planes along the straight path from I to [[0.5, −1.5], [1.5, 0.5]], shrinking in the middle; second row: the same moments on the polar path, turning steadily with the unit circle growing. Bottom: det along both paths against t: the straight one dips to 0.9 at t = 0.2, the polar one rises steadily to 2.5" />
+
+The straight path blends entries, and a turn blended entry by entry passes through smaller matrices: half way to
+a quarter turn, $\frac{1}{2}(I + R_{90°})$ shrinks every vector by $1/\sqrt{2}$. The polar path keeps the turn a
+turn and the stretch a stretch. Its rotation moves along the shortest way on the circle of rotations, a geodesic,
+and det never drops below the smaller of its ends. That is the path a hand would draw.
+
+### SVD
+
+The singular value decomposition $M = U \Sigma V^\top$ writes any matrix as a turn ($V^\top$), a stretch along the
+axes by $\sigma_1 \ge \sigma_2 \ge 0$ ($\Sigma$) and another turn ($U$). So the unit circle goes to an ellipse with
+semi-axes $\sigma_1 u_1$ and $\sigma_2 u_2$, the images of the perpendicular unit vectors $v_1$ and $v_2$:
+$M v_k = \sigma_k u_k$.
+
+<PyExample file="bg-linear-svd" title="|Mv| as v turns: largest along v₁, smallest along v₂" alt="Top: five small planes under [[1.5, 1], [0.5, 1]] with the unit circle, its ellipse, the singular vectors and a probe vector at 0°, v₁, 90°, v₂ and 180°. Bottom: the length of Mv against the angle of v, with its maximum σ₁ = 2.07 at v₁ and its minimum σ₂ = 0.48 at v₂" />
+
+$\sigma_1$ is the most any unit vector is stretched and $\sigma_2$ the least, and $\sigma_1 \sigma_2 = |\det M|$.
+The polar decomposition comes from the same factors: $R = UV^\top$ and $S = V \Sigma V^\top$.
+
+### exp and log of a matrix
+
+The exponential $e^{L} = I + L + L^2/2! + \dots$ turns a matrix $L$ into the map reached by flowing for unit time
+along $\dot x = Lx$; $e^{tL}$ is that flow after time $t$. For $L = \begin{pmatrix} \ln r & -\theta \\ \theta &
+\ln r \end{pmatrix}$, $e^{tL}$ turns by $\theta t$ and scales by $r^t$. The principal logarithm runs backwards: it
+exists for real matrices with no eigenvalue on $(-\infty, 0]$, and the `exp` path is $A\,e^{t \log(A^{-1}B)}$.
+
+<PyExample file="bg-linear-exp" title="The flow e^{tL}: even turning, even growth of ln |x|" alt="Top: five small planes along the exp path to [[0.5, −1.5], [1.5, 0.5]] with the path of the point (1, 0) drawn in orange, spiralling outwards. Middle: ln |x| against t, a straight line for exp and a sagging dashed curve for the straight path. Bottom: the angle turned against t, a straight line for exp and an S-shaped dashed curve for the straight path" />
+
+Along the exp path $\ln |x|$ and the angle both grow linearly in $t$: every moment of the move is the same
+small map, applied again. Splinx computes $e^{X}$ by scaling and squaring with an 18-term Taylor series, and
+$\log$ by repeated square roots (Denman–Beavers) and a series near $I$, as `splinx.math.linalg` does in numpy.
+</Background>

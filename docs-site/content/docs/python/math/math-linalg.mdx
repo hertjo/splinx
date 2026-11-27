@@ -149,7 +149,7 @@ with sx.doc("math-linalg-EigenProbe", 480, 270):
 The plane under a matrix with its basis vectors, unit cell and determinant, as a drawing function.
 
 ```python
-class sx.LinearMap(P, M=None, mode: str = 'auto', ghost: bool = True, basis: bool = True, cell: bool = True, det=True, step: float = 1.0, minor: int = 2, labels: bool = True, size: float = 11.0, plane: bool = True, origin=(0.0, 0.0), arrow_width: float = 2.0, eigen: bool = False, eigen_labels: bool = True, readout=None)
+class sx.LinearMap(P, M=None, mode: str = 'auto', ghost: bool = True, basis: bool = True, cell: bool = True, det=True, step: float = 1.0, minor: int = 2, labels: bool = True, size: float = 11.0, plane: bool = True, origin=(0.0, 0.0), arrow_width: float = 2.0, eigen: bool = False, eigen_labels: bool = True, readout=None, live: bool = False)
 ```
 
 On the plot `P` it draws the bent grid (`LinearPlane`), a faint copy of the grid it came from
@@ -160,6 +160,10 @@ point).
 `M` drives it: a matrix (then `L.to(A)`, `L.apply(A)` and `L.reset()` are animations moving it along a
 `MatrixPath`), a `Value`, or a Matrix of the pack (the map follows its entries as they
 animate; highlighting a column glows the matching basis vector).
+
+With `live=True` the plane is the document's own Linear Map effect (`linear_plane`):
+`L.to(M, at=…, duration=…)` and `L.apply(M)` then key its sequence on the Timeline instead of drawing frames,
+so the result stays editable and exports natively.
 
 <Example title="LinearMap">
 

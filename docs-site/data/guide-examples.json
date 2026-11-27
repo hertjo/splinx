@@ -560,6 +560,21 @@
  "bg-layout-place": {
   "media": "shot"
  },
+ "bg-linear-det": {
+  "media": "shot"
+ },
+ "bg-linear-eigen": {
+  "media": "shot"
+ },
+ "bg-linear-exp": {
+  "media": "shot"
+ },
+ "bg-linear-paths": {
+  "media": "shot"
+ },
+ "bg-linear-svd": {
+  "media": "shot"
+ },
  "bg-linebreak-badness": {
   "media": "shot"
  },
@@ -1131,6 +1146,30 @@
   "media": "clip"
  },
  "guide-maths-complex-zeta": {
+  "media": "clip"
+ },
+ "guide-maths-linear-det": {
+  "media": "clip"
+ },
+ "guide-maths-linear-eigen": {
+  "media": "clip"
+ },
+ "guide-maths-linear-paths": {
+  "media": "clip"
+ },
+ "guide-maths-linear-pieces": {
+  "media": "shot"
+ },
+ "guide-maths-linear-sequence": {
+  "media": "clip"
+ },
+ "guide-maths-linear-shear": {
+  "media": "clip"
+ },
+ "guide-maths-linear-space": {
+  "media": "clip"
+ },
+ "guide-maths-linear-svd": {
   "media": "clip"
  },
  "guide-smart-guides-tolerance": {

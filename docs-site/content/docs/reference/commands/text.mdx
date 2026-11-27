@@ -7,6 +7,16 @@ description: "Type objects: creating and editing text, character and area option
 
 Each entry below gives the command's id, where it is in the app, its parameters and result, and an example that runs in a headless engine with the picture it draws.
 
+### Add Font [#text-addFont]
+
+`text.addFont`
+
+```text
+{path (a font file: TTF, OTF, TTC; or a folder, whose font files are added) | dataBase64 (a font file's bytes)}
+```
+
+make fonts that aren't installed available until the app quits; text set in them redraws → \{families: [the families in the files, sorted], faces: faces added (0 when they were all there already)\}
+
 ### Area Type Options… [#text-areaOptions]
 
 `text.areaOptions` · <Click><Ui kind="menu">Type</Ui><Ui>Area Type Options…</Ui></Click>

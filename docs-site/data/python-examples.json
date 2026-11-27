@@ -2755,6 +2755,11 @@
   "ok": true,
   "prints": "LiveEffect(2, 'math.domainColor') ['a']"
  },
+ "splinx.math.live.LivePlane": {
+  "media": "shot",
+  "ok": true,
+  "prints": "LivePlane(25, 4 matrices) [[1.0, 1.0], [0.0, 1.0]] ['Axes', 'Background', 'Grid', 'Grid before']"
+ },
  "splinx.math.live.ceval": {
   "media": null,
   "ok": true,
@@ -2768,9 +2773,27 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.math.live.eigen": {
+  "media": null,
+  "ok": true,
+  "prints": "distinct [[3.0, 0.0], [1.0, 0.0]] [0.7071, 0.7071] 3.0\ndefective 90.0"
+ },
+ "splinx.math.live.linear_map": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.live.linear_plane": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.math.live.live_domain": {
   "media": "shot",
   "ok": true
+ },
+ "splinx.math.live.matrix_path": {
+  "media": null,
+  "ok": true,
+  "prints": "polar | the straight path would shrink the plane on the way: polar path instead | [[1.047, -0.755], [0.755, 1.047]] 1.666"
  },
  "splinx.math.live.zeros_poles": {
   "media": null,

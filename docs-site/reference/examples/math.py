@@ -12,10 +12,15 @@ FIXTURES = {
         ("star", "shape.star", {"cx": 160, "cy": 100, "radius1": 80, "radius2": 36, "points": 5,
                                 "appearance": {"fill": "#6B67EE", "stroke": "#C9C6FF", "width": 2}}),
     ],
+    "math-plane": [
+        (None, "file.new", {"width": 320, "height": 200}),
+        ("plane", "math.linearPlane", {"x": 0, "y": 0, "width": 320, "height": 200, "span": 8, "matrix": [[1, 0], [0, 1]]}),
+    ],
 }
 FIXTURE_NOTES = {
     "math-domain": "a 320 × 200 document with the domain colouring of (z² − a)/(z² + 1), a = 1, filling it",
     "math-art": "a dark 320 × 200 document with a violet five-pointed star in the middle",
+    "math-plane": "a 320 × 200 document filled by a plane under the identity (math.linearPlane), 40 pt per unit",
 }
 
 EXAMPLES = {
@@ -33,4 +38,21 @@ EXAMPLES = {
         ("math.grid", {"f": "exp(z)", "x": 60, "y": 0, "width": 200, "height": 200, "span": 4, "step": 0.25, "minor": 1})]},
     "math.conformalMap": {"title": "A star pushed halfway through z²", "fixture": "math-art", "calls": [
         ("math.conformalMap", {"ids": ["$star"], "f": "z^2", "t": 0.6, "span": 3})]},
+    "math.eigen": {"title": "What a symmetric matrix does", "picture": False, "calls": [
+        ("math.eigen", {"matrix": [[2, 1], [1, 2]]})]},
+    "math.matrixPath": {"title": "Why the auto path turns rather than shrinks", "picture": False, "calls": [
+        ("math.matrixPath", {"to": [[0.5, -1.5], [1.5, 0.5]], "t": [0, 0.5, 1]})]},
+    "math.linearPlane": {"title": "A shear with its eigenline, unit cell and det", "calls": [
+        ("file.new", {"width": 320, "height": 200}),
+        ("math.linearPlane", {"x": 0, "y": 0, "width": 320, "height": 200, "span": 8, "matrix": [[1, 1], [0, 1]],
+                              "eigen": True, "labelSize": 10})]},
+    "math.linearMap": {"title": "A star through a shear, half way", "fixture": "math-art", "calls": [
+        ("math.linearMap", {"ids": ["$star"], "matrix": [[1, 1], [0, 1]], "t": 0.5})]},
+    "math.linearSequence": {"title": "A shear, then a quarter turn of it, then back", "fixture": "math-plane", "picture": False, "calls": [
+        ("math.linearSequence", {"id": "$plane", "apply": [[[1, 1], [0, 1]], [[0, -1], [1, 0]]], "inverse": True,
+                                 "duration": 1, "hold": 0.5})]},
+    "math.linearSpace": {"title": "The unit cube sheared into a parallelepiped", "calls": [
+        ("file.new", {"width": 320, "height": 200}),
+        ("shape.rectangle", {"x": 0, "y": 0, "width": 320, "height": 200, "appearance": {"fill": "#08072A", "stroke": None}}),
+        ("math.linearSpace", {"matrix": [[1, 0, 0.8], [0, 1, 0.5], [0, 0, 1]], "unit": 36, "lattice": 1})]},
 }
