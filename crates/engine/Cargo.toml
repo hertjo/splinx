@@ -28,6 +28,7 @@ splinx-plugins = { workspace = true }
 splinx-splat = { workspace = true }
 splinx-three = { workspace = true }
 splinx-cite = { workspace = true }
+splinx-math = { workspace = true }
 splinx-spell = { workspace = true }
 # mixing the sound effects under a native export (no playback, so no audio device)
 splinx-audio = { path = "../audio", default-features = false }

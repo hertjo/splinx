@@ -745,6 +745,20 @@ them first, the app in the background (a frame holds the last step it can show u
 - `anim.setKey {ids, prop: "latex", t, value}` sets one step (its own source without `value`).
 - Saved with the animation: a key's options are its `step` (left out when all are defaults).
 
+## Complex functions
+
+f(z) typed as text in the expression syntax of the motion engine, on complex numbers: numbers, `z`, `i`, `pi`, `e`,
+`tau`, `+ - * /`, powers `^` or `**`, a number written against a name or bracket multiplies it (`2z`, `0.5i`), local
+names on earlier lines (`w = z - 1; w^3 - 2w`). Functions: `exp`, `log` (= `ln`, the principal natural logarithm),
+`sqrt`, `pow`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `asin`, `acos`, `atan`, `gamma`, `zeta`,
+`mobius(z, a, b, c, d)`, `conj`, `re`, `im`, `abs`, `arg`. Branches are principal, as numpy: `log` and `sqrt` cut on
+the negative reals. Any other name is a complex parameter: `a` reads the numbers `a` (real part) and `aIm`.
+
+- `math.eval {f, z: [re, im] | [[re, im], …], params?: {a, aIm, …}}` → `{values: [[re, im] | null], params}`.
+- `math.zeros {f, window?: [x0, y0, x1, y1], params?, cells?: 64}` → `{zeros: [{at, order}], poles: [{at, order}]}`:
+  the argument principle on a grid of cells (the turn of f's phase round each cell is the number of zeros minus poles
+  inside), each refined by Newton's method; cells a branch cut crosses are skipped.
+
 ## TikZ figures
 
 `file.importTikz` compiles TikZ code with tectonic and places the figure as one group (named `TikZ figure`) at its

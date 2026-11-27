@@ -64,6 +64,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("agent", Class::Layer(6)),
     ("three", Class::Standalone),
     ("sim", Class::Standalone),
+    // maths: complex functions, the f(z) compiler, zeros and poles (no workspace dependencies)
+    ("math", Class::Standalone),
     ("voice", Class::Standalone),
     // the timeline's audio: decoding, waveform peaks, the mixer and its transport (no workspace dependencies)
     ("audio", Class::Standalone),
