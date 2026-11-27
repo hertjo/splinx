@@ -488,3 +488,75 @@ fn metallic_roughness_and_emissive_maps_are_kept_per_texel() {
     let r = import(&mut s, &mapped_square(json!({"name": "Dark", "emissiveTexture": {"index": 0}})), json!({}));
     assert!(params(&s, member(&r, "Square")["id"].as_u64().unwrap()).get("emissiveMap").is_none());
 }
+
+/// A child turned under a parent scaled unevenly shears: the member's turn and stretch (R·U, the polar decomposition)
+/// are its world matrix exactly, at rest and in every keyed sample of its animation.
+#[test]
+fn a_child_turning_under_an_unevenly_scaled_parent_is_placed_exactly() {
+    use splinx_three::gltf::space::{self, Axes};
+    let mut b = B::default();
+    let (pos, idx) = cube(&mut b);
+    let times = b.floats(&[0.0, 1.0, 2.0], "SCALAR", true);
+    let q = |deg: f32| {
+        let h = deg.to_radians() / 2.0;
+        [0.0, h.sin(), 0.0, h.cos()]
+    };
+    let turn: Vec<f32> = [q(30.0), q(75.0), q(120.0)].concat();
+    let turn = b.floats(&turn, "VEC4", false);
+    let file = b.gltf(json!({
+        "nodes": [
+            {"name": "Stretched", "scale": [2.0, 1.0, 0.5], "children": [1]},
+            {"name": "Box", "mesh": 0, "rotation": q(30.0), "translation": [0.5, 0.0, 0.0]},
+        ],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": pos}, "indices": idx}]}],
+        "animations": [{"samplers": [{"input": times, "output": turn}], "channels": [{"sampler": 0, "target": {"node": 1, "path": "rotation"}}]}],
+    }));
+    let mut s = new_doc();
+    let r = import(&mut s, &file, json!({"scale": 100}));
+    let id = member(&r, "Box")["id"].as_u64().unwrap();
+    assert!(!r["warnings"].to_string().contains("shears"), "{r}");
+    // the placed linear map R·U against A·L·Aᵀ, L the world matrix's linear part
+    let placed = |p: &Value| {
+        let n = |k: &str, d: f64| p.get(k).and_then(Value::as_f64).unwrap_or(d);
+        let r = space::turn_matrix([n("turnX", 0.0), n("turnY", 0.0), n("turnZ", 0.0)]);
+        let u = [
+            [n("scaleX", 1.0), n("shearXY", 0.0), n("shearXZ", 0.0)],
+            [n("shearXY", 0.0), n("scaleY", 1.0), n("shearYZ", 0.0)],
+            [n("shearXZ", 0.0), n("shearYZ", 0.0), n("scaleZ", 1.0)],
+        ];
+        space::mul3(&r, &u)
+    };
+    let exact = |deg: f32| {
+        let parent = space::Trs { s: [2.0, 1.0, 0.5], ..Default::default() }.matrix();
+        let child = space::Trs { r: q(deg).map(f64::from), t: [0.5, 0.0, 0.0], ..Default::default() }.matrix();
+        Axes::Stage.rotation(&space::linear(&space::mul(&parent, &child)))
+    };
+    let close = |a: space::M3, b: space::M3| (0..3).all(|i| (0..3).all(|j| (a[i][j] - b[i][j]).abs() < 2e-3));
+    let p = params(&s, id);
+    assert!(close(placed(&p), exact(30.0)), "{p}");
+    // (the file's x–z plane is the stage's x–y)
+    assert!(p["shearXY"].as_f64().unwrap_or(0.0).abs() > 0.1, "it shears: {p}");
+    // the keys at 1 s (a key time) give the matrix at 75°
+    let d = &s.doc().unwrap().doc;
+    let a = d.animation.as_deref().unwrap();
+    let mut at1 = p.clone();
+    for name in ["turnX", "turnY", "turnZ", "scaleX", "scaleY", "scaleZ", "shearXY", "shearXZ", "shearYZ"] {
+        let prop = splinx_doc::animation::Prop::Effect { effect: "threeD.model".into(), param: format!("/{name}") };
+        if let Some(tr) = a.tracks.iter().find(|t| t.node == NodeId(id) && t.prop == prop) {
+            // the keys (thinned to within 0.05° and 0.0001) read at 1 s, between the two either side
+            let num = |k: &splinx_doc::animation::Key| match k.value {
+                splinx_doc::animation::AnimValue::Number(x) => x,
+                _ => f64::NAN,
+            };
+            let i = tr.keys.iter().position(|k| k.t >= 1.0 - 1e-9).unwrap();
+            let v = if i == 0 || (tr.keys[i].t - 1.0).abs() < 1e-9 {
+                num(&tr.keys[i])
+            } else {
+                let (a, b) = (&tr.keys[i - 1], &tr.keys[i]);
+                num(a) + (num(b) - num(a)) * (1.0 - a.t) / (b.t - a.t)
+            };
+            at1[name] = json!(v);
+        }
+    }
+    assert!(close(placed(&at1), exact(75.0)), "{at1}");
+}

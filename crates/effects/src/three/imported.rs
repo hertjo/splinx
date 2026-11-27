@@ -5,7 +5,8 @@
 //!   the file's size and place, its local origin at the centre of its frame, so moving the frame (keys X, Y) and its
 //!   depth (Z) move it. `axes` maps the file's axes onto the scene's ([`splinx_three::gltf::space::Axes`]), `turnX`,
 //!   `turnY`, `turnZ` (degrees, R = Rz·Ry·Rx about the scene's axes) and `scaleX/Y/Z` turn and scale it about its
-//!   origin, `open` draws both sides of a surface that doesn't close.
+//!   origin (`shearXY`, `shearXZ`, `shearYZ` fill in the rest of a symmetric stretch, for a transform that shears),
+//!   `open` draws both sides of a surface that doesn't close.
 //! - **Textures.** `texture: {image, width, height, wrap: [s, t]}` names an image in the document's blobs laid on the
 //!   surface through the model's texture coordinates ([`splinx_three::UV_SPAN`] points per image). Vector drawings
 //!   lay the image over each visible face (one affine map per triangle), multiplied onto the lit faces; the ray tracer
@@ -38,6 +39,8 @@ pub(super) struct Anchor {
     pub axes: Axes,
     pub turn: [f64; 3],
     pub scale: [f64; 3],
+    /// The stretch's off-diagonal parts (`shearXY`, `shearXZ`, `shearYZ`): a member whose file transform shears.
+    pub shear: [f64; 3],
     pub open: bool,
 }
 
@@ -54,6 +57,7 @@ pub(super) fn anchor_of(p: &Value) -> Option<Anchor> {
         axes,
         turn: [num(p, "turnX", 0.0), num(p, "turnY", 0.0), num(p, "turnZ", 0.0)],
         scale: [s("scaleX"), s("scaleY"), s("scaleZ")],
+        shear: ["shearXY", "shearXZ", "shearYZ"].map(|k| num(p, k, 0.0).clamp(-1e4, 1e4)),
         open: p.get("open").and_then(Value::as_bool).unwrap_or(false),
     })
 }
@@ -63,10 +67,13 @@ pub(super) fn is_anchored(p: &Value) -> bool {
     anchor_of(p).is_some()
 }
 
-/// The anchored mesh `local` (built at the file's place, about its origin) turned, scaled and moved to `origin`.
+/// The anchored mesh `local` (built at the file's place, about its origin) stretched, turned and moved to `origin`:
+/// p ↦ origin + R·U·p, R the turn, U the symmetric stretch (the scale on its diagonal, the shear off it).
 pub(super) fn place(mut local: Mesh, a: &Anchor, origin: [f64; 3]) -> Mesh {
     let r = turn_matrix(a.turn);
-    let m = [0, 1, 2].map(|i| [0, 1, 2].map(|j| r[i][j] * a.scale[j]));
+    let ([sx, sy, sz], [xy, xz, yz]) = (a.scale, a.shear);
+    let u = [[sx, xy, xz], [xy, sy, yz], [xz, yz, sz]];
+    let m = [0, 1, 2].map(|i| [0, 1, 2].map(|j| (0..3).map(|k| r[i][k] * u[k][j]).sum::<f64>()));
     local.transform(m, origin);
     local.closed = !a.open;
     local
@@ -681,5 +688,18 @@ mod tests {
         assert_eq!(shade_of(&p).unwrap().key, "shade-base");
         assert_eq!(texture_of(&p).unwrap().key, "texture-base");
         assert_eq!(shade_of(&json!({"texture": {"image": "texture-base", "width": 2, "height": 1}})).unwrap().key, "texture-base");
+    }
+
+    /// A sheared member: each point p of its mesh lands at origin + R·U·p, U holding the shear off its diagonal.
+    #[test]
+    fn an_anchored_model_takes_its_shear() {
+        let key = cube_key();
+        let n = member(2, json!({"key": key, "unit": 100.0, "axes": "page", "shearXY": 0.5, "smooth": false}));
+        let b = build(&n, &n.appearance.effects[0], false);
+        // the cube's corner (50, 50, 50) (page axes flip y: file (0.5, −0.5, 0.5)) goes to (50 + 25, 25 + 50, 50)
+        // about the frame's centre (200, 300)
+        let pts = points(&b.mesh);
+        let want = [200.0 + 50.0 + 0.5 * 50.0, 300.0 + 50.0 + 0.5 * 50.0, 50.0];
+        assert!(pts.iter().any(|p| (0..3).all(|k| (p[k] - want[k]).abs() < 1e-6)), "{want:?} not among {pts:?}");
     }
 }

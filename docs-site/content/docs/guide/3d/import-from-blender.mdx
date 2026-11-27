@@ -227,7 +227,7 @@ not part of the export, so the scene is turned by hand.
 | Object with a mesh | A member: a 3D Model solid, named after the object, at the object's size and place |
 | Mesh with several materials | A group named after the object, one member per material (`Object · Material`) |
 | Parent and children | Groups named after the parents; each member keeps its own place in the scene |
-| Location, rotation, scale | The member's place on the page (X, Y), its depth (Z), its turn (`turnX`, `turnY`, `turnZ`) and scale (`scaleX`, `scaleY`, `scaleZ`) |
+| Location, rotation, scale | The member's place on the page (X, Y), its depth (Z), its turn (`turnX`, `turnY`, `turnZ`) and scale (`scaleX`, `scaleY`, `scaleZ`); under a parent scaled unevenly, also its shear (`shearXY`, `shearXZ`, `shearYZ`) |
 | Base colour | The solid's colour (converted from linear light to sRGB) |
 | Base colour texture | Laid on the surface through the file's texture coordinates, with `KHR_texture_transform`, repeated as the file says; averaged into vertex colours when the mesh had to be simplified |
 | Vertex colours (`COLOR_0`) | Vertex colours, times the base colour |
@@ -263,8 +263,10 @@ not part of the export, so the scene is turned by hand.
 - **Skinned meshes** (armatures) import in the pose the file shows at rest; skeletal animation is not imported yet.
   **Shape keys** show their default weights; their animation is not imported yet.
 - **Points and lines** are left out (surfaces only). **Draco or meshopt compression** is refused with a hint.
-- A parent with **non-uniform scale** whose child turns makes the child shear while it turns, which a member's turn
-  and scale can't show exactly: it follows the nearest turn.
+- A child under a parent with **non-uniform scale** shears; the member carries that shear exactly (`shearXY`,
+  `shearXZ`, `shearYZ`, keyed while it turns). One case is still approximated: a transform that both shears and
+  mirrors (a negative scale on the parent or the child). Such a member is baked at rest into its mesh and its
+  animation is left out, with a warning.
 - Vector drawing shades metal against a generic studio surrounding, so brass reads paler than in Blender; ray
   tracing reflects the scene's own lights and its `environment`, as the Blender render does.
 - Vector drawing orders the members back to front as wholes; a member wider than about a third of the scene (a
@@ -320,6 +322,18 @@ $$
 a proper rotation again ($\det R' = \det R = 1$) and a scale along the scene's axes. $R'$ is written as three
 angles, $R' = R_z(\gamma)\,R_y(\beta)\,R_x(\alpha)$, read back as $\beta = \arcsin(-r_{20})$,
 $\alpha = \operatorname{atan2}(r_{21}, r_{22})$, $\gamma = \operatorname{atan2}(r_{10}, r_{00})$.
+
+A child turned under a parent scaled unevenly has a linear part $L = S_p R_c S_c$ that no rotation times an axis
+scale equals: it shears. Splinx splits it by the polar decomposition
+
+$$
+L' = A\,L\,A^{\top} = R\,U, \qquad U = \sqrt{L'^{\top} L'} = \begin{pmatrix} s_x & k_{xy} & k_{xz} \\ k_{xy} & s_y & k_{yz} \\ k_{xz} & k_{yz} & s_z \end{pmatrix},
+$$
+
+$R$ the member's turn and $U$ a symmetric stretch: its diagonal the scale, the rest the shear. $R$ is found by
+averaging it with its inverse transpose, $R_{k+1} = \tfrac12 (R_k + R_k^{-\top})$ from $R_0 = L'$, which converges
+quadratically. Without shear $U$ is diagonal and this is the turn and scale above. While the child turns, $R$ and $U$
+are sampled and keyed like any other number.
 
 ### The camera
 

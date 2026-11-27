@@ -181,6 +181,31 @@ pub fn decompose(m: &M4) -> (Trs, f64) {
     (trs, err)
 }
 
+/// The polar decomposition L = R·U of a linear map with det L > 0: R a rotation, U symmetric positive definite (a
+/// stretch along three perpendicular axes, so it holds scale and shear). Found by averaging R with its inverse
+/// transpose until it settles (Higham's iteration, quadratic near the answer). `None` for det L ≤ 0 or a map that
+/// doesn't settle.
+pub fn polar(l: &M3) -> Option<(M3, M3)> {
+    let det = det3(l);
+    if det.is_nan() || det <= 1e-18 || !l.iter().flatten().all(|v| v.is_finite()) {
+        return None;
+    }
+    let mut r = *l;
+    for _ in 0..64 {
+        let inv_t = transpose3(&inverse3(&r)?);
+        let next = [0, 1, 2].map(|i| [0, 1, 2].map(|j| 0.5 * (r[i][j] + inv_t[i][j])));
+        let change = (0..3).flat_map(|i| (0..3).map(move |j| (i, j))).map(|(i, j)| (next[i][j] - r[i][j]).abs()).fold(0.0, f64::max);
+        r = next;
+        if change < 1e-13 {
+            let u = mul3(&transpose3(&r), l);
+            // symmetric up to rounding: made exactly so
+            let u = [0, 1, 2].map(|i| [0, 1, 2].map(|j| 0.5 * (u[i][j] + u[j][i])));
+            return Some((r, u));
+        }
+    }
+    None
+}
+
 /// How a glTF scene's axes lie in a Splinx scene.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Axes {

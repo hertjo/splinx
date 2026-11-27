@@ -651,3 +651,20 @@ fn khronos_samples_read() {
         assert!(tris(&g) > 0, "{rel}");
     }
 }
+
+#[test]
+fn polar_splits_a_shearing_map_into_a_turn_and_a_symmetric_stretch() {
+    // a 40° turn about y after a stretch along a tilted axis: L = R · U
+    let r = space::quat_m3([0.0, (20f64).to_radians().sin(), 0.0, (20f64).to_radians().cos()]);
+    let u = [[2.0, 0.3, 0.1], [0.3, 1.0, -0.2], [0.1, -0.2, 0.5]];
+    let l = space::mul3(&r, &u);
+    let (r2, u2) = space::polar(&l).unwrap();
+    for i in 0..3 {
+        for j in 0..3 {
+            assert!((r2[i][j] - r[i][j]).abs() < 1e-9 && (u2[i][j] - u[i][j]).abs() < 1e-9, "{r2:?} {u2:?}");
+        }
+    }
+    assert!((space::det3(&r2) - 1.0).abs() < 1e-12);
+    // a mirror has no such split
+    assert!(space::polar(&[[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]).is_none());
+}
