@@ -19,8 +19,29 @@ pub const FLOW: &str = "math.flow";
 
 /// The effect's own settings: the field may not use them as parameter names.
 pub const FLOW_KEYS: [&str; 23] = [
-    "f", "cx", "cy", "span", "time", "rate", "count", "life", "trail", "dt", "seed", "seeds", "ballX", "ballY", "radius", "points", "spread", "size",
-    "width", "opacity", "colors", "speedMax", "blend",
+    "f",
+    "cx",
+    "cy",
+    "span",
+    "time",
+    "rate",
+    "count",
+    "life",
+    "trail",
+    "dt",
+    "seed",
+    "seeds",
+    "ballX",
+    "ballY",
+    "radius",
+    "points",
+    "spread",
+    "size",
+    "tailWidth",
+    "opacity",
+    "colors",
+    "speedMax",
+    "blend",
 ];
 
 /// Defaults (also the catalogue's).
@@ -30,12 +51,12 @@ pub fn flow_defaults() -> Value {
         "cx": 0.0, "cy": 0.0, "span": 6.4, "time": 0.0, "rate": 1.0,
         "count": 3000, "life": 3.0, "trail": 0.4, "dt": 0.01, "seed": 0, "seeds": "region",
         "ballX": 0.0, "ballY": 0.0, "radius": 0.5, "spread": 0.05,
-        "size": 1.4, "width": 1.4, "opacity": 1.0, "speedMax": 0.0, "blend": "normal", "fade": true
+        "size": 1.4, "tailWidth": 1.4, "opacity": 1.0, "speedMax": 0.0, "blend": "normal", "fade": true
     })
 }
 
 /// The catalogue's documentation.
-pub const FLOW_DOC: &str = "{f: text [u, v] (a plane field in x, y and t, as the Vector Field effect; any other name is a parameter read from the effect's number of that name, keyable), cx, cy: the window's centre (0, 0), span: its width in data units (6.4; the height follows the box), time: the flow's clock (math.flow gives it the expression t), rate: flow time per unit of time (1), count: particles (3000, at most 100000), life: time units between a particle's births (3; 0: all born at the start, living on), trail: time units of comet tail (0.4; 0: dots), dt: RK4 step (0.01), seed: (0; a different seed, different places), seeds: \"region\"|\"grid\"|\"ball\"|\"points\" (where they are born: anywhere in the window, a jittered grid, a disc of radius about (ballX, ballY), or at points [[x, y], …] spread by spread), size: pt head radius (1.4), width: pt tail width at the head (1.4), opacity: 0–1, colors: [hex, …] (slow to fast; default the Splinx ramp; one colour: all alike), speedMax: the speed at the last colour (0: the field's 90th percentile in the window), blend: \"normal\"|\"add\" (add: overlapping comets glow), fade: bool (fade in and out over a tenth of a life)} the object's box shows particles carried by the field, each frame worked out from the time alone (seeded), so frames reproduce exactly; drawn on the GPU on the canvas, on the CPU for exports";
+pub const FLOW_DOC: &str = "{f: text [u, v] (a plane field in x, y and t, as the Vector Field effect; any other name is a parameter read from the effect's number of that name, keyable), cx, cy: the window's centre (0, 0), span: its width in data units (6.4; the height follows the box), time: the flow's clock (math.flow gives it the expression t), rate: flow time per unit of time (1), count: particles (3000, at most 100000), life: time units between a particle's births (3; 0: all born at the start, living on), trail: time units of comet tail (0.4; 0: dots), dt: RK4 step (0.01), seed: (0; a different seed, different places), seeds: \"region\"|\"grid\"|\"ball\"|\"points\" (where they are born: anywhere in the window, a jittered grid, a disc of radius about (ballX, ballY), or at points [[x, y], …] spread by spread), size: pt head radius (1.4), tailWidth: pt tail width at the head (1.4), opacity: 0–1, colors: [hex, …] (slow to fast; default the Splinx ramp; one colour: all alike), speedMax: the speed at the last colour (0: the field's 90th percentile in the window), blend: \"normal\"|\"add\" (add: overlapping comets glow), fade: bool (fade in and out over a tenth of a life)} the object's box shows particles carried by the field, each frame worked out from the time alone (seeded), so frames reproduce exactly; drawn on the GPU on the canvas, on the CPU for exports";
 
 fn num(p: &Value, k: &str, d: f64) -> f64 {
     p.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d)
@@ -117,7 +138,7 @@ pub fn flow_of(p: &Value, b: Rect) -> Result<(Swarm, Look, f64), String> {
     let auto = num(p, "speedMax", 0.0);
     let look = Look {
         size: num(p, "size", 1.4).clamp(0.0, 200.0),
-        width: num(p, "width", 1.4).clamp(0.0, 200.0),
+        width: num(p, "tailWidth", 1.4).clamp(0.0, 200.0),
         opacity: num(p, "opacity", 1.0).clamp(0.0, 1.0),
         speed_max: if stops.len() == 1 {
             0.0
