@@ -52,6 +52,15 @@ pub fn specs() -> Vec<CommandSpec> {
             plane
         ),
         cmd!(
+            "math.linearSequence",
+            "Linear Map Sequence",
+            [],
+            None,
+            "{id: a plane (math.linearPlane), art with a Linear Map, or a scene with a Linear Map of Space, matrices?: [M₀, M₁, …] (the whole sequence), apply?: [A, B, …] (each map composed onto what is there: M₀ = the matrix now, then A M₀, B A M₀, …), inverse?: bool (then the inverses, step by step, back to M₀), start?: s (0), duration?: s per step (1), hold?: s between steps (0.5), ease?: (smooth), path?: auto|linear|polar|exp, equation?: bool or {x, y, size, color} (a live equation showing each matrix, its steps timed to the plane's, so the typeset matrix morphs with the shape; needs LaTeX)} a sequence of matrices played step by step: sets the effect's matrices and keys its step (0 → 1 → … over the steps; old step keys replaced); one undo step → {id, matrices, times: [[from, to], …], equation: id | null}",
+            has_doc,
+            sequence
+        ),
+        cmd!(
             "math.linearSpace",
             "Linear Map of Space",
             [],
@@ -638,6 +647,19 @@ fn plane(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"id": gid.0, "parts": parts, "matrix": rows_json(&applied(&given))}))
 }
 
+/// A number for LaTeX: whole numbers as they are, others with up to two decimals.
+fn tex_num(x: f64) -> String {
+    let r = (x * 100.0).round() / 100.0;
+    let r = if r == 0.0 { 0.0 } else { r };
+    if r.fract() == 0.0 { format!("{r:.0}") } else { format!("{r}") }
+}
+
+/// A matrix as LaTeX (pmatrix).
+pub(crate) fn tex_matrix(m: &Mat) -> String {
+    let rows: Vec<String> = m.rows().iter().map(|r| r.iter().map(|x| tex_num(*x)).collect::<Vec<_>>().join(" & ")).collect();
+    format!("\\begin{{pmatrix}} {} \\end{{pmatrix}}", rows.join(" \\\\ "))
+}
+
 fn matrices_param(cmd: &str, p: &Value, key: &str, n: usize) -> Result<Option<Vec<Mat>>> {
     let Some(v) = p.get(key) else { return Ok(None) };
     let list = v.as_array().ok_or_else(|| bad(cmd, format!("{key}: a list of matrices")))?;
@@ -649,6 +671,114 @@ fn matrices_param(cmd: &str, p: &Value, key: &str, n: usize) -> Result<Option<Ve
         .map(|m| matrix(cmd, &json!({"m": m}), "m").and_then(|m| if m.n() == n { Ok(m) } else { Err(bad(cmd, format!("{key}: {n}×{n} matrices"))) }))
         .collect::<Result<Vec<_>>>()?;
     Ok(Some(ms))
+}
+
+fn sequence(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "math.linearSequence";
+    let id = id_param(p, "id").ok_or_else(|| bad(CMD, "id: the plane or object with a Linear Map"))?;
+    let node = s.doc()?.doc.node(id).cloned().ok_or_else(|| bad(CMD, format!("no object {}", id.0)))?;
+    let fx = node
+        .appearance
+        .effects
+        .iter()
+        .rev()
+        .find(|e| e.id == effects::LINEAR_MAP || e.id == effects::LINEAR_SPACE)
+        .cloned()
+        .ok_or_else(|| bad(CMD, "the object has no Linear Map (math.linearPlane, math.linearMap or math.linearSpace)"))?;
+    let space = fx.id == effects::LINEAR_SPACE;
+    let n = if space { 3 } else { 2 };
+    let params = effects::merged_params(&fx.id, &fx.params);
+    let now = if space { effects::space_matrix(&params) } else { effects::linear_matrix(&params) };
+    let mut ms: Vec<Mat> = match (matrices_param(CMD, p, "matrices", n)?, matrices_param(CMD, p, "apply", n)?) {
+        (Some(_), Some(_)) => return Err(bad(CMD, "matrices or apply, not both")),
+        (Some(ms), None) => ms,
+        (None, Some(maps)) => {
+            let mut out = vec![now];
+            for a in maps {
+                let last = out.last().copied().unwrap_or(now);
+                out.push(a * last);
+            }
+            out
+        }
+        (None, None) => return Err(bad(CMD, "matrices: the sequence, or apply: the maps to compose")),
+    };
+    if bool_or(p, "inverse", false) {
+        let forward = ms.clone();
+        for w in forward.windows(2).rev() {
+            // undo the step from w[0] to w[1]: apply (w[1] w[0]⁻¹)⁻¹
+            let back = w[0]
+                .inverse()
+                .and_then(|i0| (w[1] * i0).inverse())
+                .ok_or_else(|| bad(CMD, "inverse: a step's matrix is singular, it has no inverse"))?;
+            let last = ms.last().copied().unwrap_or(now);
+            ms.push(back * last);
+        }
+    }
+    if ms.len() < 2 || ms.len() > effects::MAX_MATRICES {
+        return Err(bad(CMD, format!("2–{} matrices in the sequence", effects::MAX_MATRICES)));
+    }
+    let mode = path_mode(CMD, p)?;
+    let (start, dur, hold) = (f64_or(p, "start", 0.0), f64_or(p, "duration", 1.0), f64_or(p, "hold", 0.5));
+    if !((0.0..1e5).contains(&start) && dur > 0.0 && dur < 600.0 && (0.0..600.0).contains(&hold)) {
+        return Err(bad(CMD, "start ≥ 0, duration > 0 and hold ≥ 0 seconds"));
+    }
+    let ease = p.get("ease").and_then(Value::as_str).unwrap_or("smooth").to_string();
+    if splinx_doc::animation::Ease::parse(&ease).is_none() {
+        return Err(bad(CMD, "ease: linear, smooth, in, out, hold, expo or cubic-bezier(…)"));
+    }
+    let times: Vec<(f64, f64)> = (1..ms.len())
+        .map(|k| {
+            let from = start + (k - 1) as f64 * (dur + hold);
+            (from, from + dur)
+        })
+        .collect();
+    let rows: Vec<Value> = ms.iter().map(rows_json).collect();
+    let prop = format!("effect:{}:/step", fx.id);
+    let label = "Linear Map Sequence";
+    let eq_req = p.get("equation").filter(|v| !matches!(v, Value::Bool(false) | Value::Null)).cloned();
+    let bounds = node.geometric_bounds().unwrap_or_default();
+    let eq = super::math::one_step(s, label, |s| {
+        let mut given = Map::new();
+        given.insert("matrices".into(), Value::Array(rows.clone()));
+        given.insert("path".into(), json!(mode.name()));
+        given.insert("t".into(), json!(1.0));
+        given.insert("step".into(), json!(0.0));
+        super::math::put_effect(s, label, &[id], &fx.id, &given)?;
+        // old step keys go
+        let parsed = splinx_doc::animation::Prop::parse(&prop).ok_or_else(|| bad(CMD, "the step can't be keyed"))?;
+        s.edit(label, |d, _| {
+            if let Some(a) = d.animation.as_mut() {
+                a.track_mut(id, &parsed).keys.clear();
+            }
+            Ok(())
+        })?;
+        for (k, (from, to)) in times.iter().enumerate() {
+            s.execute("anim.setKey", &json!({"ids": [id.0], "prop": prop, "t": from, "value": k as f64, "ease": ease}))?;
+            s.execute("anim.setKey", &json!({"ids": [id.0], "prop": prop, "t": to, "value": (k + 1) as f64, "ease": ease}))?;
+        }
+        let Some(req) = &eq_req else { return Ok(None) };
+        let size = req.get("size").and_then(Value::as_f64).unwrap_or(18.0);
+        let x = req.get("x").and_then(Value::as_f64).unwrap_or(bounds.x1 + 24.0);
+        let y = req.get("y").and_then(Value::as_f64).unwrap_or(bounds.y0 + 2.5 * size);
+        let mut create = json!({"latex": format!("${}$", tex_matrix(&ms[0])), "x": x, "y": y, "size": size});
+        if let Some(c) = req.get("color") {
+            create["color"] = c.clone();
+        }
+        let r = s.execute("equation.create", &create)?;
+        let eid = r.get("id").and_then(Value::as_u64).ok_or_else(|| bad(CMD, "the equation wasn't made"))?;
+        let mut steps = vec![json!({"latex": format!("${}$", tex_matrix(&ms[0])), "t": 0.0})];
+        for (k, (_, to)) in times.iter().enumerate() {
+            steps.push(json!({"latex": format!("${}$", tex_matrix(&ms[k + 1])), "t": to, "duration": dur}));
+        }
+        s.execute("equation.steps", &json!({"id": eid, "steps": steps}))?;
+        Ok(Some(eid))
+    })?;
+    Ok(json!({
+        "id": id.0,
+        "matrices": rows,
+        "times": times.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>(),
+        "equation": eq,
+    }))
 }
 
 fn space(s: &mut Session, p: &Value) -> Result<Value> {
@@ -964,6 +1094,49 @@ mod tests {
     }
 
     #[test]
+    fn sequences_compose_and_undo_step_by_step() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 64, "height": 40})).unwrap();
+        let g = s.execute("math.linearPlane", &json!({"x": 0, "y": 0, "width": 64, "height": 40, "matrix": [[1, 0], [0, 1]]})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        let r = s
+            .execute(
+                "math.linearSequence",
+                &json!({"id": g, "apply": [[[1, 1], [0, 1]], [[0, -1], [1, 0]]], "inverse": true, "duration": 1, "hold": 0.5}),
+            )
+            .unwrap();
+        // I, shear, turn of the shear, back to the shear, back to I
+        assert_eq!(
+            r["matrices"],
+            json!([
+                [[1.0, 0.0], [0.0, 1.0]],
+                [[1.0, 1.0], [0.0, 1.0]],
+                [[0.0, -1.0], [1.0, 1.0]],
+                [[1.0, 1.0], [0.0, 1.0]],
+                [[1.0, 0.0], [0.0, 1.0]]
+            ])
+        );
+        assert_eq!(r["times"], json!([[0.0, 1.0], [1.5, 2.5], [3.0, 4.0], [4.5, 5.5]]));
+        let at = |s: &mut Session, t: f64| {
+            s.execute("anim.valueAt", &json!({"id": g, "prop": "effect:math.linearMap:/step", "t": t})).unwrap().as_f64().unwrap()
+        };
+        assert_eq!((at(&mut s, 0.0), at(&mut s, 1.2), at(&mut s, 2.5), at(&mut s, 9.0)), (0.0, 1.0, 2.0, 4.0));
+        // given again, the old step keys go
+        s.execute("math.linearSequence", &json!({"id": g, "matrices": [[[1, 0], [0, 1]], [[2, 0], [0, 2]]], "duration": 2})).unwrap();
+        assert_eq!(at(&mut s, 9.0), 1.0);
+        for bad_p in [
+            json!({"id": g}),
+            json!({"id": g, "matrices": [[[1, 0], [0, 1]]]}),
+            json!({"id": g, "apply": [[[1, 0], [0, 0]]], "inverse": true}),
+            json!({"id": g, "matrices": [[[1, 0], [0, 1]], [[1, 0], [0, 1]]], "duration": 0}),
+            json!({"id": 999, "matrices": []}),
+        ] {
+            assert!(s.execute("math.linearSequence", &bad_p).is_err(), "{bad_p}");
+        }
+    }
+
+    #[test]
     fn space_draws_lines_in_a_scene() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 64, "height": 40})).unwrap();
@@ -979,6 +1152,9 @@ mod tests {
         s.execute("anim.setKey", &json!({"ids": [g.0], "prop": "effect:math.linearSpace:/t", "t": 1, "value": 1})).unwrap();
         let f = frames(&mut s, "space");
         assert_ne!(f[0], *f.last().unwrap());
+        // a sequence works on the scene too
+        let r = s.execute("math.linearSequence", &json!({"id": g.0, "apply": [[[2, 0, 0], [0, 1, 0], [0, 0, 1]]]})).unwrap();
+        assert_eq!(r["matrices"].as_array().unwrap().len(), 2);
         assert!(s.execute("math.linearSpace", &json!({"matrix": [[1, 0], [0, 1]]})).is_err());
         assert!(s.execute("math.linearSpace", &json!({"lattice": 9})).is_err());
     }
