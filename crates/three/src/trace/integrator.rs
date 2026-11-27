@@ -354,6 +354,23 @@ fn follow(
                 material.roughness = Some((r + d.roughness.clamp(0.0, 1.0) * (0.5 - h)).clamp(0.0, 1.0));
             }
         }
+        // a metallic-roughness map: the roughness here, and metal or not, drawn by the metalness here (the BSDF of
+        // glTF's model is the mix of the two by metalness; choosing one by it gives the same light on average)
+        if let Some(m) = look.surface.as_ref()
+            && matches!(material.kind, crate::MaterialKind::Metal | crate::MaterialKind::Plastic)
+            && let Some((metal, r)) = m.metal_rough_at(surf.uv, material.rough().unwrap_or(0.5))
+        {
+            material.roughness = Some(r);
+            material.kind = if metal >= 1.0 {
+                crate::MaterialKind::Metal
+            } else if metal <= 0.0 {
+                crate::MaterialKind::Plastic
+            } else {
+                let (pick, _) = s.pair(dim);
+                dim += 1;
+                if pick < metal { crate::MaterialKind::Metal } else { crate::MaterialKind::Plastic }
+            };
+        }
         if depth == 0 && passes == 0 {
             guide = Some(Guide { albedo: base, normal: surf.ns, depth: t });
         }
@@ -364,7 +381,7 @@ fn follow(
         let mut wo = neg(ray.d);
         // a glowing surface: its light, all of it when only a mirror or glass could have led here, else weighed
         // against the shadow rays sent to it (the power heuristic between the two ways of finding it)
-        let le = look.emit();
+        let le = look.emit_at(surf.uv);
         if le.iter().any(|c| *c > 0.0) && !after_fog {
             let w = if specular {
                 1.0

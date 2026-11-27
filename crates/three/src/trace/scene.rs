@@ -42,6 +42,15 @@ impl Look {
         self.base.map(|c| c * g)
     }
 
+    /// The light it gives at UV point `uv`: [`Self::emit`], times its emissive map there.
+    pub fn emit_at(&self, uv: P2) -> [f64; 3] {
+        let e = self.emit();
+        match self.surface.as_ref().and_then(|m| m.emission_at(uv)) {
+            Some(k) if e.iter().any(|c| *c > 0.0) => [0, 1, 2].map(|i| e[i] * k[i]),
+            _ => e,
+        }
+    }
+
     pub fn color_at(&self, island: Island, uv: P2) -> [f64; 3] {
         self.surface_at(None, island, uv)
     }
@@ -101,6 +110,8 @@ pub(crate) struct Emitters {
     /// Each triangle's corners and solid, and the running total of area × brightness up to and including it.
     tris: Vec<([V3; 3], u32)>,
     cdf: Vec<f64>,
+    /// Each triangle's corners' texture points (for an emissive map).
+    uvs: Vec<[P2; 3]>,
 }
 
 /// A point of a glowing surface chosen to send a shadow ray to: where, its normal, the light it gives (linear RGB
@@ -134,13 +145,15 @@ impl Emitters {
         }
         let i = self.cdf.partition_point(|c| *c < s * total).min(self.tris.len() - 1);
         let (c, solid) = self.tris[i];
+        let t = self.uvs.get(i).copied().unwrap_or([[0.0; 2]; 3]);
         // uniform over the triangle
         let r = u.sqrt();
         let (a, b) = (1.0 - r, r * (1.0 - v));
         let p = [0, 1, 2].map(|k| a * c[0][k] + b * c[1][k] + (1.0 - a - b) * c[2][k]);
         let n = unit(cross(sub(c[1], c[0]), sub(c[2], c[0])))?;
         let look = &looks[solid as usize];
-        Some(LightPoint { p, n, radiance: look.emit(), pdf_area: lum(look.emit()) / total })
+        let uv = [0, 1].map(|k| a * t[0][k] + b * t[1][k] + (1.0 - a - b) * t[2][k]);
+        Some(LightPoint { p, n, radiance: look.emit_at(uv), pdf_area: lum(look.emit()) / total })
     }
 
     /// The density (per unit area) of [`Self::sample`] choosing a point of solid `solid`'s glowing surface.
@@ -285,6 +298,7 @@ impl TraceScene {
             let x = cross(sub(c[1], c[0]), sub(c[2], c[0]));
             run += 0.5 * dot(x, x).sqrt() * power;
             emitters.tris.push((*c, t.solid));
+            emitters.uvs.push(t.uv);
             emitters.cdf.push(run);
         }
         TraceScene { bvh: Bvh::build(&corners), tris, solids, bounds: (lo, hi), solid_bounds, emitters, tangents }

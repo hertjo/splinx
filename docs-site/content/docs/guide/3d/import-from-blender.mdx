@@ -233,8 +233,8 @@ not part of the export, so the scene is turned by hand.
 | Vertex colours (`COLOR_0`) | Vertex colours, times the base colour |
 | Metallic ≥ 0.5 | Metal |
 | Roughness | Roughness |
-| Metallic-roughness texture | Its mean metalness and roughness over the surface the mesh covers (weighted by area in texture space), times the factors: one value per member |
-| Emissive texture | Its mean colour over the surface the mesh covers, times the emissive factor |
+| Metallic-roughness texture | Ray traced: metalness and roughness per texel, times the factors. Vector faces: the mean over the surface the mesh covers (weighted by area in texture space), one value per member |
+| Emissive texture | Ray traced: the glow per texel, times the emissive factor; glowing texels light the scene. Vector faces: its mean colour over the surface |
 | Normal map (`normalTexture`, with its scale) | Ray traced: the shading normal tilted per texel in the surface's tangent frame. Vector faces: not shown |
 | Occlusion map (`occlusionTexture`, with its strength) | Ray traced: the light from the surroundings and from other surfaces dimmed per texel. Vector faces: the texture darkened by half the occlusion |
 | Transmission (`KHR_materials_transmission`) ≥ 0.5 | Glass (water when the index of refraction is about 1.33) |
@@ -252,9 +252,11 @@ not part of the export, so the scene is turned by hand.
   computed from the mesh as MikkTSpace computes them, not read from the file's `TANGENT` attribute. A normal or
   occlusion map that reads a second set of texture coordinates (`texCoord` 1) is left out, as are the maps of a
   mesh that had to be simplified.
-- **Metallic-roughness and emissive textures** are averaged over the surface each member covers (weighted by area in texture space), so a member is metal or not, rough or smooth,
-  glowing or not, as a whole; a mesh that is metal in places and painted in others takes the average (per-texel
-  maps are later work). The import report lists what is left out per material.
+- **Metallic-roughness and emissive textures** are read per texel only when the scene is ray traced. Vector faces
+  use their mean over the surface each member covers, so a member is metal or not, rough or smooth, glowing or not,
+  as a whole. Ray traced, the maps vary the member's own roughness and emission about that mean, so changing them on
+  the member still works; the metalness map applies while the member is metal or plastic. The import report lists
+  what is left out per material.
 - **Lights** keep their direction, colour and strength (up to nine lights), but become distant lights fixed to the
   view: a point or spot light shines as it does on the scene's centre, without falling off with distance or a
   spot's cone. Splinx scenes have no lights placed in space.
