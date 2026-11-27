@@ -38,6 +38,7 @@ mod conformal;
 mod distort;
 mod group;
 mod linear;
+mod linear_space;
 mod live;
 mod marks;
 mod math;
@@ -78,6 +79,7 @@ pub use linear::{
     LINEAR_DOC, LINEAR_MAP, LINEAR_PART, MAX_MATRICES, PART_DOC, fmt_num, linear_defaults, linear_map, linear_matrix, mat_of, matrices_of, mode_of,
     part_defaults, target_of,
 };
+pub use linear_space::{LINEAR_SPACE, SPACE_DOC, mat3_of, space_defaults, space_matrix};
 pub use live::{expand_live, expand_live_deep, expanded_live_group, text_outliner};
 pub use marks::{CROP_MARKS, crop_marks_art, has_crop_marks};
 pub use math::{DOMAIN_COLOR, DOMAIN_KEYS, DomainJob, domain_defaults, domain_image, domain_job, domain_look, domain_of, has_domain};
@@ -318,6 +320,7 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         g(CONFORMAL_MAP, "Conformal Map…", MATHEMATICS, conformal::CONFORMAL_DOC, conformal_defaults()),
         g(LINEAR_MAP, "Linear Map…", MATHEMATICS, LINEAR_DOC, linear_defaults()),
         g(LINEAR_PART, "Linear Map Part…", MATHEMATICS, PART_DOC, part_defaults()),
+        g(LINEAR_SPACE, "Linear Map of Space…", MATHEMATICS, SPACE_DOC, space_defaults()),
         g(
             splinx_doc::animation::ECHO,
             "Echo…",
@@ -612,6 +615,7 @@ pub fn is_geometry(id: &str) -> bool {
         && id != splinx_doc::animation::ECHO
         && id != splinx_doc::animation::PARTICLES
         && id != DOMAIN_COLOR
+        && id != LINEAR_SPACE
         && !is_three_d(id)
         && (catalog_index().contains_key(id) || splinx_plugins::effect::plugin_id(id).is_some())
 }

@@ -83,7 +83,8 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         let members: Vec<&Member> = members
             .iter()
             .filter(|m| match m {
-                Member::Solid(c, _) | Member::Flat(c) | Member::Line(c) => !faded.contains(&c.id),
+                Member::Solid(c, _) => !faded.contains(&c.id),
+                Member::Flat(c) | Member::Line(c) => !faded.contains(&c.id),
             })
             .collect();
         bodies = members
