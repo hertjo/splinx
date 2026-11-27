@@ -130,6 +130,19 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     if id == splinx_effects::DOMAIN_COLOR || id == splinx_effects::CONFORMAL_MAP {
         math_parameter_fields(d);
     }
+    let flow_dim = match id.as_str() {
+        splinx_effects::FIELD | splinx_effects::FLOW => Some(2),
+        splinx_effects::FLOW3D => Some(3),
+        splinx_effects::SEPARATION_PLOT => Some(0),
+        _ => None,
+    };
+    let mut preset_changed = false;
+    if let Some(dim) = flow_dim {
+        if dim != 0 {
+            preset_changed = flow_presets(ui, d, dim);
+        }
+        field_parameter_fields(d, dim);
+    }
     // Plug-in effects get fields from their parameter schema; colour adjustments their sliders.
     let changed = match splinx_plugins::effect::installed(&id) {
         Some(plugin) => form::schema_fields(ui, d, &plugin.manifest().params),
@@ -138,7 +151,7 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
         None if id == splinx_effects::LINEAR_MAP => linear_map_fields(ui, d, app.session.general_unit()),
         None if id == splinx_effects::CONSTRUCTION => construction_fields(ui, d, app.session.general_unit()),
         None => form::param_fields(ui, d, &|k| splinx_effects::is_length(&id, k, relative), app.session.general_unit()),
-    };
+    } || preset_changed;
     ui.add_space(6.0);
     let mut pv = d.bool("preview");
     let pv_changed = crate::widgets::check(ui, tl!("Preview"), pv, true);
@@ -303,6 +316,64 @@ fn math_parameter_fields(d: &mut Dialog) {
         for key in [k.clone(), format!("{k}Im")] {
             d.fields.entry(key).or_insert(json!(0.0));
         }
+    }
+}
+
+/// A flow effect's dialog gets a field for each parameter its vector field uses (`damping`, `rho` …), so dragging one
+/// redraws the preview at once. `dim` 2 or 3, or 0 for either (in space first).
+fn field_parameter_fields(d: &mut Dialog, dim: usize) {
+    let Some(src) = d.fields.get("f").and_then(Value::as_str) else { return };
+    let field = match dim {
+        0 => splinx_math::field::Field::compile(src, 3).or_else(|_| splinx_math::field::Field::compile(src, 2)),
+        n => splinx_math::field::Field::compile(src, n),
+    };
+    let Ok(field) = field else { return };
+    for k in field.param_names() {
+        let usual = splinx_math::field::PRESETS.iter().find_map(|p| p.param(k));
+        d.fields.entry(k.clone()).or_insert(json!(usual.unwrap_or(0.0)));
+    }
+}
+
+/// The named systems one click away in a flow dialog: each sets the field, its usual parameters and (in the plane)
+/// its window. Returns whether one was chosen.
+fn flow_presets(ui: &mut egui::Ui, d: &mut Dialog, dim: usize) -> bool {
+    let mut changed = false;
+    ui.horizontal_wrapped(|ui| {
+        for p in splinx_math::field::PRESETS.iter().filter(|p| p.dim == dim) {
+            if ui.small_button(tl!(preset_label(p.name))).clicked() {
+                d.fields.insert("f".into(), json!(p.f));
+                for (k, v) in p.params {
+                    d.fields.insert((*k).into(), json!(v));
+                }
+                if dim == 2 {
+                    let w = p.window;
+                    d.fields.insert("cx".into(), json!((w[0] + w[2]) / 2.0));
+                    d.fields.insert("cy".into(), json!((w[1] + w[3]) / 2.0));
+                    d.fields.insert("span".into(), json!(w[2] - w[0]));
+                } else {
+                    d.fields.insert("start".into(), json!(p.start));
+                    d.fields.insert("dt".into(), json!(p.dt));
+                }
+                changed = true;
+            }
+        }
+    });
+    changed
+}
+
+/// A preset's name in the dialog.
+pub(crate) fn preset_label(name: &str) -> &'static str {
+    match name {
+        "pendulum" => "Pendulum",
+        "dipole" => "Dipole",
+        "vortex" => "Vortex",
+        "saddle" => "Saddle",
+        "vanDerPol" => "Van der Pol",
+        "duffing" => "Duffing",
+        "predatorPrey" => "Predator–Prey",
+        "lorenz" => "Lorenz",
+        "rossler" => "Rössler",
+        _ => "System",
     }
 }
 

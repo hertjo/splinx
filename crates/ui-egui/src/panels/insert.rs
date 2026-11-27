@@ -319,6 +319,9 @@ mod tests {
         assert!(find("matrix").contains(&"linear-map") && find("svd") == ["svd"]);
         assert_eq!(find("hypotenuse"), ["proof-pythagoras"]);
         assert!(find("proof").len() == 4 && find("euclid") == ["construction"]);
+        assert_eq!(find("nullcline"), ["phase-portrait"]);
+        assert_eq!(find("lyapunov"), ["separation"]);
+        assert!(find("chaos").contains(&"lorenz") && find("vortex") == ["flowing-particles"] && find("dipole") == ["stream-lines"]);
     }
 
     #[test]
