@@ -23,6 +23,7 @@ pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-math-prob", include_str!("agent/skills/splinx-math-prob.md")),
     ("splinx-math-motion", include_str!("agent/skills/splinx-math-motion.md")),
     ("splinx-math-complex", include_str!("agent/skills/splinx-math-complex.md")),
+    ("splinx-math-linear", include_str!("agent/skills/splinx-math-linear.md")),
     ("splinx-slides", include_str!("agent/skills/splinx-slides.md")),
     ("splinx-3d", include_str!("agent/skills/splinx-3d.md")),
     ("splinx-narration", include_str!("agent/skills/splinx-narration.md")),
@@ -315,6 +316,27 @@ mod tests {
         }
         let (_, maths) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
         assert!(maths.contains("splinx-math-complex"));
+    }
+
+    /// Every linear-map command is in the skill the agent reads for them, every `math.*` command is in one of the two
+    /// native maths skills, and the maths skill points to it.
+    #[test]
+    fn the_linear_skill_covers_every_linear_map_command() {
+        let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-math-linear").expect("splinx-math-linear is bundled");
+        let linear: Vec<&str> = crate::cmd::linear::specs().iter().map(|c| c.id).collect();
+        assert!(linear.len() >= 6, "{linear:?}");
+        for id in &linear {
+            assert!(text.contains(&format!("`{id}")), "{id} missing from splinx-math-linear");
+        }
+        for needle in ["effect:math.linearMap:/step", "effect:math.linearMap:/a", "anim.renderFrames", "`auto`", "`polar`", "`exp`"] {
+            assert!(text.contains(needle), "{needle}");
+        }
+        let complex: Vec<&str> = crate::cmd::math::specs().iter().map(|c| c.id).collect();
+        for id in crate::cmd::command_specs().iter().map(|c| c.id).filter(|id| id.starts_with("math.")) {
+            assert!(linear.contains(&id) || complex.contains(&id), "{id} is in neither maths skill's command list");
+        }
+        let (_, maths) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
+        assert!(maths.contains("splinx-math-linear"));
     }
 
     #[test]
