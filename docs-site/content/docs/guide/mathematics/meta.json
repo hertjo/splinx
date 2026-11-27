@@ -3,7 +3,8 @@
   "pages": [
     "index",
     "complex-functions",
-    "linear-maps"
+    "linear-maps",
+    "constructions-and-proofs"
   ],
   "icon": "dt-spiral"
 }

@@ -7119,6 +7119,69 @@
   "params": "{scene?: id (a 3D scene to add to; default: a new scene centred on the first artboard), matrix?: 3×3 ([[1, 0.5, 0], [0, 1, 0], [0, 0, 1]]), matrices?, step?, t?, path?, unit?: pt per data unit (40), lattice?: 0–5 (2: lines through the whole points of [−n, n] on the three coordinate planes; 0: none), cube?: true (the unit cube's edges: a parallelepiped after), basis?: true (e₁ sky, e₂ violet, e₃ lilac), eigen?: false (lines through the real eigenvectors), det?: true (the signed volume, upright), rotateX?, rotateZ?: the camera (−60, 30), theme?: dark|light, lineWidth?: pt (1), arrowWidth?: pt (2)} a 3×3 linear map in a 3D scene: lines in space drawn from the matrix each frame, sharing the scene's camera and depth order (keyed rotateZ orbits). Keys: effect:math.linearSpace:/t, /step, /matrix/0/1 → {id: the scene, parts: {name: id}, matrix}"
  },
  {
+  "id": "math.construction.create",
+  "label": "Construction",
+  "menu": [],
+  "shortcut": null,
+  "params": "{x?, y?, width?: 480, height?: 300 (pt, centred on the first artboard), cx?, cy?, span?: 10 (the window: its centre and width in data units, y up), objects?: {name: {kind, of, …, style?}} (as math.construction.eval), theme?: dark|light, background?: true, labels?: true (point names and measure values), lineWidth?: pt (1.6), pointSize?: pt (3.5), labelSize?: pt (15), name?} a dynamic geometry figure: a clip group (the window) with a Construction effect, one member per object drawn from it each frame (points as dots, lines across the window, circles, arcs, polygons, angle marks with a filled wedge, loci, tick and parallel marks) and label members; moving a free point (math.construction.move, or dragging it on the canvas) moves everything built from it. style: {stroke, fill: #rrggbb, width: pt, opacity: 0–1, dash: bool, r: pt, label: bool or text ({name} a measure's value), show: bool}. Free numbers are keyable: effect:math.construction:/objects/A/x, /objects/P/t; reveal a member with effect:math.constructionPart:/draw; one undo step → {id, parts: {name: {shape?, label?, sector?: id}}}"
+ },
+ {
+  "id": "math.construction.add",
+  "label": "Add to Construction",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id: a construction (math.construction.create), objects: {name: {kind, of, …, style?}}} more objects, each with its members, checked with what is there (unknown names, wrong sorts and cycles are refused); one undo step → {id, parts}"
+ },
+ {
+  "id": "math.construction.move",
+  "label": "Move Construction Point",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id, name: a free point, a point on an object, a rotation or a translation, x?, y? (data units), t?, angle?, to?: [x, y] page pt (a free point goes there; a point on a circle, arc or line goes to the nearest place on it), at?: s (key the numbers there instead of setting them; the Timeline plays the move), ease?} move a free number of the construction; everything built from it follows; one undo step → {id, name, numbers: {x, y, t, angle (those it has)}, values: {name: value} (every object now)}"
+ },
+ {
+  "id": "math.construction.remove",
+  "label": "Remove from Construction",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id, names: [name]} remove objects, everything built from them, and their members; one undo step → {id, removed: [names]}"
+ },
+ {
+  "id": "math.construction.list",
+  "label": "List Construction",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?: a construction (the selected one)} its objects → {id, objects: {name: definition}, values: {name: value (as math.construction.eval)}, order, parts: {name: {shape?, label?, sector?: id}}, free: {name: [numbers it has: x, y, t, angle]}, window: {cx, cy, span}}"
+ },
+ {
+  "id": "math.construction.expand",
+  "label": "Expand Construction",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?: a construction (the selected one)} the figure as it is drawn now, as plain paths in a group (no longer live); one undo step → {id}"
+ },
+ {
+  "id": "math.construction.eval",
+  "label": "Evaluate Construction",
+  "menu": [],
+  "shortcut": null,
+  "params": "{objects: {name: {kind, of: [names], …}} (kinds: point {x, y}, on {of: [circle|arc|line], t}, midpoint, foot {of: [P, line]}, intersect {of: [a, b], which: 0|1}, centroid, circumcenter, orthocenter, incenter, line, segment, ray, perpendicular|parallel {of: [line, P]}, bisector, angleBisector {of: [A, V, B]}, tangent {of: [circle, P], which}, circle {of: [O, A]} or {of: [O], r}, circumcircle, incircle, arc {of: [O, A, B]}, polygon, reflect {of: [obj, line|point]}, rotate {of: [obj, O], angle}, translate {of: [obj, A, B], t}, angle {of: [A, V, B]}, length, area, calc {expr}, locus {of: [point, driver], param, from, to, n?, trace?}, ticks|parallelMarks {of, n}; at most 4096), set?: {name: {x?, y?, t?, angle?}} (free numbers changed first)} every object worked out, in an order where each comes after its inputs. Two circles meet first left of the line from the first centre to the second, a line and a circle first in the line's direction, so a chosen intersection keeps its branch while points move; parallel lines and circles apart give null → {values: {name: [x, y] (point) | {p, q, extent} (line) | {center, r} (circle) | {center, r, from, to} (arc, degrees) | [[x, y], …] (polygon) | {degrees, a, v, b} (angle) | number (measure) | [[[x, y], …], …] (locus runs) | {p, q, n, parallel} (marks) | null (undefined)}, order: [names]}"
+ },
+ {
+  "id": "math.proof",
+  "label": "Proof Steps",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id: a construction (math.construction.create), steps: [{kind?: given|construct|step|claim|qed (the statement's tag: Given, Construct, a number, Claim; qed ends with a square), statement?: LaTeX text (maths between $…$), show?: [names] (objects drawn on, one after another: segments from their first point, circles like a compass), mark?: [names] (marks grown in after them: ticks, angle arcs), highlight?: [names] (strokes widen and settle back; points and labels swell), hide?: [names] (drawn off again), move?: {name: {x?, y?, t?, angle?}} (free numbers keyed to these values over the step: a point slides, a translation runs), t?: s | {at: marker, n?, offset?} | word?: a narration word or marker (the step starts on it; its keys follow the word), say?: a narration line (added; the step starts on its word at?, the first by default), duration?: s (0.9), hold?: s (after a step without say: 1.2)}], start?: s (0: the first step without a time), statements?: true | false | {x, y, size, color, mode: below|replace} (one live equation, a line per statement; needs LaTeX), lag?: 0–1 (0.35: each next object of a step starts this share of the duration later)} a proof played step by step; objects shown by a step are hidden before it, the others stay as they are; replaces earlier proof keys on the same members; one undo step → {id, steps: [{t, end, kind}], equation: id | null, lines: [narration line ids], end}"
+ },
+ {
+  "id": "math.proof.template",
+  "label": "Proof Template",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name: thales|angleSum|pythagoras|inscribedAngle, x?, y?, width?, height? (the area, pt: the first artboard), theme?: dark|light, narrate?: bool (false: steps one after another; true: each step says a line and starts on its word), statements?: true, start?: s} a classical proof ready to play: Thales' theorem (the angle in a semicircle), the angle sum of a triangle (a parallel through a vertex), Pythagoras by rearrangement (four triangles in a square of side a + b), the inscribed angle theorem (the central angle is twice it); the figure is a live construction (drag its free points: the proof still holds, its readouts stay exact) with its statements beside it; one undo step → {id, equation, steps, end, readouts: [names]}"
+ },
+ {
   "id": "bib.import",
   "label": "Import Bibliography…",
   "menu": [],

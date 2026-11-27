@@ -37,13 +37,17 @@ construction as a proof, step by step with narration, see `Proof`.
 A dynamic construction of points, lines, circles and angles that follow their free points as they move.
 
 ```python
-class sx.Construction(P=None, scale: float = 1.0)
+class sx.Construction(P=None, scale: float = 1.0, live: bool = False, **settings)
 ```
 
 It lives on the plot `P` (data coordinates, y up; None: page points, y down). `scale` is the size of points,
 lines and labels (1 for a 960 × 540 canvas). Every method returns an object that draws itself when called (pass
 it to `sx.add`, `sx.Create`, `sx.FadeIn`…) and has `value()`; objects take `label` (math text) and style
 keywords (`col`, `w`, `dash`, `glow`, `fill`, `r`, `size`…).
+
+With `live=True` the construction is the document's own Construction effect instead
+(`construction`): the same builders return names, its free points can be dragged in the
+app and keyed on the Timeline, and `proof` plays a proof on it.
 
 <Example title="Construction">
 

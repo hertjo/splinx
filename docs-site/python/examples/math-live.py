@@ -105,3 +105,48 @@ import splinx.math as sm
 
 r = sm.matrix_path([[0.5, -1.5], [1.5, 0.5]], t=[0.5])
 print(r["path"], "|", r["note"], "|", [[round(x, 3) for x in row] for row in r["matrices"][0]], round(r["det"][0], 3))
+
+# %% construction
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-construction", 480, 270):
+    P = sx.Plot(0, 0, 480, 270, (-6, 6), (-3.375, 3.375))
+    # the app's own Construction effect: Euclid I.1, the equilateral triangle on AB
+    G = sm.construction(P, label_size=13)
+    A, B = G.point(-1.6, -1.4, "A"), G.point(1.6, -1.4, "B")
+    C = G.intersect(G.circle(A, B, "ca"), G.circle(B, A, "cb"), 0, "C")
+    G.polygon(A, B, C, fill="#1EAAF3")
+
+# %% LiveConstruction
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-LiveConstruction", 480, 270):
+    P = sx.Plot(0, 0, 480, 270, (-6, 6), (-3.375, 3.375))
+    G = sm.Construction(P, live=True)        # the same builders, now returning names
+    O, K = G.point(-0.6, 0, "O"), G.point(1.6, 0, "K", show=False)
+    c = G.circle(O, K, "c")
+    X = G.on(c, 0.0, "P")
+    Q = G.point(0.6, 0, "Q")
+    F = G.foot(Q, G.tangent(c, X, 0, "tan"), "F")
+    G.locus(F, X, 0, 6.283, n=400, label="pedal", col="#1EAAF3", w=2.5)   # the whole limaçon
+    G.move("P", t=1.2)
+    print(G, sorted(G.parts)[:4])
+
+# %% construction_eval  [no picture]
+import splinx.math as sm
+
+v = sm.construction_eval({"A": {"kind": "point", "x": 0, "y": 0}, "B": {"kind": "point", "x": 4, "y": 0},
+                          "C": {"kind": "point", "x": 0, "y": 3}, "t": {"kind": "polygon", "of": ["A", "B", "C"]},
+                          "area": {"kind": "area", "of": ["t"]}, "h": {"kind": "length", "of": ["B", "C"]}})
+print(v["area"], v["h"])
+
+# %% proof_template
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-proof_template", 480, 270):
+    sx.background("#08072A")
+    r = sm.proof_template("inscribedAngle", x=0, y=0, width=480, height=270, statements=False)
+    print(len(r["steps"]), r["readouts"], round(r["end"], 2))

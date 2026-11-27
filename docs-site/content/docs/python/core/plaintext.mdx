@@ -16,6 +16,7 @@ labels of `splinx.tex` do (`sx.Write`, `sx.Transform` glyph by glyph, `sx.FadeIn
 w = sx.text("Gradient flow", 20, 40, 18, font="Inter", weight="semibold")      # → width; y is the baseline
 b = sx.textbox("Gradient flow", 18, font="Inter")                              # {w, h, ascent, descent}
 sx.fonts()                                                                     # the families there are
+sx.add_font("fonts/PressStart2P.ttf")                                          # a font file (or folder) → its families
 ```
 
 The layout comes from a headless engine of its own (started on first use, also in the app's Script panel, where
@@ -23,6 +24,15 @@ the drawing then goes to the app) and is cached per string, font and style at a 
 label every frame costs a path transform. Metrics are the font's: `ascent` / `descent` are its line metrics
 (the same for every string), `w` is the advance width. Missing families fall back to the engine's default (see
 `fonts`); a weight a family lacks takes its nearest one.
+
+### add_font [#add_font]
+
+Make a font file (.ttf, .otf, .ttc) or a folder of them usable by `text`, for this process: returns
+the family names it holds, to pass as `font=`. Nothing is installed on the system.
+
+```python
+sx.add_font(path) -> list
+```
 
 ### fonts [#fonts]
 
@@ -58,7 +68,8 @@ sx.text(s, x, y, size=12.0, color=None, anchor='left', valign='baseline', font: 
 ```
 
 `font`: a family (default Inter, bundled; any installed one,
-see `fonts`), `weight` "thin" … "black" or 100–900 (the family's nearest), `italic`, or `style`: an
+see `fonts`) or the path of a font file (see `add_font`),
+`weight` "thin" … "black" or 100–900 (the family's nearest), `italic`, or `style`: an
 exact style name. `tracking` in 1/1000 em; `features`: OpenType features (`["smcp", "-liga"]`).
 `anchor`: left | center | right at x; `valign`: baseline (default) | top | middle | bottom at y. `maxw`:
 shrink to fit (down to `min_size`, default 60 %). `bg`: a plate behind it. `"\n"` starts a new line.

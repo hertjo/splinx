@@ -12,6 +12,15 @@ FIXTURES = {
         ("star", "shape.star", {"cx": 160, "cy": 100, "radius1": 80, "radius2": 36, "points": 5,
                                 "appearance": {"fill": "#6B67EE", "stroke": "#C9C6FF", "width": 2}}),
     ],
+    "math-thales": [
+        (None, "file.new", {"width": 320, "height": 200}),
+        ("fig", "math.construction.create", {"x": 0, "y": 0, "width": 320, "height": 200, "span": 6, "objects": {
+            "O": {"kind": "point", "x": 0, "y": 0}, "B": {"kind": "point", "x": 2, "y": 0},
+            "c": {"kind": "circle", "of": ["O", "B"]}, "A": {"kind": "reflect", "of": ["B", "O"]},
+            "P": {"kind": "on", "of": ["c"], "t": 2.0}, "ab": {"kind": "segment", "of": ["A", "B"]},
+            "pa": {"kind": "segment", "of": ["P", "A"]}, "pb": {"kind": "segment", "of": ["P", "B"]},
+            "right": {"kind": "angle", "of": ["A", "P", "B"]}}}),
+    ],
     "math-plane": [
         (None, "file.new", {"width": 320, "height": 200}),
         ("plane", "math.linearPlane", {"x": 0, "y": 0, "width": 320, "height": 200, "span": 8, "matrix": [[1, 0], [0, 1]]}),
@@ -21,6 +30,7 @@ FIXTURE_NOTES = {
     "math-domain": "a 320 × 200 document with the domain colouring of (z² − a)/(z² + 1), a = 1, filling it",
     "math-art": "a dark 320 × 200 document with a violet five-pointed star in the middle",
     "math-plane": "a 320 × 200 document filled by a plane under the identity (math.linearPlane), 40 pt per unit",
+    "math-thales": "a 320 × 200 document filled by a construction: a circle about O through B, its diameter AB, P on the circle, PA, PB and the angle at P",
 }
 
 EXAMPLES = {
@@ -55,4 +65,39 @@ EXAMPLES = {
         ("file.new", {"width": 320, "height": 200}),
         ("shape.rectangle", {"x": 0, "y": 0, "width": 320, "height": 200, "appearance": {"fill": "#08072A", "stroke": None}}),
         ("math.linearSpace", {"matrix": [[1, 0, 0.8], [0, 1, 0.5], [0, 0, 1]], "unit": 36, "lattice": 1})]},
+    "math.construction.eval": {"title": "Euclid I.1: the apex of the equilateral triangle", "picture": False, "calls": [
+        ("math.construction.eval", {"objects": {
+            "A": {"kind": "point", "x": -2, "y": 0}, "B": {"kind": "point", "x": 2, "y": 0},
+            "ca": {"kind": "circle", "of": ["A", "B"]}, "cb": {"kind": "circle", "of": ["B", "A"]},
+            "C": {"kind": "intersect", "of": ["ca", "cb"], "which": 0}, "ac": {"kind": "length", "of": ["A", "C"]}}})]},
+    "math.construction.create": {"title": "A triangle with its circumcircle and orthocentre", "calls": [
+        ("file.new", {"width": 320, "height": 200}),
+        ("math.construction.create", {"x": 0, "y": 0, "width": 320, "height": 200, "span": 9, "labelSize": 11, "objects": {
+            "A": {"kind": "point", "x": -3, "y": -1.5}, "B": {"kind": "point", "x": 3, "y": -1.6},
+            "C": {"kind": "point", "x": 0.6, "y": 2.2},
+            "tri": {"kind": "polygon", "of": ["A", "B", "C"], "style": {"fill": "#1EAAF3"}},
+            "cc": {"kind": "circumcircle", "of": ["A", "B", "C"]},
+            "H": {"kind": "orthocenter", "of": ["A", "B", "C"]}}})]},
+    "math.construction.add": {"title": "The tangents from a point to the circle", "fixture": "math-thales", "calls": [
+        ("math.construction.add", {"id": "$fig", "objects": {
+            "Q": {"kind": "point", "x": 2.7, "y": 1.5},
+            "t0": {"kind": "tangent", "of": ["c", "Q"], "which": 0, "style": {"stroke": "#1EAAF3"}},
+            "t1": {"kind": "tangent", "of": ["c", "Q"], "which": 1, "style": {"stroke": "#6B67EE"}}}})]},
+    "math.construction.move": {"title": "P slides along the circle; the right angle stays", "fixture": "math-thales", "calls": [
+        ("math.construction.move", {"id": "$fig", "name": "P", "t": 0.9})]},
+    "math.construction.remove": {"title": "P and what is built from it go", "fixture": "math-thales", "calls": [
+        ("math.construction.remove", {"id": "$fig", "names": ["P"]})]},
+    "math.construction.list": {"title": "The construction's values and free numbers", "fixture": "math-thales", "picture": False, "calls": [
+        ("math.construction.list", {"id": "$fig"})]},
+    "math.construction.expand": {"title": "The figure as plain paths", "fixture": "math-thales", "calls": [
+        ("math.construction.expand", {"id": "$fig"})]},
+    "math.proof": {"title": "Three steps of Thales' proof", "fixture": "math-thales", "picture": False, "calls": [
+        ("math.proof", {"id": "$fig", "statements": False, "steps": [
+            {"kind": "given", "show": ["c", "ab", "A", "B", "P"]},
+            {"kind": "claim", "show": ["pa", "pb"]},
+            {"kind": "qed", "mark": ["right"]}]})]},
+    "math.proof.template": {"title": "Thales' theorem, ready to play", "calls": [
+        ("file.new", {"width": 480, "height": 270}),
+        ("shape.rectangle", {"x": 0, "y": 0, "width": 480, "height": 270, "appearance": {"fill": "#08072A", "stroke": None}}),
+        ("math.proof.template", {"name": "thales", "statements": False})]},
 }
