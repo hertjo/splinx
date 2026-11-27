@@ -78,6 +78,7 @@ Read the matching skill before you start: `splinx-figures` (static figures), `sp
 `splinx-math-complex` (native complex functions: domain colouring, conformal maps of grids and art, keyable),
 `splinx-math-linear` (native linear maps: a plane or space under a matrix, eigenvectors, det, SVD, sequences, keyable),
 `splinx-math-geometry` (native constructions that follow dragged or keyed points, loci, measures, proofs step by step),
+`splinx-math-flows` (native flows: phase portraits, stream lines, fixed points, particles in a field, Lorenz and Rössler in 3D, chaos),
 `splinx-slides` (any deck, talk or lecture: always the lecture template, `sx.deck.new`),
 `splinx-3d` (live 3D solids, models, materials and textures),
 `splinx-narration` (voice-overs and dialogue for an animation: the script, voices, timing, captions, music, review).

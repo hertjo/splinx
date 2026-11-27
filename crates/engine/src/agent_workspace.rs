@@ -25,6 +25,7 @@ pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-math-complex", include_str!("agent/skills/splinx-math-complex.md")),
     ("splinx-math-linear", include_str!("agent/skills/splinx-math-linear.md")),
     ("splinx-math-geometry", include_str!("agent/skills/splinx-math-geometry.md")),
+    ("splinx-math-flows", include_str!("agent/skills/splinx-math-flows.md")),
     ("splinx-slides", include_str!("agent/skills/splinx-slides.md")),
     ("splinx-3d", include_str!("agent/skills/splinx-3d.md")),
     ("splinx-narration", include_str!("agent/skills/splinx-narration.md")),
@@ -345,6 +346,36 @@ mod tests {
         }
         let (_, maths) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
         assert!(maths.contains("splinx-math-linear"));
+    }
+
+    /// Every flow command is in the skill the agent reads for them, with the keys that animate a portrait, particles and
+    /// an attractor, and the maths skill points to it.
+    #[test]
+    fn the_flows_skill_covers_every_flow_command() {
+        let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-math-flows").expect("splinx-math-flows is bundled");
+        let ids: Vec<&str> = crate::cmd::flows::specs().iter().map(|c| c.id).collect();
+        assert!(ids.len() >= 8, "{ids:?}");
+        for id in &ids {
+            assert!(text.contains(&format!("`{id}")), "{id} missing from splinx-math-flows");
+        }
+        for needle in [
+            "effect:math.field:/damping",
+            "effect:math.fieldPart:/draw",
+            "effect:math.flow3d:/rho",
+            "effect:threeD.scene:/rotateZ",
+            "anim.renderFrames",
+            "`pendulum`",
+            "`lorenz`",
+            "`rossler`",
+            "rk4|rk45",
+        ] {
+            assert!(text.contains(needle), "{needle}");
+        }
+        for p in splinx_math::field::PRESETS {
+            assert!(text.contains(&format!("`{}`", p.name)), "preset {} missing", p.name);
+        }
+        let (_, maths) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
+        assert!(maths.contains("splinx-math-flows"));
     }
 
     /// Every construction and proof command is in the skill the agent reads for them, with the keys that move and
