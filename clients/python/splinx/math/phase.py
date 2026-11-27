@@ -232,7 +232,7 @@ def phase_portrait(P, f, density: float = 1.2, starts=None, t: float = 20.0, dt:
                    cap=None,
                    nullclines: bool = True, separatrices: bool = True, points: bool = True, n: int = 24, jac=None,
                    stream=None, null_u=None, null_v=None, sep=None, ink=None, colors=None, w: float = 1.4,
-                   r: float = 3.2, bg=None) -> dict:
+                   r: float = 3.2, bg=None, live: bool = False, **params) -> dict:
     r"""Draw the phase portrait of ``f(x, y) = (u, v)`` on the plot ``P``: stream lines, nullclines, separatrices,
     classified fixed points and trajectories.
 
@@ -244,7 +244,22 @@ def phase_portrait(P, f, density: float = 1.2, starts=None, t: float = 20.0, dt:
     ``nullclines``, ``separatrices`` and ``points`` turn those layers on or off; ``n`` and ``jac`` go to
     :func:`fixed_points`. Colours: ``stream`` the stream lines, ``null_u`` / ``null_v`` the nullclines (dashed),
     ``sep`` the separatrices, ``ink`` the fixed points, ``bg`` the hole of an open ring (default the theme's).
-    Returns ``{"points": [FixedPoint], "nullclines": (u0, v0), "separatrices": [dict], "paths": (k, m, 2)}``."""
+    Returns ``{"points": [FixedPoint], "nullclines": (u0, v0), "separatrices": [dict], "paths": (k, m, 2)}``.
+
+    ``live=True`` with ``f`` as text (``"[y, -sin(x) - damping*y]"``, parameters by keyword) places the app's native
+    Vector Field effect instead (:func:`~splinx.math.live.vector_field`): the same pieces, worked out every frame,
+    every parameter a Timeline track; it returns the :class:`~splinx.math.live.LiveField`."""
+    if live:
+        if not isinstance(f, (str, tuple, list)):
+            raise TypeError("phase_portrait(live=True) takes f as text, e.g. \"[y, -sin(x) - 0.25*y]\"")
+        from .live import vector_field
+        opts = dict(nullclines=nullclines, separatrices=separatrices, points=points, line_width=w, **params)
+        if starts is not None and len(starts):
+            opts["trajectories"] = [(float(a), float(b)) for a, b in starts]
+            opts["duration"] = t
+        if arrows:
+            opts["quiver"] = True
+        return vector_field(P, f, **opts)
     from .multivar import flow_paths
     th = math_theme()
     stream, ink, bg = stream or th.major, ink or th.ink, bg or th.bg

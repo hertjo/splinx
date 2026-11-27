@@ -264,6 +264,15 @@ LIVE GEOMETRY  (native Construction effect; free points drag in the app and are 
   G.locus(point, driver, a, b, trace=True)  G.equal_ticks(seg, n)  G.move(name, x=…, t=…, to=…, at=…)
   G.key(name, "x", t, v)  G.reveal(name, t)  G.values()  G.proof(steps)   sm.proof_template("thales"|"angleSum"|
   "pythagoras"|"inscribedAngle", narrate=False)   sm.construction_eval(objects) → values
+LIVE FLOWS  (native Vector Field, Flowing Particles, Flow in Space; f as text "[y, -sin(x) - damping*y]" or a preset)
+  V = sm.vector_field(P, f=None, preset="pendulum"|"dipole"|"vortex"|"saddle"|"vanDerPol"|"duffing"|"predatorPrey",
+    spacing=16, bands=5, streaks=False, quiver=False, eigen=False, trajectories=[(x, y)], damping=…)
+  V.points [fixed points]  V.parts {name: id}  V.key("damping", t, v)  V.grow("Trajectory 1", at, duration)
+  sm.phase_portrait(P, "[…]", live=True)   sm.flow_particles(P | rect, f, preset, over=V, count=3000, life=3,
+    trail=0.4, seeds="region"|"grid"|"ball"|"points", blend="normal"|"add")   frames reproduce exactly
+  A = sm.attractor("lorenz"|"rossler", mode="trajectory"|"cloud", pair=1e-9, orbit=deg/s, rho=28)  A.key  A.orbit
+  sm.separation_plot(rect, "lorenz", delta=(1e-9, 0, 0))   sm.separation("lorenz") → {lyapunov, doubling, distance}
+  sm.field_integrate(f, start, t1, method="rk4"|"rk45")  sm.field_fixed_points(f, box)  sm.field_streamlines(f, box)
 """,
     "math-dynamics": r"""DYNAMICS, CHAOS, FRACTALS  (import splinx.math as sm; every name also sx.<name>; dark, glowing at the edges)
   sm.fractal(P, "mandelbrot" | "julia", c=-0.8+0.156j, iters="auto", res="auto", coloring="glow"|"density"|"bands",

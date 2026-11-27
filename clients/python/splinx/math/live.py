@@ -26,6 +26,16 @@ way round det 0) one step after another:
     L.inverse()                               # and back again: its inverse, step by step
     sm.eigen([[2, 1], [1, 2]])["values"]      # [[3, 0], [1, 0]]
 
+Flows place the Vector Field, Flowing Particles and Flow in Space effects: a field is text (``"[y, -sin(x) -
+damping*y]"``) or a preset (``"pendulum"``, ``"dipole"``, ``"vortex"``, ``"lorenz"`` …), its parameters keyword
+numbers and Timeline tracks:
+
+    V = sm.vector_field(P, preset="pendulum", trajectories=[(0.5, 2.3)])   # stream lines, nullclines, fixed points
+    V.key("damping", 0, 0.25); V.key("damping", 3, 0.0)                   # spirals open into centres
+    sm.flow_particles(over=V, count=4000, trail=0.4)                      # comets on the same window
+    A = sm.attractor("lorenz", pair=1e-5, orbit=15)                       # two trajectories in a 3D scene
+    sm.separation("lorenz")["lyapunov"]                                   # 0.906
+
 Settings are the effects' parameters (``sx.help("math-live")``), in snake_case or camelCase: ``palette``
 ("splinx", "perceptual", "classic"), ``modulus`` ("lines", "shade", "none"), ``base``, ``phase_lines``,
 ``line_width``, ``strength``, ``brightness``, ``background``, ``marks``, ``mark_color``, ``functions`` and ``step``
@@ -39,7 +49,9 @@ import re
 import numpy as np
 
 __all__ = ["LiveEffect", "live_domain", "conformal_grid", "conformal_map", "ceval", "zeros_poles", "LivePlane", "linear_plane",
-           "linear_map", "eigen", "matrix_path", "LiveConstruction", "construction", "construction_eval", "proof_template"]
+           "linear_map", "eigen", "matrix_path", "LiveConstruction", "construction", "construction_eval", "proof_template",
+           "LiveField", "vector_field", "flow_particles", "LiveAttractor", "attractor", "separation_plot", "field_integrate",
+           "field_fixed_points", "field_streamlines", "separation"]
 
 DOMAIN = "math.domainColor"
 MAP = "math.conformalMap"
@@ -540,3 +552,204 @@ def proof_template(name: str, **settings) -> dict:
     s = _session()
     _flush(s)
     return s.ex("math.proof.template", name=name, **_settings(settings))
+
+
+# ---------------------------------------------------------------- flows
+FIELD = "math.field"
+FLOW = "math.flow"
+FLOW3D = "math.flow3d"
+SEPARATION = "math.separationPlot"
+
+
+def _field_text(f):
+    """A field as the engine's text: a string as it is, a pair or triple of component strings bracketed."""
+    if f is None or isinstance(f, str):
+        return f
+    return "[" + ", ".join(str(c) for c in f) + "]"
+
+
+def _field_args(f, preset, settings) -> dict:
+    p = _settings(settings)
+    if f is not None:
+        p["f"] = _field_text(f)
+    if preset is not None:
+        p["preset"] = preset
+    return p
+
+
+class LiveField(LiveEffect):
+    r"""A phase portrait in the document (:func:`vector_field`): a clip group with a Vector Field effect whose members
+    are drawn from the field every frame. ``parts`` names the members (``"Stream lines 1"`` slow … ``"Separatrices"``,
+    ``"Stable points"``, ``"Trajectory 1"``) by id; ``points`` are the fixed points the engine found (as
+    :func:`field_fixed_points` gives them). Key a parameter (``V.key("damping", t, v)``), ``"time"``, ``"phase"``
+    (streaks) or ``"draw"`` (stream lines growing); :meth:`grow` reveals a trajectory."""
+
+    def __init__(self, oid: int, parts: dict, points: list, params=()):
+        super().__init__(oid, FIELD, params)
+        self.parts = dict(parts)
+        self.points = list(points)
+
+    def grow(self, name: str = "Trajectory 1", at: float = 0.0, duration: float = 2.0, ease: str | None = "smooth") -> "LiveField":
+        """Draw a member (a trajectory, the separatrices, a nullcline) from nothing to whole over ``duration``."""
+        from ..anim import keys
+        oid = self.parts[name]
+        keys.key(oid, "effect:math.fieldPart:/draw", at, 0.0, ease)
+        keys.key(oid, "effect:math.fieldPart:/draw", at + float(duration), 1.0, ease)
+        return self
+
+    def set(self, **settings) -> "LiveField":
+        """Change settings of the Vector Field effect (merged into it)."""
+        s = _session()
+        _flush(s)
+        s.ex("effect.setParams", ids=[self.id], index=0, params=_settings(settings))
+        return self
+
+    def __repr__(self) -> str:
+        return f"LiveField({self.id}, {len(self.parts)} members, {len(self.points)} fixed points)"
+
+
+def vector_field(P, f=None, preset: str | None = None, **settings) -> LiveField:
+    r"""Place a phase portrait of the plane field ``f`` (text ``"[u, v]"`` in x, y, t, or two component strings) or a
+    ``preset`` on a Plot's box over its window (or a rect ``(x, y, w, h)``, the preset's window), as the app's Vector
+    Field effect (``math.field``): even-spaced stream lines coloured by speed with arrows, dashed nullclines, fixed
+    points classified by the Jacobian, separatrices. Keywords: the field's parameters (``damping=0.3``), ``spacing``,
+    ``bands``, ``arrow_gap``, ``streaks``, ``quiver``, ``eigen``, ``trajectories=[(x, y), …]``, ``duration``,
+    ``theme`` ("dark", "light"), ``nullclines``, ``separatrices``, ``points``, ``streamlines``, ``arrows``. Returns a
+    :class:`LiveField`."""
+    s = _session()
+    _flush(s)
+    p = {**_window(P), **_field_args(f, preset, settings)}
+    if "trajectories" in p and p["trajectories"] is not None:
+        p["trajectories"] = [[float(a), float(b)] for a, b in p["trajectories"]]
+    r = s.ex("math.field", **p)
+    return LiveField(r["id"], r.get("parts", {}), r.get("points", []), r.get("params", []))
+
+
+def flow_particles(P=None, f=None, preset: str | None = None, over=None, **settings) -> LiveEffect:
+    r"""Particles carried by a plane field as the app's Flowing Particles effect (``math.flow``): ``count`` dots or
+    comets (``trail`` time units long), born at seeded places every ``life`` time units, moved by RK4 steps, so every
+    frame is the same each time it is drawn (on the GPU on the canvas, on the CPU in exports). On a Plot's box and
+    window, a rect, or ``over`` a :class:`LiveField` (its field, parameters and window). The flow's clock follows the
+    Timeline (``rate`` scales it). Keywords: ``count``, ``life``, ``trail``, ``dt``, ``seed``, ``seeds`` ("region",
+    "grid", "ball", "points"), ``ball_x``, ``ball_y``, ``radius``, ``points``, ``size``, ``tail_width``, ``colors``,
+    ``speed_max``, ``blend`` ("normal", "add"), ``fade``. Returns a :class:`LiveEffect`."""
+    s = _session()
+    _flush(s)
+    p = _field_args(f, preset, settings)
+    if over is not None:
+        p["over"] = int(over.id if hasattr(over, "id") else over)
+    elif P is not None:
+        p.update(_window(P))
+    if "points" in p and p["points"] is not None:
+        p["points"] = [[float(a), float(b)] for a, b in p["points"]]
+    r = s.ex("math.flow", **p)
+    return LiveEffect(r["ids"][0], FLOW, r.get("params", []))
+
+
+class LiveAttractor:
+    r"""A system in space in a 3D scene (:func:`attractor`): ``id`` is the scene group, ``members`` its trajectories
+    (``"Trajectory"``, or ``"Trajectory A"`` and ``"B"`` with ``pair``, or ``"Cloud"``) by id."""
+
+    def __init__(self, oid: int, members: dict, params=()):
+        self.id = int(oid)
+        self.members = dict(members)
+        self.params = list(params)
+
+    def key(self, name: str, t: float, value: float, ease: str | None = None) -> list:
+        """Key a number of every member's Flow in Space effect (``"rho"``, ``"time"``, ``"unit"`` …)."""
+        from ..anim import keys
+        return [keys.key(m, f"effect:{FLOW3D}:/{_camel(name)}", t, value, ease) for m in self.members.values()]
+
+    def orbit(self, t0: float, t1: float, a0: float, a1: float, ease: str | None = None) -> None:
+        """Turn the camera about the vertical from ``a0`` to ``a1`` degrees between ``t0`` and ``t1`` s."""
+        from ..anim import keys
+        keys.key(self.id, "effect:threeD.scene:/rotateZ", t0, a0, ease)
+        keys.key(self.id, "effect:threeD.scene:/rotateZ", t1, a1, ease)
+
+    def __repr__(self) -> str:
+        return f"LiveAttractor({self.id}, {list(self.members)})"
+
+
+def attractor(preset: str = "lorenz", f=None, **settings) -> LiveAttractor:
+    r"""A system in space drawn in a 3D scene (``math.flow3d``): the trajectory from ``start`` drawing itself as the
+    Timeline plays (``mode="trajectory"``, a fading tail cut into depth-sorted pieces) or a ``cloud`` of ``count``
+    comets from a small ball. ``pair=1e-5`` (or ``(dx, dy, dz)``) adds a second trajectory that far away, ``orbit``
+    turns the camera (degrees per second), ``scene`` adds to an existing scene. The system's parameters are keywords
+    (``rho=28``). Returns a :class:`LiveAttractor`."""
+    s = _session()
+    _flush(s)
+    p = _field_args(f, None if f is not None else preset, settings)
+    for k in ("start", "centre", "pair", "origin"):
+        if k in p and isinstance(p[k], (tuple, list, np.ndarray)):
+            p[k] = [float(v) for v in p[k]]
+    r = s.ex("math.flow3d", **p)
+    return LiveAttractor(r["id"], r.get("members", {}), r.get("params", []))
+
+
+def separation_plot(rect=None, preset: str = "lorenz", f=None, **settings) -> dict:
+    r"""The distance between two trajectories that start ``delta`` apart, on a log scale against time, drawn up to the
+    Timeline's time with the dashed line of growth at the largest Lyapunov exponent (``math.separationPlot``).
+    ``rect`` is ``(x, y, w, h)``. Returns ``{id, lyapunov, final}``."""
+    s = _session()
+    _flush(s)
+    p = _field_args(f, None if f is not None else preset, settings)
+    if rect is not None:
+        x, y, w, h = rect
+        p.update({"x": x, "y": y, "width": w, "height": h})
+    for k in ("start", "delta"):
+        if k in p and isinstance(p[k], (tuple, list, np.ndarray)):
+            p[k] = [float(v) for v in p[k]]
+    return s.ex("math.separationPlot", **p)
+
+
+def field_integrate(f=None, start=None, t1: float = 10.0, preset: str | None = None, method: str = "rk4", **opts) -> tuple:
+    r"""Integrate a field with the engine (``math.integrate``): RK4 with a fixed step (``dt``) or adaptive ``"rk45"``
+    (``tol``). Returns ``(t, points)`` as arrays."""
+    p = {**_field_args(f, preset, {}), "t1": float(t1), "method": method}
+    if start is not None:
+        p["start"] = [float(v) for v in start]
+    params = {k: v for k, v in opts.items() if k not in ("dt", "tol", "every", "t0")}
+    p.update({k: float(v) for k, v in opts.items() if k in ("dt", "tol", "every", "t0")})
+    if params:
+        p["params"] = _settings(params)
+    r = _session().ex("math.integrate", **p)
+    return np.array(r["t"]), np.array(r["points"])
+
+
+def field_fixed_points(f=None, box=None, preset: str | None = None, nullclines: bool = False, separatrices: bool = False,
+                       **params) -> dict:
+    r"""The fixed points of a plane field from the engine (``math.fixedPoints``), each with ``name`` ("stable spiral",
+    "saddle" …), ``kind``, ``stable``, ``trace``, ``det``, ``jacobian`` and eigenvalues; with ``nullclines`` and
+    ``separatrices`` the curves too. ``box`` is (x0, y0, x1, y1)."""
+    p = {**_field_args(f, preset, {}), "nullclines": nullclines, "separatrices": separatrices}
+    if box is not None:
+        p["window"] = [float(v) for v in box]
+    if params:
+        p["params"] = _settings(params)
+    return _session().ex("math.fixedPoints", **p)
+
+
+def field_streamlines(f=None, box=None, spacing: float | None = None, preset: str | None = None, t: float = 0.0,
+                      **params) -> list:
+    r"""Evenly spaced stream lines of a plane field from the engine (``math.streamlines``, Jobard–Lefer): a list of
+    (k, 2) arrays in data units, no two lines closer than half of ``spacing`` (data units; default a thirtieth of the
+    box), each in the field's direction."""
+    p = {**_field_args(f, preset, {}), "t": float(t)}
+    if box is not None:
+        p["window"] = [float(v) for v in box]
+    if spacing is not None:
+        p["spacing"] = float(spacing)
+    if params:
+        p["params"] = _settings(params)
+    return [np.array(l) for l in _session().ex("math.streamlines", **p)["lines"]]
+
+
+def separation(preset: str = "lorenz", f=None, delta=(1e-8, 0.0, 0.0), t1: float = 30.0, start=None, **params) -> dict:
+    r"""Two trajectories ``delta`` apart side by side (``math.separation``): ``{t, distance, log10, lyapunov,
+    doubling}``."""
+    p = {**_field_args(f, None if f is not None else preset, {}), "delta": [float(v) for v in delta], "t1": float(t1)}
+    if start is not None:
+        p["start"] = [float(v) for v in start]
+    if params:
+        p["params"] = _settings(params)
+    return _session().ex("math.separation", **p)
