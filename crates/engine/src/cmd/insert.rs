@@ -216,6 +216,9 @@ pub static ITEMS: &[Item] = &[
     it("grid", "Coordinate grid", "Math", "graph paper lattice", true, grid),
     it("domain-coloring", "Domain coloring", "Math", "complex function phase modulus zeros poles f(z) colouring", true, domain_coloring),
     it("conformal-grid", "Conformal grid", "Math", "complex map warp z^2 exp mobius", true, conformal_grid),
+    it("linear-map", "Linear map", "Math", "matrix shear plane grid basis determinant transformation", true, linear_map),
+    it("eigenvectors", "Eigenvectors", "Math", "eigenvalue eigenline matrix symmetric", true, eigenvectors),
+    it("svd", "Singular values", "Math", "svd ellipse unit circle matrix decomposition", true, svd_plane),
     it("panels-2", "Two panels (a)(b)", "Layout", "subfigure multipanel side by side", false, panels2),
     it("panels-4", "Four panels (a)–(d)", "Layout", "subfigure multipanel 2x2 grid", false, panels4),
     it("title", "Title and subtitle", "Layout", "heading", true, title),
@@ -563,6 +566,34 @@ fn conformal_grid(b: &mut B) -> Result<()> {
         b.run("math.grid", json!({"x": 0, "y": -h, "width": w, "height": h, "f": "z^2", "span": 3, "step": 0.25, "minor": 1, "lineWidth": b.w()}))?;
     b.keep(&r)?;
     Ok(())
+}
+
+/// A plane under a matrix (`math.linearPlane`) in the item's area, its group kept.
+fn plane_item(b: &mut B, extra: Value) -> Result<()> {
+    let u = b.u;
+    let (w, h) = b.area.unwrap_or((24.0 * u, 15.0 * u));
+    let mut p = json!({"x": 0, "y": -h, "width": w, "height": h, "span": 8, "lineWidth": b.w(), "labelSize": (1.2 * u).max(6.0)});
+    if let (Value::Object(m), Value::Object(e)) = (&mut p, extra) {
+        m.extend(e);
+    }
+    let r = b.run("math.linearPlane", p)?;
+    b.keep(&r)?;
+    Ok(())
+}
+
+/// The plane under a shear, its basis and unit cell.
+fn linear_map(b: &mut B) -> Result<()> {
+    plane_item(b, json!({"matrix": [[1, 1], [0, 1]]}))
+}
+
+/// A symmetric matrix with its eigenlines and eigenvalues.
+fn eigenvectors(b: &mut B) -> Result<()> {
+    plane_item(b, json!({"matrix": [[2, 1], [1, 2]], "span": 10, "eigen": true}))
+}
+
+/// The unit circle to an ellipse, with the singular vectors.
+fn svd_plane(b: &mut B) -> Result<()> {
+    plane_item(b, json!({"matrix": [[1.5, 1], [0.5, 1]], "svd": true, "cell": false, "det": false}))
 }
 
 // ---------- Layout ----------

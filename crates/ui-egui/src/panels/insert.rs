@@ -315,6 +315,8 @@ mod tests {
         assert!(find("x y axis").contains(&"axes"));
         assert!(find("zzz").is_empty());
         assert_eq!(find("complex"), ["domain-coloring", "conformal-grid"]);
+        assert_eq!(find("eigenvalue"), ["eigenvectors"]);
+        assert!(find("matrix").contains(&"linear-map") && find("svd") == ["svd"]);
     }
 
     #[test]
