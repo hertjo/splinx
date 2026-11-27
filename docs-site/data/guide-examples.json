@@ -317,6 +317,18 @@
  "bg-complex-phase-modulus": {
   "media": "shot"
  },
+ "bg-construct-branches": {
+  "media": "shot"
+ },
+ "bg-construct-exact": {
+  "media": "shot"
+ },
+ "bg-construct-follow": {
+  "media": "shot"
+ },
+ "bg-construct-proof": {
+  "media": "shot"
+ },
  "bg-contrast-push": {
   "media": "shot"
  },
@@ -1148,6 +1160,12 @@
  "guide-maths-complex-zeta": {
   "media": "clip"
  },
+ "guide-maths-construct-drag": {
+  "media": "clip"
+ },
+ "guide-maths-construct-locus": {
+  "media": "clip"
+ },
  "guide-maths-linear-det": {
   "media": "clip"
  },
@@ -1170,6 +1188,18 @@
   "media": "clip"
  },
  "guide-maths-linear-svd": {
+  "media": "clip"
+ },
+ "guide-maths-proof-angle-sum": {
+  "media": "clip"
+ },
+ "guide-maths-proof-inscribed-angle": {
+  "media": "clip"
+ },
+ "guide-maths-proof-pythagoras": {
+  "media": "clip"
+ },
+ "guide-maths-proof-thales": {
   "media": "clip"
  },
  "guide-smart-guides-tolerance": {

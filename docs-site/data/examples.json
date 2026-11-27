@@ -11033,6 +11033,440 @@
   },
   "picture": true
  },
+ "math.construction.add": {
+  "ok": true,
+  "result": {
+   "id": 18,
+   "parts": {
+    "right": {
+     "sector": 4,
+     "shape": 9
+    },
+    "c": {
+     "shape": 5
+    },
+    "ab": {
+     "shape": 6
+    },
+    "pa": {
+     "shape": 7
+    },
+    "pb": {
+     "shape": 8
+    },
+    "O": {
+     "shape": 10,
+     "label": 14
+    },
+    "B": {
+     "shape": 11,
+     "label": 15
+    },
+    "A": {
+     "shape": 12,
+     "label": 16
+    },
+    "P": {
+     "shape": 13,
+     "label": 17
+    },
+    "t0": {
+     "shape": 19
+    },
+    "t1": {
+     "shape": 20
+    },
+    "Q": {
+     "shape": 21,
+     "label": 22
+    }
+   }
+  },
+  "picture": true
+ },
+ "math.construction.create": {
+  "ok": true,
+  "result": {
+   "id": 14,
+   "parts": {
+    "tri": {
+     "shape": 4
+    },
+    "cc": {
+     "shape": 5
+    },
+    "A": {
+     "shape": 6,
+     "label": 10
+    },
+    "B": {
+     "shape": 7,
+     "label": 11
+    },
+    "C": {
+     "shape": 8,
+     "label": 12
+    },
+    "H": {
+     "shape": 9,
+     "label": 13
+    }
+   }
+  },
+  "picture": true
+ },
+ "math.construction.eval": {
+  "ok": true,
+  "result": {
+   "values": {
+    "A": [
+     -2.0,
+     0.0
+    ],
+    "B": [
+     2.0,
+     0.0
+    ],
+    "ca": {
+     "center": [
+      -2.0,
+      0.0
+     ],
+     "r": 4.0
+    },
+    "cb": {
+     "center": [
+      2.0,
+      0.0
+     ],
+     "r": 4.0
+    },
+    "C": [
+     0.0,
+     3.4641
+    ],
+    "ac": 4.0
+   },
+   "order": [
+    "A",
+    "B",
+    "ca",
+    "cb",
+    "C",
+    "ac"
+   ]
+  },
+  "picture": false
+ },
+ "math.construction.expand": {
+  "ok": true,
+  "result": {
+   "id": 18
+  },
+  "picture": true
+ },
+ "math.construction.list": {
+  "ok": true,
+  "result": {
+   "id": 18,
+   "objects": {
+    "O": {
+     "kind": "point",
+     "x": 0,
+     "y": 0
+    },
+    "B": {
+     "kind": "point",
+     "x": 2,
+     "y": 0
+    },
+    "c": {
+     "kind": "circle",
+     "of": [
+      "O",
+      "B"
+     ]
+    },
+    "A": {
+     "kind": "reflect",
+     "of": [
+      "B",
+      "O"
+     ]
+    },
+    "P": {
+     "kind": "on",
+     "of": [
+      "c"
+     ],
+     "t": 2.0
+    },
+    "ab": {
+     "kind": "segment",
+     "of": [
+      "A",
+      "B"
+     ]
+    },
+    "pa": {
+     "kind": "segment",
+     "of": [
+      "P",
+      "A"
+     ]
+    },
+    "pb": {
+     "kind": "segment",
+     "of": [
+      "P",
+      "B"
+     ]
+    },
+    "right": {
+     "kind": "angle",
+     "of": [
+      "A",
+      "P",
+      "B"
+     ]
+    }
+   },
+   "values": {
+    "O": [
+     0.0,
+     0.0
+    ],
+    "B": [
+     2.0,
+     0.0
+    ],
+    "c": {
+     "center": [
+      0.0,
+      0.0
+     ],
+     "r": 2.0
+    },
+    "A": [
+     -2.0,
+     0.0
+    ],
+    "P": [
+     -0.8323,
+     1.8186
+    ],
+    "ab": {
+     "p": [
+      -2.0,
+      0.0
+     ],
+     "q": [
+      2.0,
+      0.0
+     ],
+     "extent": "segment"
+    },
+    "pa": {
+     "p": [
+      -0.8323,
+      1.8186
+     ],
+     "q": [
+      -2.0,
+      0.0
+     ],
+     "extent": "segment"
+    },
+    "pb": {
+     "p": [
+      -0.8323,
+      1.8186
+     ],
+     "q": [
+      2.0,
+      0.0
+     ],
+     "extent": "segment"
+    },
+    "right": {
+     "degrees": 90.0,
+     "a": [
+      -2.0,
+      0.0
+     ],
+     "v": [
+      -0.8323,
+      1.8186
+     ],
+     "b": [
+      2.0,
+      0.0
+     ]
+    }
+   },
+   "order": [
+    "O",
+    "B",
+    "c",
+    "A",
+    "P",
+    "ab",
+    "pa",
+    "pb",
+    "right"
+   ],
+   "parts": {
+    "right": {
+     "sector": 4,
+     "shape": 9
+    },
+    "c": {
+     "shape": 5
+    },
+    "ab": {
+     "shape": 6
+    },
+    "pa": {
+     "shape": 7
+    },
+    "pb": {
+     "shape": 8
+    },
+    "O": {
+     "shape": 10,
+     "label": 14
+    },
+    "B": {
+     "shape": 11,
+     "label": 15
+    },
+    "A": {
+     "shape": 12,
+     "label": 16
+    },
+    "P": {
+     "shape": 13,
+     "label": 17
+    }
+   },
+   "free": {
+    "O": [
+     "x",
+     "y"
+    ],
+    "B": [
+     "x",
+     "y"
+    ],
+    "P": [
+     "t"
+    ]
+   },
+   "window": {
+    "cx": 0.0,
+    "cy": 0.0,
+    "span": 6.0
+   }
+  },
+  "picture": false
+ },
+ "math.construction.move": {
+  "ok": true,
+  "result": {
+   "id": 18,
+   "name": "P",
+   "numbers": {
+    "t": 0.9
+   },
+   "values": {
+    "O": [
+     0.0,
+     0.0
+    ],
+    "B": [
+     2.0,
+     0.0
+    ],
+    "c": {
+     "center": [
+      0.0,
+      0.0
+     ],
+     "r": 2.0
+    },
+    "A": [
+     -2.0,
+     0.0
+    ],
+    "P": [
+     1.2432,
+     1.5667
+    ],
+    "ab": {
+     "p": [
+      -2.0,
+      0.0
+     ],
+     "q": [
+      2.0,
+      0.0
+     ],
+     "extent": "segment"
+    },
+    "pa": {
+     "p": [
+      1.2432,
+      1.5667
+     ],
+     "q": [
+      -2.0,
+      0.0
+     ],
+     "extent": "segment"
+    },
+    "pb": {
+     "p": [
+      1.2432,
+      1.5667
+     ],
+     "q": [
+      2.0,
+      0.0
+     ],
+     "extent": "segment"
+    },
+    "right": {
+     "degrees": 90.0,
+     "a": [
+      -2.0,
+      0.0
+     ],
+     "v": [
+      1.2432,
+      1.5667
+     ],
+     "b": [
+      2.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "picture": true
+ },
+ "math.construction.remove": {
+  "ok": true,
+  "result": {
+   "id": 18,
+   "removed": [
+    "P",
+    "pa",
+    "pb",
+    "right"
+   ]
+  },
+  "picture": true
+ },
  "math.domainColor": {
   "ok": true,
   "result": {
@@ -11417,6 +11851,83 @@
    ]
   },
   "picture": false
+ },
+ "math.proof": {
+  "ok": true,
+  "result": {
+   "id": 18,
+   "steps": [
+    {
+     "t": 0.0,
+     "end": 2.16,
+     "kind": "given"
+    },
+    {
+     "t": 3.36,
+     "end": 4.575,
+     "kind": "claim"
+    },
+    {
+     "t": 5.775,
+     "end": 6.675,
+     "kind": "qed"
+    }
+   ],
+   "equation": null,
+   "lines": [],
+   "end": 6.675
+  },
+  "picture": false
+ },
+ "math.proof.template": {
+  "ok": true,
+  "result": {
+   "id": 31,
+   "steps": [
+    {
+     "t": 0.3,
+     "end": 2.775,
+     "kind": "given"
+    },
+    {
+     "t": 3.975,
+     "end": 5.505,
+     "kind": "claim"
+    },
+    {
+     "t": 6.705,
+     "end": 7.605,
+     "kind": "construct"
+    },
+    {
+     "t": 8.805,
+     "end": 9.885,
+     "kind": "step"
+    },
+    {
+     "t": 11.085,
+     "end": 12.39,
+     "kind": "step"
+    },
+    {
+     "t": 13.59,
+     "end": 14.715,
+     "kind": "step"
+    },
+    {
+     "t": 15.915,
+     "end": 16.815,
+     "kind": "qed"
+    }
+   ],
+   "equation": null,
+   "lines": [],
+   "end": 16.815,
+   "readouts": [
+    "apb"
+   ]
+  },
+  "picture": true
  },
  "math.zeros": {
   "ok": true,

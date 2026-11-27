@@ -39,11 +39,61 @@ L.inverse()                               # and back again: its inverse, step by
 sm.eigen([[2, 1], [1, 2]])["values"]      # [[3, 0], [1, 0]]
 ```
 
-Settings are the effects' parameters (`sx.help("math.live")`), in snake_case or camelCase: `palette`
+Settings are the effects' parameters (`sx.help("math-live")`), in snake_case or camelCase: `palette`
 ("splinx", "perceptual", "classic"), `modulus` ("lines", "shade", "none"), `base`, `phase_lines`,
 `line_width`, `strength`, `brightness`, `background`, `marks`, `mark_color`, `functions` and `step`
 (a sequence of functions, blended), and for the map `homotopy` ("linear", "power", "custom"), `k`,
 `tolerance`, `clip`.
+
+### LiveConstruction [#liveconstruction-c]
+
+A construction in the document (`construction`): a clip group with a Construction effect whose members
+are drawn from it every frame, so moving a free point (`move`, a key, or a drag on the canvas) moves
+everything built from it. The builders mirror `Construction` and return the new
+object's name, which later builders take as input:
+
+```python
+class sm.LiveConstruction(oid: int, parts: dict)
+```
+
+```python
+G = sm.construction(P)
+A, B = G.point(-2, 0, "A"), G.point(2, 0, "B")
+c = G.circle(A, B)
+X = G.intersect(c, G.circle(B, A), 0, "X")
+G.move("B", t=None, x=3, at=2)          # keyed: B slides to x = 3 by 2 s, X follows
+```
+
+`parts` maps each object to its members' ids (`shape`, `label`, `sector`).
+
+<Example title="LiveConstruction">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-LiveConstruction", 480, 270):
+    P = sx.Plot(0, 0, 480, 270, (-6, 6), (-3.375, 3.375))
+    G = sm.Construction(P, live=True)        # the same builders, now returning names
+    O, K = G.point(-0.6, 0, "O"), G.point(1.6, 0, "K", show=False)
+    c = G.circle(O, K, "c")
+    X = G.on(c, 0.0, "P")
+    Q = G.point(0.6, 0, "Q")
+    F = G.foot(Q, G.tangent(c, X, 0, "tan"), "F")
+    G.locus(F, X, 0, 6.283, n=400, label="pedal", col="#1EAAF3", w=2.5)   # the whole limaçon
+    G.move("P", t=1.2)
+    print(G, sorted(G.parts)[:4])
+```
+
+<Shot name="py/math-live-liveconstruction-c" small alt="The figure the example draws with LiveConstruction" />
+
+Prints:
+
+```text
+LiveConstruction(4, 7 objects) ['F', 'O', 'P', 'Q']
+```
+
+</Example>
 
 ### LiveEffect [#liveeffect-c]
 
@@ -204,6 +254,63 @@ with sx.doc("math-live-conformal_map", 480, 270):
 
 </Example>
 
+### construction [#construction]
+
+Place a construction on a Plot's box over its window (or a rect `(x, y, w, h)`), as the app's Construction
+effect (`math.construction.create`). `objects` may define everything at once (`{name: {kind, of, …}}`);
+the builders of `LiveConstruction` add more. Settings: `theme` ("dark", "light"), `background`,
+`labels`, `line_width`, `point_size`, `label_size`.
+
+```python
+sm.construction(P, objects: dict | None = None, **settings) -> LiveConstruction
+```
+
+<Example title="construction">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-construction", 480, 270):
+    P = sx.Plot(0, 0, 480, 270, (-6, 6), (-3.375, 3.375))
+    # the app's own Construction effect: Euclid I.1, the equilateral triangle on AB
+    G = sm.construction(P, label_size=13)
+    A, B = G.point(-1.6, -1.4, "A"), G.point(1.6, -1.4, "B")
+    C = G.intersect(G.circle(A, B, "ca"), G.circle(B, A, "cb"), 0, "C")
+    G.polygon(A, B, C, fill="#1EAAF3")
+```
+
+<Shot name="py/math-live-construction" small alt="The figure the example draws with construction" />
+
+</Example>
+
+### construction_eval [#construction_eval]
+
+Every object of a construction worked out by the engine, without a document (`math.construction.eval`).
+
+```python
+sm.construction_eval(objects: dict, set: dict | None = None) -> dict
+```
+
+<Example title="construction_eval">
+
+```python
+import splinx.math as sm
+
+v = sm.construction_eval({"A": {"kind": "point", "x": 0, "y": 0}, "B": {"kind": "point", "x": 4, "y": 0},
+                          "C": {"kind": "point", "x": 0, "y": 3}, "t": {"kind": "polygon", "of": ["A", "B", "C"]},
+                          "area": {"kind": "area", "of": ["t"]}, "h": {"kind": "length", "of": ["B", "C"]}})
+print(v["area"], v["h"])
+```
+
+Prints:
+
+```text
+6.0 5.0
+```
+
+</Example>
+
 ### eigen [#eigen]
 
 What a 2×2 or 3×3 matrix does, from the engine (`math.eigen`): `kind`, `values`, `lines`, `det`,
@@ -342,6 +449,38 @@ Prints:
 
 ```text
 polar | the straight path would shrink the plane on the way: polar path instead | [[1.047, -0.755], [0.755, 1.047]] 1.666
+```
+
+</Example>
+
+### proof_template [#proof_template]
+
+A classical proof ready to play (`math.proof.template`): `"thales"`, `"angleSum"`, `"pythagoras"`,
+`"inscribedAngle"`; `narrate=True` says a line per step and starts each on its word. Returns `{id,
+equation, steps, end, readouts}`.
+
+```python
+sm.proof_template(name: str, **settings) -> dict
+```
+
+<Example title="proof_template">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-proof_template", 480, 270):
+    sx.background("#08072A")
+    r = sm.proof_template("inscribedAngle", x=0, y=0, width=480, height=270, statements=False)
+    print(len(r["steps"]), r["readouts"], round(r["end"], 2))
+```
+
+<Shot name="py/math-live-proof_template" small alt="The figure the example draws with proof_template" />
+
+Prints:
+
+```text
+7 ['rA', 'rB'] 18.61
 ```
 
 </Example>

@@ -2750,6 +2750,11 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.math.live.LiveConstruction": {
+  "media": "shot",
+  "ok": true,
+  "prints": "LiveConstruction(4, 7 objects) ['F', 'O', 'P', 'Q']"
+ },
  "splinx.math.live.LiveEffect": {
   "media": "shot",
   "ok": true,
@@ -2773,6 +2778,15 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.math.live.construction": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.live.construction_eval": {
+  "media": null,
+  "ok": true,
+  "prints": "6.0 5.0"
+ },
  "splinx.math.live.eigen": {
   "media": null,
   "ok": true,
@@ -2794,6 +2808,11 @@
   "media": null,
   "ok": true,
   "prints": "polar | the straight path would shrink the plane on the way: polar path instead | [[1.047, -0.755], [0.755, 1.047]] 1.666"
+ },
+ "splinx.math.live.proof_template": {
+  "media": "shot",
+  "ok": true,
+  "prints": "7 ['rA', 'rB'] 18.61"
  },
  "splinx.math.live.zeros_poles": {
   "media": null,

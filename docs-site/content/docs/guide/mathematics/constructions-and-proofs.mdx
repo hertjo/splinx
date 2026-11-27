@@ -1,0 +1,258 @@
+---
+title: "Constructions and proofs"
+description: "Dynamic geometry as live objects: points, lines, circles, intersections, tangents, reflections, loci and measures that follow their free points when dragged or keyed, and proofs played step by step with reveals, equal marks and a statement line per step."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A construction is a figure built from a few free points: midpoints, perpendiculars, circles through points, the
+places where lines and circles meet. Splinx keeps it as a live object. The **Construction** effect holds the
+objects and what each is built from, and every member of its group is drawn from them on every frame. Drag a free
+point, or key it on the Timeline, and everything built from it follows.
+
+<Clip name="guide/guide-maths-construct-drag" alt="A sky triangle on a dark background with its violet circumcircle, the circumcentre, centroid and orthocentre on a dashed line, and a dashed circle through the midpoints of the sides; the top vertex moves round a loop and every point, line and circle moves with it" caption="One vertex moved round a loop: the circumcircle, the centroid, the orthocentre, the Euler line through them and the nine-point circle are worked out again from A, B and C in every frame. Made by docs-site/guide-examples/guide-maths-construct-drag.py." />
+
+## Make a construction
+
+<Steps>
+<Step>
+<Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui kind="field">geometry</Ui><Ui kind="option">Construction</Ui></Click>
+places Euclid's first proposition: a segment, two circles and the equilateral triangle where they meet.
+</Step>
+<Step>
+Select it. Its free points show as sky dots and points on circles as sky rings. Drag one: the figure follows while
+the pointer moves, and letting go is one undo step. A point on a circle stays on the circle.
+</Step>
+<Step>
+For exact numbers, open the effect from the Appearance panel, or choose
+<Click><Ui kind="menu">Effect</Ui><Ui kind="menu">Mathematics</Ui><Ui>Construction…</Ui></Click>. **Free points**
+lists every number you can drag. **Built from them** lists the other objects, what each is made from and its value
+now. With **Preview** on, the figure follows every change.
+</Step>
+</Steps>
+
+From Python or the agent it is one command:
+
+```python
+s.ex("math.construction.create", x=40, y=40, width=600, height=400, span=10, objects={
+    "A": {"kind": "point", "x": -2, "y": -1},
+    "B": {"kind": "point", "x": 2, "y": -1},
+    "ca": {"kind": "circle", "of": ["A", "B"]},
+    "cb": {"kind": "circle", "of": ["B", "A"]},
+    "C": {"kind": "intersect", "of": ["ca", "cb"], "which": 0},
+    "tri": {"kind": "polygon", "of": ["A", "B", "C"], "style": {"fill": "#1EAAF3"}},
+})
+```
+
+The construction is a clip group. Its frame is the window: `span` data units wide, with the origin at its centre
+(move it with `cx`, `cy`), y up. Each member carries a small **Construction Part** effect naming the object it draws,
+so it can be restyled, hidden or deleted like any other path. The command returns the members under `parts`.
+
+| Kind | Built from (`of`) | Notes |
+|---|---|---|
+| `point` | none | free: `x`, `y` |
+| `on` | a circle, arc or line | `t`: radians on a circle, 0–1 along an arc or line |
+| `midpoint`, `centroid`, `circumcenter`, `orthocenter`, `incenter` | 2 or 3 points | |
+| `foot` | a point and a line | the foot of the perpendicular |
+| `intersect` | two lines or circles | `which`: 0 or 1 |
+| `line`, `segment`, `ray` | two points | |
+| `perpendicular`, `parallel` | a line and a point | through the point |
+| `bisector`, `angleBisector` | 2 points; 3 points | the perpendicular bisector; the angle's bisecting ray |
+| `tangent` | a circle and a point | `which`: 0 or 1; from a point on the circle, the tangent there |
+| `circle` | a centre and a point, or a centre and `r` | drawn like a compass from the point |
+| `circumcircle`, `incircle`, `arc` | 3 points | `arc`: about O from A counter-clockwise to OB |
+| `polygon` | 3 or more points | |
+| `reflect`, `rotate`, `translate` | any shape and a line or point; a centre; two points | `angle` in degrees; `t` times the vector |
+| `angle` | 3 points | arcs or a right-angle square, a wedge, its size in degrees |
+| `length`, `area`, `calc` | 2 points or a segment; a polygon or circle; none | `calc`: a formula of measures by name |
+| `locus` | a point and the free object it depends on | `param`, `from`, `to`, `n`, `trace` |
+| `ticks`, `parallelMarks` | 2 points or a segment | `n`: 1–6 |
+
+An object's `style` sets its members' look: `stroke`, `fill`, `width`, `opacity`, `dash`, `r` (a point's dot),
+`label` (`false`, or text where `{name}` is that measure's value), `show: false`, and for angles `radius`, `arcs`
+and `right`.
+
+### Add, move and ask
+
+```python
+s.ex("math.construction.add", id=g, objects={"M": {"kind": "midpoint", "of": ["A", "B"]}})
+s.ex("math.construction.move", id=g, name="B", x=3, y=-1)           # where everything built from B follows
+s.ex("math.construction.move", id=g, name="P", to=[420, 120])         # a point on a circle: the nearest place on it
+s.ex("math.construction.list", id=g)["values"]                        # every object's value now
+```
+
+`math.construction.remove` takes objects away with everything built from them. `math.construction.expand` turns the
+figure into plain paths as it is drawn now.
+
+## Measures in labels
+
+`length`, `area`, `angle` and `calc` are measures. A label shows one when its text names it in braces:
+
+```python
+objects["sum"] = {"kind": "calc", "expr": "alpha + beta + g", "style": {"label": "α + β + γ = {sum}", "digits": 1}}
+```
+
+The label is redrawn every frame from the construction. It reads 180.0° for every triangle.
+
+## Animate it
+
+Every free number is a Timeline track:
+
+| Property | What it moves |
+|---|---|
+| `effect:math.construction:/objects/A/x`, `/objects/A/y` | a free point |
+| `effect:math.construction:/objects/P/t` | a point on a circle, arc or line |
+| `effect:math.construction:/objects/r/angle` | a rotation |
+| `effect:math.construction:/objects/m/t` | a translation |
+| `effect:math.constructionPart:/draw` (on a member) | how much of it is drawn, 0–1 |
+
+With the Timeline open, dragging a point keys it at the playhead. `math.construction.move` with `at` does the
+same from a script.
+
+`draw` reveals a member:
+- a segment grows from its first point;
+- a line grows from its middle;
+- a circle is drawn like a compass from the point it passes through;
+- arcs and polygons are drawn along their length;
+- points, labels and marks grow in.
+
+### Loci
+
+A locus is the path a point takes while one free number runs over a range. With `trace` it is drawn only up to the
+number's value now, so it grows behind the point while the number is keyed.
+
+<Clip name="guide/guide-maths-construct-locus" alt="A violet circle on a dark background with a point running round it, the tangent turning with it, and a dashed sky segment from a fixed white point to the tangent; the foot of that segment leaves a sky trail that closes into a limaçon with an inner loop" caption="P keyed once round the circle. The foot F of the perpendicular from Q to the tangent at P traces the circle's pedal curve, a limaçon. Made by docs-site/guide-examples/guide-maths-construct-locus.py." />
+
+## Proofs step by step
+
+`math.proof` plays a proof on a construction. Each step can do any of these:
+- show objects (drawn on one after another);
+- mark equal parts (ticks and angle arcs grow in);
+- highlight what it talks about (strokes widen and settle);
+- hide objects;
+- move free numbers;
+- add its statement as the next line of one live equation (see [Equation steps](/docs/guide/animation/equation-steps)).
+
+```python
+s.ex("math.proof", id=g, steps=[
+    {"kind": "given", "statement": "$AB$ is a diameter, $P$ is on the circle.", "show": ["c", "ab", "A", "B", "P"]},
+    {"kind": "claim", "statement": "$\\angle APB = 90^\\circ$", "show": ["pa", "pb"]},
+    {"statement": "$OA = OP = OB$", "mark": ["tOA", "tOP", "tOB"], "word": "radii"},
+    {"kind": "qed", "statement": "$\\angle APB = \\alpha + \\beta = 90^\\circ$", "mark": ["right"]},
+])
+```
+
+| Step setting | Does |
+|---|---|
+| `kind` | `given`, `construct`, `step` (numbered), `claim`, `qed` (ends with a square) |
+| `statement` | LaTeX text, maths between `$…$`: the next line of the statements |
+| `show`, `mark`, `highlight`, `hide` | object names |
+| `move` | `{name: {x, y, t, angle}}`: keyed to these values over the step |
+| `t`, `word` | when it starts: seconds or a marker; `word` ties it to a narration word or marker |
+| `say`, `at` | a narration line of its own; the step starts on its word `at` |
+| `duration`, `hold` | seconds per reveal (0.9); the pause after a step that says nothing (1.2) |
+
+A step on a word follows the word: re-voice the narration and the proof moves with it. Objects that a step shows are
+hidden before it. Running `math.proof` again replaces the earlier proof's keys.
+
+### Four proofs ready to play
+
+<Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui kind="field">proof</Ui></Click> lists them, and
+`math.proof.template {name}` builds them. Each is a live construction on the right with its statements on the left.
+Drag a free point and the proof still holds: its readouts stay exact.
+
+<Clip name="guide/guide-maths-proof-thales" alt="On a dark background, statements appear one line at a time on the left while a circle is drawn like a compass on the right, a diameter AB and a point P appear, the radii get equal ticks, two pairs of base angles are marked, and a right-angle square appears at P with the readout 90.0°" caption="Thales' theorem (thales): an angle in a semicircle is a right angle. Made by docs-site/guide-examples/guide-maths-proof-thales.py." />
+
+<Clip name="guide/guide-maths-proof-angle-sum" alt="A sky triangle with its three angles marked by one, two and three arcs; a dashed line through the top vertex parallel to the base appears, and the angles beside it are marked like the base angles" caption="The angle sum of a triangle (angleSum): the parallel through C carries α and β to the top, where α, γ and β make a straight angle. Made by docs-site/guide-examples/guide-maths-proof-angle-sum.py." />
+
+<Clip name="guide/guide-maths-proof-pythagoras" alt="Four sky right triangles fill the corners of a square, leaving a tilted lilac square; three of the triangles slide into two rectangles, leaving two violet squares; the readouts a² + b² and c² show the same number" caption="Pythagoras by rearrangement (pythagoras): the same space is c² before the triangles move and a² + b² after. Made by docs-site/guide-examples/guide-maths-proof-pythagoras.py." />
+
+<Clip name="guide/guide-maths-proof-inscribed-angle" alt="A circle with three points A, B, P on it, the angle at P and the angle at the centre marked; the diameter through P is drawn, radii get ticks, base angles α and β are marked, and the exterior angles at the centre are marked 2α and 2β; the readouts show the centre angle twice the angle at P" caption="The inscribed angle theorem (inscribedAngle): the angle at the centre is twice the angle at the circumference. Made by docs-site/guide-examples/guide-maths-proof-inscribed-angle.py." />
+
+## From Python
+
+`splinx.math.live` builds the same objects with the builders of `sm.Construction`, which then return names. With
+`live=True` a `Construction` is the native one:
+
+```python
+import splinx.math as sm
+
+P = sx.Plot(40, 40, 600, 400, (-5, 5), (-3.3, 3.3))
+G = sm.Construction(P, live=True)
+A, B = G.point(-2, -1, "A"), G.point(2, -1, "B")
+C = G.intersect(G.circle(A, B), G.circle(B, A), 0, "C")
+G.polygon(A, B, C, fill="#1EAAF3")
+G.equal_ticks(A, 1, B=B)
+G.key("B", "x", 0, 2.0)
+G.key("B", "x", 3, 3.0)            # B slides; C and the triangle follow
+G.proof([{"kind": "given", "show": [A, B]}, {"show": [C], "statement": "$AC = BC = AB$"}])
+sm.proof_template("pythagoras", narrate=True)
+```
+
+The [Python reference](/docs/python/math/math-live) lists `construction`, `LiveConstruction`, `construction_eval`
+and `proof_template`.
+
+## Background
+
+### How the figure is worked out
+
+The objects form a directed acyclic graph: each one points at the objects it is built from. When a construction is
+built, its names are resolved, every input is checked for the right sort (a foot needs a line, a tangent a circle),
+and the objects are put in an order where each comes after its inputs (a depth-first topological sort). A cycle is
+refused. Then one pass in that order gives every value. The pass costs about 11 ns per object, so 800 objects take
+about 9 µs. Reading the definitions, building, evaluating and drawing a member for each of 800 objects takes 0.4 ms
+per frame. The group is worked out once per frame and all its members are drawn from that one result.
+
+<PyExample file="bg-construct-follow" title="One pass per frame" alt="Top: four small frames of a construction as B moves right: two circles, their intersection X and the midpoint M. Bottom: the x coordinates of A (flat), B (rising), M (rising half as fast) and X against t" />
+
+The free point B moves along x from 1 to 3. M, the midpoint of A and B, moves at half the speed:
+$x_M = (x_A + x_B)/2$. X, the apex of the equilateral triangle, follows the same rule, because it sits above the
+midpoint.
+
+### Intersections keep their branch
+
+Two circles meet in two points, and a construction has to say which one it means. The rule is geometric:
+- for two circles, `which: 0` is on the left of the line from the first centre to the second;
+- for a line and a circle, `which: 0` is the first point in the line's direction.
+
+Both are continuous functions of the inputs, so a chosen point never jumps to the other branch while things move.
+At tangency the two points meet. Past it they don't exist, and the objects built from them are not drawn until the
+circles meet again.
+
+<PyExample file="bg-construct-branches" title="Two branches through tangency" alt="Top: four frames of two unit circles moving apart, with a sky and a violet intersection point. Bottom: the heights of the two points against the distance d between the centres: a sky curve above the axis and a violet one below, meeting at d = 2 and stopping there" />
+
+With centres a distance $d$ apart and radius 1, the points are at height $\pm\sqrt{1 - d^2/4}$. The two curves meet
+at $d = 2$. Rounding could make the discriminant $1 - d^2/4$ come out a hair below zero for circles that touch, and
+the point would flicker. Values within $10^{-9}$ of the squared radius count as tangent and give one double point.
+
+### Measures stay exact
+
+A measure is computed from the coordinates of the points, not from the drawn paths:
+- a length is $\sqrt{\Delta x^2 + \Delta y^2}$;
+- an angle is $\operatorname{atan2}(|u \times w|,\, u \cdot w)$ for the two rays $u$ and $w$;
+- an area is the shoelace sum $\tfrac12 \left|\sum_i (x_i y_{i+1} - x_{i+1} y_i)\right|$, or $\pi r^2$.
+
+So an identity that holds in geometry holds in the readout to rounding: the angles of a triangle add up to 180° to
+about $10^{-13}$.
+
+<PyExample file="bg-construct-exact" title="Angle sum, measured" alt="Top: four frames of a triangle whose apex moves from left to right. Bottom: three stacked bands for α, β and γ whose sizes change as the apex moves, and a flat line at 180° for their sum" />
+
+### The proofs
+
+- **Thales.** O is the centre and $OA = OP = OB$ are radii, so triangles AOP and BOP are isosceles with base angles
+  $\alpha$ and $\beta$. The angles of triangle APB give $2\alpha + 2\beta = 180^\circ$, so
+  $\angle APB = \alpha + \beta = 90^\circ$.
+- **Angle sum.** The line through C parallel to AB makes alternate angles equal to $\alpha$ and $\beta$ at C. With
+  $\gamma$ between them they fill a straight angle: $\alpha + \beta + \gamma = 180^\circ$.
+- **Pythagoras.** Four copies of the triangle fit in a square of side $a + b$ and leave a square of side $c$. Moved
+  into two $a \times b$ rectangles, they leave squares of sides $a$ and $b$. The space left over is the same, so
+  $a^2 + b^2 = c^2$. The move is three translations, each keyed from 0 to 1.
+- **Inscribed angle.** The diameter through P splits the angle at P into $\alpha$ and $\beta$. Each triangle with
+  two radii is isosceles, and an exterior angle is the sum of the two opposite angles. So $\angle AOD = 2\alpha$,
+  $\angle DOB = 2\beta$, and $\angle AOB = 2\angle APB$.
+
+<PyExample file="bg-construct-proof" title="A proof on the Timeline" alt="Rows of curves against time, one per object of the Thales proof, each rising from 0 to 1 when the object is drawn; below them the stroke width of PA rising and settling back at the highlight, and dashed lines where each step starts" />
+
+Each row is one object's `draw` against time, and the steps start at the dashed lines. Shown objects follow one
+another a third of a reveal apart. Marks come after them. The highlight widens a stroke to 2.4 times its width and
+settles back.
