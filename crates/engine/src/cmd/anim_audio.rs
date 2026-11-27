@@ -76,10 +76,7 @@ fn envelope(s: &mut Session, p: &Value) -> Result<Value> {
             .map(str::to_string)
             .or_else(|| path.file_stem().map(|s| s.to_string_lossy().into_owned()))
             .unwrap_or_else(|| "file".into());
-        #[cfg(not(target_arch = "wasm32"))]
-        let audio = splinx_audio::decode::decode_file(path, None).map_err(|e| bad(C, e))?;
-        #[cfg(target_arch = "wasm32")]
-        let audio: splinx_audio::Audio = return Err(bad(C, "sound files are read in the desktop app"));
+        let audio = super::anim_sound::read_file(path).map_err(|e| bad(C, e))?;
         return keep(s, vec![measure(&name, &audio)]);
     }
     let doc = s.doc()?.doc.clone();

@@ -21,7 +21,8 @@ commands:
   assets          check that every icon/image/font/asset is attributed in ASSETS.md
   brands          check that user-visible text (labels, params docs, MCP, docs, packaging) names no other vendor's products
   layers          enforce the crate dependency layering (plan/architecture.md §3)
-  wasm            cargo check --target wasm32-unknown-unknown for the wasm-safe crates
+  wasm [crate…]   cargo check --target wasm32-unknown-unknown for the wasm-safe crates (or only the
+                  named ones, e.g. `cargo xtask wasm splinx-engine` before a commit that touches it)
   ci              fmt --check, clippy -D warnings, test, assets, brands, layers, wasm (stops at first failure)
   corpus [--download]
                   show where test corpora live; --download fetches PngSuite into corpus/pngsuite
@@ -38,7 +39,7 @@ fn main() -> ExitCode {
         Some("assets") => assets::run(&root()),
         Some("brands") => brands::run(&root()),
         Some("layers") => cmd_layers(),
-        Some("wasm") => cmd_wasm(),
+        Some("wasm") => cmd_wasm_of(&rest),
         Some("ci") => cmd_ci(),
         Some("corpus") => cmd_corpus(rest.contains(&"--download")),
         Some("bundle") => bundle::run(&root()),
@@ -148,7 +149,18 @@ fn wasm_set() -> Result<Vec<String>, String> {
 }
 
 fn cmd_wasm() -> Result<(), String> {
-    let set = wasm_set()?;
+    cmd_wasm_of(&[])
+}
+
+/// The wasm check of the crates named in `only` (each must be one that builds for the web), or of all of them.
+fn cmd_wasm_of(only: &[&str]) -> Result<(), String> {
+    let mut set = wasm_set()?;
+    if !only.is_empty() {
+        if let Some(bad) = only.iter().find(|n| !set.iter().any(|c| c == *n)) {
+            return Err(format!("{bad} is not one of the crates that build for wasm: {}", set.join(", ")));
+        }
+        set.retain(|c| only.contains(&c.as_str()));
+    }
     let mut results = Vec::new();
     for pkg in &set {
         let mut c = cargo();

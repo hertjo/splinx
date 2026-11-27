@@ -190,7 +190,7 @@ fn ext(format: &str) -> &'static str {
 }
 
 fn dir(s: &Session) -> Option<PathBuf> {
-    s.preset_dir.clone().map(|d| d.join("render")).or_else(|| crate::agent_workspace::support_dir().map(|d| d.join("render-presets")))
+    s.preset_dir.clone().map(|d| d.join("render")).or_else(|| crate::support_dir().map(|d| d.join("render-presets")))
 }
 
 fn saved(s: &Session) -> Vec<Preset> {
