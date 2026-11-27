@@ -127,6 +127,9 @@ fn confirm_exists(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
 
 fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let (id, relative) = (d.str("__effect"), d.bool("relative"));
+    if id == splinx_effects::DOMAIN_COLOR || id == splinx_effects::CONFORMAL_MAP {
+        math_parameter_fields(d);
+    }
     // Plug-in effects get fields from their parameter schema; colour adjustments their sliders.
     let changed = match splinx_plugins::effect::installed(&id) {
         Some(plugin) => form::schema_fields(ui, d, &plugin.manifest().params),
@@ -150,6 +153,20 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
         let _ = app.session.cancel_interaction();
     }
     false
+}
+
+/// A maths effect's dialog gets a field for each parameter its f uses (`a` and its imaginary part `aIm`), so
+/// dragging one recolours or reshapes the preview at once.
+fn math_parameter_fields(d: &mut Dialog) {
+    let Some(prog) = d.fields.get("f").and_then(Value::as_str).and_then(|f| splinx_math::Program::compile(f).ok()) else { return };
+    for k in prog.params() {
+        if k == "t" {
+            continue;
+        }
+        for key in [k.clone(), format!("{k}Im")] {
+            d.fields.entry(key).or_insert(json!(0.0));
+        }
+    }
 }
 
 /// Apply SVG Filter (Effect › SVG Filters): the filter (the defaults, then the document's), its

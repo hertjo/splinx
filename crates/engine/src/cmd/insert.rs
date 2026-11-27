@@ -214,6 +214,8 @@ pub static ITEMS: &[Item] = &[
     it("vector", "Vector", "Math", "arrow origin linear algebra", true, vector),
     it("angle", "Angle", "Math", "theta arc geometry", true, angle),
     it("grid", "Coordinate grid", "Math", "graph paper lattice", true, grid),
+    it("domain-coloring", "Domain coloring", "Math", "complex function phase modulus zeros poles f(z) colouring", true, domain_coloring),
+    it("conformal-grid", "Conformal grid", "Math", "complex map warp z^2 exp mobius", true, conformal_grid),
     it("panels-2", "Two panels (a)(b)", "Layout", "subfigure multipanel side by side", false, panels2),
     it("panels-4", "Four panels (a)–(d)", "Layout", "subfigure multipanel 2x2 grid", false, panels4),
     it("title", "Title and subtitle", "Layout", "heading", true, title),
@@ -540,6 +542,27 @@ fn grid(b: &mut B) -> Result<()> {
     let lw = b.w() * 0.6;
     b.path(d, None, Some(FAINT), lw)?;
     axes_at(b, w + 0.8 * u, h + 0.8 * u, false)
+}
+
+/// A domain colouring of a rational function with its zeros and poles marked.
+fn domain_coloring(b: &mut B) -> Result<()> {
+    let u = b.u;
+    let (w, h) = b.area.unwrap_or((24.0 * u, 13.5 * u));
+    let r = b.run("math.domainColor", json!({"x": 0, "y": -h, "width": w, "height": h, "f": "(z^2 - 1)/(z^2 + 1)", "span": 4.8, "marks": true}))?;
+    for id in r["ids"].as_array().into_iter().flatten().filter_map(Value::as_u64) {
+        b.ids.push(NodeId(id));
+    }
+    Ok(())
+}
+
+/// A grid of the plane bent by z².
+fn conformal_grid(b: &mut B) -> Result<()> {
+    let u = b.u;
+    let (w, h) = b.area.unwrap_or((18.0 * u, 18.0 * u));
+    let r =
+        b.run("math.grid", json!({"x": 0, "y": -h, "width": w, "height": h, "f": "z^2", "span": 3, "step": 0.25, "minor": 1, "lineWidth": b.w()}))?;
+    b.keep(&r)?;
+    Ok(())
 }
 
 // ---------- Layout ----------

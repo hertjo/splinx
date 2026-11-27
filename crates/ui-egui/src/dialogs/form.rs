@@ -596,6 +596,17 @@ mod choice_tests {
         assert_eq!(spec_choices("{appearance?: flat|center|edge, rows?: n (4)}", "rows"), None);
     }
 
+    /// The maths effects' dialogs offer their palettes, modulus styles and homotopies as choices.
+    #[test]
+    fn maths_effects_offer_their_choices() {
+        let doc = |id: &str| splinx_effects::effect_info(id).unwrap().params;
+        let d = doc(splinx_effects::DOMAIN_COLOR);
+        assert_eq!(spec_choices(d, "palette"), Some(vec!["splinx".into(), "perceptual".into(), "classic".into()]));
+        assert_eq!(spec_choices(d, "modulus"), Some(vec!["lines".into(), "shade".into(), "none".into()]));
+        let m = doc(splinx_effects::CONFORMAL_MAP);
+        assert_eq!(spec_choices(m, "homotopy"), Some(vec!["linear".into(), "power".into(), "custom".into()]));
+    }
+
     #[test]
     fn the_engine_documents_the_choices_the_dialogs_offer() {
         let specs = splinx_engine::cmd::command_specs();

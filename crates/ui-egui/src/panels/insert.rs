@@ -314,6 +314,7 @@ mod tests {
         assert_eq!(find("neural"), ["network"]);
         assert!(find("x y axis").contains(&"axes"));
         assert!(find("zzz").is_empty());
+        assert_eq!(find("complex"), ["domain-coloring", "conformal-grid"]);
     }
 
     #[test]

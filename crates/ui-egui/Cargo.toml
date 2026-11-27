@@ -9,6 +9,7 @@ description = "Splinx egui frontend (menus, panels, tools and canvas); swappable
 workspace = true
 
 [dependencies]
+splinx-math = { workspace = true }
 splinx-geom = { workspace = true }
 splinx-color = { workspace = true }
 splinx-doc = { workspace = true }

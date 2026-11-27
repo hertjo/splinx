@@ -4438,6 +4438,7 @@ fn effect_menu() -> Vec<Item> {
         "Convert to Shape",
         "Crop Marks",
         "Distort & Transform",
+        "Mathematics",
         "Motion",
         "Path",
         "Pathfinder",
