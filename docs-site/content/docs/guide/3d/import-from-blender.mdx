@@ -382,9 +382,11 @@ so a lamp looks lit rather than grey.
 <Figure file="bg-import-materials" caption="How the still life's 28 materials become Splinx materials. (a) Each material in its own colour at its metallic factor (times the mean of its metallic-roughness texture, where it has one) and its transmission; only the pocket watch, at 0.72, sits away from a corner. (b) The transmitting materials by index of refraction; the water at 1.333 falls in the water band. (c) Eleven of the materials as Splinx makes them, spheres ray traced together." />
 
 A base colour texture is laid on each triangle by the affine map that takes its three texture coordinates to its
-three corners on the page, so the picture follows the surface exactly (within each triangle under perspective). The
-pieces overlap a hair to leave no seam and are multiplied onto the lit faces, giving texture × base colour × light,
-as glTF defines it. When a mesh must be simplified its texture coordinates no longer fit, so the texture is
+three corners on the page, so the picture follows the surface exactly (within each triangle under perspective). Each
+piece reaches 1 pt (never more than one texel) past the edges it shares with neighbouring faces, so where a piece's
+anti-aliased edge only partly covers a pixel, the piece beside it already covers that pixel in full and no hairline
+shows. The pieces are clipped by the outline of all of the member's faces together, over the texture's mean colour,
+and multiplied onto the lit faces, giving texture × base colour × light, as glTF defines it. When a mesh must be simplified its texture coordinates no longer fit, so the texture is
 averaged into vertex colours instead: each vertex takes the mean colour of the image over a box a third of its
 triangles' size, from a summed-area table, averaged in linear light.
 

@@ -1812,6 +1812,8 @@ mod tests_setup;
 #[cfg(test)]
 mod tests_strokegradient;
 #[cfg(test)]
+mod tests_textureseams;
+#[cfg(test)]
 mod tests_tileedge;
 #[cfg(test)]
 mod tests_warpseams;
