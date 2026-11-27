@@ -333,7 +333,7 @@ mod tests {
         }
         let complex: Vec<&str> = crate::cmd::math::specs().iter().map(|c| c.id).collect();
         // constructions and proofs have their own skill
-        let geometry: Vec<&str> = crate::cmd::construction::specs().iter().map(|c| c.id).collect();
+        let geometry: Vec<&str> = crate::cmd::construction::specs().iter().chain(crate::cmd::proof::specs().iter()).map(|c| c.id).collect();
         for id in crate::cmd::command_specs().iter().map(|c| c.id).filter(|id| id.starts_with("math.")) {
             assert!(linear.contains(&id) || complex.contains(&id) || geometry.contains(&id), "{id} is in no maths skill's command list");
         }

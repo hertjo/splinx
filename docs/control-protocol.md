@@ -858,6 +858,17 @@ Dynamic geometry: a construction is a map of named objects, each built from othe
 - `math.construction.move {id, name, x?, y?, t?, angle?, to?: [x, y] page pt, at?: s, ease?}` → `{id, name, numbers,
   values}`: moves a free number; `to` puts a free point there or a point on an object at the nearest place on it;
   with `at` the numbers are keyed there instead.
+- `math.proof {id, steps: [{kind?, statement?, show?, mark?, highlight?, hide?, move?, t? | word? | say? + at?,
+  duration?, hold?}], statements?, start?, lag?}` → `{id, steps: [{t, end, kind}], equation, lines, end}`: a proof
+  played on a construction. `show` keys the members' `draw` 0 → 1 one object after another (hidden before their
+  step), `mark` grows marks in after them, `highlight` widens strokes 2.4× and back (points and labels swell),
+  `hide` draws objects off, `move` keys free numbers to new values. Statements (`kind`: given, construct, step,
+  claim, qed) are the lines of one live equation (equation steps, `mode: below`). A step starts at `t` (seconds or a
+  cue), on `word` (a narration word or marker: its keys are tied there), on a word `at` of its own narration line
+  `say`, or after the step before plus `hold`. One undo step; earlier proof keys on the same members are replaced.
+- `math.proof.template {name: thales|angleSum|pythagoras|inscribedAngle, x?, y?, width?, height?, theme?, narrate?,
+  statements?, start?}` → `{id, equation, steps, end, readouts}`: a classical proof with its figure (a live
+  construction with exact readouts) and statements.
 
 ## TikZ figures
 
