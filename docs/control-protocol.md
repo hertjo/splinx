@@ -795,6 +795,22 @@ the negative reals. Any other name is a complex parameter: `a` reads the numbers
   decomposition by angle and blends the stretch; `exp` is A exp(t log(A⁻¹B)); `auto` takes exp when A⁻¹B is a
   rotation, else linear unless the straight path would pass det 0 or shrink the plane (det^{1/n} more than 5 % below
   the blend of the ends'), else polar, and `note` says why.
+- `math.linearMap {ids, matrix? | a?, b?, c?, d?, matrices?, step?, t?, path?, cx?, cy?, span?, grid?, minor?,
+  minGap?}` → `{ids, matrix}`: the live effect `math.linearMap` (Effect › Mathematics › Linear Map), a geometry
+  effect: the art goes through the matrix about the origin of the window its box shows (centred on (`cx`, `cy`),
+  `span` wide); a linear map sends Bézier curves to Bézier curves, so the result is exact. The matrix is `a, b, c, d`,
+  or the sequence `matrices` at `step` (between whole steps the path from one to the next); `t` runs along the path
+  from the identity. Settings merge; one undo step; every number keyable (`effect:math.linearMap:/t`, `/a`, `/step`).
+  On a group, a member with a `math.linearPart {part, …}` effect is drawn as that piece of the plane instead of being
+  mapped (`grid`, `gridFade`, `basis`, `cell`, `eigen`, `eigenVector`, `svd`, `rows`, `rowLines`, `probe`, `label`,
+  `fixed`).
+- `math.linearPlane {x?, y?, width?, height?, cx?, cy?, span?, matrix?, matrices?, step?, t?, path?, grid?, minor?,
+  ghost?, basis?, cell?, det?, labels?, circle?, orientation?, eigen?, svd?, rows?, probe?, theme?, background?,
+  lineWidth?, arrowWidth?, labelSize?}` → `{id, parts, matrix}`: a clip group (the window) with the effect, whose
+  members are the pieces: the grid without holes (exactly the lines whose images cross the window, thinned by halves
+  where they crowd closer than `minGap`, the finer ones narrowing out), the faint grid before, î and ĵ, the unit cell
+  (sky while det > 0, violet below), the det readout, and on request the eigenlines with λ, the SVD ellipse with σ₁u₁
+  and σ₂u₂, the row view and a probe vector with its column walk. Labels are glyph outlines. One undo step.
 
 ## TikZ figures
 

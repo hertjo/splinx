@@ -37,6 +37,7 @@ mod clip;
 mod conformal;
 mod distort;
 mod group;
+mod linear;
 mod live;
 mod marks;
 mod math;
@@ -72,6 +73,10 @@ pub use conformal::{CONFORMAL_KEYS, CONFORMAL_MAP, conformal_defaults, conformal
 pub use group::{
     OutlineHook, PATHFINDER_EFFECTS, evaluate_container, has_container_appearance, has_pathfinder, is_pathfinder, member_shapes, paints,
     pathfinder_children,
+};
+pub use linear::{
+    LINEAR_DOC, LINEAR_MAP, LINEAR_PART, MAX_MATRICES, PART_DOC, fmt_num, linear_defaults, linear_map, linear_matrix, mat_of, matrices_of, mode_of,
+    part_defaults, target_of,
 };
 pub use live::{expand_live, expand_live_deep, expanded_live_group, text_outliner};
 pub use marks::{CROP_MARKS, crop_marks_art, has_crop_marks};
@@ -311,6 +316,8 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         ),
         g(DOMAIN_COLOR, "Domain Coloring…", MATHEMATICS, math::DOMAIN_DOC, domain_defaults()),
         g(CONFORMAL_MAP, "Conformal Map…", MATHEMATICS, conformal::CONFORMAL_DOC, conformal_defaults()),
+        g(LINEAR_MAP, "Linear Map…", MATHEMATICS, LINEAR_DOC, linear_defaults()),
+        g(LINEAR_PART, "Linear Map Part…", MATHEMATICS, PART_DOC, part_defaults()),
         g(
             splinx_doc::animation::ECHO,
             "Echo…",
@@ -626,6 +633,8 @@ pub struct GeomContext<'a> {
     /// The angle of the object's own axes ([`Node::bbox_angle`], counter-clockwise degrees): puppet pins sit on the
     /// object's box square to them, so they turn with the object.
     pub angle: f64,
+    /// The parameters of the object's Linear Map Part effect: what it draws under a group's Linear Map.
+    pub part: Option<&'a Value>,
 }
 
 impl<'a> GeomContext<'a> {
@@ -635,7 +644,8 @@ impl<'a> GeomContext<'a> {
             NodeKind::Path { rule, .. } | NodeKind::Compound { rule, .. } => *rule,
             _ => FillRule::NonZero,
         };
-        Self { stroke: n.appearance.stroke().filter(|s| !s.paint.is_none() && s.width > 0.0), rule, angle: n.bbox_angle }
+        let part = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == LINEAR_PART).map(|e| &e.params);
+        Self { stroke: n.appearance.stroke().filter(|s| !s.paint.is_none() && s.width > 0.0), rule, angle: n.bbox_angle, part }
     }
 
     /// The context of the effects on `item`, one of the same object's appearance items: a
@@ -702,6 +712,9 @@ pub(crate) fn apply_one(id: &str, p: &Value, path: &PathData, b: Rect, ctx: &Geo
         }
         "path.trim" => trim::trim(path, p),
         CONFORMAL_MAP => conformal::conformal_map(path, b, p),
+        LINEAR_MAP => linear::linear_map(path, b, p, ctx.part),
+        // a part is drawn by its group's Linear Map; on its own it changes nothing
+        LINEAR_PART => path.clone(),
         three::line::LINE => three::line::flat(path, p),
         // a text animator moves the glyphs of type (see `type_animate`); on other art it changes nothing
         type_animate::ID => path.clone(),
