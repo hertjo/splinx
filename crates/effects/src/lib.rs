@@ -38,6 +38,7 @@ mod distort;
 mod group;
 mod live;
 mod marks;
+mod math;
 pub mod puppet;
 mod raster;
 mod reshape;
@@ -72,6 +73,7 @@ pub use group::{
 };
 pub use live::{expand_live, expand_live_deep, expanded_live_group, text_outliner};
 pub use marks::{CROP_MARKS, crop_marks_art, has_crop_marks};
+pub use math::{DOMAIN_COLOR, DOMAIN_KEYS, DomainJob, domain_defaults, domain_image, domain_job, domain_look, domain_of, has_domain};
 pub use raster::{DEPTH_BLUR, MAX_BLUR_LEVELS, RadiusField, RasterFx, blur_levels, level_weight, outset, outset_around, raster_effects};
 pub use reshape::{expand_outlined, needs_outline, outline_art, outline_text, reshape};
 /// Writing 3D files (glTF, OBJ) from [`three_d_export_solids`].
@@ -179,6 +181,7 @@ const ADJUST: &[&str] = &["Effect", "Color Adjustments"];
 const SVG_FILTERS: &[&str] = &["Effect", "SVG Filters"];
 const TYPE: &[&str] = &["Effect", "Type"];
 const MOTION: &[&str] = &["Effect", "Motion"];
+const MATHEMATICS: &[&str] = &["Effect", "Mathematics"];
 
 /// The warp styles in Illustrator's Style menu order: (id suffix, label).
 pub const WARP_STYLES: [(&str, &str); 15] = [
@@ -304,6 +307,7 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
             "{shape: \"dot\" (round, the object's fill) | \"copy\" (copies of the object) | \"symbol\" (instances of `symbol`; a clip plays from each particle's birth), symbol: name, from: \"point\" (the object's centre) | \"box\" (anywhere in its box), rate: per s (20), speed: pt/s (120), speedVar: % (20), direction: deg (90 up, counter-clockwise from the right), spread: deg (30, the whole cone), gravity: pt/s² down (0), life: s (2), lifeVar: % (20), spin: deg/s at most, either way (0), size, sizeEnd: pt (8; a dot's diameter, else the larger side), opacity, opacityEnd: % (100, 0), seed: int (0), prewarm: s (0: the animation starts as if the object had been emitting this long), emitter: bool (false: the object itself is hidden in frames)} the object sends out vector particles while the Timeline plays (frames, rendered frames, video; the canvas too, at the playhead's time). Each particle is worked out from the time alone (seeded), so any frame draws on its own; every number is keyable, the rate integrated over time and the rest taken at each particle's birth",
             splinx_doc::animation::particle_defaults(),
         ),
+        g(DOMAIN_COLOR, "Domain Coloring…", MATHEMATICS, math::DOMAIN_DOC, domain_defaults()),
         g(
             splinx_doc::animation::ECHO,
             "Echo…",
@@ -597,6 +601,7 @@ pub fn is_geometry(id: &str) -> bool {
         && id != CROP_MARKS
         && id != splinx_doc::animation::ECHO
         && id != splinx_doc::animation::PARTICLES
+        && id != DOMAIN_COLOR
         && !is_three_d(id)
         && (catalog_index().contains_key(id) || splinx_plugins::effect::plugin_id(id).is_some())
 }

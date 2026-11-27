@@ -758,6 +758,17 @@ the negative reals. Any other name is a complex parameter: `a` reads the numbers
 - `math.zeros {f, window?: [x0, y0, x1, y1], params?, cells?: 64}` → `{zeros: [{at, order}], poles: [{at, order}]}`:
   the argument principle on a grid of cells (the turn of f's phase round each cell is the number of zeros minus poles
   inside), each refined by Newton's method; cells a branch cut crosses are skipped.
+- `math.domainColor {ids?, x?, y?, width?, height?, f?, functions?, step?, cx?, cy?, span?, palette?, modulus?, base?,
+  phaseLines?, lineWidth?, strength?, brightness?, background?, marks?, markColor?, <parameter>?}` → `{ids, params}`:
+  the live effect `math.domainColor` (Effect › Mathematics › Domain Coloring) on the objects, or on a new rectangle
+  without paint. The object's box shows f over the window centred on (`cx`, `cy`), `span` wide (the height follows
+  the box, so pixels are square): each point coloured by the phase of f(z) on the palette's loop (`splinx`: sky,
+  lilac, violet, deep in OKLab; `perceptual`: constant OKLCh lightness; `classic`: HSV hues), the modulus as rings
+  |f| = `base`^k `lineWidth` pt wide that fade where they crowd (`shade`: a sawtooth; `none`), `phaseLines` spokes,
+  `marks` rings on zeros and crosses on poles. `functions` and `step` blend a sequence. Settings merge into an effect
+  already there; one undo step. Every number is keyable (`anim.setKey {prop: "effect:math.domainColor:/a"}`). The
+  canvas colours at half resolution while it changes; exports, PDF, SVG and Expand
+  Appearance colour on the CPU (an embedded image at the document's raster resolution).
 
 ## TikZ figures
 

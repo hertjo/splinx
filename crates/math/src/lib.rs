@@ -4,12 +4,14 @@
 //!   Möbius map.
 //! - [`Program`] ([`expr`]): f(z) typed as text, compiled once, evaluated per point without allocating; the GPU
 //!   kernel's code is written from the same operations.
+//! - [`domain`]: domain colouring (phase as colour, modulus as rings), on the CPU or a registered accelerator.
 //! - [`zeros_poles`]: the zeros and poles of f in a window, with their orders, by the argument principle.
 //!
 //! Plain `f64`, deterministic, no dependencies; input is untrusted, so sizes and counts are capped.
 #![forbid(unsafe_code)]
 
 pub mod complex;
+pub mod domain;
 pub mod expr;
 mod zeros;
 
