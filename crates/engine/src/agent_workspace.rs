@@ -22,6 +22,7 @@ pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-math", include_str!("agent/skills/splinx-math.md")),
     ("splinx-math-prob", include_str!("agent/skills/splinx-math-prob.md")),
     ("splinx-math-motion", include_str!("agent/skills/splinx-math-motion.md")),
+    ("splinx-math-complex", include_str!("agent/skills/splinx-math-complex.md")),
     ("splinx-slides", include_str!("agent/skills/splinx-slides.md")),
     ("splinx-3d", include_str!("agent/skills/splinx-3d.md")),
     ("splinx-narration", include_str!("agent/skills/splinx-narration.md")),
@@ -298,6 +299,22 @@ mod tests {
             let words = text.split_whitespace().count();
             assert!(words <= 520, "{name}: {words} words");
         }
+    }
+
+    /// Every complex-function command is in the skill the agent reads for them, and the maths skill points to it.
+    #[test]
+    fn the_complex_skill_covers_every_math_command() {
+        let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-math-complex").expect("splinx-math-complex is bundled");
+        let math: Vec<&str> = crate::cmd::command_specs().iter().map(|c| c.id).filter(|id| id.starts_with("math.")).collect();
+        assert!(math.len() >= 5, "{math:?}");
+        for id in math {
+            assert!(text.contains(&format!("`{id}")), "{id} missing from splinx-math-complex");
+        }
+        for needle in ["effect:math.domainColor:/a", "effect:math.conformalMap:/t", "anim.renderFrames"] {
+            assert!(text.contains(needle), "{needle}");
+        }
+        let (_, maths) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
+        assert!(maths.contains("splinx-math-complex"));
     }
 
     #[test]
