@@ -462,3 +462,29 @@ fn maps_without_a_base_texture() {
     assert!(p["normalMap"].is_object() && p.get("occlusionMap").is_none() && p.get("shade").is_none(), "{p}");
     assert!(r["warnings"].to_string().contains("another set of texture coordinates"), "{r}");
 }
+
+/// Metallic-roughness and emissive textures reach the member per texel for the ray tracer, with their factors and
+/// their means over the surface (which set the member's one value, as vector drawings show it).
+#[test]
+fn metallic_roughness_and_emissive_maps_are_kept_per_texel() {
+    let mut s = new_doc();
+    // texture 1 (the 1 × 1 normal map's pixel) as the metallic-roughness map, texture 0 as the emissive one
+    let material = json!({"name": "Lamp", "emissiveFactor": [1, 1, 1], "pbrMetallicRoughness": {"baseColorTexture": {"index": 0},
+        "metallicFactor": 0.5, "roughnessFactor": 0.8, "metallicRoughnessTexture": {"index": 1}}, "emissiveTexture": {"index": 0}});
+    let r = import(&mut s, &mapped_square(material), json!({}));
+    let p = params(&s, member(&r, "Square")["id"].as_u64().unwrap());
+    let mr = &p["metalRoughMap"];
+    assert_eq!((mr["metallic"].as_f64(), mr["roughness"].as_f64()), (Some(0.5), Some(0.8)), "{p}");
+    // the normal map texture (200, 128, 230) read as metallic-roughness: blue 230/255, green 128/255
+    let mean = mr["mean"].as_array().unwrap();
+    assert!((mean[0].as_f64().unwrap() - 230.0 / 255.0).abs() < 1e-3 && (mean[1].as_f64().unwrap() - 128.0 / 255.0).abs() < 1e-3, "{mr}");
+    assert!((p["roughness"].as_f64().unwrap() - 80.0 * 128.0 / 255.0).abs() < 0.1, "the member's roughness is the mean: {p}");
+    let glow = &p["emissiveMap"];
+    assert_eq!(glow["mean"].as_array().unwrap().len(), 3);
+    for m in [mr, glow] {
+        assert!(splinx_render::effects::has_texture(m["image"].as_str().unwrap()), "{m}");
+    }
+    // without an emissive factor, no emissive map
+    let r = import(&mut s, &mapped_square(json!({"name": "Dark", "emissiveTexture": {"index": 0}})), json!({}));
+    assert!(params(&s, member(&r, "Square")["id"].as_u64().unwrap()).get("emissiveMap").is_none());
+}

@@ -11,9 +11,10 @@
 //!   lay the image over each visible face (one affine map per triangle), multiplied onto the lit faces; the ray tracer
 //!   samples it ([`register_texture`]). `shade` (same shape) replaces it in vector drawings: the texture darkened by
 //!   the material's occlusion map.
-//! - **Material maps.** `normalMap` (with `scale`) and `occlusionMap` (with `strength`), each an image as above plus
-//!   an optional `transform` (the affine map from the mesh's texture coordinates to the map's), are read by the ray
-//!   tracer per texel ([`splinx_three::trace::SurfaceMaps`]).
+//! - **Material maps.** `normalMap` (with `scale`), `occlusionMap` (with `strength`), `metalRoughMap` and
+//!   `emissiveMap` (with their factors and means), each an image as above plus an optional `transform` (the affine
+//!   map from the mesh's texture coordinates to the map's), are read by the ray tracer per texel
+//!   ([`splinx_three::trace::SurfaceMaps`]).
 //! - **Eye distance.** A scene's `eyeDistance` (points) puts its perspective eye that far from the target, whatever
 //!   the scene's size: an imported camera's view, exactly.
 
@@ -266,7 +267,9 @@ fn registered(tex: &Tex, srgb: bool) -> Option<splinx_three::trace::SurfaceImage
 }
 
 /// A member's material maps beyond its base colour for the ray tracer: `normalMap` (`scale`), `occlusionMap`
-/// (`strength`), each `{image, width, height, wrap, transform?}`; `None` without any registered one.
+/// (`strength`), `metalRoughMap` (`metallic`, `roughness`: the factors; `mean`: the map's mean metalness and
+/// roughness over the surface), `emissiveMap` (`mean`: its mean colour over the surface, linear), each `{image,
+/// width, height, wrap, transform?}`; `None` without any registered one.
 pub(super) fn surface_maps(p: &Value) -> Option<Arc<splinx_three::trace::SurfaceMaps>> {
     let factor = |key: &str, k: &str, lo: f64, hi: f64| {
         p.get(key).and_then(|t| t.get(k)).and_then(Value::as_f64).filter(|v| v.is_finite()).map_or(1.0, |v| v.clamp(lo, hi))
@@ -276,6 +279,13 @@ pub(super) fn surface_maps(p: &Value) -> Option<Arc<splinx_three::trace::Surface
         normal_scale: factor("normalMap", "scale", -10.0, 10.0),
         occlusion: image_param(p, "occlusionMap").and_then(|t| registered(&t, false)),
         occlusion_strength: factor("occlusionMap", "strength", 0.0, 1.0),
+        metal_rough: image_param(p, "metalRoughMap").and_then(|t| registered(&t, false)),
+        metallic: factor("metalRoughMap", "metallic", 0.0, 1.0),
+        roughness: factor("metalRoughMap", "roughness", 0.0, 1.0),
+        roughness_mean: p.pointer("/metalRoughMap/mean/1").and_then(Value::as_f64).filter(|v| v.is_finite()).map_or(1.0, |v| v.clamp(0.0, 1.0)),
+        emissive: image_param(p, "emissiveMap").and_then(|t| registered(&t, true)),
+        emissive_mean: [0, 1, 2]
+            .map(|k| p.pointer(&format!("/emissiveMap/mean/{k}")).and_then(Value::as_f64).filter(|v| v.is_finite()).map_or(1.0, |v| v.max(0.0))),
     };
     maps.any().then(|| Arc::new(maps))
 }
@@ -550,6 +560,14 @@ mod tests {
         // data, not colour: 128 reads 0.502, not 0.216
         assert!((n.sample([0.0, 0.0]).unwrap()[1] - 128.0 / 255.0).abs() < 1e-6);
         assert!((maps.occlusion_at([0.0, 0.0]) - (1.0 - 0.75 * (1.0 - 64.0 / 255.0))).abs() < 1e-6);
+        assert!(maps.metal_rough.is_none() && maps.emissive.is_none());
+        let q = json!({
+            "metalRoughMap": {"image": "texture-ao", "width": 1, "height": 1, "metallic": 0.5, "roughness": 0.9, "mean": [0.1, 0.4]},
+            "emissiveMap": {"image": "texture-nrm", "width": 1, "height": 1, "mean": [0.2, 0.3, 0.4]},
+        });
+        let m = surface_maps(&q).unwrap();
+        assert!(!m.metal_rough.as_ref().unwrap().srgb && m.emissive.as_ref().unwrap().srgb, "roughness is data, emission colour");
+        assert_eq!((m.metallic, m.roughness, m.roughness_mean, m.emissive_mean), (0.5, 0.9, 0.4, [0.2, 0.3, 0.4]));
         assert_eq!(shade_of(&p).unwrap().key, "shade-base");
         assert_eq!(texture_of(&p).unwrap().key, "texture-base");
         assert_eq!(shade_of(&json!({"texture": {"image": "texture-base", "width": 2, "height": 1}})).unwrap().key, "texture-base");

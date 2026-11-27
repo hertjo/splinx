@@ -214,6 +214,11 @@ impl Tex {
     }
 }
 
+/// Does the material glow at all (an emissive factor and strength above zero)?
+fn look_glows(m: &gltf::Material) -> bool {
+    m.emissive_strength > 0.0 && m.emissive.iter().any(|e| *e > 0.0)
+}
+
 /// How the vector drawing's texture is darkened by an occlusion map: the share of a face's light that is ambient in
 /// the default lighting (`Lighting::ambient`), the light an occlusion map dims.
 const SHADE_SHARE: f64 = 0.5;
@@ -737,18 +742,21 @@ impl Ctx<'_> {
         let pose = if posed { self.placing.pose(&node.world) } else { self.placing.rest() };
         let mut material = prim.material.and_then(|m| g.materials.get(m)).cloned().unwrap_or_default();
         // metallic-roughness and emissive textures: their means over the surface this primitive covers, times the
-        // factors (one value for the whole member: an approximation of per-texel maps)
+        // factors (the member's one value, which vector drawings show; the ray tracer reads the maps per texel)
+        let (factors, mut mr_mean, mut glow_mean) = ((material.metallic, material.roughness), None, None);
         if let Some(m) = prim.material {
             if let Some(r) = material.metallic_roughness_texture
                 && let Some([metal, rough, _]) = self.mean_of(m, r, prim, Mean::MetalRough)
             {
                 material.metallic *= metal;
                 material.roughness *= rough;
+                mr_mean = Some([metal, rough]);
             }
             if let Some(r) = material.emissive_texture
                 && let Some(glow) = self.mean_of(m, r, prim, Mean::Color)
             {
                 material.emissive = [0, 1, 2].map(|k| material.emissive[k] * glow[k]);
+                glow_mean = Some(glow);
             }
         }
         let look = bake::look(&material);
@@ -766,14 +774,20 @@ impl Ctx<'_> {
         // the normal and occlusion maps, read per texel by the ray tracer, need the coordinates too
         let mut maps: Vec<(&str, Value)> = vec![];
         let mut shade: Option<Tex> = None;
-        let wants_maps = material.normal_texture.is_some() || material.occlusion_texture.is_some();
+        let per_texel = [
+            ("normalMap", material.normal_texture),
+            ("occlusionMap", material.occlusion_texture),
+            ("metalRoughMap", material.metallic_roughness_texture.filter(|_| mr_mean.is_some())),
+            ("emissiveMap", material.emissive_texture.filter(|_| glow_mean.is_some() && look_glows(&material))),
+        ];
+        let wants_maps = per_texel.iter().any(|(_, r)| r.is_some());
         if wants_maps && (uvs.is_none() || too_big) {
             self.warnings.push(format!(
-                "{name}: its normal and occlusion maps are left out ({})",
+                "{name}: its texture maps are used as averages only ({})",
                 if too_big { "the mesh was simplified" } else { "it has no texture coordinates" }
             ));
         } else if let Some(base) = uv_map.filter(|_| wants_maps) {
-            for (key, r) in [("normalMap", material.normal_texture), ("occlusionMap", material.occlusion_texture)] {
+            for (key, r) in per_texel {
                 let Some(r) = r else { continue };
                 let Ok(transform) = relative_transform(base, r) else {
                     self.warnings.push(format!("{name}: its {key} uses another set of texture coordinates: left out"));
@@ -783,6 +797,12 @@ impl Ctx<'_> {
                 let mut v = t.param(transform);
                 if key == "normalMap" {
                     v["scale"] = json!(material.normal_scale);
+                } else if key == "metalRoughMap" {
+                    v["metallic"] = json!(factors.0);
+                    v["roughness"] = json!(factors.1);
+                    v["mean"] = json!(mr_mean.unwrap_or([1.0; 2]));
+                } else if key == "emissiveMap" {
+                    v["mean"] = json!(glow_mean.unwrap_or([1.0; 3]));
                 } else {
                     v["strength"] = json!(material.occlusion_strength);
                     // vector drawings: the texture (or white) darkened by the occlusion, where the two line up

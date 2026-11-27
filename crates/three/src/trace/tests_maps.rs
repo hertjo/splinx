@@ -128,3 +128,90 @@ fn occlusion_dims_the_sky_but_not_the_lights() {
     let (a, b) = (render_with(&lit, 1.0, 1.0), render_with(&lit, 0.0, 1.0));
     assert!(a > 0.1 && (a - b).abs() < 1e-9, "a light's own light isn't occluded: {a} vs {b}");
 }
+
+/// A 2 × 1 image, clamped at its edges: `left` on the left half, `right` on the right (`srgb`: a colour image).
+fn halves(left: [f64; 3], right: [f64; 3], srgb: bool) -> SurfaceImage {
+    let px = |c: [f64; 3]| [c[0], c[1], c[2], 1.0].map(|v| (v * 255.0).round() as u8);
+    SurfaceImage { width: 2, height: 1, texels: Arc::new(vec![px(left), px(right)]), srgb, span: UV_SPAN, wrap: [Wrap::Clamp; 2], transform: None }
+}
+
+/// The mean light (linear RGB) of a 4 × 4 pixel patch at (x, y) of a 100-point square seen straight on.
+fn patch(solid: TraceSolid, lighting: &Lighting, (x, y): (f64, f64), samples: u32) -> [f64; 3] {
+    let scene = TraceScene::new(&[solid]);
+    let camera = crate::Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+    let view = TraceView::new(&camera, [50.0, 50.0, 0.0], 100.0);
+    let lights = TraceLights::new(lighting, &view);
+    let mut film = Film::new(Region { x0: x - 2.0, y0: y - 2.0, px: 1.0, w: 4, h: 4 });
+    render(&scene, &view, &lights, &TraceOptions { bounces: 2, ..Default::default() }, &mut film, samples);
+    let n = f64::from(film.samples) * film.sum.len() as f64;
+    [0, 1, 2].map(|k| film.sum.iter().map(|s| f64::from(s.light[k])).sum::<f64>() / n)
+}
+
+/// A metallic-roughness map makes a red plastic member metal where its blue is 1: there the sky's reflection takes
+/// the red colour (no white coat), and its green roughness sets the gloss per texel.
+#[test]
+fn a_metallic_roughness_map_switches_metal_per_texel() {
+    let maps = SurfaceMaps {
+        metal_rough: Some(halves([0.0, 0.5, 1.0], [0.0, 0.5, 0.0], false)),
+        metallic: 1.0,
+        roughness: 1.0,
+        roughness_mean: 0.5,
+        ..Default::default()
+    };
+    let solid = TraceSolid {
+        mesh: square(100.0, false),
+        color: [0.9, 0.05, 0.05],
+        material: Material { roughness: Some(0.5), ..Material::of(MaterialKind::Plastic) },
+        maps: vec![],
+        image: None,
+        surface: Some(Arc::new(maps)),
+    };
+    let sky = Lighting { ambient: 1.0, lights: vec![] };
+    let metal = patch(solid.clone(), &sky, (10.0, 50.0), 64);
+    let plastic = patch(solid, &sky, (90.0, 50.0), 64);
+    assert!(metal[0] > 0.2 && metal[1] < metal[0] / 20.0, "metal reflects in its own colour: {metal:?}");
+    assert!(plastic[1] > 3.0 * metal[1], "plastic's coat reflects white: {plastic:?} vs metal {metal:?}");
+    // roughness: the member's (0.5) times the texel's over the map's mean
+    let m = SurfaceMaps {
+        metal_rough: Some(halves([0.0, 0.25, 1.0], [0.0, 1.0, 0.0], false)),
+        metallic: 0.5,
+        roughness: 1.0,
+        roughness_mean: 0.5,
+        ..Default::default()
+    };
+    let (a, r) = m.metal_rough_at([0.0, 0.0], 0.4).unwrap();
+    assert!((a - 0.5).abs() < 1e-9 && (r - 0.4 * (64.0 / 255.0) / 0.5).abs() < 1e-6, "{a} {r}");
+    let (_, r) = m.metal_rough_at([UV_SPAN, 0.0], 0.8).unwrap();
+    assert_eq!(r, 1.0, "clamped");
+}
+
+/// An emissive map lights the member where its colour is, and the light it sends onto another surface comes from
+/// there too.
+#[test]
+fn an_emissive_map_glows_per_texel() {
+    let maps = SurfaceMaps { emissive: Some(halves([1.0; 3], [0.0; 3], true)), emissive_mean: [0.5; 3], ..Default::default() };
+    let solid = TraceSolid {
+        mesh: square(100.0, false),
+        color: [1.0; 3],
+        material: Material { emission: 1.0, ..Material::of(MaterialKind::Matte) },
+        maps: vec![],
+        image: None,
+        surface: Some(Arc::new(maps)),
+    };
+    let dark = Lighting { ambient: 0.0, lights: vec![] };
+    let lit = patch(solid.clone(), &dark, (10.0, 50.0), 8);
+    let off = patch(solid.clone(), &dark, (90.0, 50.0), 8);
+    // the member's emission (1) over the mean (0.5) where the map is white: twice as bright as without a map
+    assert!(lit[1] > 1.5 && off[1] < 1e-6, "{lit:?} {off:?}");
+    // its glowing triangles, sampled as lights, give the light of the map at the point drawn
+    let scene = TraceScene::new(&[solid]);
+    let mut seen = (0, 0);
+    for k in 0..400 {
+        let u = (f64::from(k) + 0.5) / 400.0;
+        let q = scene.emitters.sample(&scene.solids, u, (u * 7.31).fract(), (u * 3.77).fract()).unwrap();
+        let bright = q.radiance[0] > 1.0;
+        assert_eq!(bright, q.p[0] < 50.0, "at {:?}: {:?}", q.p, q.radiance);
+        if bright { seen.0 += 1 } else { seen.1 += 1 }
+    }
+    assert!(seen.0 > 100 && seen.1 > 100, "{seen:?}");
+}

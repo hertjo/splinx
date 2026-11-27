@@ -210,12 +210,41 @@ pub struct SurfaceMaps {
     /// surroundings and light bounced off other surfaces), not the lights' direct light.
     pub occlusion: Option<SurfaceImage>,
     pub occlusion_strength: f64,
+    /// The metallic-roughness map (data: blue metalness, green roughness), the material's metallic and roughness
+    /// factors, and the map's mean roughness over the surface (the member's roughness is that mean × the factor; the
+    /// map varies it about it, so a roughness changed on the member still applies).
+    pub metal_rough: Option<SurfaceImage>,
+    pub metallic: f64,
+    pub roughness: f64,
+    pub roughness_mean: f64,
+    /// The emissive map (colour) and its mean over the surface (linear): the member glows with its own emission
+    /// times the map's colour over that mean.
+    pub emissive: Option<SurfaceImage>,
+    pub emissive_mean: [f64; 3],
 }
 
 impl SurfaceMaps {
     /// Whether any map is set.
     pub fn any(&self) -> bool {
-        self.normal.is_some() || self.occlusion.is_some()
+        self.normal.is_some() || self.occlusion.is_some() || self.metal_rough.is_some() || self.emissive.is_some()
+    }
+
+    /// The metalness (0–1) at `uv`, and the roughness there given the member's own `rough` (0–1), if there is a
+    /// metallic-roughness map.
+    pub fn metal_rough_at(&self, uv: P2, rough: f64) -> Option<(f64, f64)> {
+        let t = self.metal_rough.as_ref()?.sample(uv)?;
+        let metal = (self.metallic * t[2]).clamp(0.0, 1.0);
+        let r = if self.roughness_mean > 0.02 { rough * t[1] / self.roughness_mean } else { self.roughness * t[1] };
+        Some((metal, if r.is_finite() { r.clamp(0.0, 1.0) } else { rough }))
+    }
+
+    /// What the member's emission is multiplied by at `uv` (per channel), if there is an emissive map.
+    pub fn emission_at(&self, uv: P2) -> Option<[f64; 3]> {
+        let t = self.emissive.as_ref()?.sample(uv)?;
+        Some([0, 1, 2].map(|k| {
+            let m = self.emissive_mean[k];
+            if m > 1e-4 { (t[k] / m).clamp(0.0, 1e3) } else { 0.0 }
+        }))
     }
 
     /// The tangent-space normal at `uv` (unit, z out of the surface), if there is a normal map.
