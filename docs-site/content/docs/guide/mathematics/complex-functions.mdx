@@ -1,0 +1,233 @@
+---
+title: "Complex functions"
+description: "Colour the plane by the phase of f(z) with its modulus as contour rings, mark zeros and poles, and push a grid or any art through a complex map, all as live effects whose parameters are Timeline tracks."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A complex function $f(z)$ takes a point of the plane to another point of the plane, so its graph needs four
+dimensions. Splinx shows it in two ways, both as live effects in the document:
+
+- **Domain Coloring** paints every point $z$ of an object's box with the colour of the phase $\arg f(z)$ and draws
+  the modulus $|f(z)|$ as contour rings. Zeros and poles show up as the points where every colour meets.
+- **Conformal Map** pushes art through $f$: a grid of the plane, a shape or a line of type is drawn where $f$ sends
+  it, and morphs there from the identity as a parameter `t` runs from 0 to 1.
+
+Both read $f$ as text, recolour or reshape on every frame, and keep every number keyable. On the canvas the
+colouring runs on the GPU; exports colour on the CPU, so a video looks the same on every machine.
+
+<Clip name="guide/guide-maths-complex-zeta" alt="A blue and violet domain colouring of the zeta function with contour rings; marks at the trivial zeros and the pole on the left and at zeros along the middle; the view zooms onto one zero, where every colour meets, and back out" caption="The Riemann zeta function with Im s across and Re s up, over −1 ≤ Im s ≤ 25, coloured by the phase of ζ(s) with a ring at every doubling of |ζ|. On the left edge sit the pole at s = 1 (crossed) and the trivial zeros at −2, −4 and −6 (ringed); along the middle, the critical line Re s = 1/2 with the zeros at 14.13i and 21.02i. The view zooms at an even rate onto the first of them and back out. Made by docs-site/guide-examples/guide-maths-complex-zeta.py." />
+
+## Colour a function
+
+<Steps>
+<Step>
+Draw a rectangle where the picture should go (its fill and stroke don't matter), then choose
+<Click><Ui kind="menu">Effect</Ui><Ui kind="menu">Mathematics</Ui><Ui>Domain Coloring…</Ui></Click>.
+</Step>
+<Step>
+Type $f$ in the **f** field, for example `(z^2 - 1)/(z^2 + 1)`. Set the window: **cx** and **cy** are its centre,
+**span** its width in the plane. Its height follows the rectangle, so a unit is as tall as it is wide.
+</Step>
+<Step>
+Choose the look and click **OK**. With **Preview** on, the picture follows every change.
+</Step>
+</Steps>
+
+From Python or the agent it is one command, which makes the rectangle too:
+
+```python
+s.ex("math.domainColor", f="(z^2 - 1)/(z^2 + 1)", x=40, y=40, width=480, height=270, span=4.8)
+```
+
+Or insert one ready-made: <Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui kind="field">complex</Ui><Ui kind="option">Domain coloring</Ui></Click>.
+
+<PyExample file="guide-maths-complex-domain" title="Three functions, three looks" alt="Three domain colourings side by side: a rational function with two zeros and two poles in the Splinx palette with modulus rings; exp(1/z) with its essential singularity at 0 in the perceptual palette with phase lines; and the Gamma function along the real axis in the classic palette, its poles at 0, −1, −2 and −3 crossed" />
+
+### Writing f
+
+$f$ uses the syntax of [expressions](/docs/guide/animation/expressions) on complex numbers:
+
+- `z`, `i`, `pi`, `e`, numbers, `+ - * /`, powers `^` (or `**`); `2z` and `0.5i` multiply;
+- `exp`, `log` (the natural logarithm; `ln` is the same), `sqrt`, `pow(a, b)`, `sin`, `cos`, `tan`, `sinh`, `cosh`,
+  `tanh`, `asin`, `acos`, `atan`, `gamma`, `zeta`, `mobius(z, a, b, c, d)`, `conj`, `re`, `im`, `abs`, `arg`;
+- local names on earlier lines: `w = z - 1; w^3 - 2w`.
+
+Logarithms, square roots and other powers take their principal branch, as numpy does: the cut runs along the
+negative real axis. Across a cut the colours jump, which is what the function does there.
+
+### Parameters
+
+Any other name in $f$ is a parameter: `(z^2 - a)/(z^2 + 1)` has the parameter `a`. Its value is complex, made of two
+numbers of the effect, `a` (the real part) and `aIm` (the imaginary part), and both are keyable. Give them with the
+command (`a=1, aIm=0.5`) or in the effect's dialog.
+
+<Clip name="guide/guide-maths-complex-drag" alt="A domain colouring with two ringed zeros and two crossed poles; the zeros move together along the real axis, turn onto the imaginary axis, merge with the poles so the picture turns plain blue, and come back" caption="(z² − a)/(z² + 1) with a keyed from 1 to −1 and back. The two zeros, ringed, slide along the real axis, meet at 0 as a double zero and leave along the imaginary axis until they reach the poles at ±i. At a = −1 numerator and denominator are equal, f is 1 everywhere and the picture is one colour; then everything runs back." />
+
+### Look
+
+| Setting | Values |
+|---|---|
+| `palette` | `splinx` (sky, lilac, violet, deep), `perceptual` (equal steps of phase look equally different), `classic` (red at phase 0) |
+| `modulus` | `lines` (rings at $|f| = b^k$), `shade` (each band brightens towards the next ring), `none` |
+| `base` | $b$, the ratio between rings (2) |
+| `phaseLines` | $n$ spokes where $\arg f$ is a multiple of $2\pi/n$ (0) |
+| `lineWidth`, `strength` | ring width in pt (1.1) and darkness 0–1 (0.55) |
+| `background` | the colour rings darken towards; also where $f$ is not finite |
+| `marks` | rings round zeros and crosses on poles (one ring per order, up to three) |
+
+### Zeros and poles
+
+With `marks: true` the effect finds the zeros and poles in view on every frame and marks them. The same search
+answers a query, `math.zeros`, with the order of each:
+
+```python
+s.ex("math.zeros", f="(z - 1)^2 * (z + 1) / (z^2 + 1)", window=[-2, -2, 2, 2])
+# {"zeros": [{"at": [-1, 0], "order": 1}, {"at": [1, 0], "order": 2}],
+#  "poles": [{"at": [0, -1], "order": 1}, {"at": [0, 1], "order": 1}]}
+```
+
+`math.eval` returns values at points, for labels and checks.
+
+## Animate it
+
+Every number is a track: key it on the Timeline or with `anim.setKey`, or drive it with an expression.
+
+```python
+d = s.ex("math.domainColor", f="(z^2 - a)/(z^2 + 1)", a=1, marks=True)["ids"][0]
+prop = "effect:math.domainColor:/a"
+s.ex("anim.setKey", ids=[d], prop=prop, t=0, value=1)
+s.ex("anim.setKey", ids=[d], prop=prop, t=2, value=-1)
+s.ex("anim.setExpression", ids=[d], prop="effect:math.domainColor:/aIm", expr="0.3 * sin(tau * t)")
+```
+
+- **Zoom**: key `span` (with `easeExpo`, so each second zooms by the same factor) and `cx`, `cy`.
+- **From one function to another**: give `functions: ["z^2", "z^3 - 1"]` and key `step` from 0 to 2. Between two
+  whole steps the values blend, $(1 - s)\,f_k + s\,f_{k+1}$, so zeros travel from where one function has them to
+  where the next has them.
+
+## Warp a grid
+
+<Steps>
+<Step>
+<Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui kind="field">conformal</Ui><Ui kind="option">Conformal grid</Ui></Click>
+places a grid of the window's lines with a Conformal Map effect on it.
+</Step>
+<Step>
+Select it and open the effect from the Appearance panel, or choose
+<Click><Ui kind="menu">Effect</Ui><Ui kind="menu">Mathematics</Ui><Ui>Conformal Map…</Ui></Click> on any other art.
+Set **f** and move **t** from 0 to 1.
+</Step>
+</Steps>
+
+```python
+g = s.ex("math.grid", f="exp(z)", x=40, y=40, width=400, height=400, span=4, step=0.25, minor=1, t=0)["id"]
+s.ex("anim.setKey", ids=[g], prop="effect:math.conformalMap:/t", t=0, value=0)
+s.ex("anim.setKey", ids=[g], prop="effect:math.conformalMap:/t", t=3, value=1)
+```
+
+<Clip name="guide/guide-maths-complex-exp" alt="A tall narrow grid on a dark background curls into a ring of circles and rays and then straightens again" caption="The strip −1 ≤ x ≤ 1, −π ≤ y ≤ π as a grid, bent by exp(z) as t goes from 0 to 1 and back. The horizontal lines (violet) turn into rays from 0, the vertical lines (sky) into circles round it, and the strip closes into the annulus 1/e ≤ |w| ≤ e. Every crossing stays a right angle." />
+
+The map works on any art, fills and strokes kept: shapes, groups and type. Its box is read as the window on the
+plane.
+
+| Setting | Values |
+|---|---|
+| `t` | 0 the art as it is, 1 the art through $f$ |
+| `homotopy` | `linear`: $(1 - t)\,z + t\,f(z)$; `power`: $z^{1 + (k - 1)t}$, which opens angles at 0 evenly; `custom`: $f$ itself, which may use `t` |
+| `k` | the power for `power` (2) |
+| `cx`, `cy`, `span` | the window, as for Domain Coloring |
+| `tolerance` | how far, in pt, a curve may stray from the line drawn (0.25) |
+| `clip` | cut the result to the art's box (on) |
+
+`math.conformalMap {ids, f, …}` puts the effect on existing objects.
+
+<Clip name="guide/guide-maths-complex-mobius" alt="Two panels: a domain colouring whose ringed zero and crossed pole circle round together, and a grid that flows with the same map" caption="The Möbius map (z − a)/(1 − conj(a) z), which turns the unit disc onto itself (dashed), with a going once round the circle |a| = 1/2. Left, its domain colouring with the zero a ringed, the pole 1/conj(a) crossed and phase lines every 60°; right, a grid of the same window flowing with it." />
+
+## From Python
+
+`splinx.math` places the same effects ([live complex functions](/docs/python/math/math-live)):
+
+```python
+import splinx.math as sm
+from splinx import draw as sx
+
+P = sx.Plot(40, 40, 480, 270, (-2.4, 2.4), (-1.35, 1.35))
+d = sm.live_domain(P, "(z^2 - a)/(z^2 + 1)", a=1, marks=True)
+d.key("a", 0, 1.0); d.key("a", 2, -1.0)
+g = sm.conformal_grid(P, "z^2", t=0)
+g.key("t", 0, 0.0); g.key("t", 2, 1.0)
+zeros, poles = sm.zeros_poles("(z^2 - 1)/(z^2 + 1)")
+```
+
+`sm.domain_color(P, "z^3 - 1", live=True)` hands a formula to the native effect; with a numpy function it draws
+frame by frame as before, which suits anything $f$ can't be written as here (series, special functions beyond Γ and
+ζ).
+
+<Background>
+## Background
+
+### Phase and modulus
+
+Write $f(z) = |f(z)|\,e^{i\varphi(z)}$. The colour of a point is the phase $\varphi = \arg f(z)$ looked up on a closed
+loop of 256 colours, so $\varphi = 0$ (the positive reals) is one colour and the colours run once round the loop as
+$\varphi$ goes from $-\pi$ to $\pi$. The modulus is drawn as rings where $\log_b |f|$ is a whole number.
+
+<PyExample file="bg-complex-phase-modulus" title="Along one line: the phase picks the colour, log₂|f| places the rings" alt="Top: the domain colouring of (z² − 1)/(z² + 1) with a dashed line across it. Middle: the phase of f along the line, from −π to π, drawn in the colours it picks. Bottom: log₂|f| along the same line, with orange dots where it passes a whole number, each joined to a ring crossing in the picture" />
+
+A ring is a fixed number of pixels wide wherever it is. Its distance to the nearest level, measured in levels,
+is divided by how fast the levels pass, $|\nabla \log|f||$, taken from the neighbouring pixels. Since $f$ is
+analytic, the Cauchy–Riemann equations give
+
+$$|\nabla \log |f|| = |\nabla \arg f| = \left|\frac{f'}{f}\right|,$$
+
+so the same gradient sets the width of phase lines. Near a zero or a pole $|f'/f|$ grows like $1/|z - z_0|$, the
+rings crowd, and where they would come closer than about 3 pt they fade out instead of filling the picture.
+
+The phase loop matters as much as the rings. The **splinx** loop runs through the theme's sky, lilac, violet and
+deep at an even speed in OKLab, so the colours change at the same rate all the way round. **perceptual** keeps
+OKLab lightness and chroma fixed and turns only the hue, so no phase looks brighter than another. **classic** is
+the HSV hue circle, bright at yellow and cyan and dark at blue.
+
+<PyExample file="bg-complex-palettes" title="The three phase loops and their lightness" alt="Three colour strips from phase −π to π: the Splinx loop of blues and violets, the perceptual hue circle and the classic rainbow. Below, the OKLab lightness of each against the phase on the same axis: flat for perceptual, a broad swing for Splinx, and peaks at yellow and cyan for classic" />
+
+### The argument principle
+
+Follow the phase of $f$ once round a closed curve $\gamma$ that passes through no zero or pole. The total turn is
+
+$$\oint_\gamma d\arg f = \operatorname{Im} \oint_\gamma \frac{f'(z)}{f(z)}\,dz = 2\pi\,(Z - P),$$
+
+where $Z$ and $P$ count the zeros and poles inside, each as often as its order. In the picture, the colours wind
+$Z - P$ times round the curve: once anticlockwise round a simple zero, twice round a double one, and clockwise
+round a pole.
+
+<PyExample file="bg-complex-argument-principle" title="The phase followed round three circles" alt="Left: the domain colouring of (z − 1)²(z + 1)/(z² + 1) with its zeros ringed and poles crossed, and three circles of growing radius round 0.6 − 0.1i. Right: the phase followed round each circle, unwrapped, against the position s on the circle; the three curves end at 2·2π, 1·2π and 0" />
+
+This is how the effect finds zeros and poles. It cuts the window into small cells and follows the phase round
+each one, in steps short enough that the change of phase between two samples can't be mistaken for one that went
+the other way round. A step that turns too fast is halved, and its middle is checked as well, so a turn of nearly
+$2\pi$ can't pass for a small one. A cell whose count is not zero holds a zero or a pole. Newton's method on $f$,
+or on $1/f$ for a pole, with the order as step factor, then finds it to about $10^{-10}$ of the window. Where the phase jumps
+across a cell's edge (a branch cut) or $f$ is not finite on it, the cell is skipped.
+
+### Conformal maps
+
+Where $f'(z_0) \ne 0$, near $z_0$ the map is $f(z) \approx f(z_0) + f'(z_0)(z - z_0)$: a turn by $\arg f'(z_0)$ and a
+scaling by $|f'(z_0)|$, the same in every direction. Small figures keep their shape and curves keep the angles at
+which they cross. The lines $x = c$ and $y = c$ of a grid cross at right angles, so their images do too. At a
+critical point, $f'(z_0) = 0$, angles are multiplied by the order of the first non-zero derivative: under $z^2$
+the two axes through 0 both land on the positive reals, and their right angle opens to a straight one.
+
+<PyExample file="bg-complex-conformal" title="Right angles kept, except where f′ = 0" alt="Left: a grid bent by z², a small orange square at 0.9 + 0.5i and its image, a turned and larger square with curved sides. Right: the angle between the images of the two grid lines through z along the ray from 0 to z₀: 90° all along, with an orange point at 180° at z = 0" />
+
+The effect draws a line through the map by sampling it where the image bends: each segment starts with a few even
+steps, and an interval is halved while the image of its middle lies more than the tolerance from the chord. Lines
+stay smooth however strongly the map stretches them. A line breaks where $f$ is not finite or runs very far off
+(a pole), and where one small step of a halved interval carries nearly all of its length, which is what crossing a
+branch cut looks like.
+
+The `linear` homotopy blends values, $(1 - t)z + t f(z)$; it is simple and passes through the identity at 0, but
+in between it is not itself conformal, so the right angles appear only at the end. The `power` path
+$z^{1+(k-1)t}$ stays conformal (away from 0) all the way, and opens the angles at 0 evenly. `custom` lets $f$ write
+any other path out, using `t`.
+</Background>

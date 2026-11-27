@@ -281,8 +281,8 @@
    "frames": 51,
    "width": 320,
    "height": 200,
-   "seconds": 0.096,
-   "fps": 531.3,
+   "seconds": 0.135,
+   "fps": 377.5,
    "drawn": 21,
    "path": "/tmp/splinx-ref-ball.gif",
    "audio": null
@@ -870,7 +870,7 @@
   "result": {
    "rendered": 2,
    "failed": 0,
-   "seconds": 0.261,
+   "seconds": 0.366,
    "items": [
     {
      "id": 1,
@@ -899,8 +899,8 @@
       "frames": 76,
       "width": 640,
       "height": 400,
-      "seconds": 0.261,
-      "fps": 291.7,
+      "seconds": 0.365,
+      "fps": 208.3,
       "drawn": 31,
       "path": "/tmp/splinx-ref-queue/ball.gif",
       "audio": null
@@ -931,8 +931,8 @@
    "frames": 21,
    "width": 320,
    "height": 200,
-   "seconds": 0.002,
-   "fps": 13403.5,
+   "seconds": 0.004,
+   "fps": 4783.4,
    "drawn": 9,
    "dir": "/tmp/splinx-ref-frames"
   },
@@ -2565,7 +2565,7 @@
  "clipboard.exportPdf": {
   "ok": true,
   "result": {
-   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMjYyMDI1MzBaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTEyNjIwMjUzMFopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMjZUMjA6MjU6MzArMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTI2VDIwOjI1OjMwKzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+WTllV3ZldWV3b2Q4TzRNaGpBYTZndz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPlk5ZVd2ZXVld29kOE80TWhqQWE2Z3c9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoWTllV3ZldWV3b2Q4TzRNaGpBYTZndz09KShZOWVXdmV1ZXdvZDhPNE1oakFhNmd3PT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
+   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMjcwNjA2MDJaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTEyNzA2MDYwMlopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMjdUMDY6MDY6MDIrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTI3VDA2OjA2OjAyKzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+OW9wd0JiM2ZsbitXS0hzbmluUmdlZz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPjlvcHdCYjNmbG4rV0tIc25pblJnZWc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoOW9wd0JiM2ZsbitXS0hzbmluUmdlZz09KSg5b3B3QmIzZmxuK1dLSHNuaW5SZ2VnPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
   },
   "picture": false
  },
@@ -7061,6 +7061,63 @@
      }
     },
     {
+     "id": "math.domainColor",
+     "label": "Domain Coloring…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{f: text (f(z): z, i, pi, e, numbers, + - * / ^, exp, log, sqrt, sin, cos, tan, sinh, cosh, tanh, asin, acos, atan, gamma, zeta, mobius(z, a, b, c, d), conj, re, im, abs, arg; principal branches; any other name is a parameter: a reads the numbers a and aIm, keyable), functions: [text] (more functions after f; step blends from one to the next), step: 0…len(functions) (0: f), cx, cy: the window's centre (0, 0), span: the window's width in data units (4; the height follows the object's box), palette: \"splinx\"|\"perceptual\"|\"classic\" (splinx: sky, lilac, violet, deep; perceptual: a constant-lightness hue circle; classic: HSV hues, red at arg 0), modulus: \"lines\"|\"shade\"|\"none\" (lines: rings |f| = base^k), base: ratio between rings (2), phaseLines: lines arg f = 2πk/n (0), lineWidth: pt (1.1), strength: 0–1 how dark lines are (0.55), brightness (0.92), background: hex (lines darken toward it; not-finite values), marks: bool (rings on zeros, crosses on poles, found by the argument principle), markColor: hex} the object's box shows the domain colouring of f: each point coloured by the phase of f(z), the modulus as contour rings a constant width that fade where they crowd (near zeros and poles)",
+     "defaults": {
+      "f": "(z^2 - 1)/(z^2 + 1)",
+      "functions": [],
+      "step": 0.0,
+      "cx": 0.0,
+      "cy": 0.0,
+      "span": 4.0,
+      "palette": "splinx",
+      "modulus": "lines",
+      "base": 2.0,
+      "phaseLines": 0,
+      "lineWidth": 1.1,
+      "strength": 0.55,
+      "brightness": 0.92,
+      "background": "#08072A",
+      "marks": false,
+      "markColor": "#FFFFFF"
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
+     "id": "math.conformalMap",
+     "label": "Conformal Map…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{f: text (f(z), as math.domainColor's f; other names are parameters read from the effect's numbers, a = a + i aIm), t: 0–1 (1; keyable: 0 is the art as it is, 1 the art through f), homotopy: \"linear\"|\"power\"|\"custom\" (linear: (1 − t) z + t f(z); power: z^(1 + (k − 1) t), angles at 0 open evenly, f unused; custom: f with its parameter t set to the effect's t), k: the power (2), cx, cy: the window's centre (0, 0), span: the window's width in data units across the art's box (4), tolerance: pt a curve may stray from the drawn line (0.25), clip: bool (cut the result to the art's box; true)} the art pushed through a complex map, its fills and strokes kept: each point z of the art's box, read as a window on the complex plane, goes to M_t(z), sampled adaptively so lines stay smooth; lines break at poles and branch cuts. Grids stay at right angles where f is conformal (f' ≠ 0)",
+     "defaults": {
+      "f": "z^2",
+      "t": 1.0,
+      "homotopy": "linear",
+      "k": 2.0,
+      "cx": 0.0,
+      "cy": 0.0,
+      "span": 4.0,
+      "tolerance": 0.25,
+      "clip": true
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
      "id": "motion.echo",
      "label": "Echo…",
      "menu": [
@@ -8509,8 +8566,8 @@
     }
    ],
    "counts": {
-    "morph": 1,
-    "move": 5
+    "move": 5,
+    "morph": 1
    },
    "carry": 1.0,
    "replace": false,
@@ -10353,6 +10410,18 @@
     "keywords": "graph paper lattice"
    },
    {
+    "id": "domain-coloring",
+    "name": "Domain coloring",
+    "category": "Math",
+    "keywords": "complex function phase modulus zeros poles f(z) colouring"
+   },
+   {
+    "id": "conformal-grid",
+    "name": "Conformal grid",
+    "category": "Math",
+    "keywords": "complex map warp z^2 exp mobius"
+   },
+   {
     "id": "panels-2",
     "name": "Two panels (a)(b)",
     "category": "Layout",
@@ -10951,6 +11020,93 @@
    "opacity": false,
    "opacityTolerance": 5.0,
    "blendingMode": false
+  },
+  "picture": false
+ },
+ "math.conformalMap": {
+  "ok": true,
+  "result": {
+   "ids": [
+    3
+   ],
+   "params": []
+  },
+  "picture": true
+ },
+ "math.domainColor": {
+  "ok": true,
+  "result": {
+   "ids": [
+    2
+   ],
+   "params": []
+  },
+  "picture": true
+ },
+ "math.eval": {
+  "ok": true,
+  "result": {
+   "values": [
+    [
+     -0.6976,
+     -0.0637
+    ],
+    [
+     0.6,
+     -0.1
+    ],
+    null
+   ],
+   "params": [
+    "a"
+   ]
+  },
+  "picture": false
+ },
+ "math.grid": {
+  "ok": true,
+  "result": {
+   "id": 9,
+   "lines": 6,
+   "params": []
+  },
+  "picture": true
+ },
+ "math.zeros": {
+  "ok": true,
+  "result": {
+   "zeros": [
+    {
+     "at": [
+      -1.0,
+      -0.0
+     ],
+     "order": 1
+    },
+    {
+     "at": [
+      1.0,
+      -0.0
+     ],
+     "order": 2
+    }
+   ],
+   "poles": [
+    {
+     "at": [
+      -0.0,
+      -1.0
+     ],
+     "order": 1
+    },
+    {
+     "at": [
+      0.0,
+      1.0
+     ],
+     "order": 1
+    }
+   ]
   },
   "picture": false
  },

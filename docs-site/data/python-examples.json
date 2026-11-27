@@ -2750,6 +2750,33 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.math.live.LiveEffect": {
+  "media": "shot",
+  "ok": true,
+  "prints": "LiveEffect(2, 'math.domainColor') ['a']"
+ },
+ "splinx.math.live.ceval": {
+  "media": null,
+  "ok": true,
+  "prints": "(1.7724538509055159+0j)\n[ 1.64493407e+00+0.0000000e+00j -8.33333333e-02+0.0000000e+00j\n  1.76742977e-08-1.1102029e-07j]"
+ },
+ "splinx.math.live.conformal_grid": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.live.conformal_map": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.live.live_domain": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.live.zeros_poles": {
+  "media": null,
+  "ok": true,
+  "prints": "zeros [((-1-0j), 1), ((1-0j), 2)]\npoles [((-0-1j), 1), (1j, 1)]"
+ },
  "splinx.math.manifold.bump.BumpBuild": {
   "media": "clip",
   "ok": true
