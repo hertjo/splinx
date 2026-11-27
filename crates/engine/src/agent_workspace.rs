@@ -24,6 +24,7 @@ pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-math-motion", include_str!("agent/skills/splinx-math-motion.md")),
     ("splinx-math-complex", include_str!("agent/skills/splinx-math-complex.md")),
     ("splinx-math-linear", include_str!("agent/skills/splinx-math-linear.md")),
+    ("splinx-math-geometry", include_str!("agent/skills/splinx-math-geometry.md")),
     ("splinx-slides", include_str!("agent/skills/splinx-slides.md")),
     ("splinx-3d", include_str!("agent/skills/splinx-3d.md")),
     ("splinx-narration", include_str!("agent/skills/splinx-narration.md")),
@@ -339,6 +340,31 @@ mod tests {
         }
         let (_, maths) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
         assert!(maths.contains("splinx-math-linear"));
+    }
+
+    /// Every construction and proof command is in the skill the agent reads for them, with the keys that move and
+    /// reveal a figure, and the maths skill points to it.
+    #[test]
+    fn the_geometry_skill_covers_every_construction_and_proof_command() {
+        let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-math-geometry").expect("splinx-math-geometry is bundled");
+        let ids: Vec<&str> = crate::cmd::construction::specs().iter().chain(crate::cmd::proof::specs().iter()).map(|c| c.id).collect();
+        assert!(ids.len() >= 9, "{ids:?}");
+        for id in &ids {
+            assert!(text.contains(&format!("`{id}")), "{id} missing from splinx-math-geometry");
+        }
+        for needle in [
+            "effect:math.construction:/objects/A/x",
+            "effect:math.constructionPart:/draw",
+            "anim.renderFrames",
+            "`intersect",
+            "`tangent",
+            "`locus",
+            "thales|angleSum|pythagoras|inscribedAngle",
+        ] {
+            assert!(text.contains(needle), "{needle}");
+        }
+        let (_, maths) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
+        assert!(maths.contains("splinx-math-geometry"));
     }
 
     #[test]

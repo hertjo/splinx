@@ -1,6 +1,6 @@
 ---
 name: splinx-math
-description: Mathematics figures and animations in Splinx (linear algebra, matrices, row operations, eigenvectors, SVD, factorisations, linear maps of plane and space; complex analysis: conformal maps, domain colouring, the Riemann sphere, contour integrals; calculus: derivatives, limits, Taylor series, integrals, series, gradients). Use for matrices, eigenvalues, complex functions, calculus or lecture-style math scenes; probability, transport and diffusion: splinx-math-prob; Timeline derivations: splinx-math-motion; native complex functions: splinx-math-complex; native linear maps: splinx-math-linear.
+description: Mathematics figures and animations in Splinx (linear algebra, matrices, row operations, eigenvectors, SVD, factorisations, linear maps of plane and space; complex analysis: conformal maps, domain colouring, Riemann sphere, contour integrals; calculus: derivatives, limits, Taylor series, integrals, gradients). Use for matrices, complex functions, calculus or math scenes; probability, transport, diffusion: splinx-math-prob; Timeline derivations: splinx-math-motion; native complex functions: splinx-math-complex; linear maps: splinx-math-linear; native constructions and proofs: splinx-math-geometry.
 ---
 
 # Mathematics in Splinx
