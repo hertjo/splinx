@@ -657,6 +657,11 @@
   "ok": true,
   "prints": "{'scene': 5, 'target': [235.0, 145.0, 25.0], 'zoom': 136.008403618373, 'view': [240.0, 135.0], 't': 0.0}\n{'scene': 5, 'target': [345.0, 145.0, 25.0], 'zoom': 196.93026759277885, 'view': [240.0, 135.0], 't': 2.0}"
  },
+ "splinx.anim.space.import_scene": {
+  "media": "shot",
+  "ok": true,
+  "prints": "['solid 1', 'solid 1'] framed"
+ },
  "splinx.anim.space.line": {
   "media": "shot",
   "ok": true,
@@ -3937,6 +3942,11 @@
  "splinx.three.gaussians.svg_splat": {
   "media": "shot",
   "ok": true
+ },
+ "splinx.three.gltf.ImportedScene": {
+  "media": "shot",
+  "ok": true,
+  "prints": "['Left', 'Middle', 'Right']"
  },
  "splinx.three.iso.Grid": {
   "media": "shot",

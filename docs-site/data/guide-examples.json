@@ -2,6 +2,9 @@
  "3d-import-blender": {
   "media": "shot"
  },
+ "3d-import-blender-bend": {
+  "media": "clip"
+ },
  "3d-import-blender-compare": {
   "media": "shot"
  },
@@ -19,6 +22,9 @@
  },
  "3d-import-blender-klein": {
   "media": "clip"
+ },
+ "3d-import-blender-maps": {
+  "media": "shot"
  },
  "3d-import-blender-motion": {
   "media": "clip"
@@ -491,6 +497,9 @@
  "bg-import-axes": {
   "media": "clip"
  },
+ "bg-import-bend": {
+  "media": "shot"
+ },
  "bg-import-camera": {
   "media": "shot"
  },
@@ -498,6 +507,9 @@
   "media": "shot"
  },
  "bg-import-srgb": {
+  "media": "shot"
+ },
+ "bg-import-tangent": {
   "media": "shot"
  },
  "bg-import-texture": {
