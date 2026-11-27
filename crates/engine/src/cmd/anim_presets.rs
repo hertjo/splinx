@@ -194,7 +194,7 @@ pub fn builtin(name: &str, n: &Node, fps: f64) -> std::result::Result<(Preset, O
 
 /// Where saved presets live.
 fn dir(s: &Session) -> Option<PathBuf> {
-    s.preset_dir.clone().or_else(|| crate::agent_workspace::support_dir().map(|d| d.join("animation-presets")))
+    s.preset_dir.clone().or_else(|| crate::support_dir().map(|d| d.join("animation-presets")))
 }
 
 fn file_name(name: &str) -> String {

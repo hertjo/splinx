@@ -35,18 +35,21 @@ pub fn specs() -> Vec<CommandSpec> {
 /// The rate the engine mixes at.
 pub const RATE: u32 = 48_000;
 
+/// A sound file decoded. The web build reads no files: there it says so.
+pub fn read_file(path: &Path) -> std::result::Result<Audio, String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return splinx_audio::decode::decode_file(path, None);
+    #[cfg(target_arch = "wasm32")]
+    Err(format!("{}: sound files are read in the desktop app", path.display()))
+}
+
 /// The sound of effect `sound` (`builtin:<id>` or a file) at `rate`.
 pub fn effect_audio(sound: &str, rate: u32) -> std::result::Result<Audio, String> {
     if let Some(id) = sound.strip_prefix("builtin:") {
         return splinx_audio::sfx::make(id, rate).ok_or_else(|| format!("no built-in sound {id:?}"));
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let a = splinx_audio::decode::decode_file(Path::new(sound), None)?;
-        Ok(if a.rate == rate { a } else { a.resampled(rate) })
-    }
-    #[cfg(target_arch = "wasm32")]
-    Err(format!("{sound}: sound files are read in the desktop app"))
+    let a = read_file(Path::new(sound))?;
+    Ok(if a.rate == rate { a } else { a.resampled(rate) })
 }
 
 /// The audio crate's clean-up settings from a take's.
@@ -150,10 +153,7 @@ pub fn program(doc: &Document, end: f64, dir: Option<&Path>) -> std::result::Res
             continue;
         };
         let path = resolve(f, dir);
-        #[cfg(not(target_arch = "wasm32"))]
-        let a = splinx_audio::decode::decode_file(&path, None).map_err(|e| format!("line {}: {}: {e}", l.id, path.display()))?;
-        #[cfg(target_arch = "wasm32")]
-        let a: Audio = return Err(format!("{}: sound files are read in the desktop app", path.display()));
+        let a = read_file(&path).map_err(|e| format!("line {}: {}: {e}", l.id, path.display()))?;
         let tempo = if l.tempo.is_finite() && l.tempo > 0.0 { l.tempo.clamp(0.25, 4.0) } else { 1.0 };
         let (a, seconds, _) = prepared(a, l.active_take().map(|t| &t.clean), RATE, tempo);
         let loud = loudness_of(&a);

@@ -1430,11 +1430,8 @@ pub fn my_templates_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = TEST_DIR.with(|d| d.borrow().clone()) {
         return Some(d);
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    return crate::agent_workspace::support_dir().map(|d| d.join("Templates"));
-    // The web build has no support folder: no templates of your own there.
-    #[cfg(target_arch = "wasm32")]
-    None
+    // the web build has no support folder: no templates of your own there
+    crate::support_dir().map(|d| d.join("Templates"))
 }
 
 #[cfg(test)]
