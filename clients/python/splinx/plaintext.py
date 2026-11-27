@@ -8,6 +8,7 @@ labels of :mod:`splinx.tex` do (``sx.Write``, ``sx.Transform`` glyph by glyph, `
     w = sx.text("Gradient flow", 20, 40, 18, font="Inter", weight="semibold")      # → width; y is the baseline
     b = sx.textbox("Gradient flow", 18, font="Inter")                              # {w, h, ascent, descent}
     sx.fonts()                                                                     # the families there are
+    sx.add_font("fonts/PressStart2P.ttf")                                          # a font file (or folder) → its families
 
 The layout comes from a headless engine of its own (started on first use, also in the app's Script panel, where
 the drawing then goes to the app) and is cached per string, font and style at a reference size, so drawing the same
@@ -27,7 +28,7 @@ from . import check as _check
 from .client import _origin
 from .tex import xform
 
-__all__ = ["text", "textbox", "textw", "fonts"]
+__all__ = ["text", "textbox", "textw", "fonts", "add_font"]
 
 DEFAULT_FONT = "Inter"
 _REF = 10.0  # laid out at this size, scaled to the size asked for (outlines scale exactly)
@@ -41,6 +42,8 @@ _NAMES = {100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Me
 _ENGINE: dict = {}
 _LAYOUTS: dict = {}
 _STYLES: dict = {}
+_ADDED: dict = {}  # font files and folders added with add_font: absolute path → families (a new engine loads them again)
+_FONT_FILES = (".ttf", ".otf", ".ttc", ".otc")
 
 
 def _engine():
@@ -53,7 +56,35 @@ def _engine():
         s.sources = False
         _ENGINE.clear()
         _ENGINE[pid] = s
+        for path in list(_ADDED):
+            try:
+                s.ex("text.addFont", path=path)
+            except Exception:  # the file has gone since: text in it falls back, as for any missing family
+                pass
     return s
+
+
+def add_font(path) -> list:
+    """Make a font file (.ttf, .otf, .ttc) or a folder of them usable by :func:`text`, for this process: returns
+    the family names it holds, to pass as ``font=``. Nothing is installed on the system."""
+    full = os.path.abspath(os.path.expanduser(os.fspath(path)))
+    if full not in _ADDED:
+        _ADDED[full] = list(_engine().ex("text.addFont", path=full).get("families", []))
+        _STYLES.clear()
+    return list(_ADDED[full])
+
+
+def _family(font) -> str:
+    """``font`` as a family name: a path to a font file is added and stands for its first family."""
+    if font is None:
+        return DEFAULT_FONT
+    if isinstance(font, os.PathLike) or (str(font).lower().endswith(_FONT_FILES) and os.path.isfile(
+            os.path.expanduser(str(font)))):
+        families = add_font(font)
+        if not families:
+            raise ValueError(f"font: no font in {os.fspath(font)!r}")
+        return families[0]
+    return str(font)
 
 
 def _weight(w) -> int:
@@ -245,7 +276,7 @@ def textbox(s, size, font: str | None = None, weight="regular", italic: bool = F
     if "{cite:" in str(s):
         from .bib import resolve
         s = "".join(t for t, _ in resolve(str(s)))
-    font = font or DEFAULT_FONT
+    font = _family(font)
     L = _layout(str(s), font, _style(font, weight, italic, style), tracking, features)
     k = size / _REF
     return {"w": L["w"] * k, "h": L["h"] * k, "ascent": L["ascent"] * k, "descent": L["descent"] * k}
@@ -262,7 +293,8 @@ def text(s, x, y, size=12.0, color=None, anchor="left", valign="baseline", font:
     """Draw text in a font at ``(x, y)`` and return its width.
 
     ``font``: a family (default Inter, bundled; any installed one,
-    see :func:`fonts`), ``weight`` "thin" … "black" or 100–900 (the family's nearest), ``italic``, or ``style``: an
+    see :func:`fonts`) or the path of a font file (see :func:`add_font`),
+    ``weight`` "thin" … "black" or 100–900 (the family's nearest), ``italic``, or ``style``: an
     exact style name. ``tracking`` in 1/1000 em; ``features``: OpenType features (``["smcp", "-liga"]``).
     ``anchor``: left | center | right at x; ``valign``: baseline (default) | top | middle | bottom at y. ``maxw``:
     shrink to fit (down to ``min_size``, default 60 %). ``bg``: a plate behind it. ``"\\n"`` starts a new line.
@@ -277,7 +309,7 @@ def text(s, x, y, size=12.0, color=None, anchor="left", valign="baseline", font:
     s = str(s)
     if "{cite:" in s:
         return _cited(s, x, y, size, color, anchor, valign, font, weight, italic, style, tracking, features, bg, opacity)
-    font = font or DEFAULT_FONT
+    font = _family(font)
     st = _style(font, weight, italic, style)
     L = _layout(s, font, st, tracking, features)
     if maxw and L["w"] * size / _REF > maxw:

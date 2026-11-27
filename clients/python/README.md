@@ -163,6 +163,7 @@ w = sx.text("Gradient flow", 20, 40, 18, "#ECE9FF", font="Inter", weight="semibo
 sx.text("caption", 240, 200, 11, anchor="center", valign="middle", font="Source Serif 4", italic=True)
 b = sx.textbox("Gradient flow", 18, font="Inter")      # {w, h, ascent, descent}: measure, then place
 sx.fonts(); sx.fonts("Inter")                          # families there are; one family's styles
+sx.add_font("fonts/PressStart2P.ttf")                  # a font that isn't installed → ["Press Start 2P"]
 ```
 
 - `weight` is "thin" … "black" or 100–900, matched to the family's nearest style, or pass `style=` with an exact
@@ -172,6 +173,8 @@ sx.fonts(); sx.fonts("Inter")                          # families there are; one
 - Metrics are the font's: `ascent` and `descent` are its line metrics, and `w` is the advance width. The layout
   check (`sx.check()`) sees the box.
 - Inter, Source Serif 4, Source Sans 3 and JetBrains Mono are bundled; any installed family works too.
+- A font that isn't installed: `sx.add_font(path)` takes a font file or a folder of them and returns the family
+  names; `font=` also takes the path of a font file directly. It lasts for the process, nothing is installed.
 - The layout comes from a headless engine of its own and is cached per string and style. Drawing the same label
   every frame then costs one path transform (a cached lookup takes about 1 µs; a new string takes ~5 ms, plus the
   engine's start once).

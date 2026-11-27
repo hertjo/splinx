@@ -2128,10 +2128,17 @@ available. `text.rescanFonts` (Character panel menu ›
 Refresh Font List) scans the font folders again, for fonts installed or removed since the app started: type set in a
 font that became available redraws in it, without editing the document.
 
+`text.addFont` adds a font that isn't installed, for the session: `path` is a font file (.ttf, .otf, .ttc, .otc) or a
+folder (the font files directly in it), `dataBase64` the bytes of one file (the only form on the web). It
+returns the `families` the file holds, to use as `font` in `text.create`, and the number of `faces` added; type
+already set in one of those families redraws in it. Nothing is installed on the system, and the fonts are gone when
+the session ends. It fails when the path doesn't exist or holds no font.
+
 ```json
 {"name":"run_command","arguments":{"command":"text.fontList","params":{}}}
 {"name":"run_command","arguments":{"command":"text.fontList","params":{"family":"Source Serif 4"}}}
 {"name":"run_command","arguments":{"command":"text.rescanFonts","params":{}}}
+{"name":"run_command","arguments":{"command":"text.addFont","params":{"path":"/path/to/PressStart2P.ttf"}}}
 ```
 
 ## Tool options
