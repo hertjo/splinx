@@ -317,6 +317,8 @@ mod tests {
         assert_eq!(find("complex"), ["domain-coloring", "conformal-grid"]);
         assert_eq!(find("eigenvalue"), ["eigenvectors"]);
         assert!(find("matrix").contains(&"linear-map") && find("svd") == ["svd"]);
+        assert_eq!(find("hypotenuse"), ["proof-pythagoras"]);
+        assert!(find("proof").len() == 4 && find("euclid") == ["construction"]);
     }
 
     #[test]
