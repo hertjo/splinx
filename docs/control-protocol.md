@@ -767,7 +767,7 @@ the negative reals. Any other name is a complex parameter: `a` reads the numbers
   |f| = `base`^k `lineWidth` pt wide that fade where they crowd (`shade`: a sawtooth; `none`), `phaseLines` spokes,
   `marks` rings on zeros and crosses on poles. `functions` and `step` blend a sequence. Settings merge into an effect
   already there; one undo step. Every number is keyable (`anim.setKey {prop: "effect:math.domainColor:/a"}`). The
-  canvas colours at half resolution while it changes; exports, PDF, SVG and Expand
+  canvas colours on the GPU when there is one (the CPU otherwise), at half resolution while it changes; exports, PDF, SVG and Expand
   Appearance colour on the CPU (an embedded image at the document's raster resolution).
 
 ## TikZ figures
