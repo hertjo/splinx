@@ -175,6 +175,11 @@ pub(super) fn key(
             let prop = Prop::Effect { effect: fx::THREE_D_MODEL.into(), param: format!("/{name}") };
             n += write(a, m.id, prop, &t, &col(&|p| p.scale[k]), (m.rest.scale[k], 1e-4), hold);
         }
+        // a child turning under a parent scaled unevenly shears as it turns
+        for (k, name) in super::SHEAR.iter().enumerate() {
+            let prop = Prop::Effect { effect: fx::THREE_D_MODEL.into(), param: format!("/{name}") };
+            n += write(a, m.id, prop, &t, &col(&|p| p.shear[k]), (m.rest.shear[k], 1e-4), hold);
+        }
         if n > 0 {
             moved += 1;
             keys += n;

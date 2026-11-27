@@ -37,7 +37,7 @@ def _camel(name: str) -> str:
 
 
 # the model effect's numbers a member's key can name (snake_case or camelCase), besides x, y and z
-_EFFECT_KEYS = ("turnX", "turnY", "turnZ", "scaleX", "scaleY", "scaleZ", "opacity", "roughness", "emission")
+_EFFECT_KEYS = ("turnX", "turnY", "turnZ", "scaleX", "scaleY", "scaleZ", "shearXY", "shearXZ", "shearYZ", "opacity", "roughness", "emission")
 _SCENE_KEYS = ("rotateX", "rotateY", "rotateZ", "targetX", "targetY", "targetZ", "zoom", "eyeDistance", "perspective", "focus", "aperture")
 
 

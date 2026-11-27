@@ -128,13 +128,15 @@ struct MemberPlan {
     texture: Option<&'static str>,
 }
 
-/// A member's place: its frame's centre on the page, its depth, its turn and scale.
+/// A member's place: its frame's centre on the page, its depth, its turn, and its stretch: the scale along the
+/// scene's axes and, for a transform that shears, the stretch's off-diagonal parts (xy, xz, yz; 0 otherwise).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Pose {
     pub page: [f64; 2],
     pub z: f64,
     pub turn: [f64; 3],
     pub scale: [f64; 3],
+    pub shear: [f64; 3],
 }
 
 enum Plan {
@@ -153,16 +155,39 @@ pub(super) struct Placing {
 
 impl Placing {
     /// The pose of a world matrix (glTF): its translation on the page and in depth, its rotation and scale about the
-    /// scene's axes.
-    pub fn pose(&self, world: &space::M4) -> Pose {
-        let (trs, _) = space::decompose(world);
+    /// scene's axes. A matrix that shears (a child turned under a parent scaled unevenly) is split exactly instead, as
+    /// L = R·U (the polar decomposition, in the scene's axes): R the turn, U the symmetric stretch (its diagonal the
+    /// scale, the rest the shear). `None` for a shearing matrix that also mirrors (det < 0), which has no such split.
+    pub fn pose_exact(&self, world: &space::M4) -> Option<Pose> {
+        let (trs, err) = space::decompose(world);
         let t = self.axes.map(trs.t).map(|v| v * self.unit);
-        let r = self.axes.rotation(&space::quat_m3(trs.r));
-        Pose { page: [self.origin[0] + t[0], self.origin[1] + t[1]], z: t[2], turn: space::turn_of(&r), scale: self.axes.scale(trs.s) }
+        let (page, z) = ([self.origin[0] + t[0], self.origin[1] + t[1]], t[2]);
+        if err < 1e-6 {
+            let r = self.axes.rotation(&space::quat_m3(trs.r));
+            return Some(Pose { page, z, turn: space::turn_of(&r), scale: self.axes.scale(trs.s), shear: [0.0; 3] });
+        }
+        let (r, u) = space::polar(&self.axes.rotation(&space::linear(world)))?;
+        Some(Pose { page, z, turn: space::turn_of(&r), scale: [u[0][0], u[1][1], u[2][2]], shear: [u[0][1], u[0][2], u[1][2]] })
+    }
+
+    /// [`Self::pose_exact`], or for a mirrored shear the nearest turn and scale.
+    pub fn pose(&self, world: &space::M4) -> Pose {
+        self.pose_exact(world).unwrap_or_else(|| {
+            let (trs, _) = space::decompose(world);
+            let t = self.axes.map(trs.t).map(|v| v * self.unit);
+            let r = self.axes.rotation(&space::quat_m3(trs.r));
+            Pose {
+                page: [self.origin[0] + t[0], self.origin[1] + t[1]],
+                z: t[2],
+                turn: space::turn_of(&r),
+                scale: self.axes.scale(trs.s),
+                shear: [0.0; 3],
+            }
+        })
     }
 
     fn rest(&self) -> Pose {
-        Pose { page: self.origin, z: 0.0, turn: [0.0; 3], scale: [1.0; 3] }
+        Pose { page: self.origin, z: 0.0, turn: [0.0; 3], scale: [1.0; 3], shear: [0.0; 3] }
     }
 }
 
@@ -212,6 +237,15 @@ impl Tex {
         }
         v
     }
+}
+
+/// A member's stretch parameters off the diagonal (`shearXY`, `shearXZ`, `shearYZ`).
+pub(super) const SHEAR: [&str; 3] = ["shearXY", "shearXZ", "shearYZ"];
+
+/// A pose's stretch U: the scale on the diagonal, the shear off it (symmetric).
+fn stretch(p: &Pose) -> space::M3 {
+    let ([a, b, c], [xy, xz, yz]) = (p.scale, p.shear);
+    [[a, xy, xz], [xy, b, yz], [xz, yz, c]]
 }
 
 /// Does the material glow at all (an emissive factor and strength above zero)?
@@ -732,12 +766,11 @@ impl Ctx<'_> {
         let g = self.g;
         let node = g.nodes.get(i)?;
         let (mut positions, world_space) = g.rest_positions(i, prim);
-        // a skinned mesh (posed in the scene's space) or a shearing transform: baked into the mesh
-        let (_, shear) = space::decompose(&node.world);
-        let posed = !world_space && shear < 1e-6;
+        // a skinned mesh (posed in the scene's space) or a transform that both shears and mirrors: baked into the mesh
+        let posed = !world_space && self.placing.pose_exact(&node.world).is_some();
         if !world_space && !posed {
             positions = positions.iter().map(|q| space::point(&node.world, *q)).collect();
-            self.warnings.push(format!("{name}: its transform shears; it is baked into the mesh and its animation left out"));
+            self.warnings.push(format!("{name}: its transform shears and mirrors; it is baked into the mesh and its animation left out"));
         }
         let pose = if posed { self.placing.pose(&node.world) } else { self.placing.rest() };
         let mut material = prim.material.and_then(|m| g.materials.get(m)).cloned().unwrap_or_default();
@@ -851,11 +884,11 @@ impl Ctx<'_> {
         let open = material.double_sided && !bake::watertight(&model_positions, &triangles);
         // the footprint at rest: the mesh turned, scaled and mapped about its origin
         let r = space::turn_matrix(pose.turn);
+        let u = stretch(&pose);
         let mut half = [1.0f64, 1.0];
         for q in &model_positions {
             let v = self.placing.axes.map(*q).map(|v| v * self.placing.unit);
-            let v = [v[0] * pose.scale[0], v[1] * pose.scale[1], v[2] * pose.scale[2]];
-            let w = space::apply3(&r, v);
+            let w = space::apply3(&r, space::apply3(&u, v));
             half = [half[0].max(w[0].abs()), half[1].max(w[1].abs())];
         }
         let mut params = json!({
@@ -874,6 +907,11 @@ impl Ctx<'_> {
             "source": source,
             "file": self.path,
         });
+        if pose.shear.iter().any(|v| v.abs() > 1e-9) {
+            for (k, name) in SHEAR.iter().enumerate() {
+                params[*name] = json!(pose.shear[k]);
+            }
+        }
         if look.opacity < 1.0 {
             params["opacity"] = json!(look.opacity * 100.0);
         }
