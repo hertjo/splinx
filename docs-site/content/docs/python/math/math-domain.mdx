@@ -79,14 +79,16 @@ with sx.doc("math-domain-colouring", 480, 270):
 Paint the domain colouring of a complex function over a plot's window, as a raster or as vector sectors.
 
 ```python
-sx.domain_color(P, f, mode: str = 'raster', res: float | str = 'auto', modulus: str | None = 'lines', base: float = 2.0, line_width: float = 1.1, strength: float = 0.55, phase_lines: int = 0, brightness: float = 0.92, stops=None, name: str = 'domain', colouring=None, **vector)
+sx.domain_color(P, f, mode: str = 'raster', res: float | str = 'auto', modulus: str | None = 'lines', base: float = 2.0, line_width: float = 1.1, strength: float = 0.55, phase_lines: int = 0, brightness: float = 0.92, stops=None, name: str = 'domain', colouring=None, live: bool = False, **vector)
 ```
 
 `f` takes and returns numpy complex arrays. `mode="raster"` gives one image, smooth (the renderer blends its
 pixels) and quick enough for every frame of an animation (see `domain_rgb` for the options;
 `colouring=sm.colouring(…)` shares them with RiemannSphere, SphereMap and PowerSeriesDisc). `mode="vector"`
 gives crisp phase sectors as paths, for stills and PDFs (see `domain_color_vector`; `n=` sectors).
-Returns what was placed.
+`live=True` with `f` as text (`"(z^2 - 1)/(z^2 + 1)"`) places the app's native, keyable effect instead
+(`live_domain`; parameters of f by keyword in `vector`) and returns its
+`LiveEffect`. Returns what was placed.
 
 <Example title="domain_color">
 

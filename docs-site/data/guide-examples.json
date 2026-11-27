@@ -305,6 +305,18 @@
  "bg-colormap-interp": {
   "media": "shot"
  },
+ "bg-complex-argument-principle": {
+  "media": "shot"
+ },
+ "bg-complex-conformal": {
+  "media": "shot"
+ },
+ "bg-complex-palettes": {
+  "media": "shot"
+ },
+ "bg-complex-phase-modulus": {
+  "media": "shot"
+ },
  "bg-contrast-push": {
   "media": "shot"
  },
@@ -1105,6 +1117,21 @@
  },
  "guide-grid-styles": {
   "media": "shot"
+ },
+ "guide-maths-complex-domain": {
+  "media": "shot"
+ },
+ "guide-maths-complex-drag": {
+  "media": "clip"
+ },
+ "guide-maths-complex-exp": {
+  "media": "clip"
+ },
+ "guide-maths-complex-mobius": {
+  "media": "clip"
+ },
+ "guide-maths-complex-zeta": {
+  "media": "clip"
  },
  "guide-smart-guides-tolerance": {
   "media": "shot"

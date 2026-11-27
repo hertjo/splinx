@@ -7035,6 +7035,41 @@
   "params": "{id?, t: the step's time, duration?, ease?, hints?, cancel?, stagger?, arc?, copies?, force?, mode?, align?, strikeColor?, latex?} change one step of an equation (the selected one by default); a step that starts on a word keeps starting there (a longer duration ends it later); no options → the step → {t, latex, ease, options, word: {at, n, offset, start} when it follows a narration word or marker}"
  },
  {
+  "id": "math.eval",
+  "label": "Evaluate f(z)",
+  "menu": [],
+  "shortcut": null,
+  "params": "{f: text (f(z): z, i, pi, e, numbers, + - * / ^ (or **), exp, log, sqrt, sin, cos, tan, sinh, cosh, tanh, asin, acos, atan, gamma, zeta, mobius(z, a, b, c, d), conj, re, im, abs, arg; any other name is a parameter), z: [re, im] or [[re, im], …] (at most 100000), params?: {a: re, aIm: im, …} (missing: 0)} f at the points, principal branches (log and sqrt cut on the negative reals) → {values: [[re, im] | null (not finite)], params: [names f uses]}"
+ },
+ {
+  "id": "math.zeros",
+  "label": "Zeros and Poles",
+  "menu": [],
+  "shortcut": null,
+  "params": "{f: text (as math.eval), window?: [x0, y0, x1, y1] (data units, y up; default [-2, -2, 2, 2]), params?: {…}, cells?: int (cells across the longer side, 4–256, default 64)} the zeros and poles of f in the window by the argument principle (the turn of f's phase round each cell), refined by Newton's method; cells a branch cut crosses are skipped → {zeros: [{at: [re, im], order}], poles: [{at, order}]}"
+ },
+ {
+  "id": "math.domainColor",
+  "label": "Domain Coloring",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (else a new rectangle: x?, y?, width?: 480, height?: 270, centred on the first artboard), f?: text (as math.eval), functions?: [text] (more functions; step blends from one to the next), step?, cx?, cy?: the window's centre, span?: its width in data units (4; the height follows the box), palette?: splinx|perceptual|classic, modulus?: lines|shade|none, base?: 2, phaseLines?: n, lineWidth?: pt, strength?: 0–1, brightness?, background?: hex, marks?: bool (rings on zeros, crosses on poles), markColor?: hex, <parameter>?: number (each name f uses, and <name>Im)} an Effect › Mathematics › Domain Coloring live effect: the object's box shows f(z) coloured by its phase, the modulus as contour rings a constant width; settings given are merged into an effect already there. Every number is keyable (effect:math.domainColor:/a); one undo step → {ids, params: [names f uses]}"
+ },
+ {
+  "id": "math.conformalMap",
+  "label": "Conformal Map",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids: [id], f?: text (as math.eval), t?: 0–1 (1; 0: the art as it is), homotopy?: linear ((1 − t) z + t f(z)) | power (z^(1 + (k − 1) t), f unused) | custom (f with its parameter t set to t), k?: 2, cx?, cy?: the window's centre (0, 0), span?: its width across the art's box (4), tolerance?: pt (0.25), clip?: bool (true: cut to the art's box), <parameter>?: number (each name f uses, and <name>Im)} an Effect › Mathematics › Conformal Map live effect: the art (paths, type, groups) pushed through a complex map, fills and strokes kept, sampled where its image bends so lines stay smooth, broken at poles and branch cuts; settings merge into an effect already there. Every number is keyable (effect:math.conformalMap:/t); one undo step → {ids, params}"
+ },
+ {
+  "id": "math.grid",
+  "label": "Conformal Grid",
+  "menu": [],
+  "shortcut": null,
+  "params": "{x?, y?, width?: 400, height?: 400 (centred on the first artboard), cx?, cy?, span?: the window (as math.conformalMap; the height follows the box), step?: data units between lines (0.5), minor?: lines between (2), axes?: true, lineWidth?: pt (1), colors?: [x = c lines, y = c lines, axes] (sky, violet, soft), f?, t?, homotopy?, k?, tolerance?, clip?, <parameter>?} a grid of the window's lines x = c and y = c (minor ones fainter, the axes) grouped, with a Conformal Map effect on the group; one undo step → {id, lines, params}"
+ },
+ {
   "id": "bib.import",
   "label": "Import Bibliography…",
   "menu": [],

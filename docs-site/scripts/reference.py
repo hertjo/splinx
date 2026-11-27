@@ -49,11 +49,12 @@ GROUPS = [
     ("Colour and appearance", ["paint", "swatch", "color", "colorTheme", "recolor", "gradient", "pattern", "stroke",
                                "appearance", "effect", "svgFilter", "graphicStyle"]),
     ("Text and equations", ["text", "type", "charStyle", "paraStyle", "equation", "bib", "spell"]),
-    ("Figures", ["insert", "graph", "diagram", "variables"]),
+    ("Figures", ["insert", "graph", "diagram", "variables", "math"]),
     ("3D and animation", ["threeD", "perspective", "splats", "anim", "camera"]),
     ("Narration and sound", ["narration"]),
 ]
 AREA_TITLES = {
+    "math": "Mathematics",
     "file": "File", "tikz": "TikZ", "document": "Document", "artboard": "Artboards", "print": "Print", "pdf": "PDF", "links": "Links",
     "assets": "Asset export", "webExport": "Web export", "svg": "SVG interactivity", "css": "CSS", "clipboard": "Clipboard", "prefs": "Preferences",
     "plugin": "Plugins", "command": "Commands", "template": "Templates", "select": "Select", "edit": "Edit",

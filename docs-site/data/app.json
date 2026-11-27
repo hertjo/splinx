@@ -8147,6 +8147,32 @@
     {
       "path": [
         "Effect",
+        "Mathematics"
+      ],
+      "label": "Domain Coloring…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.domainColor"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Mathematics"
+      ],
+      "label": "Conformal Map…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.conformalMap"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
         "Motion"
       ],
       "label": "Puppet Pins",

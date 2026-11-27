@@ -12,6 +12,7 @@
     "math-factor",
     "math-gp",
     "math-linalg",
+    "math-live",
     "math-manifold-bump",
     "math-manifold-charts",
     "math-manifold-cohomology",
