@@ -278,6 +278,15 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         maps.as_ref().map(Value::to_string).hash(&mut h);
         // and its texture (its texels, by their buffer: a texture registered again is a new one)
         s.image.as_ref().map(|i| (Arc::as_ptr(&i.texels) as usize, i.width, i.height, i.wrap.map(|w| w.name()))).hash(&mut h);
+        // and its material maps (normal, occlusion, metallic-roughness, emissive: their texels and factors)
+        if let Some(m) = &s.surface {
+            let img = |i: &Option<splinx_three::trace::SurfaceImage>| {
+                i.as_ref().map(|i| (Arc::as_ptr(&i.texels) as usize, i.width, i.height, i.transform.map(|t| t.map(f64::to_bits))))
+            };
+            (img(&m.normal), img(&m.occlusion), img(&m.metal_rough), img(&m.emissive)).hash(&mut h);
+            [m.normal_scale, m.occlusion_strength, m.metallic, m.roughness, m.roughness_mean].map(f64::to_bits).hash(&mut h);
+            m.emissive_mean.map(f64::to_bits).hash(&mut h);
+        }
     }
     let scene_key = h.finish();
     let focusing =

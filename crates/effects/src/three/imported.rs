@@ -720,4 +720,26 @@ mod tests {
         assert!((top(0.5) - 75.0).abs() < 1e-6);
         assert!((top(1.0) - 100.0).abs() < 1e-6, "{}", top(1.0));
     }
+
+    /// A traced scene's signature (its cached picture's key) changes with a member's material maps: a member with a
+    /// normal map isn't shown the picture of the same member without it.
+    #[test]
+    fn material_maps_change_the_traced_pictures_key() {
+        let key = cube_key();
+        register_texture("texture-sig-nrm", 1, 1, &[200, 128, 255, 255]).unwrap();
+        let job = |extra: Value| {
+            let mut p = json!({"key": key, "unit": 100.0});
+            for (k, v) in extra.as_object().unwrap() {
+                p[k] = v.clone();
+            }
+            let mut g = Node::group(NodeId(1), vec![Arc::new(member(2, p))]);
+            g.appearance.effects.push(Effect { id: SCENE.into(), params: json!({"stage": true, "render": "raytraced"}), visible: true });
+            super::super::ray_job(&g).unwrap().signature
+        };
+        let plain = job(json!({}));
+        let mapped = job(json!({"normalMap": {"image": "texture-sig-nrm", "width": 1, "height": 1}}));
+        let stronger = job(json!({"normalMap": {"image": "texture-sig-nrm", "width": 1, "height": 1, "scale": 2.0}}));
+        assert_ne!(plain, mapped);
+        assert_ne!(mapped, stronger);
+    }
 }
