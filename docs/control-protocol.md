@@ -824,6 +824,25 @@ the negative reals. Any other name is a complex parameter: `a` reads the numbers
   share the scene's camera and depth order. A new scene comes with the lattice on the three coordinate planes, the
   unit cube's edges, the basis arrows and the det readout, and an unpainted frame that keeps the camera still.
 
+### Constructions
+
+Dynamic geometry: a construction is a map of named objects, each built from others (`of`), worked out by
+`splinx_math::construct` in an order where every object comes after its inputs. The rules follow
+`splinx.math.construct`, so points land where the Python figures put them.
+
+- `math.construction.eval {objects, set?}` → `{values, order}`: every object's value. Kinds: `point {x, y}`, `on {of:
+  [circle|arc|line], t}`, `midpoint`, `foot {of: [P, line]}`, `intersect {of: [a, b], which: 0|1}`, `centroid`,
+  `circumcenter`, `orthocenter`, `incenter`, `line`, `segment`, `ray`, `perpendicular` and `parallel {of: [line, P]}`,
+  `bisector`, `angleBisector {of: [A, V, B]}`, `tangent {of: [circle, P], which}`, `circle {of: [O, A]}` or `{of: [O],
+  r}`, `circumcircle`, `incircle`, `arc {of: [O, A, B]}`, `polygon`, `reflect {of: [obj, line|point]}`, `rotate {of:
+  [obj, O], angle}`, `translate {of: [obj, A, B], t}`, the measures `angle {of: [A, V, B]}`, `length`, `area` and
+  `calc {expr}` (a formula of measures by name), `locus {of: [point, driver], param, from, to, n?, trace?}` and the
+  marks `ticks` and `parallelMarks {of, n}`. Two circles meet first left of the line from the first centre to the
+  second, a line and a circle first in the line's direction: both orders move continuously, so a chosen intersection
+  keeps its branch while points are dragged. Near tangency the discriminant snaps to 0 (relative tolerance 1e-9), so a
+  touching pair never flickers between one point and none. Undefined objects (parallel lines, circles apart) are
+  null. `set` changes free numbers first.
+
 ## TikZ figures
 
 `file.importTikz` compiles TikZ code with tectonic and places the figure as one group (named `TikZ figure`) at its
