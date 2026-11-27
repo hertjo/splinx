@@ -43,6 +43,7 @@ mod linear_space;
 mod live;
 mod marks;
 mod math;
+mod phase;
 pub mod puppet;
 mod raster;
 mod reshape;
@@ -88,6 +89,9 @@ pub use linear_space::{LINEAR_SPACE, SPACE_DOC, mat3_of, space_defaults, space_m
 pub use live::{expand_live, expand_live_deep, expanded_live_group, text_outliner};
 pub use marks::{CROP_MARKS, crop_marks_art, has_crop_marks};
 pub use math::{DOMAIN_COLOR, DOMAIN_KEYS, DomainJob, domain_defaults, domain_image, domain_job, domain_look, domain_of, has_domain};
+pub use phase::{
+    FIELD, FIELD_DOC, FIELD_KEYS, FIELD_PART, FIELD_PART_DOC, MAX_BANDS, Portrait, field_defaults, field_of, field_part_defaults, field_part_of,
+};
 pub use raster::{DEPTH_BLUR, MAX_BLUR_LEVELS, RadiusField, RasterFx, blur_levels, level_weight, outset, outset_around, raster_effects};
 pub use reshape::{expand_outlined, needs_outline, outline_art, outline_text, reshape};
 /// Writing 3D files (glTF, OBJ) from [`three_d_export_solids`].
@@ -328,6 +332,8 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         g(LINEAR_SPACE, "Linear Map of Space…", MATHEMATICS, SPACE_DOC, space_defaults()),
         g(CONSTRUCTION, "Construction…", MATHEMATICS, construction::CONSTRUCTION_DOC, construction_defaults()),
         g(CONSTRUCTION_PART, "Construction Part…", MATHEMATICS, construction::PART_DOC, construction::part_defaults()),
+        g(FIELD, "Vector Field…", MATHEMATICS, FIELD_DOC, field_defaults()),
+        g(FIELD_PART, "Vector Field Part…", MATHEMATICS, FIELD_PART_DOC, field_part_defaults()),
         g(
             splinx_doc::animation::ECHO,
             "Echo…",
@@ -729,6 +735,9 @@ pub(crate) fn apply_one(id: &str, p: &Value, path: &PathData, b: Rect, ctx: &Geo
         CONSTRUCTION => construction::construction(path, b, p, None),
         // a part is drawn by its group's Construction; on its own it changes nothing
         CONSTRUCTION_PART => path.clone(),
+        FIELD => phase::field(path, b, p, None),
+        // a part is drawn by its group's Vector Field; on its own it changes nothing
+        FIELD_PART => path.clone(),
         three::line::LINE => three::line::flat(path, p),
         // a text animator moves the glyphs of type (see `type_animate`); on other art it changes nothing
         type_animate::ID => path.clone(),

@@ -212,6 +212,16 @@ pub(crate) fn reshape_leaves(art: &mut Node, fx: &[&Effect]) {
             });
             continue;
         }
+        if e.id == crate::FIELD {
+            // the portrait is worked out once for the whole group, then each member drawn from it
+            let portrait = crate::Portrait::new(&params, bounds);
+            for_each_leaf(art, &mut |leaf| {
+                let Some((path, rule)) = leaf_geometry(leaf) else { return };
+                let out = portrait.as_ref().map_or_else(|| path.clone(), |f| f.draw(&path, crate::field_part_of(leaf)));
+                set_geometry(leaf, out, rule);
+            });
+            continue;
+        }
         for_each_leaf(art, &mut |leaf| {
             let Some((path, rule)) = leaf_geometry(leaf) else { return };
             let out = apply_one(&e.id, &params, &path, bounds, &GeomContext::of(leaf));
