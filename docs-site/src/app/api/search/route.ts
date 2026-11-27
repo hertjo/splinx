@@ -1,36 +1,19 @@
 import { source } from '@/lib/source';
+import { pack, searchSchema, type SearchDocument } from '@/lib/search-records';
 import { createFromSource } from 'fumadocs-core/search/server';
-import { tokenizer as tokenizers } from 'zbsearch/components';
 
 /**
- * Search tokens. The default tokenizer keeps a command id such as `file.exportTikz` or a Python name such as
- * `critical_points` as one token, so neither `exportTikz` nor `export tikz` finds it. Each token is therefore
- * also split at dots, underscores and lower-to-upper case changes, and both the whole token and its parts are
- * indexed. Queries pass through the same function, so `exportTikz`, `export_tikz` and `export tikz` all match.
+ * The search records, written once at build time and served as a static file. The browser indexes and searches
+ * them itself (components/search.tsx), so no server function runs for a search.
+ *
+ * The records come from the search server's own export, so they are exactly the documents it would index:
+ * titles, descriptions, headings and paragraphs, with the breadcrumbs of each page.
  */
-const base = tokenizers.createTokenizer({ language: 'multilingual' as never });
+export const revalidate = false;
 
-function parts(token: string): string[] {
-  return token
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-    .split(/[\s._\-/:()[\]]+/)
-    .filter((p) => p.length > 1);
+const server = createFromSource(source, { schema: searchSchema, sort: { enabled: false } } as never);
+
+export async function GET() {
+  const exported = (await server.export()) as unknown as { docs: { docs: Record<string, SearchDocument> } };
+  return Response.json(pack(Object.values(exported.docs.docs)));
 }
-
-const tokenizer = {
-  language: base.language,
-  normalizationCache: base.normalizationCache,
-  tokenize(raw: string, language?: string, prop?: string, withCache?: boolean): string[] {
-    const out = new Set(base.tokenize(raw, language, prop, withCache));
-    for (const word of raw.split(/\s+/)) {
-      const ps = parts(word);
-      if (ps.length < 2) continue;
-      for (const p of ps) for (const t of base.tokenize(p, language, prop, withCache)) out.add(t);
-      out.add(ps.join('').toLowerCase());
-    }
-    return [...out];
-  },
-};
-
-export const { GET } = createFromSource(source, { tokenizer });
