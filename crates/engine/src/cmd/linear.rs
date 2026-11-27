@@ -274,20 +274,20 @@ const LIGHT: Theme = Theme {
     soft: "#6B67EE",
 };
 
-fn color(hex: &str) -> Color {
+pub(crate) fn color(hex: &str) -> Color {
     Color::from_hex(hex).unwrap_or(Color::BLACK)
 }
 
 /// How a member is painted.
 #[derive(Clone, Copy, Default)]
-struct Look<'a> {
-    fill: Option<(&'a str, f32)>,
-    stroke: Option<(&'a str, f64, f32)>,
-    arrow: bool,
-    dash: bool,
+pub(crate) struct Look<'a> {
+    pub(crate) fill: Option<(&'a str, f32)>,
+    pub(crate) stroke: Option<(&'a str, f64, f32)>,
+    pub(crate) arrow: bool,
+    pub(crate) dash: bool,
 }
 
-fn appearance(look: Look) -> Appearance {
+pub(crate) fn appearance(look: Look) -> Appearance {
     let mut items = vec![];
     if let Some((c, o)) = look.fill {
         let mut f = FillLayer::new(Paint::solid(color(c)));

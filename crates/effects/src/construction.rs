@@ -6,9 +6,14 @@
 //! ["O", "A"]}, …}`, each `of` naming its inputs. Free numbers are keyable: `effect:math.construction:/objects/A/x`,
 //! `/objects/P/t` (a point on an object), `/objects/r/angle` (a rotation), `/objects/m/t` (a translation).
 
+use std::f64::consts::TAU;
+
+use kurbo::{Affine, BezPath, Point, Rect, Vec2};
 use serde_json::{Map, Value, json};
+use splinx_geom::PathData;
 use splinx_math::Program;
-use splinx_math::construct::{Construction, Def, Extent, Kind, MAX_OBJECTS, Param, Val};
+use splinx_math::construct::{Construction, Def, Extent, Kind, MAX_OBJECTS, P as P2, Param, Val};
+use splinx_math::linalg;
 
 /// The effect's id.
 pub const CONSTRUCTION: &str = "math.construction";
@@ -234,6 +239,433 @@ pub fn values_json(c: &Construction, vals: &[Val]) -> Map<String, Value> {
     c.ids().iter().zip(vals).map(|(id, v)| (id.clone(), val_json(v))).collect()
 }
 
+// ---------------------------------------------------------------- drawing
+
+/// The part effect's id: what a member of a construction group draws.
+pub const CONSTRUCTION_PART: &str = "math.constructionPart";
+
+/// Defaults (also the catalogue's).
+pub fn construction_defaults() -> Value {
+    json!({"cx": 0.0, "cy": 0.0, "span": 10.0, "objects": {}})
+}
+
+/// The part effect's defaults.
+pub fn part_defaults() -> Value {
+    json!({"obj": "", "draw": 1.0})
+}
+
+/// The catalogue's documentation.
+pub const CONSTRUCTION_DOC: &str = "{cx, cy: the window's centre (0, 0), span: its width in data units across the group's box (10; y up), objects: {name: {kind, of: [names], …}} (see math.construction.eval for the kinds)} a dynamic geometry figure on a group: each member with a Construction Part effect is drawn from one object every frame, so moving a free point moves everything built from it. Free numbers are keyable: effect:math.construction:/objects/A/x, /objects/P/t, /objects/r/angle; math.construction.create makes one";
+
+/// The part effect's documentation.
+pub const PART_DOC: &str = "{obj: an object's name (none: the member is left as it is, like the window), draw: 0–1 (1; how much is drawn: segments grow from their first point, lines from the middle, circles like a compass from the point they pass through, arcs and polygons along their length, points, labels and marks grow in; keyable as effect:math.constructionPart:/draw), as: \"shape\"|\"label\"|\"sector\" (shape: the object itself; label: text at it; sector: an angle's filled wedge), r: pt (points: 3.5), radius: pt (angle marks: 20), arcs: 1–4 (angle marks: equal angles share a count), spacing: pt (4), right: bool (a square mark; default when the angle is 90°), size: pt (marks: 10; labels: 14), at: 0–1 (marks along the segment: 0.5), text: label text ({name} is replaced by that measure's value, angles in degrees; default the object's name, or its value for a measure), digits: 0–6 (2), offset: [dx, dy] pt (labels, y down: [7, -7] by points), x, y: data units (a measure's label without an object to sit by)} what a member of a group with a Construction effect draws, from the group's construction each frame; outside such a group it changes nothing";
+
+fn f(p: &Value, k: &str, d: f64) -> f64 {
+    p.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d)
+}
+
+/// The view of a construction's window in a box, and the construction worked out: shared by every member, so a group
+/// is evaluated once per frame however many members it has.
+pub struct Figure {
+    fc: Point,
+    dc: [f64; 2],
+    /// Data units per pt.
+    k: f64,
+    window: [f64; 4],
+    c: Construction,
+    vals: Vec<Val>,
+}
+
+impl Figure {
+    /// The construction of `p` in the box `b`, worked out (none when the window or the construction is bad).
+    pub fn new(p: &Value, b: Rect) -> Option<Figure> {
+        let span = f(p, "span", 10.0);
+        if !(span > 0.0 && span < 1e12 && b.width() > 1e-6 && b.height() >= 0.0 && b.height() / b.width() < 1e6) {
+            return None;
+        }
+        let k = span / b.width();
+        let dc = [f(p, "cx", 0.0), f(p, "cy", 0.0)];
+        let (hw, hh) = (span / 2.0, b.height() * k / 2.0);
+        let c = construction_of(p).ok()?;
+        let vals = c.eval();
+        Some(Figure { fc: b.center(), dc, k, window: [dc[0] - hw, dc[1] - hh, dc[0] + hw, dc[1] + hh], c, vals })
+    }
+
+    /// The value of the object called `id`.
+    pub fn value(&self, id: &str) -> Option<&Val> {
+        self.vals.get(self.c.index(id)?)
+    }
+
+    pub fn construction(&self) -> &Construction {
+        &self.c
+    }
+
+    pub fn values(&self) -> &[Val] {
+        &self.vals
+    }
+
+    /// Page point of data point `p`.
+    pub fn page(&self, p: P2) -> Point {
+        Point::new(self.fc.x + (p[0] - self.dc[0]) / self.k, self.fc.y - (p[1] - self.dc[1]) / self.k)
+    }
+
+    /// Data point of page point `q`.
+    pub fn data(&self, q: Point) -> P2 {
+        [self.dc[0] + (q.x - self.fc.x) * self.k, self.dc[1] - (q.y - self.fc.y) * self.k]
+    }
+
+    /// Data units per pt.
+    pub fn scale(&self) -> f64 {
+        self.k
+    }
+
+    /// The member's geometry: `path` replaced by its part's drawing (`part` none, or without `obj`: as it is).
+    pub fn draw(&self, path: &PathData, part: Option<&Value>) -> PathData {
+        let Some(q) = part else { return path.clone() };
+        let obj = q.get("obj").and_then(Value::as_str).unwrap_or("");
+        if obj.is_empty() {
+            return path.clone();
+        }
+        let Some(v) = self.value(obj) else { return PathData::default() };
+        let d = f(q, "draw", 1.0).clamp(0.0, 1.0);
+        if d <= 0.0 {
+            return PathData::default();
+        }
+        let mut out = BezPath::new();
+        match q.get("as").and_then(Value::as_str).unwrap_or("shape") {
+            "label" => return self.label(obj, v, q, d),
+            "sector" => self.sector(&mut out, v, q, d),
+            _ => self.shape(&mut out, v, q, d),
+        }
+        PathData::from_bezpath(&out)
+    }
+
+    fn reach(&self) -> f64 {
+        4.0 * (self.window[2] - self.window[0]).max(self.window[3] - self.window[1]) + self.dc[0].hypot(self.dc[1])
+    }
+
+    /// The part of the segment a–b inside the window, as data points.
+    fn clip(&self, a: P2, b: P2) -> Option<(P2, P2)> {
+        let (t0, t1) = linalg::clip_segment(a, b, self.window)?;
+        let at = |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        Some((at(t0), at(t1)))
+    }
+
+    fn polyline(&self, out: &mut BezPath, pts: &[P2], d: f64, close: bool) {
+        // the first d of its length
+        let mut total = 0.0;
+        for w in pts.windows(2) {
+            total += (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+        }
+        let Some(first) = pts.first() else { return };
+        let mut left = total * d;
+        out.move_to(self.page(*first));
+        for w in pts.windows(2) {
+            let l = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+            if l >= left {
+                let s = if l > 0.0 { left / l } else { 0.0 };
+                out.line_to(self.page([w[0][0] + (w[1][0] - w[0][0]) * s, w[0][1] + (w[1][1] - w[0][1]) * s]));
+                return;
+            }
+            out.line_to(self.page(w[1]));
+            left -= l;
+        }
+        if close && d >= 1.0 {
+            out.close_path();
+        }
+    }
+
+    /// An arc about `c` (data) of radius `r` pt from data angle `a0` sweeping `sweep` (radians, counter-clockwise
+    /// in data space).
+    fn arc_pt(&self, out: &mut BezPath, c: P2, r: f64, a0: f64, sweep: f64, start: bool) {
+        if !(r > 0.0 && r.is_finite() && sweep.is_finite() && a0.is_finite()) {
+            return;
+        }
+        let pc = self.page(c);
+        // page y runs down: a data angle a is the page angle −a
+        let arc = kurbo::Arc::new(pc, (r, r), -a0, -sweep, 0.0);
+        let p0 = Point::new(pc.x + r * a0.cos(), pc.y - r * a0.sin());
+        if start {
+            out.move_to(p0);
+        } else {
+            out.line_to(p0);
+        }
+        arc.to_cubic_beziers(0.05, |p1, p2, p3| out.curve_to(p1, p2, p3));
+    }
+
+    fn shape(&self, out: &mut BezPath, v: &Val, q: &Value, d: f64) {
+        match v {
+            Val::Point(p) => {
+                let r = f(q, "r", 3.5).clamp(0.0, 200.0) * d;
+                if r > 0.0 {
+                    self.arc_pt(out, *p, r, 0.0, TAU, true);
+                    if !out.elements().is_empty() {
+                        out.close_path();
+                    }
+                }
+            }
+            Val::Line { p, q: e, extent } => {
+                let dir = [e[0] - p[0], e[1] - p[1]];
+                let l = dir[0].hypot(dir[1]);
+                if l <= 0.0 {
+                    return;
+                }
+                let u = [dir[0] / l * self.reach(), dir[1] / l * self.reach()];
+                let (a, b) = match extent {
+                    Extent::Segment => (*p, *e),
+                    Extent::Ray => (*p, [p[0] + u[0], p[1] + u[1]]),
+                    Extent::Line => ([p[0] - u[0], p[1] - u[1]], [p[0] + u[0], p[1] + u[1]]),
+                };
+                let Some((a, b)) = self.clip(a, b) else { return };
+                let (a, b) = if *extent == Extent::Line {
+                    // grows from the middle out
+                    let m = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+                    let h = [(b[0] - a[0]) / 2.0 * d, (b[1] - a[1]) / 2.0 * d];
+                    ([m[0] - h[0], m[1] - h[1]], [m[0] + h[0], m[1] + h[1]])
+                } else {
+                    (a, [a[0] + (b[0] - a[0]) * d, a[1] + (b[1] - a[1]) * d])
+                };
+                out.move_to(self.page(a));
+                out.line_to(self.page(b));
+            }
+            Val::Circle { c, r, start } => {
+                self.arc_pt(out, *c, r / self.k, *start, TAU * d, true);
+                if d >= 1.0 && !out.elements().is_empty() {
+                    out.close_path();
+                }
+            }
+            Val::Arc { c, r, a0, a1 } => self.arc_pt(out, *c, r / self.k, *a0, (a1 - a0) * d, true),
+            Val::Polygon(ps) => {
+                let mut pts = ps.clone();
+                if let Some(first) = ps.first() {
+                    pts.push(*first);
+                }
+                self.polyline(out, &pts, d, true);
+            }
+            Val::Curve(runs) => {
+                let total: usize = runs.iter().map(Vec::len).sum();
+                let mut left = (total as f64 * d).round() as usize;
+                for run in runs {
+                    if left < 2 {
+                        break;
+                    }
+                    let n = run.len().min(left);
+                    self.polyline(out, &run[..n], 1.0, false);
+                    left -= n;
+                }
+            }
+            Val::Angle { a, v, b, deg } => self.angle_mark(out, *a, *v, *b, *deg, q, d),
+            Val::Mark { p, q: e, n, parallel } => self.marks(out, *p, *e, *n, *parallel, q, d),
+            Val::None | Val::Number(_) => {}
+        }
+    }
+
+    /// The data angle of the ray v → a, and the signed sweep (−π, π] to the ray v → b.
+    fn angle_span(a: P2, v: P2, b: P2) -> (f64, f64) {
+        let a0 = (a[1] - v[1]).atan2(a[0] - v[0]);
+        let a1 = (b[1] - v[1]).atan2(b[0] - v[0]);
+        let mut s = (a1 - a0).rem_euclid(TAU);
+        if s > std::f64::consts::PI {
+            s -= TAU;
+        }
+        (a0, s)
+    }
+
+    fn is_right(q: &Value, deg: f64) -> bool {
+        q.get("right").and_then(Value::as_bool).unwrap_or((deg - 90.0).abs() < 0.5)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn angle_mark(&self, out: &mut BezPath, a: P2, v: P2, b: P2, deg: f64, q: &Value, d: f64) {
+        let r = f(q, "radius", 20.0).clamp(1.0, 500.0);
+        let (a0, s) = Self::angle_span(a, v, b);
+        if Self::is_right(q, deg) {
+            let k = r / std::f64::consts::SQRT_2 * self.k;
+            let (ua, ub) = ([a0.cos(), a0.sin()], [(a0 + s).cos(), (a0 + s).sin()]);
+            let p1 = [v[0] + ua[0] * k, v[1] + ua[1] * k];
+            let p2 = [v[0] + (ua[0] + ub[0]) * k, v[1] + (ua[1] + ub[1]) * k];
+            let p3 = [v[0] + ub[0] * k, v[1] + ub[1] * k];
+            self.polyline(out, &[p1, p2, p3], d, false);
+            return;
+        }
+        let n = f(q, "arcs", 1.0).clamp(1.0, 4.0) as usize;
+        let gap = f(q, "spacing", 4.0).clamp(0.5, 50.0);
+        for i in 0..n {
+            self.arc_pt(out, v, r + i as f64 * gap, a0, s * d, true);
+        }
+    }
+
+    fn sector(&self, out: &mut BezPath, v: &Val, q: &Value, d: f64) {
+        let Val::Angle { a, v, b, deg } = v else { return self.shape(out, v, q, d) };
+        let r = f(q, "radius", 20.0).clamp(1.0, 500.0);
+        let (a0, s) = Self::angle_span(*a, *v, *b);
+        if Self::is_right(q, *deg) {
+            let k = r / std::f64::consts::SQRT_2 * self.k * d;
+            let (ua, ub) = ([a0.cos(), a0.sin()], [(a0 + s).cos(), (a0 + s).sin()]);
+            out.move_to(self.page(*v));
+            out.line_to(self.page([v[0] + ua[0] * k, v[1] + ua[1] * k]));
+            out.line_to(self.page([v[0] + (ua[0] + ub[0]) * k, v[1] + (ua[1] + ub[1]) * k]));
+            out.line_to(self.page([v[0] + ub[0] * k, v[1] + ub[1] * k]));
+            out.close_path();
+            return;
+        }
+        out.move_to(self.page(*v));
+        self.arc_pt(out, *v, r, a0, s * d, false);
+        out.close_path();
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn marks(&self, out: &mut BezPath, p: P2, e: P2, n: u32, parallel: bool, q: &Value, d: f64) {
+        let (pa, pb) = (self.page(p), self.page(e));
+        let dv = pb - pa;
+        let l = dv.hypot();
+        if l <= 1e-9 {
+            return;
+        }
+        let u = dv / l;
+        let nrm = Vec2::new(-u.y, u.x);
+        let size = f(q, "size", if parallel { 9.0 } else { 10.0 }).clamp(1.0, 200.0) * d;
+        let gap = f(q, "spacing", if parallel { 5.0 } else { 4.0 }).clamp(0.5, 100.0);
+        let mid = pa + dv * f(q, "at", 0.5).clamp(0.0, 1.0);
+        let n = n.clamp(1, 6) as usize;
+        for i in 0..n {
+            let off = (i as f64 - (n as f64 - 1.0) / 2.0) * gap;
+            let c = mid + u * off;
+            if parallel {
+                // an open arrowhead pointing p → q
+                let back = c - u * (size * 0.6);
+                out.move_to(back + nrm * (size * 0.5));
+                out.line_to(c);
+                out.line_to(back - nrm * (size * 0.5));
+            } else {
+                out.move_to(c + nrm * (size / 2.0));
+                out.line_to(c - nrm * (size / 2.0));
+            }
+        }
+    }
+
+    /// A measure's value as text (angles in degrees with °).
+    fn measure_text(&self, id: &str, digits: usize) -> Option<String> {
+        let v = self.value(id)?;
+        let x = v.number()?;
+        let s = format!("{:.*}", digits, if x.abs() < 0.5 * 10f64.powi(-(digits as i32)) { 0.0 } else { x }).replace('-', "\u{2212}");
+        Some(if matches!(v, Val::Angle { .. }) { format!("{s}°") } else { s })
+    }
+
+    /// The label's text: `text` with `{name}` replaced by measures, or the object's name (a measure: its value).
+    pub fn label_text(&self, obj: &str, v: &Val, q: &Value) -> String {
+        let digits = f(q, "digits", 2.0).clamp(0.0, 6.0) as usize;
+        let given = q.get("text").and_then(Value::as_str);
+        let template = match given {
+            Some(t) => t.to_string(),
+            None if v.number().is_some() => format!("{{{obj}}}"),
+            None => obj.to_string(),
+        };
+        let mut out = String::new();
+        let mut rest = template.as_str();
+        while let Some(i) = rest.find('{') {
+            out.push_str(&rest[..i]);
+            let after = &rest[i + 1..];
+            match after.find('}') {
+                Some(j) => {
+                    let name = &after[..j];
+                    out.push_str(&self.measure_text(name, digits).unwrap_or_else(|| "–".into()));
+                    rest = &after[j + 1..];
+                }
+                None => {
+                    out.push('{');
+                    rest = after;
+                }
+            }
+        }
+        out.push_str(rest);
+        out
+    }
+
+    /// Where a label sits (page point) and its anchor (0 left, 0.5 centred).
+    fn label_place(&self, v: &Val, q: &Value, size: f64) -> Option<(Point, f64)> {
+        let off = q.get("offset").and_then(Value::as_array).and_then(|a| Some(Vec2::new(a.first()?.as_f64()?, a.get(1)?.as_f64()?)));
+        let shift = |p: Point, d: Vec2| p + off.unwrap_or(d);
+        Some(match v {
+            Val::Point(p) => (shift(self.page(*p), Vec2::new(7.0, -7.0)), 0.0),
+            Val::Line { p, q: e, extent } => {
+                let (a, b) = match extent {
+                    Extent::Segment => (*p, *e),
+                    _ => self.clip(*p, *e).unwrap_or((*p, *e)),
+                };
+                let (pa, pb) = (self.page(a), self.page(b));
+                let m = pa.midpoint(pb);
+                let dv = pb - pa;
+                let l = dv.hypot().max(1e-9);
+                let mut nrm = Vec2::new(dv.y, -dv.x) / l;
+                if nrm.y > 0.0 {
+                    nrm = -nrm;
+                }
+                (shift(m, nrm * (0.8 * size) + Vec2::new(0.0, 0.35 * size)), 0.5)
+            }
+            Val::Circle { c, r, .. } | Val::Arc { c, r, .. } => {
+                let a = std::f64::consts::FRAC_PI_4;
+                (shift(self.page([c[0] + r * a.cos(), c[1] + r * a.sin()]), Vec2::new(5.0, -5.0)), 0.0)
+            }
+            Val::Polygon(ps) if !ps.is_empty() => {
+                let n = ps.len() as f64;
+                let cx = ps.iter().map(|p| p[0]).sum::<f64>() / n;
+                let cy = ps.iter().map(|p| p[1]).sum::<f64>() / n;
+                (shift(self.page([cx, cy]), Vec2::new(0.0, 0.35 * size)), 0.5)
+            }
+            Val::Angle { a, v, b, .. } => {
+                let (a0, s) = Self::angle_span(*a, *v, *b);
+                let mid = a0 + s / 2.0;
+                let r = f(q, "radius", 20.0) + f(q, "gap", 0.9 * size);
+                let pv = self.page(*v);
+                (shift(Point::new(pv.x + r * mid.cos(), pv.y - r * mid.sin()), Vec2::new(0.0, 0.35 * size)), 0.5)
+            }
+            Val::Mark { p, q: e, .. } => (shift(self.page(*p).midpoint(self.page(*e)), Vec2::new(0.0, -0.8 * size)), 0.5),
+            _ => {
+                let (w, h) = (self.window[2] - self.window[0], self.window[3] - self.window[1]);
+                let x = f(q, "x", self.window[0] + 0.03 * w);
+                let row = f(q, "row", 0.0).clamp(0.0, 1000.0);
+                let y = f(q, "y", self.window[3] - 0.08 * h - row * 1.5 * size * self.k);
+                (shift(self.page([x, y]), Vec2::ZERO), 0.0)
+            }
+        })
+    }
+
+    fn label(&self, obj: &str, v: &Val, q: &Value, d: f64) -> PathData {
+        let size = f(q, "size", 14.0).clamp(1.0, 500.0);
+        // a measure may sit by another object
+        let at = q.get("at").and_then(Value::as_str).and_then(|n| self.value(n)).unwrap_or(v);
+        if v.is_none() {
+            return PathData::default();
+        }
+        let s = self.label_text(obj, v, q);
+        if s.trim().is_empty() {
+            return PathData::default();
+        }
+        let Some((base, anchor)) = self.label_place(at, q, size) else { return PathData::default() };
+        let style = splinx_doc::text::CharStyle { size, ..Default::default() };
+        let t = splinx_doc::TextObject::point(Point::ZERO, &s, style);
+        let (_, outline) = crate::reshape::glyph_outlines(&t);
+        let bb = kurbo::Shape::bounding_box(&outline);
+        let mut base = base;
+        base.x -= anchor * bb.width();
+        // grows in about the text's middle
+        let c = Point::new(base.x + bb.center().x, base.y + bb.center().y);
+        let xf = Affine::translate(c.to_vec2()) * Affine::scale(d) * Affine::translate(-c.to_vec2()) * Affine::translate(base.to_vec2());
+        PathData::from_bezpath(&(xf * outline))
+    }
+}
+
+/// The parameters of `n`'s Construction Part effect.
+pub fn part_of(n: &splinx_doc::Node) -> Option<&Value> {
+    n.appearance.effects.iter().rev().find(|e| e.visible && e.id == CONSTRUCTION_PART).map(|e| &e.params)
+}
+
+/// One path drawn from a construction (outside a group: its own part).
+pub fn construction(path: &PathData, b: Rect, p: &Value, part: Option<&Value>) -> PathData {
+    Figure::new(p, b).map_or_else(|| path.clone(), |fig| fig.draw(path, part))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -274,5 +706,145 @@ mod tests {
         assert!(bad(json!({"A": {"kind": "calc", "expr": "1 +"}})).starts_with("A:"));
         assert!(bad(json!({"A": {"kind": "locus", "of": ["B", "C"], "from": 0}})).contains("to"));
         assert!(bad(json!([1, 2])).contains("objects"));
+    }
+
+    const BOX: Rect = Rect::new(0.0, 0.0, 400.0, 240.0);
+
+    fn fig() -> Figure {
+        // 40 pt per unit, the origin at (200, 120)
+        let p = json!({"objects": {
+            "A": {"kind": "point", "x": -2, "y": 0},
+            "B": {"kind": "point", "x": 2, "y": 0},
+            "O": {"kind": "midpoint", "of": ["A", "B"]},
+            "c": {"kind": "circle", "of": ["O", "B"]},
+            "P": {"kind": "on", "of": ["c"], "t": std::f64::consts::FRAC_PI_2},
+            "ab": {"kind": "segment", "of": ["A", "B"]},
+            "l": {"kind": "line", "of": ["A", "B"]},
+            "ang": {"kind": "angle", "of": ["A", "P", "B"]},
+            "len": {"kind": "length", "of": ["A", "P"]},
+            "t": {"kind": "ticks", "of": ["A", "O"], "n": 2},
+        }});
+        Figure::new(&p, BOX).unwrap()
+    }
+
+    fn pts(p: &PathData) -> Vec<Point> {
+        p.to_bezpath().elements().iter().filter_map(|e| e.end_point()).collect()
+    }
+
+    fn stub() -> PathData {
+        let mut b = BezPath::new();
+        b.move_to((200.0, 120.0));
+        b.line_to((201.0, 120.0));
+        PathData::from_bezpath(&b)
+    }
+
+    #[test]
+    fn parts_are_drawn_from_the_construction() {
+        let f = fig();
+        let part = |q: Value| f.draw(&stub(), Some(&q));
+        // a segment from A (120, 120) to B (280, 120), half drawn
+        assert_eq!(pts(&part(json!({"obj": "ab"}))), vec![Point::new(120.0, 120.0), Point::new(280.0, 120.0)]);
+        assert_eq!(pts(&part(json!({"obj": "ab", "draw": 0.5})))[1], Point::new(200.0, 120.0));
+        assert!(part(json!({"obj": "ab", "draw": 0})).is_empty());
+        // a line runs across the whole window
+        let l = pts(&part(json!({"obj": "l"})));
+        assert!((l[0].x - 0.0).abs() < 1e-9 && (l[1].x - 400.0).abs() < 1e-9, "{l:?}");
+        // the circle starts at B like a compass: a quarter drawn ends at P (200, 40)
+        let c = pts(&part(json!({"obj": "c", "draw": 0.25})));
+        assert!((c[0] - Point::new(280.0, 120.0)).hypot() < 1e-9 && (c.last().unwrap().to_vec2() - Vec2::new(200.0, 40.0)).hypot() < 1e-6, "{c:?}");
+        // a point is a dot
+        let b = part(json!({"obj": "P", "r": 4})).to_bezpath();
+        assert!((kurbo::Shape::bounding_box(&b).center() - Point::new(200.0, 40.0)).hypot() < 1e-6);
+        // Thales: the angle at P is right, marked with a square
+        assert_eq!(pts(&part(json!({"obj": "ang"}))).len(), 3);
+        assert!(pts(&part(json!({"obj": "ang", "right": false, "arcs": 2}))).len() >= 4);
+        assert!(!part(json!({"obj": "ang", "as": "sector"})).is_empty());
+        // two ticks across A–O
+        assert_eq!(pts(&part(json!({"obj": "t"}))).len(), 4);
+        // labels are glyph outlines; a measure's label shows its value
+        assert!(!part(json!({"obj": "A", "as": "label"})).is_empty());
+        assert_eq!(f.label_text("len", f.value("len").unwrap(), &json!({})), "2.83");
+        assert_eq!(f.label_text("ang", f.value("ang").unwrap(), &json!({"text": "∠APB = {ang}", "digits": 1})), "∠APB = 90.0°");
+        assert_eq!(f.label_text("A", f.value("A").unwrap(), &json!({"text": "{nope}"})), "–");
+        // no object: as it is; an unknown one: nothing
+        assert_eq!(part(json!({})), stub());
+        assert!(part(json!({"obj": "zz"})).is_empty());
+        assert_eq!(f.draw(&stub(), None), stub());
+    }
+
+    #[test]
+    fn a_group_is_worked_out_once_and_its_members_drawn_from_it() {
+        use splinx_doc::{Appearance, Effect, Node, NodeId, NodeKind};
+        let mut frame = BezPath::new();
+        frame.move_to((0.0, 0.0));
+        frame.line_to((400.0, 0.0));
+        frame.line_to((400.0, 240.0));
+        frame.line_to((0.0, 240.0));
+        frame.close_path();
+        let window = Node::path(NodeId(2), PathData::from_bezpath(&frame), Appearance::default());
+        let mut seg = Node::path(NodeId(3), stub(), Appearance::default());
+        seg.appearance.effects.push(Effect { id: CONSTRUCTION_PART.into(), params: json!({"obj": "ab"}), visible: true });
+        let mut g = Node::new(NodeId(1), NodeKind::Group { children: vec![std::sync::Arc::new(window), std::sync::Arc::new(seg)], clip: false });
+        g.appearance.effects.push(Effect {
+            id: CONSTRUCTION.into(),
+            params: json!({"objects": {"A": {"kind": "point", "x": -1, "y": 1}, "B": {"kind": "point", "x": 1, "y": -1}, "ab": {"kind": "segment", "of": ["A", "B"]}}}),
+            visible: true,
+        });
+        let art = crate::evaluate_container(&g).unwrap();
+        let NodeKind::Group { children, .. } = &art.kind else { panic!() };
+        let p = children[1].path_data().unwrap();
+        assert_eq!(pts(p), vec![Point::new(160.0, 80.0), Point::new(240.0, 160.0)]);
+    }
+
+    #[test]
+    fn odd_settings_never_panic() {
+        let p = json!({"span": 0, "objects": {"A": {"kind": "point", "x": 1e300, "y": -1e300}}});
+        assert!(Figure::new(&p, BOX).is_none());
+        let p = json!({"span": 1e-9, "objects": {"A": {"kind": "point", "x": 1e300}, "c": {"kind": "circle", "of": ["A"], "r": 1e300}, "B": {"kind": "point"}, "l": {"kind": "ray", "of": ["A", "B"]}, "a": {"kind": "angle", "of": ["A", "B", "A"]}}});
+        let f = Figure::new(&p, BOX).unwrap();
+        for obj in ["A", "c", "l", "a", "B"] {
+            for q in [json!({"obj": obj}), json!({"obj": obj, "as": "label"}), json!({"obj": obj, "as": "sector", "draw": 0.3, "radius": 1e9})] {
+                let _ = f.draw(&stub(), Some(&q));
+            }
+        }
+    }
+
+    /// ms per frame of a group of many members, the construction worked out once (run with --ignored --nocapture).
+    #[test]
+    #[ignore]
+    fn bench_figure() {
+        for rings in [10usize, 25, 50, 100] {
+            let mut objects = Map::new();
+            for i in 0..rings {
+                let a = TAU * i as f64 / rings as f64;
+                objects.insert(format!("P{i}"), json!({"kind": "point", "x": 3.0 * a.cos(), "y": 3.0 * a.sin()}));
+            }
+            for i in 0..rings {
+                let j = (i + 1) % rings;
+                let k = (i + 2) % rings;
+                objects.insert(format!("M{i}"), json!({"kind": "midpoint", "of": [format!("P{i}"), format!("P{j}")]}));
+                objects.insert(format!("C{i}"), json!({"kind": "circle", "of": [format!("P{i}"), format!("P{j}")]}));
+                objects.insert(format!("S{i}"), json!({"kind": "segment", "of": [format!("P{i}"), format!("P{j}")]}));
+                objects.insert(format!("B{i}"), json!({"kind": "bisector", "of": [format!("P{i}"), format!("P{j}")]}));
+                objects.insert(format!("F{i}"), json!({"kind": "foot", "of": [format!("P{k}"), format!("B{i}")]}));
+                objects.insert(format!("A{i}"), json!({"kind": "angle", "of": [format!("P{i}"), format!("P{j}"), format!("P{k}")]}));
+            }
+            for i in 0..rings {
+                objects.insert(format!("X{i}"), json!({"kind": "intersect", "of": [format!("C{i}"), format!("C{}", (i + 1) % rings)]}));
+            }
+            let names: Vec<String> = objects.keys().cloned().collect();
+            let mut p = json!({"objects": objects});
+            let parts: Vec<Value> = names.iter().map(|n| json!({"obj": n})).collect();
+            let frames = 200;
+            let start = std::time::Instant::now();
+            for fr in 0..frames {
+                p["objects"]["P0"]["x"] = json!(3.0 + fr as f64 * 1e-3);
+                let f = Figure::new(&p, BOX).unwrap();
+                for q in &parts {
+                    let _ = f.draw(&stub(), Some(q));
+                }
+            }
+            println!("{} objects, one member each: {:.3} ms per frame", names.len(), start.elapsed().as_secs_f64() * 1000.0 / frames as f64);
+        }
     }
 }

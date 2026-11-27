@@ -842,6 +842,22 @@ Dynamic geometry: a construction is a map of named objects, each built from othe
   keeps its branch while points are dragged. Near tangency the discriminant snaps to 0 (relative tolerance 1e-9), so a
   touching pair never flickers between one point and none. Undefined objects (parallel lines, circles apart) are
   null. `set` changes free numbers first.
+- `math.construction.create {x?, y?, width?, height?, cx?, cy?, span?, objects?, theme?, background?, labels?,
+  lineWidth?, pointSize?, labelSize?, name?}` → `{id, parts: {name: {shape?, label?, sector?}}}`: a clip group (the
+  window) with the live effect `math.construction` (Effect › Mathematics › Construction) holding the objects, and one
+  member per drawn piece, each with a `math.constructionPart {obj, draw, as, …}` effect: the member is drawn from that
+  object every frame, and the construction is worked out once per frame for the whole group. An object's `style`
+  (`stroke`, `fill`, `width`, `opacity`, `dash`, `r`, `label`, `show`, and for angles `radius`, `arcs`, `right`) sets
+  its members' look. Keys: `effect:math.construction:/objects/A/x` (free points), `/objects/P/t` (points on objects),
+  `/objects/r/angle`, `/objects/m/t`; `effect:math.constructionPart:/draw` (0–1) on a member reveals it (segments grow
+  from their first point, lines from the middle, circles like a compass from the point they pass through). Labels are
+  glyph outlines; `{name}` in a label's text is that measure's value. One undo step.
+- `math.construction.add {id, objects}` → `{id, parts}`; `math.construction.remove {id, names}` → `{id, removed}`
+  (with everything built from them); `math.construction.list {id?}` → `{id, objects, values, order, parts, free,
+  window}`; `math.construction.expand {id?}` → `{id}` (plain paths as drawn now).
+- `math.construction.move {id, name, x?, y?, t?, angle?, to?: [x, y] page pt, at?: s, ease?}` → `{id, name, numbers,
+  values}`: moves a free number; `to` puts a free point there or a point on an object at the nearest place on it;
+  with `at` the numbers are keyed there instead.
 
 ## TikZ figures
 
