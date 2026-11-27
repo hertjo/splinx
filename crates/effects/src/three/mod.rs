@@ -1100,6 +1100,11 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
                 }
                 continue;
             }
+            // a flow in space: the lines it draws now
+            if let Some(lines) = crate::flow3d::resolve(c) {
+                out.extend(lines.into_iter().filter(|l| line::points_of(l).is_some()).map(|l| Member::Line(Cow::Owned(l))));
+                continue;
+            }
             if line::is_line(c) {
                 if line::points_of(c).is_some() {
                     out.push(Member::Line(Cow::Borrowed(c)));

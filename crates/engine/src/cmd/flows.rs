@@ -62,6 +62,33 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             flow
         ),
+        cmd!(
+            query "math.streamlines",
+            "Stream Lines",
+            [],
+            None,
+            "{f (a plane field [u, v] in x, y and t; see math.integrate) | preset, params?, window?: [x0, y0, x1, y1] (default the preset's, else [-2, -2, 2, 2]), spacing?: data units between lines (a thirtieth of the window), test?: 0.5 (a line stops this many spacings from another), t?: 0} evenly spaced stream lines (Jobard–Lefer), each in the field's direction, at most 2000 → {lines: [polyline], speed: [[|f| at each point]], spacing}",
+            always,
+            stream
+        ),
+        cmd!(
+            "math.flow3d",
+            "Flow in Space",
+            [],
+            None,
+            "{scene?: a threeD.scene group to add to (else a new scene), preset?: lorenz|rossler (default lorenz) | f: text [u, v, w] in x, y, z and t, params?, <parameter>?: number, mode?: trajectory|cloud, start?: [x, y, z], pair?: number | [dx, dy, dz] (a second trajectory that far away; trajectory mode), origin?: [x, y] the scene point at the system's centre (the artboard's), unit?: pt per data unit (lorenz 6, rossler 9), centre?: [x, y, z] data, up?: z|y, dt?, chunks?: 64, fade?: 0.15, trail?: time units shown (0: all; cloud 0.3), count?: 1000 (cloud, at most 5000), radius?: 1 (cloud), seed?, rate?: 1, time? (given: no clock), clock?: bool, orbit?: degrees per second the camera turns (the scene's rotateZ gets an expression of t), rotateX?: -12, rotateZ?: 0, colors?: [hex, hex] (sky, coral), lineWidth?: 1.2, name?} a system in space drawn in a 3D scene by the Effect › Mathematics › Flow in Space effect: a trajectory drawing itself (a fading tail in depth-sorted pieces) or a cloud of comets, through the scene's camera among its members; /time gets the expression t. Keys: effect:math.flow3d:/rho, /time; effect:threeD.scene:/rotateZ; one undo step → {id: the scene, members: {name: id}, params}",
+            has_doc,
+            flow3d
+        ),
+        cmd!(
+            "math.separationPlot",
+            "Separation Plot",
+            [],
+            None,
+            "{x?, y?, width?: 420, height?: 200, preset?: lorenz (default) | rossler | f, params?, <parameter>?: number, start?: [x, y, z] (lorenz: [-8, 7, 27]), delta?: [1e-9, 0, 0], t1?: 30, dt?, yMin?: -10, yMax?: 2 (log10 distance at the bottom and top), slope?: true (the dashed line of growth at the largest Lyapunov exponent), theme?: dark|light, labelSize?: 11, rate?, time? (given: no clock), clock?, name?} the distance between two trajectories that start delta apart, on a log scale against time, drawn up to the Timeline's time by the Effect › Mathematics › Separation Plot effect, with axes, decade and time ticks; one undo step → {id, lyapunov, final: the last log10 distance}",
+            has_doc,
+            separation_plot
+        ),
     ]
 }
 
@@ -804,6 +831,416 @@ fn flow(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"ids": targets.iter().map(|i| i.0).collect::<Vec<_>>(), "params": uses}))
 }
 
+/// The Flow in Space settings that are numbers, with their ranges.
+const FLOW3D_NUMBERS: [(&str, f64, f64); 11] = [
+    ("time", -1e9, 1e9),
+    ("rate", -1e6, 1e6),
+    ("dt", 1e-5, 10.0),
+    ("unit", 1e-6, 1e6),
+    ("chunks", 1.0, 512.0),
+    ("fade", 0.0, 1.0),
+    ("trail", 0.0, 1e6),
+    ("count", 0.0, 5000.0),
+    ("radius", 0.0, 1e9),
+    ("seed", 0.0, 1e15),
+    ("lineWidth", 0.01, 50.0),
+];
+
+/// Where a preset in space sits in a scene: the data point at the scene's middle, and pt per data unit.
+fn space_fit(name: &str) -> ([f64; 3], f64) {
+    match name {
+        "rossler" => ([1.0, -1.0, 4.0], 9.0),
+        _ => ([0.0, 0.0, 25.0], 6.0),
+    }
+}
+
+fn point3(cmd: &str, p: &Value, key: &str) -> Result<Option<[f64; 3]>> {
+    match p.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => point_of(cmd, v, key).map(Some),
+    }
+}
+
+fn flow3d(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "math.flow3d";
+    let mut q = if p.is_object() { p.clone() } else { json!({}) };
+    if q.get("f").is_none() && q.get("preset").is_none() {
+        q["preset"] = json!("lorenz");
+    }
+    let (f, pre) = field_of(CMD, &q, 3)?;
+    if let Some(k) = f.param_names().iter().find(|k| effects::FLOW3D_KEYS.contains(&k.as_str())) {
+        return Err(bad(CMD, format!("f: {k} is one of the effect's own settings; call the parameter something else")));
+    }
+    let src = match q.get("f") {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(a)) => format!("[{}]", a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")),
+        _ => pre.map(|pr| pr.f.to_string()).unwrap_or_default(),
+    };
+    let mut given = serde_json::Map::new();
+    given.insert("f".into(), json!(src));
+    let mut uses = vec![];
+    for (n, v) in f.param_names().iter().zip(f.params()) {
+        let top = q.get(n.as_str()).and_then(Value::as_f64).filter(|x| x.is_finite());
+        given.insert(n.clone(), json!(top.unwrap_or(*v)));
+        uses.push(n.clone());
+    }
+    let (centre, unit) = space_fit(pre.map_or("", |pr| pr.name));
+    given.insert("centre".into(), json!(point3(CMD, &q, "centre")?.unwrap_or(centre)));
+    given.insert("unit".into(), json!(unit));
+    if let Some(pr) = pre {
+        given.insert("dt".into(), json!(pr.dt));
+    }
+    let start = point3(CMD, &q, "start")?.or(pre.map(|pr| pr.start)).unwrap_or([0.1, 0.0, 0.0]);
+    given.insert("start".into(), json!(start));
+    match q.get("mode").map(|v| v.as_str()) {
+        None => {}
+        Some(Some(m @ ("trajectory" | "cloud"))) => {
+            given.insert("mode".into(), json!(m));
+        }
+        _ => return Err(bad(CMD, "mode: trajectory or cloud")),
+    }
+    match q.get("up").map(|v| v.as_str()) {
+        None => {}
+        Some(Some(u @ ("y" | "z"))) => {
+            given.insert("up".into(), json!(u));
+        }
+        _ => return Err(bad(CMD, "up: y or z")),
+    }
+    const OWN: [&str; 17] = [
+        "scene", "f", "preset", "params", "mode", "start", "centre", "up", "pair", "orbit", "rotateX", "rotateZ", "colors", "theme", "name", "clock",
+        "origin",
+    ];
+    if let Some(o) = q.as_object() {
+        for (k, v) in o {
+            if let Some((_, lo, hi)) = FLOW3D_NUMBERS.iter().find(|n| n.0 == k) {
+                let x = v.as_f64().filter(|x| (*lo..=*hi).contains(x)).ok_or_else(|| bad(CMD, format!("{k}: a number {lo}–{hi}")))?;
+                if k != "lineWidth" {
+                    given.insert(k.clone(), json!(x));
+                }
+            } else if !OWN.contains(&k.as_str()) && !uses.contains(k) {
+                let known: Vec<&str> = OWN.iter().copied().chain(FLOW3D_NUMBERS.iter().map(|n| n.0)).collect();
+                return Err(bad(CMD, format!("unknown setting {k} (known: {}; any other name must be a parameter f uses)", known.join(", "))));
+            }
+        }
+    }
+    // a second trajectory from start + delta
+    let pair = match q.get("pair") {
+        None | Some(Value::Null) => None,
+        Some(Value::Number(n)) => Some([n.as_f64().unwrap_or(0.0), 0.0, 0.0]),
+        Some(v) => Some(point_of(CMD, v, "pair")?),
+    };
+    let colors: Vec<String> = match q.get("colors") {
+        None => vec!["#1EAAF3".into(), "#FF9C84".into()],
+        Some(v) => {
+            let list: Option<Vec<String>> =
+                v.as_array().map(|a| a.iter().filter_map(Value::as_str).filter(|h| is_hex(h)).map(str::to_string).collect());
+            list.filter(|l| !l.is_empty() && l.len() == v.as_array().map_or(0, Vec::len)).ok_or_else(|| bad(CMD, "colors: a list of hex colours"))?
+        }
+    };
+    let lw = f64_or(&q, "lineWidth", 1.2);
+    let orbit = match q.get("orbit") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(
+            v.as_f64()
+                .filter(|x| x.is_finite() && x.abs() <= 3600.0)
+                .ok_or_else(|| bad(CMD, "orbit: degrees per second the camera turns, −3600–3600"))?,
+        ),
+    };
+    let scene = id_param(&q, "scene");
+    if let Some(sc) = scene {
+        let n = s.doc()?.doc.node(sc).ok_or_else(|| bad(CMD, format!("no object {}", sc.0)))?;
+        if !n.appearance.effects.iter().any(|e| e.id == "threeD.scene") {
+            return Err(bad(CMD, "scene: a group with a 3D scene effect"));
+        }
+    }
+    let origin = match (point3(CMD, &q, "origin")?, scene.and_then(|sc| s.doc().ok()?.doc.node(sc)?.geometric_bounds())) {
+        (Some(o), _) => splinx_geom::Point::new(o[0], o[1]),
+        (None, Some(r)) => r.center(),
+        (None, None) => s.doc()?.doc.artboards.first().map(|a| a.rect.center()).unwrap_or_default(),
+    };
+    given.insert("origin".into(), json!([origin.x, origin.y, 0.0]));
+    let rx = f64_or(&q, "rotateX", -12.0);
+    let rz = f64_or(&q, "rotateZ", 0.0);
+    let scene_fx = effects::new_effect("threeD.scene", &json!({"rotateX": rx, "rotateY": 0.0, "rotateZ": rz, "perspective": 0.0, "shadows": false}))
+        .ok_or_else(|| bad(CMD, "no 3D scene effect"))?;
+    let mut starts = vec![("Trajectory".to_string(), start, colors[0].clone())];
+    if let Some(d) = pair {
+        starts[0].0 = "Trajectory A".into();
+        starts.push((
+            "Trajectory B".into(),
+            [start[0] + d[0], start[1] + d[1], start[2] + d[2]],
+            colors.get(1).cloned().unwrap_or_else(|| colors[0].clone()),
+        ));
+    }
+    if given.get("mode").and_then(Value::as_str) == Some("cloud") {
+        starts.truncate(1);
+        starts[0].0 = "Cloud".into();
+    }
+    // the frame keeps the camera still while the lines grow: an unpainted square about the origin
+    let reach = given.get("unit").and_then(Value::as_f64).unwrap_or(6.0) * 28.0;
+    let clock = bool_or(&q, "clock", q.get("time").is_none());
+    let name = q
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or(if pre.is_some_and(|p| p.name == "rossler") { "Rössler attractor" } else { "Lorenz attractor" })
+        .to_string();
+    let parent = s.doc()?.insertion_parent();
+    let label = "Flow in Space";
+    let (gid, members) = s.edit(label, |d, sel| {
+        let mut children: Vec<Arc<Node>> = vec![];
+        let mut members = serde_json::Map::new();
+        if scene.is_none() {
+            let mut frame = BezPath::new();
+            frame.move_to((origin.x - reach, origin.y - reach));
+            frame.line_to((origin.x + reach, origin.y - reach));
+            frame.line_to((origin.x + reach, origin.y + reach));
+            frame.line_to((origin.x - reach, origin.y + reach));
+            frame.close_path();
+            let mut fr = Node::path(d.alloc_id(), PathData::from_bezpath(&frame), Appearance::default());
+            fr.name = Some("Frame".into());
+            children.push(Arc::new(fr));
+        }
+        for (nm, st, col) in &starts {
+            let mut params = given.clone();
+            params.insert("start".into(), json!(st));
+            let fx =
+                effects::new_effect(effects::FLOW3D, &Value::Object(params)).ok_or_else(|| EngineError::Other("no Flow in Space effect".into()))?;
+            let mut stub = BezPath::new();
+            stub.move_to(origin);
+            stub.line_to(origin + splinx_geom::Vec2::new(1.0, 0.0));
+            let id = d.alloc_id();
+            let mut nd =
+                Node::path(id, PathData::from_bezpath(&stub), appearance(Look { stroke: Some((col.as_str(), lw, 1.0)), ..Default::default() }));
+            nd.name = Some(nm.clone());
+            nd.appearance.effects.push(fx);
+            members.insert(nm.clone(), json!(id.0));
+            children.push(Arc::new(nd));
+        }
+        let ids: Vec<splinx_doc::NodeId> = members.values().filter_map(Value::as_u64).map(splinx_doc::NodeId).collect();
+        let gid = match scene {
+            Some(sc) => {
+                let g = d.node_mut(sc).ok_or(EngineError::NoNode(sc))?;
+                if let Some(ch) = g.children_mut() {
+                    ch.extend(children);
+                }
+                sc
+            }
+            None => {
+                let gid = d.alloc_id();
+                let mut g = Node::new(gid, NodeKind::Group { children, clip: false });
+                g.name = Some(name.clone());
+                g.appearance.effects.push(scene_fx.clone());
+                d.insert(parent, usize::MAX, g)?;
+                gid
+            }
+        };
+        let a = d.animation.get_or_insert_with(Default::default);
+        if clock {
+            let prop = splinx_doc::animation::Prop::Effect { effect: effects::FLOW3D.into(), param: "/time".into() };
+            for id in &ids {
+                a.track_mut(*id, &prop).expr = Some("t".into());
+            }
+        }
+        if let Some(deg) = orbit {
+            let prop = splinx_doc::animation::Prop::Effect { effect: "threeD.scene".into(), param: "/rotateZ".into() };
+            a.track_mut(gid, &prop).expr = Some(format!("{rz} + t * {deg}"));
+        }
+        sel.set([gid]);
+        Ok((gid, members))
+    })?;
+    Ok(json!({"id": gid.0, "members": members, "params": uses}))
+}
+
+fn separation_plot(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "math.separationPlot";
+    let mut q = if p.is_object() { p.clone() } else { json!({}) };
+    if q.get("f").is_none() && q.get("preset").is_none() {
+        q["preset"] = json!("lorenz");
+    }
+    let (f, pre) = field_of(CMD, &q, 0)?;
+    if let Some(k) = f.param_names().iter().find(|k| effects::SEPARATION_KEYS.contains(&k.as_str())) {
+        return Err(bad(CMD, format!("f: {k} is one of the effect's own settings; call the parameter something else")));
+    }
+    let src = match q.get("f") {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(a)) => format!("[{}]", a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")),
+        _ => pre.map(|pr| pr.f.to_string()).unwrap_or_default(),
+    };
+    let mut given = serde_json::Map::new();
+    given.insert("f".into(), json!(src));
+    for (n, v) in f.param_names().iter().zip(f.params()) {
+        given.insert(n.clone(), json!(q.get(n.as_str()).and_then(Value::as_f64).filter(|x| x.is_finite()).unwrap_or(*v)));
+    }
+    if let Some(pr) = pre {
+        given.insert("dt".into(), json!(pr.dt));
+        if pr.name == "lorenz" {
+            given.insert("start".into(), json!([-8.0, 7.0, 27.0]));
+        } else {
+            given.insert("start".into(), json!(pr.start));
+        }
+    }
+    if let Some(v) = point3(CMD, &q, "start")? {
+        given.insert("start".into(), json!(v));
+    }
+    if let Some(v) = point3(CMD, &q, "delta")? {
+        given.insert("delta".into(), json!(v));
+    }
+    for (k, lo, hi) in
+        [("t1", 1e-6, 1e5), ("dt", 1e-5, 10.0), ("yMin", -300.0, 300.0), ("yMax", -300.0, 300.0), ("rate", -1e6, 1e6), ("time", -1e9, 1e9)]
+    {
+        if let Some(v) = q.get(k) {
+            given.insert(k.into(), json!(v.as_f64().filter(|x| (lo..=hi).contains(x)).ok_or_else(|| bad(CMD, format!("{k}: a number {lo}–{hi}")))?));
+        }
+    }
+    let merged = effects::merged_params(effects::SEPARATION_PLOT, &Value::Object(given.clone()));
+    let num = |k: &str| merged.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+    let (t1, y_lo, y_hi) = (num("t1"), num("yMin"), num("yMax"));
+    if y_hi <= y_lo {
+        return Err(bad(CMD, "yMin, yMax: yMin below yMax"));
+    }
+    let theme = match q.get("theme").map(|v| v.as_str()) {
+        None | Some(Some("dark")) => &FIELD_DARK,
+        Some(Some("light")) => &FIELD_LIGHT,
+        _ => return Err(bad(CMD, "theme: dark or light")),
+    };
+    let centre = s.doc()?.doc.artboards.first().map(|a| a.rect.center()).unwrap_or_default();
+    let (w, h) = (f64_or(&q, "width", 420.0), f64_or(&q, "height", 200.0));
+    if !(w >= 40.0 && h >= 40.0 && w < 1e5 && h < 1e5) {
+        return Err(bad(CMD, "width, height: pt, 40–100000"));
+    }
+    let (x, y) = (f64_or(&q, "x", centre.x - w / 2.0), f64_or(&q, "y", centre.y - h / 2.0));
+    let clock = bool_or(&q, "clock", q.get("time").is_none());
+    let slope = bool_or(&q, "slope", true);
+    let size = f64_or(&q, "labelSize", 11.0).clamp(4.0, 72.0);
+    let plot = splinx_geom::Rect::new(x, y, x + w, y + h);
+    let t = theme;
+    let label = "Separation Plot";
+    let parent = s.doc()?.insertion_parent();
+    let gid = super::math::one_step(s, label, |s| {
+        let mut ids: Vec<u64> = vec![];
+        let mut axes = BezPath::new();
+        axes.move_to((x, y));
+        axes.line_to((x, y + h));
+        axes.line_to((x + w, y + h));
+        // decades every 2 (or 1 when few), seconds at a round step
+        let dec = if y_hi - y_lo > 8.0 { 2 } else { 1 };
+        let mut labels: Vec<(f64, f64, String)> = vec![];
+        let mut k = y_lo.ceil() as i64;
+        while (k as f64) <= y_hi {
+            if k.rem_euclid(dec) == 0 {
+                let yy = y + h - h * (k as f64 - y_lo) / (y_hi - y_lo);
+                axes.move_to((x - 4.0, yy));
+                axes.line_to((x, yy));
+                labels.push((x - 8.0 - size * 2.2, yy + size * 0.35, format!("1e{k}")));
+            }
+            k += 1;
+        }
+        let step = [1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0].into_iter().find(|s| t1 / s <= 8.0).unwrap_or(t1 / 6.0);
+        let mut tt = 0.0;
+        while tt <= t1 + 1e-9 {
+            let xx = x + w * tt / t1;
+            axes.move_to((xx, y + h));
+            axes.line_to((xx, y + h + 4.0));
+            labels.push((xx - size * 0.3, y + h + 6.0 + size, format!("{}", tt)));
+            tt += step;
+        }
+        let axes_id = s.edit(label, |d, _| {
+            let id = d.alloc_id();
+            let mut n = Node::path(id, PathData::from_bezpath(&axes), appearance(Look { stroke: Some((t.quiver, 1.0, 1.0)), ..Default::default() }));
+            n.name = Some("Axes".into());
+            d.insert(parent, usize::MAX, n)?;
+            Ok(id)
+        })?;
+        ids.push(axes_id.0);
+        for (lx, ly, text) in labels {
+            let r = s.execute("text.create", &json!({"x": lx, "y": ly, "text": text, "size": size, "color": t.quiver}))?;
+            ids.extend(r.get("id").and_then(Value::as_u64));
+        }
+        let mut curve_ids = vec![];
+        for (nm, show, col, dash) in [("Distance", "distance", t.pos, false), ("Lyapunov slope", "slope", t.null_v, true)] {
+            if show == "slope" && !slope {
+                continue;
+            }
+            let mut params = given.clone();
+            params.insert("show".into(), json!(show));
+            let fx = effects::new_effect(effects::SEPARATION_PLOT, &Value::Object(params)).ok_or_else(|| bad(CMD, "no Separation Plot effect"))?;
+            let id = s.edit(label, |d, _| {
+                let id = d.alloc_id();
+                let mut n = Node::path(
+                    id,
+                    PathData::from_bezpath(&splinx_geom::Shape::to_path(&plot, 0.1)),
+                    appearance(Look { stroke: Some((col, if dash { 1.0 } else { 1.6 }, 1.0)), dash, ..Default::default() }),
+                );
+                n.name = Some(nm.into());
+                n.appearance.effects.push(fx.clone());
+                d.insert(parent, usize::MAX, n)?;
+                Ok(id)
+            })?;
+            curve_ids.push(id);
+            ids.push(id.0);
+        }
+        if clock {
+            s.edit(label, |d, _| {
+                let a = d.animation.get_or_insert_with(Default::default);
+                let prop = splinx_doc::animation::Prop::Effect { effect: effects::SEPARATION_PLOT.into(), param: "/time".into() };
+                for id in &curve_ids {
+                    a.track_mut(*id, &prop).expr = Some("t".into());
+                }
+                Ok(())
+            })?;
+        }
+        let g = s.execute("object.group", &json!({"ids": ids}))?;
+        let gid = g.get("id").and_then(Value::as_u64).ok_or_else(|| bad(CMD, "the plot wasn't grouped"))?;
+        let name = q.get("name").and_then(Value::as_str).unwrap_or("Separation").to_string();
+        s.edit(label, |d, _| {
+            if let Some(n) = d.node_mut(splinx_doc::NodeId(gid)) {
+                n.name = Some(name.clone());
+            }
+            Ok(())
+        })?;
+        Ok(gid)
+    })?;
+    let mut sp = merged.clone();
+    sp["show"] = json!("slope");
+    let (d, lambda) = effects::separation_curve(&sp).unwrap_or_default();
+    Ok(json!({
+        "id": gid,
+        "lyapunov": if lambda.is_finite() { json!(lambda) } else { Value::Null },
+        "final": d.last().map(|x| x.1),
+    }))
+}
+
+fn stream(_: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "math.streamlines";
+    let (f, pre) = field_of(CMD, p, 2)?;
+    let win = if p.get("window").is_some() {
+        super::math::window(CMD, p, "window")?
+    } else {
+        pre.filter(|pr| pr.dim == 2).map_or([-2.0, -2.0, 2.0, 2.0], |pr| pr.window)
+    };
+    let size = (win[2] - win[0]).max(win[3] - win[1]);
+    let sep = num_in(CMD, p, "spacing", size / 30.0, size * 1e-4, size)?;
+    let test = num_in(CMD, p, "test", 0.5, 0.05, 1.0)?;
+    let t = num_in(CMD, p, "t", 0.0, -1e9, 1e9)?;
+    let mut o = splinx_math::stream::StreamOptions::new(sep);
+    o.test = test;
+    o.max_lines = 2000;
+    let mut s = vec![];
+    let lines = splinx_math::stream::streamlines(
+        &mut |q| {
+            let v = f.at([q[0], q[1], 0.0], t, &mut s);
+            [v[0], v[1]]
+        },
+        win,
+        &o,
+    );
+    Ok(json!({
+        "lines": lines.iter().map(|l| json!(l.pts)).collect::<Vec<_>>(),
+        "speed": lines.iter().map(|l| json!(l.speed)).collect::<Vec<_>>(),
+        "spacing": sep,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use splinx_doc::NodeId;
@@ -1004,5 +1441,47 @@ mod tests {
             let e = s.execute("math.flow", &q).unwrap_err().to_string();
             assert!(e.contains(needle), "{e}");
         }
+    }
+
+    #[test]
+    fn an_attractor_in_a_scene_and_its_separation() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 640, "height": 360})).unwrap();
+        let r = s.execute("math.flow3d", &json!({"preset": "lorenz", "pair": 1e-5, "orbit": 12, "time": 8})).unwrap();
+        let g = NodeId(r["id"].as_u64().unwrap());
+        let members = r["members"].as_object().unwrap();
+        assert_eq!(members.len(), 2);
+        assert_eq!(r["params"], json!(["sigma", "rho", "beta"]));
+        let doc = s.doc().unwrap().doc.clone();
+        let anim = doc.animation.as_deref().unwrap();
+        assert!(anim.tracks.iter().any(|t| t.node == g && t.expr.as_deref() == Some("0 + t * 12")));
+        // time was given: no clock
+        assert!(!anim.tracks.iter().any(|t| t.expr.as_deref() == Some("t")));
+        let n = doc.node(g).cloned().unwrap();
+        let art = effects::three_d_art(&n).unwrap();
+        let mut lines = 0;
+        art.walk(&mut |m: &Node| {
+            if matches!(m.kind, NodeKind::Path { .. }) && m.appearance.stroke().is_some() {
+                lines += 1;
+            }
+        });
+        assert!(lines >= 100, "{lines} lines drawn");
+        // a cloud of the Rössler system, the clock on t
+        let r = s.execute("math.flow3d", &json!({"preset": "rossler", "mode": "cloud", "count": 50})).unwrap();
+        assert_eq!(r["members"].as_object().unwrap().len(), 1);
+        let id = NodeId(r["members"]["Cloud"].as_u64().unwrap());
+        assert!(s.doc().unwrap().doc.animation.as_deref().unwrap().tracks.iter().any(|t| t.node == id && t.expr.as_deref() == Some("t")));
+        for (q, needle) in [(json!({"preset": "pendulum"}), "a plane field"), (json!({"mode": "swirl"}), "mode"), (json!({"orbit": 1e9}), "orbit")] {
+            let e = s.execute("math.flow3d", &q).unwrap_err().to_string();
+            assert!(e.contains(needle), "{e}");
+        }
+        // the separation plot
+        let r = s.execute("math.separationPlot", &json!({"x": 20, "y": 20, "width": 400, "height": 180, "t1": 25})).unwrap();
+        assert!((r["lyapunov"].as_f64().unwrap() - 0.906).abs() < 0.1, "{r}");
+        assert!(r["final"].as_f64().unwrap() > 0.0);
+        let g = s.doc().unwrap().doc.node(NodeId(r["id"].as_u64().unwrap())).cloned().unwrap();
+        assert!(g.children().unwrap().len() > 8, "axes, labels and two curves");
+        let e = s.execute("math.separationPlot", &json!({"yMin": 3, "yMax": 1})).unwrap_err().to_string();
+        assert!(e.contains("yMin"));
     }
 }
