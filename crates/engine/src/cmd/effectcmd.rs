@@ -383,6 +383,21 @@ fn expand_node(d: &mut Document, id: NodeId, brushes: &[splinx_brush::Brush], ou
     }
     // (A symbol instance has become its art, a group.)
     let container = is_container(&n);
+    // a domain colouring: its picture, an embedded image coloured on the CPU
+    if effects::has_domain(&n)
+        && let Some((blob, width, height, xf)) = effects::domain_image(&n, d.raster_effects_ppi.max(150.0))
+    {
+        let key = blob.content_key();
+        d.images.entry(key.clone()).or_insert(blob);
+        let image = splinx_doc::ImageObject { key, width, height, xf, link: None, placement: Default::default() };
+        let mut m = Node::new(n.id, NodeKind::Image(image));
+        (m.visible, m.locked, m.opacity, m.blend, m.name) = (n.visible, n.locked, n.opacity, n.blend, n.name.clone());
+        if let Some(slot) = d.node_mut(id) {
+            *slot = m;
+            out.push(id);
+        }
+        return;
+    }
     // 3D: the group of the solid's faces, plain paths.
     if let Some(mut m) = effects::three_d_art(&n) {
         let mut seen = std::collections::HashSet::from([id]);

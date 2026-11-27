@@ -57,6 +57,7 @@ pub(crate) fn has_object_fx(n: &Node) -> bool {
         || effects::has_crop_marks(n)
         || effects::has_three_d(n)
         || effects::has_adjustment(n)
+        || effects::has_domain(n)
 }
 
 /// Is `n` a group or layer (whose evaluated art keeps its knockout setting)?
@@ -409,6 +410,13 @@ impl Renderer {
             && let Some(job) = effects::ray_job(a)
         {
             self.draw_traced(ctx, f, a, &job);
+            return;
+        }
+        // a domain colouring: its picture at the output's resolution
+        if !f.opts.outline
+            && let Some(job) = effects::domain_job(a)
+        {
+            self.draw_domain(ctx, f, a, &job);
             return;
         }
         // a live Gaussian splat scene: its picture at the output's resolution

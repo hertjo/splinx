@@ -9,6 +9,7 @@ description = "Splinx renderer: document to pixels (vello_cpu backend)"
 workspace = true
 
 [dependencies]
+splinx-math = { workspace = true }
 splinx-geom = { workspace = true }
 splinx-color = { workspace = true }
 splinx-doc = { workspace = true }
