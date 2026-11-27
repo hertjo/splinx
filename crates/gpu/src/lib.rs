@@ -1,4 +1,5 @@
-//! Splinx on the GPU. Domain colourings are coloured here too ([`domain`]). [`Tracer`] runs the ray tracer's path tracing ([`splinx_three::trace::render`]) in a compute
+//! Splinx on the GPU. Domain colourings are coloured here too ([`domain`]), and particles carried by a field are moved
+//! and drawn ([`advect`]). [`Tracer`] runs the ray tracer's path tracing ([`splinx_three::trace::render`]) in a compute
 //! shader: the same scene, view, lights and materials, the same steps (see `trace.wgsl`), in single precision, many
 //! times faster. Its samples go into the same [`Film`], so tone mapping and the denoiser are shared.
 //!
@@ -12,6 +13,7 @@
 
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
+pub mod advect;
 pub mod domain;
 
 use splinx_three::trace::flat::{self, Flat, Params};
@@ -366,6 +368,7 @@ pub fn register() {
     splinx_three::trace::set_accelerator(Box::new(Accel::new()));
     splinx_splat::set_accelerator(Box::new(splat::Splatter));
     splinx_math::domain::set_accelerator(Box::new(domain::DomainGpu));
+    splinx_math::particles::set_accelerator(Box::new(advect::ParticlesGpu));
     std::thread::spawn(|| {
         let _ = tracer();
     });

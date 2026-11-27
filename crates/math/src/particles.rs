@@ -385,6 +385,9 @@ pub fn ramp(stops: &[[u8; 3]]) -> Vec<[u8; 3]> {
         .collect()
 }
 
+/// The longest a segment's box may be, in pixels (longer ones are left out, on the GPU too).
+pub const MAX_SEGMENT: f64 = 512.0;
+
 /// Fixed-point units of coverage in the sums.
 pub const UNIT: f64 = 1024.0;
 
@@ -518,6 +521,10 @@ pub fn render(frame: &Frame, v: &View, look: &Look) -> Option<Vec<u8>> {
         let y1 = y0 + band.len() / w;
         for s in &segs {
             let r = s.ra.max(s.rb).max(0.5) + 1.0;
+            // a segment longer than this (a particle thrown far in one step, near a singularity) is left out
+            if !((s.b[0] - s.a[0]).abs() + 2.0 * r <= MAX_SEGMENT && (s.b[1] - s.a[1]).abs() + 2.0 * r <= MAX_SEGMENT) {
+                continue;
+            }
             let (lx, hx) = (s.a[0].min(s.b[0]) - r, s.a[0].max(s.b[0]) + r);
             let (ly, hy) = (s.a[1].min(s.b[1]) - r, s.a[1].max(s.b[1]) + r);
             if !(lx.is_finite() && hx.is_finite() && ly.is_finite() && hy.is_finite())
