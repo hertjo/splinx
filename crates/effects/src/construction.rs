@@ -258,7 +258,7 @@ pub fn part_defaults() -> Value {
 pub const CONSTRUCTION_DOC: &str = "{cx, cy: the window's centre (0, 0), span: its width in data units across the group's box (10; y up), objects: {name: {kind, of: [names], …}} (see math.construction.eval for the kinds)} a dynamic geometry figure on a group: each member with a Construction Part effect is drawn from one object every frame, so moving a free point moves everything built from it. Free numbers are keyable: effect:math.construction:/objects/A/x, /objects/P/t, /objects/r/angle; math.construction.create makes one";
 
 /// The part effect's documentation.
-pub const PART_DOC: &str = "{obj: an object's name (none: the member is left as it is, like the window), draw: 0–1 (1; how much is drawn: segments grow from their first point, lines from the middle, circles like a compass from the point they pass through, arcs and polygons along their length, points, labels and marks grow in; keyable as effect:math.constructionPart:/draw), as: \"shape\"|\"label\"|\"sector\" (shape: the object itself; label: text at it; sector: an angle's filled wedge), r: pt (points: 3.5), radius: pt (angle marks: 20), arcs: 1–4 (angle marks: equal angles share a count), spacing: pt (4), right: bool (a square mark; default when the angle is 90°), size: pt (marks: 10; labels: 14), at: 0–1 (marks along the segment: 0.5), text: label text ({name} is replaced by that measure's value, angles in degrees; default the object's name, or its value for a measure), digits: 0–6 (2), offset: [dx, dy] pt (labels, y down: [7, -7] by points), x, y: data units (a measure's label without an object to sit by)} what a member of a group with a Construction effect draws, from the group's construction each frame; outside such a group it changes nothing";
+pub const PART_DOC: &str = "{obj: an object's name (none: the member is left as it is, like the window), draw: 0–1 (1; how much is drawn: segments grow from their first point, lines from the middle, circles like a compass from the point they pass through, arcs and polygons along their length, points, labels and marks grow in; keyable as effect:math.constructionPart:/draw), as: \"shape\"|\"label\"|\"sector\" (shape: the object itself; label: text at it; sector: an angle's filled wedge), r: pt (points: 3.5), radius: pt (angle marks: 20), arcs: 1–4 (angle marks: equal angles share a count), spacing: pt (4), right: bool (a square mark; default when the angle is 90°), size: pt (marks: 10; labels: 14), at: 0–1 (marks along the segment: 0.5), text: label text ({name} is replaced by that measure's value, angles in degrees; default the object's name, or its value for a measure), digits: 0–6 (2), offset: [dx, dy] pt (labels, y down: [7, -7] by points), x, y: data units (a measure's label without an object to sit by: by default at the window's foot, left, one row up per row)} what a member of a group with a Construction effect draws, from the group's construction each frame; outside such a group it changes nothing";
 
 fn f(p: &Value, k: &str, d: f64) -> f64 {
     p.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d)
@@ -624,8 +624,9 @@ impl Figure {
             _ => {
                 let (w, h) = (self.window[2] - self.window[0], self.window[3] - self.window[1]);
                 let x = f(q, "x", self.window[0] + 0.03 * w);
+                // readouts stack up from the window's foot, clear of what stands above the figure
                 let row = f(q, "row", 0.0).clamp(0.0, 1000.0);
-                let y = f(q, "y", self.window[3] - 0.08 * h - row * 1.5 * size * self.k);
+                let y = f(q, "y", self.window[1] + 0.05 * h + row * 1.5 * size * self.k);
                 (shift(self.page([x, y]), Vec2::ZERO), 0.0)
             }
         })
@@ -764,6 +765,9 @@ mod tests {
         // labels are glyph outlines; a measure's label shows its value
         assert!(!part(json!({"obj": "A", "as": "label"})).is_empty());
         assert_eq!(f.label_text("len", f.value("len").unwrap(), &json!({})), "2.83");
+        // a measure's readout sits at the window's foot, rows stacking up
+        let foot = |row: f64| kurbo::Shape::bounding_box(&part(json!({"obj": "len", "as": "label", "row": row})).to_bezpath()).center().y;
+        assert!(foot(0.0) > 200.0 && foot(1.0) < foot(0.0), "{} {}", foot(0.0), foot(1.0));
         assert_eq!(f.label_text("ang", f.value("ang").unwrap(), &json!({"text": "∠APB = {ang}", "digits": 1})), "∠APB = 90.0°");
         assert_eq!(f.label_text("A", f.value("A").unwrap(), &json!({"text": "{nope}"})), "–");
         // no object: as it is; an unknown one: nothing
