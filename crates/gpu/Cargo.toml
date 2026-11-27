@@ -11,6 +11,11 @@ workspace = true
 [dependencies]
 splinx-three = { workspace = true }
 splinx-splat = { workspace = true }
+splinx-math = { workspace = true }
 # the same wgpu (and features) the app's window already builds
 wgpu = { version = "30" }
 pollster = "1"
+
+[dev-dependencies]
+# checking the domain colouring shaders without a GPU (the naga wgpu already builds)
+naga = { version = "30", features = ["wgsl-in"] }

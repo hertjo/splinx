@@ -5545,7 +5545,9 @@ dependencies = [
 name = "splinx-gpu"
 version = "0.4.0"
 dependencies = [
+ "naga",
  "pollster 1.0.1",
+ "splinx-math",
  "splinx-splat",
  "splinx-three",
  "wgpu",
