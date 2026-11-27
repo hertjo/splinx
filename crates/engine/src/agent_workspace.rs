@@ -305,7 +305,7 @@ mod tests {
     #[test]
     fn the_complex_skill_covers_every_math_command() {
         let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-math-complex").expect("splinx-math-complex is bundled");
-        let math: Vec<&str> = crate::cmd::command_specs().iter().map(|c| c.id).filter(|id| id.starts_with("math.")).collect();
+        let math: Vec<&str> = crate::cmd::math::specs().iter().map(|c| c.id).collect();
         assert!(math.len() >= 5, "{math:?}");
         for id in math {
             assert!(text.contains(&format!("`{id}")), "{id} missing from splinx-math-complex");
