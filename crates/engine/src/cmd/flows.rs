@@ -58,7 +58,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Flowing Particles",
             [],
             None,
-            "{ids?: [id] (else a new rectangle: x?, y?, width?: 480, height?: 270, centred on the first artboard) | over?: a math.field group (its field, parameters and window, on a rectangle of its size), f?: text [u, v] (as math.integrate) | preset? (default vortex), params?, <parameter>?: number, cx?, cy?, span?: the window (the preset's, fitted), count?: 3000 (at most 100000), life?: time units between births (3; 0: all born at the start), trail?: time units of tail (0.4; 0: dots), dt?: RK4 step, seed?: 0, seeds?: region|grid|ball|points, ballX?, ballY?, radius? (ball), points?: [[x, y], …], spread? (points), size?: pt head radius (1.4), width?: pt tail width (1.4), opacity?, colors?: [hex, …] slow to fast, speedMax?: speed at the last colour (0: automatic), blend?: normal|add, fade?: bool, rate?: flow time per second (1), time? (given: no clock), clock?: bool (true: /time gets the expression t), name?} an Effect › Mathematics › Flowing Particles live effect: particles carried by the field, seeded so every frame is the same each time; drawn on the GPU on the canvas and on the CPU in exports. Every number is keyable (effect:math.flow:/count, /trail, /sink); one undo step → {ids, params: [names f uses]}",
+            "{ids?: [id] (else a new rectangle: x?, y?, width?: 480, height?: 270, centred on the first artboard) | over?: a math.field group (its field, parameters and window, on a rectangle of its size), f?: text [u, v] (as math.integrate) | preset? (default vortex), params?, <parameter>?: number, cx?, cy?, span?: the window (the preset's, fitted), count?: 3000 (at most 100000), life?: time units between births (3; 0: all born at the start), trail?: time units of tail (0.4; 0: dots), dt?: RK4 step, seed?: 0, seeds?: region|grid|ball|points, ballX?, ballY?, radius? (ball), points?: [[x, y], …], spread? (points), size?: pt head radius (1.4), tailWidth?: pt tail width (1.4), opacity?, colors?: [hex, …] slow to fast, speedMax?: speed at the last colour (0: automatic), blend?: normal|add, fade?: bool, rate?: flow time per second (1), time? (given: no clock), clock?: bool (true: /time gets the expression t), name?} an Effect › Mathematics › Flowing Particles live effect: particles carried by the field, seeded so every frame is the same each time; drawn on the GPU on the canvas and on the CPU in exports. Every number is keyable (effect:math.flow:/count, /trail, /sink); one undo step → {ids, params: [names f uses]}",
             has_doc,
             flow
         ),
@@ -683,7 +683,7 @@ const FLOW_NUMBERS: [(&str, f64, f64); 18] = [
     ("radius", 0.0, 1e12),
     ("spread", 0.0, 1e12),
     ("size", 0.0, 200.0),
-    ("width", 0.0, 200.0),
+    ("tailWidth", 0.0, 200.0),
     ("opacity", 0.0, 1.0),
     ("speedMax", 0.0, 1e12),
 ];
@@ -1411,6 +1411,10 @@ mod tests {
         let r = s.execute("math.flow", &json!({"x": 0, "y": 0, "width": 96, "height": 54, "count": 400, "size": 1.5})).unwrap();
         assert_eq!(r["params"], json!(["core", "sink"]));
         let id = NodeId(r["ids"][0].as_u64().unwrap());
+        // the rectangle's width sizes the box, not the comets' tails
+        let fx = s.doc().unwrap().doc.node(id).unwrap().appearance.effects.iter().find(|e| e.id == effects::FLOW).cloned().unwrap();
+        assert!(fx.params.get("width").is_none());
+        assert!(fx.params.get("tailWidth").is_none_or(|v| *v == json!(1.4)), "{}", fx.params);
         // the clock is the Timeline's time
         let a = s.doc().unwrap().doc.animation.as_deref().unwrap().tracks.iter().any(|t| t.node == id && t.expr.as_deref() == Some("t"));
         assert!(a);

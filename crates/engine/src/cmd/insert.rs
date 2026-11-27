@@ -712,7 +712,7 @@ fn flowing_particles(b: &mut B) -> Result<()> {
     b.keep(&r)?;
     let p = b.run(
         "math.flow",
-        json!({"over": r["id"], "count": 2500, "trail": 0.5, "blend": "add", "size": (0.08 * u).max(0.8), "width": (0.08 * u).max(0.8)}),
+        json!({"over": r["id"], "count": 2500, "trail": 0.5, "blend": "add", "size": (0.08 * u).max(0.8), "tailWidth": (0.08 * u).max(0.8)}),
     )?;
     if let Some(id) = p["ids"].get(0).and_then(Value::as_u64) {
         b.ids.push(NodeId(id));
