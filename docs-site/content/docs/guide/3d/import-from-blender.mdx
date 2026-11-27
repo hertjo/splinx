@@ -118,6 +118,27 @@ own colours and strengths.
 `keepLights` keeps the file's key and rim lights on as well. Brass and steel reflect the room, the glass and the
 water refract it, and the Sun's glow lights the orrery.
 
+## Material maps, ray traced
+
+<PyExample file="3d-import-blender-maps" title="The books and the walnut table ray traced through one camera: the file's material maps left out (left) and read per texel (right)" />
+
+Ray traced, a member reads its material's maps at every point a ray hits. The leather's and the wood's normal maps
+tilt the shading normal, so the grain catches the light. The wood's metallic-roughness map varies its gloss across the
+table. An occlusion map dims the light from the room and from other surfaces in creases. The still life's file has
+no occlusion maps of its own; the script points each material's occlusion at its ARM texture, which keeps ambient
+occlusion in its red channel. Vector drawing shows the base colour texture, darkened by half the occlusion where
+there is an occlusion map.
+
+## Skinned and shape-key animation
+
+<PyExample file="3d-import-blender-bend" title="A bookmark skinned to four bones swings over the top book while a drop of water squashes and stretches through two shape keys" />
+
+`bookmark.glb` was made in Blender beside the still life by `docs-site/scripts/blender_bookmark.py`: a ribbon with an
+armature of four bones and a drop with two shape keys, each animated over 4 seconds. Importing it `into` the room
+with the room's `scale` and origin puts it where it was modelled. The import keys each joint's matrix and each shape
+key's weight, and the members are bent from those keys on every frame. The keys are ordinary Timeline keys: retime
+them, or key a shape key's weight by hand (`deform/morph/0`).
+
 ## Four looks of one scene
 
 <PyExample file="3d-import-blender-styles" title="The same members as line art, as a poster, as shaded vector faces and ray traced, crossfaded" />
@@ -427,6 +448,41 @@ samples either side would miss it by more than 0.01 pt (places), 0.05° (turns) 
 just its keys; a turn keeps enough keys to follow the arc. Angles are unwrapped first, so a turn past 180° keeps
 going instead of jumping back.
 
+### Normal maps and the tangent frame
+
+A normal map stores, per texel, a direction relative to the surface: $x$ along the texture's $u$, $y$ towards the
+image's top, $z$ straight out. Each channel's byte $c$ encodes $2c/255 - 1$, and glTF's `scale` $s$ multiplies $x$ and
+$y$. To use it on the mesh, every triangle needs those three directions in the scene. For a triangle with corners
+$\mathbf{p}_0, \mathbf{p}_1, \mathbf{p}_2$ and texture points $(u_i, v_i)$, with $v$ measured up the image, the edges
+$\mathbf{e}_1 = \mathbf{p}_1 - \mathbf{p}_0$, $\mathbf{e}_2 = \mathbf{p}_2 - \mathbf{p}_0$ and their texture steps
+$(\Delta u_1, \Delta v_1)$, $(\Delta u_2, \Delta v_2)$ give
+
+$$
+\mathbf{T} = \frac{\Delta v_2\,\mathbf{e}_1 - \Delta v_1\,\mathbf{e}_2}{\Delta u_1 \Delta v_2 - \Delta u_2 \Delta v_1}, \qquad
+\mathbf{B} = \frac{\Delta u_1\,\mathbf{e}_2 - \Delta u_2\,\mathbf{e}_1}{\Delta u_1 \Delta v_2 - \Delta u_2 \Delta v_1},
+$$
+
+the directions in which $u$ and $v$ grow ($\mathbf{T} = \partial\mathbf{p}/\partial u$, $\mathbf{B} =
+\partial\mathbf{p}/\partial v$). As MikkTSpace does, Splinx normalises them, adds them up per vertex weighted by
+each corner's angle (over corners with the same place, texture point, normal and handedness), and makes the tangent
+square to the vertex's normal $\mathbf{N}$ by $\mathbf{T}' = \operatorname{normalize}(\mathbf{T} - (\mathbf{N} \cdot
+\mathbf{T})\,\mathbf{N})$. The bitangent's handedness is $w = \operatorname{sign}((\mathbf{N} \times \mathbf{T}') \cdot
+\mathbf{B})$, $-1$ where a texture is mirrored. At a ray's hit the frame is interpolated across the triangle and the
+shading normal is
+
+$$
+\mathbf{n} = \operatorname{normalize}\big(m_x\,\mathbf{T}' + m_y\,w\,(\mathbf{N} \times \mathbf{T}') + m_z\,\mathbf{N}\big),
+$$
+
+the matrix $[\mathbf{T}'\;\mathbf{B}'\;\mathbf{N}]$ (TBN) applied to the texel's $(m_x, m_y, m_z)$. The light then
+follows $\mathbf{n}$ instead of the flat face's normal.
+
+<Figure file="bg-import-tangent" caption="The tangent frame. (a) A triangle in texture space: u to the right (blue), the image's up (orange). (b) The same triangle on the surface: T along u, B along the image's up, N the shading normal; a texel's (x, y, z) gives the normal n (green). (c) The bottom book's leather and page edge ray traced without and with the file's normal maps, the change in brightness the maps make (orange brighter, blue darker), and that change along the dashed row." />
+
+An occlusion map's red channel $a$ says how much of the surroundings a point sees. With strength $k$ the point
+receives $1 + k(a - 1)$ of the light that arrives from all round, from the environment and bounced off other
+surfaces. Light from the scene's lights and from glowing surfaces is not dimmed, as glTF intends.
+
 ### Skins and shape keys
 
 A skinned vertex follows its joints. Each joint $j$ has a matrix $J_j(t)$, its place in the scene at time $t$, and an
@@ -450,6 +506,8 @@ $$
 The weights are keyed as they are. A mesh with both applies the shape keys first and the skin after, as glTF
 specifies. Per frame this costs one pass over the vertices; the faces' normals and the smooth shading are then
 worked out again from the bent mesh.
+
+<Figure file="bg-import-bend" caption="The bookmark and the drop on one time axis. (a) The frames Splinx draws from the imported file every half second; each bone's bend from its rest orientation (the joint matrices keyed from these turns); the two shape keys' weights, keyed as Blender set them. (b) The ribbon's skin weights along its length: each vertex between two bones' middles is shared between them." />
 
 ### The orrery and the shell
 

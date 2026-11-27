@@ -151,6 +151,42 @@ splinx.anim.space.import_scene(path: str, **opts)
 Its members are ordinary scene members (`scene.member("Cube")`), so `place`, `frame`,
 `focus` and `line` take them and the scene like any other.
 
+<Example title="import_scene">
+
+```python
+import os
+
+from splinx import draw as sx
+from splinx.anim import space
+
+# two blocks written as glTF and read back through space.import_scene; its members are ordinary scene members, so
+# space.frame turns the camera onto them
+with sx.doc("space-import-scene", 420, 240):
+    s = sx.session()
+    blocks = []
+    for k, (colour, depth) in enumerate((("#3B5BDB", 60), ("#E8590C", 110))):
+        b = sx.rect(80 + 170 * k, 80, 90, 90, fill=colour, stroke=None)
+        s.ex("effect.apply", effect="threeD.extrude", ids=[b.id], params={"depth": depth})
+        blocks.append(b.id)
+    path = os.path.abspath("pair.glb")
+    s.ex("threeD.export", path=path, ids=blocks, turned=False)
+    s.ex("edit.clear", ids=blocks)
+    room = space.import_scene(path)
+    room.set(rotate_x=60, rotate_z=-30)
+    space.frame(list(room), margin=0.12)
+    print([m.name for m in room], "framed")
+```
+
+<Shot name="py/anim-space-import_scene" small alt="The figure the example draws with import_scene" />
+
+Prints:
+
+```text
+['solid 1', 'solid 1'] framed
+```
+
+</Example>
+
 ### line [#line]
 
 A line in space through `points` (`threeD.addLine`): each an `(x, y, z)` scene point (x, y on the page,

@@ -107,3 +107,26 @@ with sx.doc("space-line", 460, 220):
         space.line([query, n], width=1.2, color="#16143C", dash=[4, 3])
     pin = space.line([(220, 110, 35), (220, 110, 75)], width=1.6, color="#E8590C", scene=stage)
     print(pin > 0)
+
+# %% import_scene
+import os
+
+from splinx import draw as sx
+from splinx.anim import space
+
+# two blocks written as glTF and read back through space.import_scene; its members are ordinary scene members, so
+# space.frame turns the camera onto them
+with sx.doc("space-import-scene", 420, 240):
+    s = sx.session()
+    blocks = []
+    for k, (colour, depth) in enumerate((("#3B5BDB", 60), ("#E8590C", 110))):
+        b = sx.rect(80 + 170 * k, 80, 90, 90, fill=colour, stroke=None)
+        s.ex("effect.apply", effect="threeD.extrude", ids=[b.id], params={"depth": depth})
+        blocks.append(b.id)
+    path = os.path.abspath("pair.glb")
+    s.ex("threeD.export", path=path, ids=blocks, turned=False)
+    s.ex("edit.clear", ids=blocks)
+    room = space.import_scene(path)
+    room.set(rotate_x=60, rotate_z=-30)
+    space.frame(list(room), margin=0.12)
+    print([m.name for m in room], "framed")
