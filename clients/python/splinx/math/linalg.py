@@ -648,13 +648,24 @@ class LinearMap:
 
     ``M`` drives it: a matrix (then ``L.to(A)``, ``L.apply(A)`` and ``L.reset()`` are animations moving it along a
     :class:`MatrixPath`), a :class:`~splinx.anim.Value`, or a Matrix of the pack (the map follows its entries as they
-    animate; highlighting a column glows the matching basis vector)."""
+    animate; highlighting a column glows the matching basis vector).
+
+    With ``live=True`` the plane is the document's own Linear Map effect (:func:`~splinx.math.live.linear_plane`):
+    ``L.to(M, at=…, duration=…)`` and ``L.apply(M)`` then key its sequence on the Timeline instead of drawing frames,
+    so the result stays editable and exports natively."""
 
     def __init__(self, P, M=None, mode: str = "auto", ghost: bool = True, basis: bool = True, cell: bool = True,
                  det=True, step: float = 1.0, minor: int = 2, labels: bool = True, size: float = 11.0,
                  plane: bool = True, origin=(0.0, 0.0), arrow_width: float = 2.0, eigen: bool = False,
-                 eigen_labels: bool = True, readout=None):
+                 eigen_labels: bool = True, readout=None, live: bool = False):
         self.P, self.mode = P, mode
+        # live: the document's own Linear Map effect (splinx.math.live.linear_plane) instead of numpy drawing
+        self.live = None
+        if live:
+            from .live import linear_plane
+            M0 = np.eye(2) if M is None else _as_numeric(M)
+            self.live = linear_plane(P, M0, path=mode, ghost=ghost, basis=basis, cell=cell, det=bool(det), grid=step,
+                                     minor=minor, labels=labels, eigen=eigen, label_size=size, arrow_width=arrow_width)
         self.eigen_level = Value(1.0 if eigen else 0.0)
         self.eigen_labels, self.readout = eigen_labels, readout
         if M is None or not (hasattr(M, "numeric") or isinstance(M, Value) or callable(M)):
@@ -691,14 +702,20 @@ class LinearMap:
             raise TypeError("this map follows a Matrix: animate the Matrix (M.to(...)) instead")
         return self.value
 
-    def to(self, M, mode: str | None = None, ease=None) -> Animation:
-        """Move to the matrix ``M`` along a :class:`MatrixPath` (``mode`` as there; default the map's)."""
+    def to(self, M, mode: str | None = None, ease=None, at: float | None = None, duration: float = 1.0):
+        """Move to the matrix ``M`` along a :class:`MatrixPath` (``mode`` as there; default the map's). Live
+        (``live=True``): the document's plane records the step from ``at`` seconds (default: after the last) over
+        ``duration`` and the :class:`~splinx.math.live.LivePlane` is returned."""
+        if self.live is not None:
+            return self.live.to(M, at=at, duration=duration, ease=ease or "smooth", path=mode)
         return MatrixTo(self._need_value(), M, mode or self.mode, ease=ease)
 
-    def apply(self, M, mode: str | None = None, ease=None) -> Animation:
+    def apply(self, M, mode: str | None = None, ease=None, at: float | None = None, duration: float = 1.0):
         """Compose with ``M`` (what is there now, then $M$): the applied matrix runs from $I$ to ``M`` along its path
         (a rotation turns rigidly under "auto", "polar" and "exp"), ending at $M A_0$ with $A_0$ the matrix when the
         play starts."""
+        if self.live is not None:
+            return self.live.apply(M, at=at, duration=duration, ease=ease or "smooth", path=mode)
         return MatrixTo(self._need_value(), M, mode or self.mode, compose=True, ease=ease)
 
     def reset(self, mode: str | None = None, ease=None) -> Animation:
@@ -817,6 +834,8 @@ class LinearMap:
                     suffix=r"$\ \text{(twice, one line)}$")
 
     def __call__(self):
+        if self.live is not None:
+            return  # the document's effect draws it
         M = self.matrix()
         if self.ghost:
             self.grid0()

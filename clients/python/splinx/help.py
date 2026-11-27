@@ -46,7 +46,7 @@ TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
 PLAIN TEXT  (ordinary fonts, as glyph outlines: Write, Transform and FadeIn(lag=) work glyph by glyph like LaTeX)
   sx.text(s, x, y, size=12, color, anchor, valign, font="Inter", weight="regular"|"semibold"|100–900, italic=False,
     style=None, tracking=0 (1/1000 em), features=["smcp"], bg=None, maxw=None, colors={"part": col}) → width
-  sx.textbox(s, size) → {w, h, ascent, descent}  sx.textw  sx.fonts()  sx.add_font("f.ttf")  sx.bibliography(f) sx.cite(k) → [1] sx.citations()
+  sx.textbox(s, size) → {w, h, ascent, descent}  sx.textw  sx.fonts()  sx.bibliography(f) sx.cite(k) → [1] sx.citations()
 
 PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside the box
   P.X(x) P.Y(y) P.P(xs, ys) → pt     P.frame(xt=[(v, "$v$")], yt=[…], xl=, yl=, grid=True, box=False)
@@ -248,6 +248,12 @@ LIVE COMPLEX  (native, keyable effects in the document; f as text: "(z^2 - a)/(z
   g = sm.conformal_grid(P, "exp(z)", t=1, step=0.5, minor=2, homotopy="linear"|"power"|"custom", k=2)  g.key("t", …)
   sm.conformal_map(obj, f, P=None, t=1)  any art through f   sm.domain_color(P, "z^3 - 1", live=True)
   sm.ceval(f, z, **params) → complex / array   sm.zeros_poles(f, box, cells=64) → ([(z, order)], [(z, order)])
+LIVE LINEAR  (native Linear Map effect; the matrix is a Timeline track, moves follow the engine's matrix paths)
+  L = sm.linear_plane(P, M=I, eigen=False, svd=False, rows=False, probe=None, circle=False, orientation=False,
+    ghost=True, basis=True, cell=True, det=True, theme="dark"|"light", path="auto"|"linear"|"polar"|"exp")
+  L.to(M, at=None, duration=1)  L.apply(M)  L.inverse()  (step keys)   L.parts {name: id}   L.key("t", …)
+  sm.LinearMap(P, M, live=True): the same plane, .to/.apply record steps   sm.linear_map(obj, M, P=None, t=1)
+  sm.eigen(M) → {kind, values, lines, det, svd, polar, log}   sm.matrix_path(M, t, path, start) → {path, note, matrices}
 """,
     "math-dynamics": r"""DYNAMICS, CHAOS, FRACTALS  (import splinx.math as sm; every name also sx.<name>; dark, glowing at the edges)
   sm.fractal(P, "mandelbrot" | "julia", c=-0.8+0.156j, iters="auto", res="auto", coloring="glow"|"density"|"bands",
