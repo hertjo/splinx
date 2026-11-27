@@ -811,6 +811,12 @@ the negative reals. Any other name is a complex parameter: `a` reads the numbers
   where they crowd closer than `minGap`, the finer ones narrowing out), the faint grid before, î and ĵ, the unit cell
   (sky while det > 0, violet below), the det readout, and on request the eigenlines with λ, the SVD ellipse with σ₁u₁
   and σ₂u₂, the row view and a probe vector with its column walk. Labels are glyph outlines. One undo step.
+- `math.linearSequence {id, matrices? | apply?, inverse?, start?: 0, duration?: 1, hold?: 0.5, ease?, path?,
+  equation?}` → `{id, matrices, times, equation}`: plays a sequence on a plane, art with a Linear Map or a scene with
+  a Linear Map of Space: sets the effect's `matrices` and keys its `step` (old step keys replaced). `apply` composes
+  each map onto the one before (M₀, A M₀, B A M₀ …); `inverse` adds the inverses back, step by step. `equation`
+  (true or `{x, y, size, color}`) adds a live equation whose equation steps show each matrix (pmatrix), timed to the
+  plane's. One undo step.
 - `math.linearSpace {scene?, matrix?, matrices?, step?, t?, path?, unit?, lattice?, cube?, basis?, eigen?, det?,
   rotateX?, rotateZ?, theme?, lineWidth?, arrowWidth?}` → `{id, parts, matrix}`: the effect `math.linearSpace` (a
   3×3 matrix, keyable entry by entry as `/matrix/i/j`) on a 3D scene; its members with a Linear Map Part are lines in
