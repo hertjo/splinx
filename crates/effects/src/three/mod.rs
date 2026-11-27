@@ -3,6 +3,7 @@
 //! adds art of its own: the renderer, the exporters ([`crate::bake_document`]) and Expand
 //! Appearance draw the object as [`three_d_art`].
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -1060,9 +1061,10 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
 /// One member of a scene: a solid, or flat art turned with the scene.
 enum Member<'a> {
     Solid(&'a Node, Box<Built>),
-    Flat(&'a Node),
-    /// A line in space ([`line`]): drawn through its own 3D points.
-    Line(&'a Node),
+    /// Flat art (a label of a linear map of space is worked out first: owned).
+    Flat(Cow<'a, Node>),
+    /// A line in space ([`line`]): drawn through its own 3D points (worked out first under a linear map of space).
+    Line(Cow<'a, Node>),
 }
 
 /// A 3D scene: the group's members (in groups too) share the scene's camera and lights, turn about
@@ -1072,14 +1074,35 @@ enum Member<'a> {
 /// A scene's members (its solids built, its flat art as is), in nested groups too.
 fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
     let stage = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == SCENE).is_some_and(|fx| is_stage(&fx.params));
-    fn collect<'a>(n: &'a Node, traced: bool, stage: bool, out: &mut Vec<Member<'a>>) {
+    // a linear map of space: its members are worked out from its matrix
+    let space = crate::linear_space::space_of(n).map(|p| {
+        let p = crate::merged_params(crate::linear_space::LINEAR_SPACE, p);
+        let m = crate::linear_space::space_matrix(&p);
+        (p, m)
+    });
+    fn collect<'a>(n: &'a Node, traced: bool, stage: bool, space: Option<&(Value, splinx_math::linalg::Mat)>, out: &mut Vec<Member<'a>>) {
         for c in n.children().into_iter().flatten() {
             if !c.visible {
                 continue;
             }
+            if let Some((sp, m)) = space
+                && let Some(r) = crate::linear_space::resolve(sp, m, c)
+            {
+                if !r.visible {
+                    continue;
+                }
+                if line::is_line(&r) {
+                    if line::points_of(&r).is_some() {
+                        out.push(Member::Line(Cow::Owned(r)));
+                    }
+                } else {
+                    out.push(Member::Flat(Cow::Owned(r)));
+                }
+                continue;
+            }
             if line::is_line(c) {
                 if line::points_of(c).is_some() {
-                    out.push(Member::Line(c));
+                    out.push(Member::Line(Cow::Borrowed(c)));
                 }
                 continue;
             }
@@ -1101,14 +1124,14 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
                     lift(&mut b, c.place3d.map_or(0.0, |p| p.z));
                     out.push(Member::Solid(c, b))
                 }
-                Some(_) => out.push(Member::Flat(c)),
-                None if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) => collect(c, traced, stage, out),
-                None => out.push(Member::Flat(c)),
+                Some(_) => out.push(Member::Flat(Cow::Borrowed(c))),
+                None if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) => collect(c, traced, stage, space, out),
+                None => out.push(Member::Flat(Cow::Borrowed(c))),
             }
         }
     }
     let mut members = vec![];
-    collect(n, traced, stage, &mut members);
+    collect(n, traced, stage, space.as_ref(), &mut members);
     if let Some(op) = scene_boolean(n) {
         combine_members(&mut members, op);
     }
@@ -1452,7 +1475,8 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             // faded out: nothing to draw
             Member::Solid(c, _) if c.opacity <= 0.0 => {}
             // in a faded-out group: nothing to draw
-            Member::Solid(c, _) | Member::Flat(c) | Member::Line(c) if faded.contains(&c.id) => {}
+            Member::Solid(c, _) if faded.contains(&c.id) => {}
+            Member::Flat(c) | Member::Line(c) if faded.contains(&c.id) => {}
             Member::Solid(c, b) => {
                 let Some((lo, hi, depth)) = solid_at[mi] else { continue };
                 // a fading solid fades as one: its faces composited together at its opacity, so its hidden faces
@@ -1913,7 +1937,8 @@ pub fn scene_fit(n: &Node, p: &Value, ids: &[splinx_doc::NodeId], margin: f64, a
         }
     };
     let id_of = |m: &Member| match m {
-        Member::Solid(c, _) | Member::Flat(c) | Member::Line(c) => c.id,
+        Member::Solid(c, _) => c.id,
+        Member::Flat(c) | Member::Line(c) => c.id,
     };
     let all: Vec<[f64; 3]> = members.iter().flat_map(corners).collect();
     let picked: Vec<[f64; 3]> = members.iter().filter(|m| chosen.contains(&id_of(m))).flat_map(corners).collect();
@@ -2980,14 +3005,14 @@ mod tests {
         let path = PathData::single(SubPath::polyline(&[Point::new(45.0, 45.0), Point::new(55.0, 45.0), Point::new(55.0, 55.0)], true));
         let mut eye = Node::path(NodeId(8), path, Appearance::basic(Paint::solid(Color::WHITE), Paint::None, 0.0));
         eye.place3d = Some(splinx_doc::Place3d { z: 5.0, face: true });
-        let members = vec![Member::Solid(&case, Box::new(built)), Member::Flat(&eye)];
+        let members = vec![Member::Solid(&case, Box::new(built)), Member::Flat(Cow::Borrowed(&eye))];
         let pr = view(&p).0.projector([50.0, 50.0, -50.0], 150.0);
         let mut layers: Vec<SceneLayer> = vec![(-100.0, vec![], Some(0)), (5.0, vec![], Some(1)), (0.0, vec![], Some(0))];
         order_billboards(&mut layers, &[(1, [50.0, 50.0, 5.0], [5.0, 5.0])], &members, &pr);
         assert_eq!(layers.iter().map(|l| l.2).collect::<Vec<_>>(), vec![Some(0), Some(0), Some(1)]);
         // and one behind the case goes before its back faces
         eye.place3d = Some(splinx_doc::Place3d { z: -130.0, face: true });
-        let members = vec![Member::Solid(&case, Box::new(build(&case, &case.appearance.effects[0], false))), Member::Flat(&eye)];
+        let members = vec![Member::Solid(&case, Box::new(build(&case, &case.appearance.effects[0], false))), Member::Flat(Cow::Borrowed(&eye))];
         let mut layers: Vec<SceneLayer> = vec![(-100.0, vec![], Some(0)), (-130.0, vec![], Some(1)), (0.0, vec![], Some(0))];
         order_billboards(&mut layers, &[(1, [50.0, 50.0, -130.0], [5.0, 5.0])], &members, &pr);
         assert_eq!(layers.iter().map(|l| l.2).collect::<Vec<_>>(), vec![Some(1), Some(0), Some(0)]);
@@ -3066,7 +3091,11 @@ mod tests {
             n
         };
         let (near, far) = (line_at(8, 5.0), line_at(9, -110.0));
-        let members = vec![Member::Solid(&case, Box::new(build(&case, &case.appearance.effects[0], false))), Member::Line(&near), Member::Line(&far)];
+        let members = vec![
+            Member::Solid(&case, Box::new(build(&case, &case.appearance.effects[0], false))),
+            Member::Line(Cow::Borrowed(&near)),
+            Member::Line(Cow::Borrowed(&far)),
+        ];
         let pr = view(&p).0.projector([50.0, 50.0, -50.0], 150.0);
         // the order by mean depth: the box's middle (-50) after the far line and before the near one, but put the
         // near line first to see it moved

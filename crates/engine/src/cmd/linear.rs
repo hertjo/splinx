@@ -51,6 +51,15 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             plane
         ),
+        cmd!(
+            "math.linearSpace",
+            "Linear Map of Space",
+            [],
+            None,
+            "{scene?: id (a 3D scene to add to; default: a new scene centred on the first artboard), matrix?: 3×3 ([[1, 0.5, 0], [0, 1, 0], [0, 0, 1]]), matrices?, step?, t?, path?, unit?: pt per data unit (40), lattice?: 0–5 (2: lines through the whole points of [−n, n] on the three coordinate planes; 0: none), cube?: true (the unit cube's edges: a parallelepiped after), basis?: true (e₁ sky, e₂ violet, e₃ lilac), eigen?: false (lines through the real eigenvectors), det?: true (the signed volume, upright), rotateX?, rotateZ?: the camera (−60, 30), theme?: dark|light, lineWidth?: pt (1), arrowWidth?: pt (2)} a 3×3 linear map in a 3D scene: lines in space drawn from the matrix each frame, sharing the scene's camera and depth order (keyed rotateZ orbits). Keys: effect:math.linearSpace:/t, /step, /matrix/0/1 → {id: the scene, parts: {name: id}, matrix}",
+            has_doc,
+            space
+        ),
     ]
 }
 
@@ -629,6 +638,201 @@ fn plane(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"id": gid.0, "parts": parts, "matrix": rows_json(&applied(&given))}))
 }
 
+fn matrices_param(cmd: &str, p: &Value, key: &str, n: usize) -> Result<Option<Vec<Mat>>> {
+    let Some(v) = p.get(key) else { return Ok(None) };
+    let list = v.as_array().ok_or_else(|| bad(cmd, format!("{key}: a list of matrices")))?;
+    if list.len() > effects::MAX_MATRICES {
+        return Err(bad(cmd, format!("{key}: at most {} matrices", effects::MAX_MATRICES)));
+    }
+    let ms = list
+        .iter()
+        .map(|m| matrix(cmd, &json!({"m": m}), "m").and_then(|m| if m.n() == n { Ok(m) } else { Err(bad(cmd, format!("{key}: {n}×{n} matrices"))) }))
+        .collect::<Result<Vec<_>>>()?;
+    Ok(Some(ms))
+}
+
+fn space(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "math.linearSpace";
+    let mut given = Map::new();
+    if p.get("matrix").is_some() {
+        let m = matrix(CMD, p, "matrix")?;
+        if m.n() != 3 {
+            return Err(bad(CMD, "matrix: 3 rows of 3"));
+        }
+        given.insert("matrix".into(), rows_json(&m));
+    }
+    if let Some(ms) = matrices_param(CMD, p, "matrices", 3)? {
+        given.insert("matrices".into(), json!(ms.iter().map(Mat::rows).collect::<Vec<_>>()));
+    }
+    for (k, lo, hi) in [("t", -10.0, 10.0), ("step", 0.0, 64.0)] {
+        if let Some(v) = p.get(k) {
+            given.insert(k.into(), json!(v.as_f64().filter(|x| (lo..=hi).contains(x)).ok_or_else(|| bad(CMD, format!("{k}: a number {lo}–{hi}")))?));
+        }
+    }
+    if p.get("path").is_some() {
+        given.insert("path".into(), json!(path_mode(CMD, p)?.name()));
+    }
+    let unit = f64_or(p, "unit", 40.0);
+    let lattice = p.get("lattice").map_or(Some(2), Value::as_u64).filter(|n| *n <= 5).ok_or_else(|| bad(CMD, "lattice: 0–5"))? as i64;
+    let theme = match p.get("theme").map(|v| v.as_str()) {
+        None | Some(Some("dark")) => &DARK,
+        Some(Some("light")) => &LIGHT,
+        _ => return Err(bad(CMD, "theme: dark or light")),
+    };
+    let (lw, aw) = (f64_or(p, "lineWidth", 1.0), f64_or(p, "arrowWidth", 2.0));
+    if !(unit > 0.0 && unit < 1e4 && lw > 0.0 && lw <= 50.0 && aw > 0.0 && aw <= 50.0) {
+        return Err(bad(CMD, "unit, lineWidth, arrowWidth: pt, above 0"));
+    }
+    let scene = id_param(p, "scene");
+    if let Some(sc) = scene {
+        let n = s.doc()?.doc.node(sc).ok_or_else(|| bad(CMD, format!("no object {}", sc.0)))?;
+        if !n.appearance.effects.iter().any(|e| e.id == "threeD.scene") {
+            return Err(bad(CMD, "scene: a group with a 3D scene effect"));
+        }
+    }
+    let origin = match scene.and_then(|sc| s.doc().ok()?.doc.node(sc)?.geometric_bounds()) {
+        Some(r) => r.center(),
+        None => s.doc()?.doc.artboards.first().map(|a| a.rect.center()).unwrap_or_default(),
+    };
+    given.insert("origin".into(), json!([origin.x, origin.y, 0.0]));
+    given.insert("unit".into(), json!(unit));
+    let t = theme;
+    // (name, look, part, line in space?)
+    let mut members: Vec<(String, Look, Value, bool)> = vec![];
+    let n = lattice;
+    for axis in 0..3usize {
+        // lines along `axis` through the whole points of the two coordinate planes that contain it
+        let (a, b) = ((axis + 1) % 3, (axis + 2) % 3);
+        for i in -n..=n {
+            for j in -n..=n {
+                if i != 0 && j != 0 || (i == 0 && j == 0 && n == 0) {
+                    continue;
+                }
+                let (mut from, mut to) = ([0.0; 3], [0.0; 3]);
+                from[a] = i as f64;
+                from[b] = j as f64;
+                to[a] = i as f64;
+                to[b] = j as f64;
+                from[axis] = -(n.max(1) as f64);
+                to[axis] = n.max(1) as f64;
+                let is_axis = i == 0 && j == 0;
+                let look = if is_axis {
+                    Look { stroke: Some((t.axis, 1.2 * lw, 1.0)), ..Default::default() }
+                } else {
+                    Look { stroke: Some((t.major, 0.7 * lw, 0.8)), ..Default::default() }
+                };
+                let name = if is_axis { format!("Axis {}", ["x", "y", "z"][axis]) } else { format!("Lattice {axis} {i} {j}") };
+                members.push((name, look, json!({"part": "segment", "from": from, "to": to}), true));
+            }
+        }
+    }
+    if bool_or(p, "cube", true) {
+        let corner = |m: usize| [(m & 1) as f64, ((m >> 1) & 1) as f64, ((m >> 2) & 1) as f64];
+        for a in 0..8usize {
+            for bit in [1usize, 2, 4] {
+                if a & bit == 0 {
+                    let look = Look { stroke: Some((t.lilac, 1.2 * lw, 0.9)), ..Default::default() };
+                    members.push((
+                        format!("Cube edge {a}-{}", a | bit),
+                        look,
+                        json!({"part": "segment", "from": corner(a), "to": corner(a | bit)}),
+                        true,
+                    ));
+                }
+            }
+        }
+    }
+    if bool_or(p, "eigen", false) {
+        for k in 0..3 {
+            let look = Look { stroke: Some((t.pos, 1.4 * lw, 0.9)), dash: true, ..Default::default() };
+            members.push((format!("Eigenline {}", k + 1), look, json!({"part": "eigen", "which": k, "reach": n.max(1) as f64 + 1.0}), true));
+        }
+    }
+    if bool_or(p, "basis", true) {
+        for (k, c) in [(0, t.pos), (1, t.neg), (2, t.lilac)] {
+            let look = Look { stroke: Some((c, aw, 1.0)), arrow: true, ..Default::default() };
+            members.push((format!("e{}", k + 1), look, json!({"part": "basis", "which": k}), true));
+        }
+    }
+    if bool_or(p, "det", true) {
+        members.push((
+            "det".into(),
+            Look { fill: Some((t.soft, 1.0)), ..Default::default() },
+            json!({"part": "label", "text": "det", "size": 14}),
+            false,
+        ));
+    }
+    let reach = unit * (n.max(1) as f64 + 1.5);
+    let fx = effects::new_effect(effects::LINEAR_SPACE, &Value::Object(given.clone())).ok_or_else(|| bad(CMD, "no Linear Map of Space effect"))?;
+    let scene_fx = effects::new_effect(
+        "threeD.scene",
+        &json!({"rotateX": f64_or(p, "rotateX", -60.0), "rotateY": 0.0, "rotateZ": f64_or(p, "rotateZ", 30.0), "perspective": 0.0, "shadows": false}),
+    )
+    .ok_or_else(|| bad(CMD, "no 3D scene effect"))?;
+    let parent = s.doc()?.insertion_parent();
+    let label = "Linear Map of Space";
+    let (gid, parts) = s.edit(label, |d, sel| {
+        let mut children: Vec<Arc<Node>> = vec![];
+        let mut parts = Map::new();
+        // the frame keeps the camera still while the lines move: an unpainted square about the origin
+        let mut frame = BezPath::new();
+        frame.move_to((origin.x - reach, origin.y - reach));
+        frame.line_to((origin.x + reach, origin.y - reach));
+        frame.line_to((origin.x + reach, origin.y + reach));
+        frame.line_to((origin.x - reach, origin.y + reach));
+        frame.close_path();
+        let mut f = Node::path(d.alloc_id(), PathData::from_bezpath(&frame), Appearance::default());
+        f.name = Some("Frame".into());
+        children.push(Arc::new(f));
+        for (name, look, part, line) in &members {
+            let id = d.alloc_id();
+            let mut stub = BezPath::new();
+            stub.move_to(origin);
+            stub.line_to(origin + splinx_geom::Vec2::new(1.0, 0.0));
+            if !*line {
+                // a label sits upright at the frame's top left
+                stub = BezPath::new();
+                stub.move_to((origin.x - reach, origin.y - reach + 16.0));
+                stub.line_to((origin.x - reach + 1.0, origin.y - reach + 16.0));
+            }
+            let mut nd = Node::path(id, PathData::from_bezpath(&stub), appearance(*look));
+            nd.name = Some(name.clone());
+            if *line {
+                nd.appearance.effects.push(Effect { id: effects::THREE_D_LINE.into(), params: json!({"points": []}), visible: true });
+            } else {
+                nd.place3d = Some(splinx_doc::Place3d { face: true, ..Default::default() });
+            }
+            nd.appearance.effects.push(Effect { id: effects::LINEAR_PART.into(), params: part.clone(), visible: true });
+            parts.insert(name.clone(), json!(id.0));
+            children.push(Arc::new(nd));
+        }
+        let gid = match scene {
+            Some(sc) => {
+                let g = d.node_mut(sc).ok_or(EngineError::NoNode(sc))?;
+                if let Some(ch) = g.children_mut() {
+                    ch.extend(children);
+                }
+                g.appearance.effects.retain(|e| e.id != effects::LINEAR_SPACE);
+                g.appearance.effects.push(fx.clone());
+                sc
+            }
+            None => {
+                let gid = d.alloc_id();
+                let mut g = Node::new(gid, NodeKind::Group { children, clip: false });
+                g.name = Some("Linear map of space".into());
+                g.appearance.effects.push(scene_fx.clone());
+                g.appearance.effects.push(fx.clone());
+                d.insert(parent, usize::MAX, g)?;
+                gid
+            }
+        };
+        sel.set([gid]);
+        Ok((gid, parts))
+    })?;
+    let m = effects::space_matrix(&effects::merged_params(effects::LINEAR_SPACE, &Value::Object(given)));
+    Ok(json!({"id": gid.0, "parts": parts, "matrix": rows_json(&m)}))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -757,5 +961,25 @@ mod tests {
         for bad_p in [json!({"theme": "neon"}), json!({"probe": [1]}), json!({"grid": 0.001}), json!({"labelSize": 0}), json!({"width": -1})] {
             assert!(s.execute("math.linearPlane", &bad_p).is_err(), "{bad_p}");
         }
+    }
+
+    #[test]
+    fn space_draws_lines_in_a_scene() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 64, "height": 40})).unwrap();
+        let r =
+            s.execute("math.linearSpace", &json!({"matrix": [[1, 0, 0.8], [0, 1, 0.5], [0, 0, 1]], "unit": 6, "lattice": 1, "eigen": true})).unwrap();
+        let g = NodeId(r["id"].as_u64().unwrap());
+        assert!(r["parts"]["e3"].is_u64() && r["parts"]["Cube edge 0-1"].is_u64());
+        let n = s.doc().unwrap().doc.node(g).cloned().unwrap();
+        assert!(n.appearance.effects.iter().any(|e| e.id == "threeD.scene") && n.appearance.effects.iter().any(|e| e.id == effects::LINEAR_SPACE));
+        // keyed from the identity: the frames differ
+        s.execute("anim.settings", &json!({"duration": 1, "fps": 2, "loop": false})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [g.0], "prop": "effect:math.linearSpace:/t", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [g.0], "prop": "effect:math.linearSpace:/t", "t": 1, "value": 1})).unwrap();
+        let f = frames(&mut s, "space");
+        assert_ne!(f[0], *f.last().unwrap());
+        assert!(s.execute("math.linearSpace", &json!({"matrix": [[1, 0], [0, 1]]})).is_err());
+        assert!(s.execute("math.linearSpace", &json!({"lattice": 9})).is_err());
     }
 }

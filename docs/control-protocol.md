@@ -811,6 +811,12 @@ the negative reals. Any other name is a complex parameter: `a` reads the numbers
   where they crowd closer than `minGap`, the finer ones narrowing out), the faint grid before, î and ĵ, the unit cell
   (sky while det > 0, violet below), the det readout, and on request the eigenlines with λ, the SVD ellipse with σ₁u₁
   and σ₂u₂, the row view and a probe vector with its column walk. Labels are glyph outlines. One undo step.
+- `math.linearSpace {scene?, matrix?, matrices?, step?, t?, path?, unit?, lattice?, cube?, basis?, eigen?, det?,
+  rotateX?, rotateZ?, theme?, lineWidth?, arrowWidth?}` → `{id, parts, matrix}`: the effect `math.linearSpace` (a
+  3×3 matrix, keyable entry by entry as `/matrix/i/j`) on a 3D scene; its members with a Linear Map Part are lines in
+  space drawn from the matrix each frame (`segment` from → to, `basis`, `eigen`) or an upright `label` (det), so they
+  share the scene's camera and depth order. A new scene comes with the lattice on the three coordinate planes, the
+  unit cube's edges, the basis arrows and the det readout, and an unpainted frame that keeps the camera still.
 
 ## TikZ figures
 
