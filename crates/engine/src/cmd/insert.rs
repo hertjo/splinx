@@ -231,6 +231,25 @@ pub static ITEMS: &[Item] = &[
     it("proof-angle-sum", "Angle sum", "Math", "proof geometry triangle angles 180 parallel alternate", true, proof_angle_sum),
     it("proof-pythagoras", "Pythagoras", "Math", "proof geometry right triangle squares rearrangement hypotenuse", true, proof_pythagoras),
     it("proof-inscribed-angle", "Inscribed angle", "Math", "proof geometry circle central angle twice arc", true, proof_inscribed),
+    it(
+        "phase-portrait",
+        "Phase portrait",
+        "Math",
+        "vector field ode stream lines nullcline fixed point pendulum dynamical system",
+        true,
+        phase_portrait,
+    ),
+    it("stream-lines", "Stream lines", "Math", "vector field dipole electric field lines flow", true, stream_lines),
+    it("flowing-particles", "Flowing particles", "Math", "vector field vortex comets advection flow particles", true, flowing_particles),
+    it("lorenz", "Lorenz attractor", "Math", "chaos attractor butterfly ode 3d trajectory strange", true, lorenz),
+    it(
+        "separation",
+        "Chaos: nearby paths separate",
+        "Math",
+        "chaos lyapunov sensitivity initial conditions butterfly effect log",
+        true,
+        separation_item,
+    ),
     it("panels-2", "Two panels (a)(b)", "Layout", "subfigure multipanel side by side", false, panels2),
     it("panels-4", "Four panels (a)–(d)", "Layout", "subfigure multipanel 2x2 grid", false, panels4),
     it("title", "Title and subtitle", "Layout", "heading", true, title),
@@ -655,6 +674,68 @@ fn proof_pythagoras(b: &mut B) -> Result<()> {
 
 fn proof_inscribed(b: &mut B) -> Result<()> {
     proof_item(b, "inscribedAngle")
+}
+
+/// The damped pendulum's phase portrait: stream lines by speed, nullclines, the five fixed points, separatrices, one
+/// trajectory spiralling in.
+fn phase_portrait(b: &mut B) -> Result<()> {
+    let u = b.u;
+    let (w, h) = b.area.unwrap_or((32.0 * u, 18.0 * u));
+    let r = b.run(
+        "math.field",
+        json!({"x": 0, "y": -h, "width": w, "height": h, "preset": "pendulum", "trajectories": [[-6.0, 2.6]], "spacing": (0.9 * u).max(6.0), "lineWidth": b.w()}),
+    )?;
+    b.keep(&r)?;
+    Ok(())
+}
+
+/// The field lines of two charges, evenly spaced, with arrows.
+fn stream_lines(b: &mut B) -> Result<()> {
+    let u = b.u;
+    let (w, h) = b.area.unwrap_or((32.0 * u, 18.0 * u));
+    let r = b.run(
+        "math.field",
+        json!({"x": 0, "y": -h, "width": w, "height": h, "preset": "dipole", "nullclines": false, "separatrices": false, "points": false, "spacing": (0.8 * u).max(5.0), "lineWidth": b.w()}),
+    )?;
+    b.keep(&r)?;
+    Ok(())
+}
+
+/// Comets running through a draining vortex, over its stream lines.
+fn flowing_particles(b: &mut B) -> Result<()> {
+    let u = b.u;
+    let (w, h) = b.area.unwrap_or((32.0 * u, 18.0 * u));
+    let r = b.run(
+        "math.field",
+        json!({"x": 0, "y": -h, "width": w, "height": h, "preset": "vortex", "nullclines": false, "separatrices": false, "arrows": false, "spacing": (1.2 * u).max(8.0), "lineWidth": 0.6 * b.w()}),
+    )?;
+    b.keep(&r)?;
+    let p = b.run(
+        "math.flow",
+        json!({"over": r["id"], "count": 2500, "trail": 0.5, "blend": "add", "size": (0.08 * u).max(0.8), "width": (0.08 * u).max(0.8)}),
+    )?;
+    if let Some(id) = p["ids"].get(0).and_then(Value::as_u64) {
+        b.ids.push(NodeId(id));
+    }
+    Ok(())
+}
+
+/// The Lorenz attractor up to t = 40 while the camera turns (key or drive `time` to draw it on).
+fn lorenz(b: &mut B) -> Result<()> {
+    let r =
+        b.run("math.flow3d", json!({"preset": "lorenz", "orbit": 12, "fade": 0.25, "time": 40, "unit": (0.35 * b.u).max(2.0), "lineWidth": b.w()}))?;
+    b.keep(&r)?;
+    Ok(())
+}
+
+/// Two Lorenz trajectories 10⁻⁹ apart: their distance on a log scale, growing at the Lyapunov rate until it
+/// saturates.
+fn separation_item(b: &mut B) -> Result<()> {
+    let u = b.u;
+    let (w, h) = b.area.unwrap_or((28.0 * u, 14.0 * u));
+    let r = b.run("math.separationPlot", json!({"x": 0, "y": -h, "width": w, "height": h, "labelSize": (0.9 * u).max(6.0)}))?;
+    b.keep(&r)?;
+    Ok(())
 }
 
 // ---------- Layout ----------

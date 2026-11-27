@@ -607,6 +607,20 @@ mod choice_tests {
         assert_eq!(spec_choices(m, "homotopy"), Some(vec!["linear".into(), "power".into(), "custom".into()]));
     }
 
+    /// The flow effects' dialogs offer their seeding, blending, modes and parts as choices.
+    #[test]
+    fn flow_effects_offer_their_choices() {
+        let doc = |id: &str| splinx_effects::effect_info(id).unwrap().params;
+        let f = doc(splinx_effects::FLOW);
+        assert_eq!(spec_choices(f, "seeds"), Some(vec!["region".into(), "grid".into(), "ball".into(), "points".into()]));
+        assert_eq!(spec_choices(f, "blend"), Some(vec!["normal".into(), "add".into()]));
+        assert_eq!(spec_choices(doc(splinx_effects::FLOW3D), "mode"), Some(vec!["trajectory".into(), "cloud".into()]));
+        assert_eq!(spec_choices(doc(splinx_effects::FLOW3D), "up"), Some(vec!["z".into(), "y".into()]));
+        assert_eq!(spec_choices(doc(splinx_effects::SEPARATION_PLOT), "show"), Some(vec!["distance".into(), "slope".into()]));
+        let parts = spec_choices(doc(splinx_effects::FIELD_PART), "part").unwrap();
+        assert!(parts.contains(&"streamlines".to_string()) && parts.contains(&"separatrices".to_string()) && parts.len() == 11);
+    }
+
     #[test]
     fn the_engine_documents_the_choices_the_dialogs_offer() {
         let specs = splinx_engine::cmd::command_specs();
