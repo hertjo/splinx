@@ -187,6 +187,28 @@ fade out, cancel), the reason (a hint, a term, the term's sign, glyph order, the
 copy), the arc, and `collisions`, how often two glyphs of different terms would overlap on the way. `sheet` writes
 the in-betweens at 0, ¼, ½, ¾ and 1 as a picture. The agent uses it before committing a step.
 
+## Edit steps on the Timeline
+
+<Clip name="guide-animation-equation-steps-timeline" caption="The Timeline under a derivation of 3x + 5 = 20. Each step is a chip with its typeset source on the equation's Equation steps row, after a bar that runs from where its transition starts. Dragging a bar's start makes the transition longer. A double-click opens the step in the Edit Equation window, and the step's menu inserts a copy after it and starts it on a narration word." />
+
+An equation with steps has an **Equation steps** row on the Timeline. Each step is a chip showing its typeset
+source, placed at the time the step is complete. The bar before a chip is its transition: drag the bar's left end to
+make it longer or shorter, and the step stays where it is. A step that starts on a narration word shows the word on
+its bar.
+
+- Double-click a chip to edit that step's source in the Edit Equation window. The playhead goes to the step, so the
+  canvas shows the source as you type; Apply keeps it as one undo step.
+- Right-click a chip for the step's menu: <Click><Ui kind="option">Edit Step…</Ui></Click>,
+  <Click><Ui kind="menu">Start on Word</Ui></Click> (the narration words and markers, or Not on a Word),
+  <Click><Ui kind="menu">Ease</Ui></Click>, <Click><Ui kind="menu">Mode</Ui></Click> (Rewrite, Below, Replace),
+  <Click><Ui kind="option">Copy Step</Ui></Click> (its LaTeX),
+  <Click><Ui kind="option">Insert Step After</Ui></Click> and <Click><Ui kind="option">Delete Step</Ui></Click>.
+- Insert Step After puts a copy of the step after it, halfway to the next step or a transition plus a second
+  later, so a small edit of the copy becomes the next line.
+
+From a script: `equation.editStep {id, t}` opens the window, `equation.insertStep {id, t, latex?, at?}` inserts a
+step, and `equation.stepOptions {id, t, word}` starts a step on a word (`word: null` lets it go).
+
 ## A long derivation
 
 <Clip name="guide/animation-equation-steps-zeta" caption="From ζ(2) to the zeros of ζ, narrated. Euler's product for sin(πx)/(πx) is multiplied out while the partial products close in on the curve, and the Taylor series is substituted for the left side: ζ(2) = π²/6, with π²/6 carried onto the limit of the partial sums. The sieve multiplies ζ(s) by (1 − 2⁻ˢ), (1 − 3⁻ˢ), (1 − 5⁻ˢ) and (1 − 7⁻ˢ); each prime's terms are struck out while its multiples are struck in its colour on the grid of 1 to 60, and the product folds under the 1. The domain colouring of ζ zooms from the trivial zeros to the critical strip and rises into a landscape of |ζ| whose pits touch the floor at the zeros. The functional equation is rewritten with the duplication and reflection formulas into Λ(s) = Λ(1 − s), while the half Re s > ½ of |Λ| folds over the critical line onto the same contours. The Riemann hypothesis is stated with its status as of November 2026, Hardy's Z(t) is drawn under the strip, ζ(½ + it) is traced as a curve rising with t that crosses its axis at every zero, and the explicit formula with 1 to 100 pairs of zeros brings the smooth curve R(x) onto the prime-counting staircase." />

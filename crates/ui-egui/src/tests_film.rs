@@ -7,11 +7,11 @@
 //!
 //! A scene: `{"size": [w, h], "fps": 30, "setup": [[command, params], …], "steps": [step, …]}` where a step is
 //! `{"move": target}` (glide there), `{"click": target}` (`"with": "Alt"`: modifiers held, shown as a key chip), `{"doubleClick": target}`, `{"rightClick": target}` (a context menu), `{"drag": [target, target, …]}` (button held through every
-//! point: a stroke as drawn by hand), where a target is a label, `[x, y]` on screen or `{"doc": [x, y]}` (a point
-//! of the document, where the canvas shows it),
+//! point: a stroke as drawn by hand), where a target is a label, `[x, y]` on screen, `{"at": label, "dx", "dy"}` (that far from a control) or
+//! `{"doc": [x, y]}` (a point of the document, where the canvas shows it),
 //! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"scroll": [dx, dy]}` (the wheel, in points; `[dx, dy, "Cmd"]` with modifiers held), `{"run": [command, params]}`,
 //! `{"wait": seconds}`, `{"speak": true}` (the scene's `"mic"`, a WAV file in the scenes' folder, played into a virtual microphone in
-//! real time from here on). `"python": true` lets the app run the package's Python (`$SX_FILM_PYTHON`, else
+//! real time from here on). `"realtime": true` runs the app's clock at the film's frame rate (double clicks need it). `"typeset": true` typesets equations (and step sources) in the setup as it goes, so a scene needs no precomputed outlines. `"python": true` lets the app run the package's Python (`$SX_FILM_PYTHON`, else
 //! `python3`, with `clients/python` on its path), for scenes that speak or recognise. A label is matched
 //! exactly first, then as the start of a control's label; `"Label#2"` takes the second match.
 //!
@@ -135,6 +135,11 @@ fn locate(h: &H, target: &Value) -> Pos2 {
     if let Some(a) = target.as_array() {
         return pos2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32);
     }
+    // beside a control: {"at": label, "dx": points, "dy": points}
+    if let Some(at) = target.get("at") {
+        let num = |k: &str| target.get(k).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+        return locate(h, at) + egui::vec2(num("dx"), num("dy"));
+    }
     let s = target.as_str().expect("a label or [x, y]");
     let (label, nth) = match s.rsplit_once('#') {
         Some((l, n)) if n.parse::<usize>().is_ok() => (l, n.parse::<usize>().unwrap().max(1) - 1),
@@ -254,31 +259,36 @@ fn film(scene: &Value, dir: &str, dark: bool) {
         app.narration.record.open = Some(Box::new(move |_| Ok(Box::new(m.clone()) as Box<dyn crate::narration::record::Input>)));
         (mic, samples, 0)
     });
+    // "typeset": true: the setup typesets what it needs first (equations and their steps, without outlines given)
+    let blocking = app.session.tex_blocking;
+    app.session.tex_blocking = scene["typeset"] == json!(true) || blocking;
     for step in scene["setup"].as_array().into_iter().flatten() {
         app.run(step[0].as_str().unwrap(), step.get(1).cloned().unwrap_or(json!({}))).unwrap_or_else(|e| panic!("setup {step}: {e}"));
     }
+    app.session.tex_blocking = blocking;
     let mut styled = false;
-    let mut h = egui_kittest::Harness::builder()
-        .with_size(size)
-        .with_pixels_per_point(2.0)
-        .renderer(NoCursor(egui_kittest::wgpu::WgpuTestRenderer::new()))
-        .build_ui_state(
-            move |ui, app: &mut SplinxApp| {
-                let ctx = ui.ctx().clone();
-                if !styled {
-                    crate::theme::install_fonts(&ctx);
-                    egui_extras::install_image_loaders(&ctx);
-                    styled = true;
-                    return;
-                }
-                crate::theme::apply(&ctx, dark);
-                // a steady text caret: blinking, it flickers at the clip's frame rate
-                ctx.all_styles_mut(|s| s.visuals.text_cursor.blink = false);
-                app.logic(ui.ctx());
-                app.ui(ui);
-            },
-            app,
-        );
+    let mut builder = egui_kittest::Harness::builder().with_size(size).with_pixels_per_point(2.0);
+    // "realtime": true: the app's clock moves one film frame a step, so a double click is as quick as filmed
+    if scene["realtime"] == json!(true) {
+        builder = builder.with_step_dt((1.0 / scene["fps"].as_f64().unwrap_or(30.0)) as f32);
+    }
+    let mut h = builder.renderer(NoCursor(egui_kittest::wgpu::WgpuTestRenderer::new())).build_ui_state(
+        move |ui, app: &mut SplinxApp| {
+            let ctx = ui.ctx().clone();
+            if !styled {
+                crate::theme::install_fonts(&ctx);
+                egui_extras::install_image_loaders(&ctx);
+                styled = true;
+                return;
+            }
+            crate::theme::apply(&ctx, dark);
+            // a steady text caret: blinking, it flickers at the clip's frame rate
+            ctx.all_styles_mut(|s| s.visuals.text_cursor.blink = false);
+            app.logic(ui.ctx());
+            app.ui(ui);
+        },
+        app,
+    );
     // at 2 px a point a 1920 × 1080 scene's canvas is over 3,000 px wide: past egui's default 2,048 px texture limit
     // its picture isn't drawn. The renderer takes far larger textures.
     h.input_mut().max_texture_side = Some(MAX_TEXTURE_SIDE);
