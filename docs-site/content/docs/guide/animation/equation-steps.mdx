@@ -300,6 +300,24 @@ $$
 Below $c = 0.5$, and without marks, the step is shown as one statement replacing the other. The second term keeps a
 genuine rewrite of a short equation, `4x \le 12` into `x \le 3`, from being replaced.
 
+### Signs, brackets and who travels
+
+Three rules keep the pairing close to how a derivation is written by hand.
+
+- **A sign belongs to its term.** The parser reads each additive term with the `+` or `−` in front of it. When two
+  terms pair, their signs pair first, as signs (reason *sign*), before any glyph inside them. A term that changes
+  side takes its sign along, and the sign turns from plus to minus at the top of its path. A sign never pairs with
+  a sign of another term while its own term is in both steps.
+- **Brackets hold a term together.** Terms are split only outside brackets, so `(1 - s)` is one term and its minus
+  is part of it, not a term boundary. A bracketed group moves, or is matched, as one piece.
+- **The far mover travels.** Glyphs left over pair as a longest common subsequence of symbols, which keeps the order
+  of what stays. When that order needs two glyphs to change places on the line, one of them must lift clear of the
+  other. With $d_1$ the distance the glyph going left moves and $d_2, d_3, \dots$ the distances of the glyphs it
+  changes places with, those glyphs travel when every $d_k > 2 d_1$; otherwise the glyph going left travels. A
+  sign that hops one place therefore slides, and the glyph crossing the whole group passes over it.
+
+<Figure file="bg-eq-steps-swap" caption="π^(s − 1/2) into π^(−(1 − s)/2), the exponent of a step in the zeta derivation. (a) The pairs: the minus of s − 1/2 (orange) becomes the leading minus, its nearest minus, and 1, / and 2 keep their order; the s (blue) crosses to the end; the brackets and the inner minus fade in (pale). (b) Frames at 0, ¼, ½, ¾ and 1. (c) The height above the line of the s and the minus on the same axis: the s lifts clear, the minus stays on the line. (d) The share of the way across of each, on the same axis: both cross in the middle of the step, the minus on the line and the s above it." />
+
 ### Paths and timing
 
 A pair's glyph keeps its outline and is moved and resized from its first place to its second; glyphs that change
