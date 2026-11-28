@@ -8162,10 +8162,140 @@
         "Effect",
         "Mathematics"
       ],
+      "label": "Flowing Particles…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.flow"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Mathematics"
+      ],
       "label": "Conformal Map…",
       "command": "effect.dialog",
       "params": {
         "effect": "math.conformalMap"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Mathematics"
+      ],
+      "label": "Linear Map…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.linearMap"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Mathematics"
+      ],
+      "label": "Linear Map Part…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.linearPart"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Mathematics"
+      ],
+      "label": "Linear Map of Space…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.linearSpace"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Mathematics"
+      ],
+      "label": "Construction…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.construction"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Mathematics"
+      ],
+      "label": "Construction Part…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.constructionPart"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Mathematics"
+      ],
+      "label": "Vector Field…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.field"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Mathematics"
+      ],
+      "label": "Vector Field Part…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.fieldPart"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Mathematics"
+      ],
+      "label": "Flow in Space…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.flow3d"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Mathematics"
+      ],
+      "label": "Separation Plot…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "math.separationPlot"
       },
       "enabled": true,
       "shortcut": ""
@@ -13882,6 +14012,18 @@
       "label": "Edit Equation in Window",
       "shortcut": "",
       "params": "{id?, open?: true, live?: bool, text?, render?: bool, apply?: bool, cancel?: bool} the Edit Equation window on a live equation (the one being edited, else the selected one): a multi-line source on the left, the typeset preview on the right (scaled to fit). live: typeset as you type (the default, kept with the preferences) or only on render (the Render button, ⌘↩); text replaces the source as typing would; apply keeps it as one undo step, cancel puts it back, open: false hides the window and keeps editing. The inline field's expand button and ⌘⇧↩ open it too → {editor, live}"
+    },
+    {
+      "id": "equation.editStep",
+      "label": "Edit Equation Step…",
+      "shortcut": "",
+      "params": "{id?, t: the step's time} the Edit Equation window on one step of an equation's derivation (the selected equation by default): the playhead goes to the step and the canvas shows the source as it is typed; equation.editor {text, render, apply, cancel} drive it as for the equation's own source; Apply sets the step's latex (equation.stepOptions) as one undo step. Double-clicking a step's chip on the Timeline opens it too → {id, t}"
+    },
+    {
+      "id": "equation.pairs",
+      "label": "Pairs…",
+      "shortcut": "",
+      "params": "{id?, t: the step's time} the Pairs window of one step of an equation's derivation: the step before above, this step below, a line between every two glyphs that become each other (coloured by the reason: tag or hint, term, sign, fold, order); click a glyph above then one below to pair them, ⌥-click above to strike it out (\\cancel in the step before), ⇧-click to make a glyph fade; each change is kept as the step's hints (equation.stepOptions) in one undo step; the slider scrubs the transition on the canvas → {id, t, a, b}"
     },
     {
       "id": "ui.equationSettingsDialog",

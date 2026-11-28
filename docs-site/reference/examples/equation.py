@@ -33,6 +33,10 @@ EXAMPLES = {
                              "calls": [("equation.steps", {"id": "$eq", "steps": [{"latex": r"\displaystyle\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}", "t": 0},
                                                                                 {"latex": r"\displaystyle\left(\int_{-\infty}^{\infty} e^{-x^2}\,dx\right)^2 = \pi", "t": 2}]}),
                                        ("equation.stepOptions", {"id": "$eq", "t": 2, "duration": 0.6, "ease": "out"})]},
+    "equation.insertStep": {"title": "Copy a step to edit into the next", "fixture": "equation-one", "picture": False,
+                            "calls": [("equation.create", {"latex": "2x + 3 = 7", "x": 160, "y": 170, "size": 18, "anchor": "center"}),
+                                      ("equation.steps", {"steps": [{"latex": "2x + 3 = 7", "t": 0}, {"latex": "2x = 7 - 3", "t": 1.5}]}),
+                                      ("equation.insertStep", {"t": 1.5, "latex": "2x = 4"})]},
     "equation.list": {"title": "Every equation in the document", "fixture": "equation-one", "picture": False,
                       "calls": [
         ("equation.create", {"latex": r"$E = mc^2$", "x": 160, "y": 170, "size": 18, "anchor": "center"}),

@@ -281,8 +281,8 @@
    "frames": 51,
    "width": 320,
    "height": 200,
-   "seconds": 0.135,
-   "fps": 377.5,
+   "seconds": 0.062,
+   "fps": 825.1,
    "drawn": 21,
    "path": "/tmp/splinx-ref-ball.gif",
    "audio": null
@@ -870,7 +870,7 @@
   "result": {
    "rendered": 2,
    "failed": 0,
-   "seconds": 0.366,
+   "seconds": 0.254,
    "items": [
     {
      "id": 1,
@@ -899,8 +899,8 @@
       "frames": 76,
       "width": 640,
       "height": 400,
-      "seconds": 0.365,
-      "fps": 208.3,
+      "seconds": 0.253,
+      "fps": 300.4,
       "drawn": 31,
       "path": "/tmp/splinx-ref-queue/ball.gif",
       "audio": null
@@ -932,7 +932,7 @@
    "width": 320,
    "height": 200,
    "seconds": 0.004,
-   "fps": 4783.4,
+   "fps": 5849.9,
    "drawn": 9,
    "dir": "/tmp/splinx-ref-frames"
   },
@@ -2565,7 +2565,7 @@
  "clipboard.exportPdf": {
   "ok": true,
   "result": {
-   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMjcwNjA2MDJaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTEyNzA2MDYwMlopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMjdUMDY6MDY6MDIrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTI3VDA2OjA2OjAyKzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+OW9wd0JiM2ZsbitXS0hzbmluUmdlZz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPjlvcHdCYjNmbG4rV0tIc25pblJnZWc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoOW9wd0JiM2ZsbitXS0hzbmluUmdlZz09KSg5b3B3QmIzZmxuK1dLSHNuaW5SZ2VnPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
+   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMjgxMTU0NDlaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTEyODExNTQ0OVopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMjhUMTE6NTQ6NDkrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTI4VDExOjU0OjQ5KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+YmxzWThQRGI0dUZFdjR3UlEzbFVydz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPmJsc1k4UERiNHVGRXY0d1JRM2xVcnc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoYmxzWThQRGI0dUZFdjR3UlEzbFVydz09KShibHNZOFBEYjR1RkV2NHdSUTNsVXJ3PT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
   },
   "picture": false
  },
@@ -7093,6 +7093,46 @@
      }
     },
     {
+     "id": "math.flow",
+     "label": "Flowing Particles…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{f: text [u, v] (a plane field in x, y and t, as the Vector Field effect; any other name is a parameter read from the effect's number of that name, keyable), cx, cy: the window's centre (0, 0), span: its width in data units (6.4; the height follows the box), time: the flow's clock (math.flow gives it the expression t), rate: flow time per unit of time (1), count: particles (3000, at most 100000), life: time units between a particle's births (3; 0: all born at the start, living on), trail: time units of comet tail (0.4; 0: dots), dt: RK4 step (0.01), seed: (0; a different seed, different places), seeds: \"region\"|\"grid\"|\"ball\"|\"points\" (where they are born: anywhere in the window, a jittered grid, a disc of radius about (ballX, ballY), or at points [[x, y], …] spread by spread), size: pt head radius (1.4), tailWidth: pt tail width at the head (1.4), opacity: 0–1, colors: [hex, …] (slow to fast; default the Splinx ramp; one colour: all alike), speedMax: the speed at the last colour (0: the field's 90th percentile in the window), blend: \"normal\"|\"add\" (add: overlapping comets glow), fade: bool (fade in and out over a tenth of a life)} the object's box shows particles carried by the field, each frame worked out from the time alone (seeded), so frames reproduce exactly; drawn on the GPU on the canvas, on the CPU for exports",
+     "defaults": {
+      "f": "r2 = x^2 + y^2 + core\n[(-y - sink*x)/r2, (x - sink*y)/r2]",
+      "core": 0.05,
+      "sink": 0.15,
+      "cx": 0.0,
+      "cy": 0.0,
+      "span": 6.4,
+      "time": "…",
+      "rate": 1.0,
+      "count": 3000,
+      "life": 3.0,
+      "trail": 0.4,
+      "dt": 0.01,
+      "seed": 0,
+      "seeds": "region",
+      "ballX": 0.0,
+      "ballY": 0.0,
+      "radius": 0.5,
+      "spread": 0.05,
+      "size": 1.4,
+      "tailWidth": 1.4,
+      "opacity": 1.0,
+      "speedMax": 0.0,
+      "blend": "normal",
+      "fade": true
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
      "id": "math.conformalMap",
      "label": "Conformal Map…",
      "menu": [
@@ -7110,6 +7150,263 @@
       "span": 4.0,
       "tolerance": 0.25,
       "clip": true
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
+     "id": "math.linearMap",
+     "label": "Linear Map…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{a, b, c, d: the matrix [[a, b], [c, d]] (1, 1, 0, 1: a shear), matrices: [[[a, b], [c, d]], …] (optional, at most 64: a sequence that replaces a–d), step: 0…n−1 (0; the sequence's place: between whole steps the path from one matrix to the next), t: 0–1 (1; along the path from the identity: 0 is the art as it is), path: \"auto\"|\"linear\"|\"polar\"|\"exp\" (auto: a rotation turns rigidly, shears and stretches go straight, polar when the straight way would pass through det 0 or shrink the plane; linear: (1 − t) A + t B; polar: the rotation turned by angle, the stretch blended; exp: A exp(t log(A⁻¹B)), a continuous flow), cx, cy: the window's centre (0, 0), span: the window's width in data units across the art's box (10), grid: data units between major grid lines (1), minor: subdivisions (2), minGap: pt (6; grid lines crowding closer thin out)} the art pushed through a 2×2 matrix about the window's origin, curves kept exactly. Every number is keyable (effect:math.linearMap:/a, /t, /step). On a group, members with a Linear Map Part effect draw the plane's pieces (grid, basis, unit cell, eigenlines, singular vectors, rows, labels); math.linearPlane makes one",
+     "defaults": {
+      "a": 1.0,
+      "b": 1.0,
+      "c": 0.0,
+      "d": 1.0,
+      "t": 1.0,
+      "path": "auto",
+      "step": 0.0,
+      "cx": 0.0,
+      "cy": 0.0,
+      "span": 10.0,
+      "grid": 1.0,
+      "minor": 2,
+      "minGap": 6.0
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
+     "id": "math.linearPart",
+     "label": "Linear Map Part…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{part: \"fixed\"|\"grid\"|\"gridFade\"|\"basis\"|\"cell\"|\"eigen\"|\"eigenVector\"|\"svd\"|\"rows\"|\"rowLines\"|\"probe\"|\"label\" (fixed), class: \"minor\"|\"major\"|\"axis\" (grid, gridFade), width: pt (gridFade: the strip's full width, 1), which: 0|1 (basis: î or ĵ; eigenVector, svd, rows, rowLines: the first or second), sign: \"pos\"|\"neg\"|\"any\" (cell, eigen, label det: drawn only when det or λ has this sign; any), of: \"now\"|\"target\" (eigen, eigenVector: the eigenvectors of the matrix now or of the end of its path; now for eigen, target for eigenVector), length: data units (eigenVector: 1), side: \"out\"|\"in\" (svd: σ u, the ellipse's semi-axis, or v on the unit circle), x, y: the probe vector (1, 1), show: \"out\"|\"in\"|\"walk\" (probe: M x, x, or the column walk x₁ c₁ then x₂ c₂), text: \"det\"|\"eigen\"|\"i\"|\"j\"|\"sigma\"|\"matrix\" (label), size: pt (label: 12), at: [x, y] data (label det, matrix: where; default top left)} what a member of a group with a Linear Map effect draws in the group's window, each frame from the matrix there; outside such a group it changes nothing",
+     "defaults": {
+      "part": "fixed"
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
+     "id": "math.linearSpace",
+     "label": "Linear Map of Space…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{matrix: [[…], […], […]] 3×3 ([[1, 0.5, 0], [0, 1, 0], [0, 0, 1]]; each entry keyable: /matrix/0/1), matrices: [3×3, …] (a sequence, at most 64), step: 0…n−1, t: 0–1 (1: along the path from the identity), path: \"auto\"|\"linear\"|\"polar\"|\"exp\", origin: [x, y, z] (the scene point where the data origin sits), unit: pt per data unit (40)} on a 3D scene: its members with a Linear Map Part effect are drawn from the matrix each frame in the scene's space (data x right, y up, z towards the viewer): lines in space as part segment (from, to), basis (which 0–2) or eigen (which, reach), flat art as part label (det, the unit cube's signed volume); math.linearSpace makes one",
+     "defaults": {
+      "matrix": [
+       [
+        1.0,
+        0.5,
+        0.0
+       ],
+       [
+        0.0,
+        1.0,
+        0.0
+       ],
+       [
+        0.0,
+        0.0,
+        1.0
+       ]
+      ],
+      "t": 1.0,
+      "path": "auto",
+      "step": 0.0,
+      "origin": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "unit": 40.0
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
+     "id": "math.construction",
+     "label": "Construction…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{cx, cy: the window's centre (0, 0), span: its width in data units across the group's box (10; y up), objects: {name: {kind, of: [names], …}} (see math.construction.eval for the kinds)} a dynamic geometry figure on a group: each member with a Construction Part effect is drawn from one object every frame, so moving a free point moves everything built from it. Free numbers are keyable: effect:math.construction:/objects/A/x, /objects/P/t, /objects/r/angle; math.construction.create makes one",
+     "defaults": {
+      "cx": 0.0,
+      "cy": 0.0,
+      "span": 10.0,
+      "objects": {}
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
+     "id": "math.constructionPart",
+     "label": "Construction Part…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{obj: an object's name (none: the member is left as it is, like the window), draw: 0–1 (1; how much is drawn: segments grow from their first point, lines from the middle, circles like a compass from the point they pass through, arcs and polygons along their length, points, labels and marks grow in; keyable as effect:math.constructionPart:/draw), as: \"shape\"|\"label\"|\"sector\" (shape: the object itself; label: text at it; sector: an angle's filled wedge), r: pt (points: 3.5), radius: pt (angle marks: 20), arcs: 1–4 (angle marks: equal angles share a count), spacing: pt (4), right: bool (a square mark; default when the angle is 90°), size: pt (marks: 10; labels: 14), at: 0–1 (marks along the segment: 0.5), text: label text ({name} is replaced by that measure's value, angles in degrees; default the object's name, or its value for a measure), digits: 0–6 (2), offset: [dx, dy] pt (labels, y down: [7, -7] by points), x, y: data units (a measure's label without an object to sit by: by default at the window's foot, left, one row up per row)} what a member of a group with a Construction effect draws, from the group's construction each frame; outside such a group it changes nothing",
+     "defaults": {
+      "obj": "",
+      "draw": 1.0
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
+     "id": "math.field",
+     "label": "Vector Field…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{f: text [u, v] (a plane field in x, y and t: numbers, + - * / ^, sqrt, exp, log, sin, cos, tan, sinh, cosh, tanh, asin, acos, atan, atan2(y, x), min, max, abs; name = … lines; any other name is a parameter, read from the effect's number of that name, keyable), cx, cy: the window's centre (0, 0), span: the window's width in data units (14; the height follows the box), time: t in the formula (0), spacing: pt between stream lines (16), bands: speed bands the stream lines are split into (5; members draw one each), arrowGap: pt between arrowheads along a line (110), arrowSize: pt (5), streak: pt, the length of a streak (18), phase: pt the streaks have run along their lines (key it, or the expression t * 60), draw: 0–1 (1; the stream lines grow from their seeds), quiver: arrows across the window for the quiver part (0: 20)} a plane vector field on a group, worked out once per frame: members with a Vector Field Part effect draw its stream lines (by speed band), arrowheads, streaks, quiver arrows, nullclines, fixed points classified by the Jacobian (filled stable, open unstable, crossed saddle, dotted centre), eigenvector segments, separatrices and trajectories; math.field makes one",
+     "defaults": {
+      "f": "[y, -sin(x) - damping*y]",
+      "damping": 0.25,
+      "cx": 0.0,
+      "cy": 0.0,
+      "span": 14.0,
+      "time": "…",
+      "spacing": 16.0,
+      "bands": 5,
+      "arrowGap": 110.0,
+      "arrowSize": 5.0,
+      "streak": 18.0,
+      "phase": 0.0,
+      "draw": 1.0,
+      "quiver": 0
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
+     "id": "math.fieldPart",
+     "label": "Vector Field Part…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{part: \"fixed\"|\"streamlines\"|\"arrows\"|\"streaks\"|\"quiver\"|\"nullclineU\"|\"nullclineV\"|\"points\"|\"eigen\"|\"separatrices\"|\"trajectory\" (fixed), band: 0…bands−1 (streamlines, arrows, streaks: which speed band, slow first; missing: all), kind: \"stable\"|\"unstable\"|\"saddle\"|\"centre\"|\"all\" (points: which marks; all), radius: pt (points: 3.2; eigen: the segments' half length 18), sign: \"pos\"|\"neg\" (eigen: eigenvectors with λ > 0 or < 0), which: \"stable\"|\"unstable\"|\"both\" (separatrices; both), start: [x, y] data (trajectory), duration: time units (trajectory: 20), dt: (trajectory: 0.02), draw: 0–1 (trajectory, separatrices, nullclines: how much is drawn; 1), dot: pt (trajectory: a dot of this radius at its head; 0)} what a member of a group with a Vector Field effect draws in the group's window, each frame; outside such a group it changes nothing",
+     "defaults": {
+      "part": "fixed"
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
+     "id": "math.flow3d",
+     "label": "Flow in Space…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{f: text [u, v, w] in x, y, z and t (the Lorenz system by default; any other name is a parameter read from the effect's number of that name: sigma, rho, beta; keyable), mode: \"trajectory\"|\"cloud\" (trajectory), start: [x, y, z] (the trajectory's start, the cloud's centre), time: the flow's clock (math.flow3d gives it the expression t), rate: flow time per unit of time (1), dt: RK4 step (0.005), origin: [x, y, z] the scene point where centre sits, unit: pt per data unit (6), centre: [x, y, z] data (0, 0, 25), up: \"z\"|\"y\" (which data axis points up the page; z: data y towards the viewer), chunks: pieces the trajectory is cut into for depth order and fading (64), fade: opacity at the oldest end (0.15; 1: none), trail: time units shown (trajectory: 0 is the whole path; cloud: each comet's tail, 0.3), count: particles (cloud: 1000, at most 5000), radius: data units (cloud: the ball they start in, 1), seed (cloud)} on a path in a 3D scene: a system in space drawn through the scene's camera, as a trajectory drawing itself or a cloud of comets, among the scene's members by depth, in the path's own stroke; math.flow3d makes one",
+     "defaults": {
+      "f": "[sigma*(y - x), x*(rho - z) - y, x*y - beta*z]",
+      "sigma": 10.0,
+      "rho": 28.0,
+      "beta": 2.6667,
+      "mode": "trajectory",
+      "start": [
+       0.1,
+       0.0,
+       20.0
+      ],
+      "time": "…",
+      "rate": 1.0,
+      "dt": 0.005,
+      "origin": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "unit": 6.0,
+      "centre": [
+       0.0,
+       0.0,
+       25.0
+      ],
+      "up": "z",
+      "chunks": 64,
+      "fade": 0.15,
+      "count": 1000,
+      "radius": 1.0,
+      "trail": 0.0,
+      "seed": 0
+     },
+     "raster": false,
+     "lengths": {
+      "always": [],
+      "absolute": []
+     }
+    },
+    {
+     "id": "math.separationPlot",
+     "label": "Separation Plot…",
+     "menu": [
+      "Effect",
+      "Mathematics"
+     ],
+     "params": "{f: text [u, v, w] in x, y, z and t (or [u, v] in x, y, t; the Lorenz system by default, parameters by name: sigma, rho, beta), start: [x, y, z], delta: [dx, dy, dz] (the second start's offset, [1e-9, 0, 0]), t1: the time at the box's right edge (30), dt: RK4 step (0.005), yMin, yMax: log10 distance at the box's bottom and top (−10, 2), time: drawn up to this time (math.separationPlot gives it the expression t), rate: flow time per unit of time (1), show: \"distance\"|\"slope\" (slope: the line of growth e^{λ t} at the largest Lyapunov exponent, worked out along the start), lambda: the slope's exponent (missing: worked out)} on a path whose box is the plot area: the distance between two nearby trajectories on a log scale against time, drawn up to time",
+     "defaults": {
+      "f": "[sigma*(y - x), x*(rho - z) - y, x*y - beta*z]",
+      "sigma": 10.0,
+      "rho": 28.0,
+      "beta": 2.6667,
+      "start": [
+       -8.0,
+       7.0,
+       27.0
+      ],
+      "delta": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "t1": 30.0,
+      "dt": 0.005,
+      "yMin": -10.0,
+      "yMax": 2.0,
+      "time": "…",
+      "rate": 1.0,
+      "show": "distance"
      },
      "raster": false,
      "lengths": {
@@ -8437,6 +8734,14 @@
     }
    ],
    "tags": []
+  },
+  "picture": false
+ },
+ "equation.insertStep": {
+  "ok": true,
+  "result": {
+   "t": 3.5,
+   "latex": "2x = 4"
   },
   "picture": false
  },
@@ -10420,6 +10725,84 @@
     "name": "Conformal grid",
     "category": "Math",
     "keywords": "complex map warp z^2 exp mobius"
+   },
+   {
+    "id": "linear-map",
+    "name": "Linear map",
+    "category": "Math",
+    "keywords": "matrix shear plane grid basis determinant transformation"
+   },
+   {
+    "id": "eigenvectors",
+    "name": "Eigenvectors",
+    "category": "Math",
+    "keywords": "eigenvalue eigenline matrix symmetric"
+   },
+   {
+    "id": "svd",
+    "name": "Singular values",
+    "category": "Math",
+    "keywords": "svd ellipse unit circle matrix decomposition"
+   },
+   {
+    "id": "construction",
+    "name": "Construction",
+    "category": "Math",
+    "keywords": "dynamic geometry euclid compass ruler circle intersection drag point equilateral"
+   },
+   {
+    "id": "proof-thales",
+    "name": "Thales' theorem",
+    "category": "Math",
+    "keywords": "proof geometry semicircle right angle diameter circle"
+   },
+   {
+    "id": "proof-angle-sum",
+    "name": "Angle sum",
+    "category": "Math",
+    "keywords": "proof geometry triangle angles 180 parallel alternate"
+   },
+   {
+    "id": "proof-pythagoras",
+    "name": "Pythagoras",
+    "category": "Math",
+    "keywords": "proof geometry right triangle squares rearrangement hypotenuse"
+   },
+   {
+    "id": "proof-inscribed-angle",
+    "name": "Inscribed angle",
+    "category": "Math",
+    "keywords": "proof geometry circle central angle twice arc"
+   },
+   {
+    "id": "phase-portrait",
+    "name": "Phase portrait",
+    "category": "Math",
+    "keywords": "vector field ode stream lines nullcline fixed point pendulum dynamical system"
+   },
+   {
+    "id": "stream-lines",
+    "name": "Stream lines",
+    "category": "Math",
+    "keywords": "vector field dipole electric field lines flow"
+   },
+   {
+    "id": "flowing-particles",
+    "name": "Flowing particles",
+    "category": "Math",
+    "keywords": "vector field vortex comets advection flow particles"
+   },
+   {
+    "id": "lorenz",
+    "name": "Lorenz attractor",
+    "category": "Math",
+    "keywords": "chaos attractor butterfly ode 3d trajectory strange"
+   },
+   {
+    "id": "separation",
+    "name": "Chaos: nearby paths separate",
+    "category": "Math",
+    "keywords": "chaos lyapunov sensitivity initial conditions butterfly effect log"
    },
    {
     "id": "panels-2",
