@@ -1,0 +1,241 @@
+---
+title: "Flows and dynamical systems"
+description: "Vector fields typed as text and drawn live: evenly spaced stream lines coloured by speed, nullclines, fixed points classified by the Jacobian, separatrices and trajectories; particles carried by a field; the Lorenz and Rössler attractors in a 3D scene; and two nearby trajectories separating on a log scale."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A system of differential equations x′ = f(x) is drawn by following its field. Splinx keeps the field as text in a
+live effect, so the picture is worked out again on every frame: drag a parameter or key it on the Timeline, and the
+stream lines, fixed points and trajectories follow. The same field can carry thousands of particles, and a system in
+space is drawn in a 3D scene through its camera.
+
+<Clip name="guide/guide-maths-flows-dipole" alt="On a dark background, evenly spaced curves grow out from their seeds between two points, violet where the field is weak and sky blue where it is strong; then short bright streaks run along every curve from the right point to the left one" caption="The field of two charges: stream lines grow from their seeds (the effect's draw keyed from 0 to 1), then streaks run along them (phase driven by an expression of t). Made by docs-site/guide-examples/guide-maths-flows-dipole.py." />
+
+## Fields as text
+
+A field in the plane is `[u, v]` in `x`, `y` and `t`. A field in space is `[u, v, w]` in `x`, `y`, `z` and `t`.
+The syntax is the one used for equations and expressions: numbers, `+ - * / ^`, `sqrt`, `exp`, `log`, `sin`, `cos`,
+`tan`, `sinh`, `cosh`, `tanh`, `asin`, `acos`, `atan`, `atan2(y, x)`, `min`, `max`, `abs`. Lines of the form
+`name = …` define a local name. Any other name is a parameter, and every parameter is a number of the effect that you
+can key.
+
+```text
+[y, -sin(x) - damping*y]                         # the damped pendulum
+r2 = x^2 + y^2 + core
+[(-y - sink*x)/r2, (x - sink*y)/r2]              # a vortex draining into its centre
+[sigma*(y - x), x*(rho - z) - y, x*y - beta*z]   # the Lorenz system
+```
+
+Instead of a formula, `preset` names a system with its usual parameters and a window that shows it:
+
+| Preset | Field | Parameters |
+|---|---|---|
+| `pendulum` | `[y, -sin(x) - damping*y]` | `damping` 0.25 |
+| `dipole` | a positive charge at (d, 0), a negative one at (−d, 0) | `d` 1 |
+| `vortex` | swirl 1/r with inflow | `core` 0.05, `sink` 0.15 |
+| `saddle` | `[x, -y]` | |
+| `vanDerPol` | `[y, mu*(1 - x^2)*y - x]` | `mu` 1 |
+| `duffing` | `[y, x - x^3 - damping*y]` | `damping` 0.2 |
+| `predatorPrey` | `[a*x - b*x*y, c*x*y - d*y]` | `a` 1, `b` 0.5, `c` 0.5, `d` 1 |
+| `lorenz` (space) | `[sigma*(y - x), x*(rho - z) - y, x*y - beta*z]` | `sigma` 10, `rho` 28, `beta` 8/3 |
+| `rossler` (space) | `[-y - z, x + a*y, b + z*(x - c)]` | `a` 0.2, `b` 0.2, `c` 5.7 |
+
+## A phase portrait
+
+<Steps>
+<Step>
+<Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui kind="field">nullcline</Ui><Ui kind="option">Phase portrait</Ui></Click>
+places the damped pendulum with one trajectory. **Stream lines** and **Flowing particles** sit next to it.
+</Step>
+<Step>
+Select the group and open its effect from the Appearance panel, or choose
+<Click><Ui kind="menu">Effect</Ui><Ui kind="menu">Mathematics</Ui><Ui>Vector Field…</Ui></Click>. The buttons
+along the top load a preset. Below them are the formula, a field for each of its parameters, the window and the
+look. With **Preview** on, dragging `damping` redraws the portrait while you drag.
+</Step>
+<Step>
+Each piece is a member of the group with a small **Vector Field Part** effect. Restyle it, hide it or delete it like
+any path: the stream lines of each speed band, the arrowheads, the nullclines, the separatrices and each kind of
+fixed point.
+</Step>
+</Steps>
+
+From Python or the agent it is one command:
+
+```python
+r = s.ex("math.field", x=40, y=40, width=640, height=360, preset="pendulum",
+         trajectories=[[-6, 2.9], [0.4, 3.2]], eigen=True)
+r["points"][1]    # {"at": [-3.14159…, 0], "name": "saddle", "trace": -0.25, "det": -1.0, "jacobian": …}
+```
+
+<Clip name="guide/guide-maths-flows-portrait" alt="A dark phase portrait of the pendulum: violet to sky stream lines, dashed nullclines, filled dots at the rest points and crossed rings at the saddles with short coloured eigenvector segments; two white trajectories spiral in; then the spirals open into closed orbits around the rest points" caption="The pendulum's portrait: two trajectories grow (each member's draw keyed 0 → 1), then damping is keyed from 0.25 to 0 and the stable spirals become centres. Made by docs-site/guide-examples/guide-maths-flows-portrait.py." />
+
+| Member | Part | What it draws |
+|---|---|---|
+| Stream lines 1–5 | `streamlines`, `band` | evenly spaced lines, split into speed bands from slow (violet) to fast (sky) |
+| Arrows 1–5 | `arrows`, `band` | arrowheads every `arrowGap` pt along the lines |
+| Streaks 1–5 | `streaks`, `band` | short pieces that run along the lines as `phase` grows (`streaks: true`) |
+| Quiver | `quiver` | arrows on a grid, their lengths compressed (`quiver: true`) |
+| Nullcline x′ = 0, y′ = 0 | `nullclineU`, `nullclineV` | the curves where the flow is vertical or horizontal, dashed |
+| Separatrices | `separatrices` | the stable and unstable curves of each saddle |
+| Eigenvectors λ > 0, λ < 0 | `eigen`, `sign` | each fixed point's real eigenvectors (`eigen: true`) |
+| Trajectory 1… | `trajectory`, `start`, `duration` | the path from a start, as far as the part's `draw` |
+| Stable points, unstable points, saddles, centres | `points`, `kind` | filled, open, crossed and dotted marks |
+
+| Setting | Default | |
+|---|---|---|
+| `cx`, `cy`, `span` | the preset's window | the window's centre and width in data units; the height follows the box |
+| `time` | 0 | t in the formula |
+| `spacing` | 16 pt | distance between stream lines |
+| `bands` | 5 | speed bands |
+| `arrowGap`, `arrowSize` | 110 pt, 5 pt | arrowheads |
+| `streak`, `phase` | 18 pt, 0 | streak length; how far streaks have run (pt) |
+| `draw` | 1 | 0–1: stream lines grow from their seeds |
+
+Every number is keyable: `effect:math.field:/damping` (any parameter), `/time`, `/phase`, `/draw`, `/span`, and
+`effect:math.fieldPart:/draw` on a trajectory, a nullcline or the separatrices.
+
+## Particles in a field
+
+<Click><Ui kind="menu">Effect</Ui><Ui kind="menu">Mathematics</Ui><Ui>Flowing Particles…</Ui></Click> puts particles
+on any object: its box shows the window, and the particles move through it. `math.flow {over: <group>}` takes a
+phase portrait's field, parameters and window and puts the particles on top of it.
+
+```python
+g = s.ex("math.field", x=40, y=40, width=640, height=360, preset="vortex", arrows=False)
+s.ex("math.flow", over=g["id"], count=6000, trail=0.5, blend="add")
+```
+
+<Clip name="guide/guide-maths-flows-vortex" alt="Thousands of small glowing comets on a dark background spiral into the centre of the frame over faint violet stream lines, slow ones violet and fast ones near the centre bright sky blue" caption="6000 comets carried by a draining vortex. Each particle is born at a seeded place and moved by RK4 steps from its birth, so every frame is the same each time it is drawn. Made by docs-site/guide-examples/guide-maths-flows-vortex.py." />
+
+| Setting | Default | |
+|---|---|---|
+| `count` | 3000 | particles, at most 100,000 |
+| `life` | 3 | time units between a particle's births; 0 releases all of them at once |
+| `trail` | 0.4 | time units of tail; 0 draws dots |
+| `dt` | 0.01 | the RK4 step |
+| `seed`, `seeds` | 0, `region` | where they are born: `region`, `grid`, `ball` (`ballX`, `ballY`, `radius`) or `points` (`spread`) |
+| `size`, `tailWidth` | 1.4 pt | head radius, tail width |
+| `colors`, `speedMax` | Splinx ramp, automatic | colours from slow to fast; the speed at the last colour |
+| `blend` | `normal` | `add` makes overlapping comets glow |
+| `time`, `rate` | the Timeline, 1 | the flow's clock (`math.flow` gives it the expression `t`) and its speed |
+
+On the canvas the particles are moved and drawn on the GPU when there is one. Exports draw them on the CPU, with
+the same pixels on every machine.
+
+## Systems in space
+
+`math.flow3d` draws a system in space as a member of a 3D scene. Its lines are projected through the scene's camera
+and take their place in depth among solids and labels.
+
+```python
+s.ex("math.flow3d", preset="lorenz", orbit=14)                    # one trajectory drawing itself, the camera turning
+s.ex("math.flow3d", preset="lorenz", mode="cloud", count=2000, radius=1, trail=0.3)
+s.ex("math.flow3d", preset="lorenz", pair=1e-9)                   # two trajectories 1e-9 apart
+```
+
+<Clip name="guide/guide-maths-flows-lorenz" alt="A thin sky blue curve draws the two lobes of the Lorenz butterfly on a dark background, older parts fading, while the view turns slowly around the vertical axis" caption="The Lorenz attractor drawing itself (ρ = 28) while the camera orbits: the scene's rotateZ follows the expression 0 + t × 14. Made by docs-site/guide-examples/guide-maths-flows-lorenz.py." />
+
+| Setting | Default | |
+|---|---|---|
+| `mode` | `trajectory` | `trajectory` or `cloud` |
+| `start` | the preset's | the trajectory's start, the cloud's centre |
+| `chunks`, `fade` | 64, 0.15 | pieces of the trajectory for depth order; the opacity at its oldest end |
+| `trail` | 0 (all) | time units shown; a cloud's comets: 0.3 |
+| `count`, `radius` | 1000, 1 | a cloud's particles and the ball they start in |
+| `unit`, `centre`, `origin`, `up` | 6 pt, (0, 0, 25), the artboard's centre, `z` | how data sits in the scene |
+| `pair`, `orbit` | none | a second trajectory's offset; degrees per second the camera turns |
+
+`math.separationPlot` draws the distance between two trajectories that start close together, on a log scale against
+time, up to the Timeline's time. A dashed line shows the growth at the largest Lyapunov exponent.
+
+<Clip name="guide/guide-maths-flows-separation" alt="Left: two Lorenz trajectories in sky and coral drawn on top of each other until they visibly part and wander separately. Right: a curve on log axes rising steadily along a dashed line, then levelling off near the top" caption="Two trajectories 1e-9 apart: one curve for most of the clip, then two. Their distance grows along e^(λt) with λ ≈ 0.9 until it reaches the attractor's size. Made by docs-site/guide-examples/guide-maths-flows-separation.py." />
+
+## Queries
+
+- `math.integrate {f | preset, start, t1, dt?, method: rk4|rk45, tol?}` returns a trajectory.
+- `math.fixedPoints {f | preset, window?, nullclines?, separatrices?}` returns every fixed point with its kind,
+  stability, trace, determinant, Jacobian, eigenvalues and eigenvectors. The Jacobian goes straight into
+  [`math.linearPlane`](/docs/guide/mathematics/linear-maps) `{matrix}` to show the linearisation as a linear map.
+- `math.streamlines {f | preset, window?, spacing?}` returns the evenly spaced lines as polylines.
+- `math.separation {preset, delta?, t1?}` returns the distances, the largest Lyapunov exponent and the doubling time.
+
+## From Python
+
+`splinx.math.live` places the same objects. `sm.phase_portrait(P, f, live=True)` routes to the native portrait when
+f is text.
+
+```python
+import splinx.math as sm
+
+P = sx.Plot(40, 40, 640, 360, (-7.5, 7.5), (-4.22, 4.22))
+V = sm.vector_field(P, preset="pendulum", trajectories=[(0.4, 3.2)])
+V.grow("Trajectory 1", at=0, duration=3)        # the trajectory draws itself
+V.key("damping", 4, 0.25); V.key("damping", 6, 0.0)
+sm.flow_particles(over=V, count=4000, trail=0.4)
+A = sm.attractor("lorenz", pair=1e-9, orbit=12)
+sm.separation("lorenz")["lyapunov"]             # 0.906
+sm.field_fixed_points(preset="duffing")["points"][1]["name"]   # "saddle"
+```
+
+The [Python reference](/docs/python/math/math-live) lists `vector_field`, `LiveField`, `flow_particles`, `attractor`,
+`LiveAttractor`, `separation_plot`, `field_integrate`, `field_fixed_points`, `field_streamlines` and `separation`.
+
+## Background
+
+### Integrators and their error
+
+The live effects step with fourth-order Runge–Kutta at a fixed step h. Each step samples the field four times:
+
+$$
+x_{n+1} = x_n + \tfrac{h}{6}\,(k_1 + 2k_2 + 2k_3 + k_4).
+$$
+
+The error after a fixed time shrinks like $h^4$: halving the step divides it by 16. With a fixed step, the numbers
+at birth + k·h are the same on every frame and every machine. For a field made of + − × ÷ only (Lorenz, Rössler),
+they agree bit for bit. Library functions such as `sin` can round differently on another system.
+
+The queries can also use adaptive Dormand–Prince 5(4) (`method: "rk45"`). Each step computes a fifth-order and a
+fourth-order result from the same seven samples. Their difference estimates the local error, and the next step
+grows or shrinks to keep that error under `tol`.
+
+<PyExample file="bg-flows-integrators" title="Error and step size" alt="Left top: x against t for the van der Pol oscillator, slow drifts and sudden jumps. Left bottom: RK45's step sizes on a log scale against the same time axis, dropping sharply at each jump. Right: RK4's error after one period against the step h on log axes, points on a line parallel to a dashed slope-4 guide" />
+
+### Even spacing
+
+Stream lines from a regular grid of seeds bunch together where the flow converges and leave gaps where it diverges.
+The Jobard–Lefer method traces one line at a time:
+- each new line stops as soon as it comes within half a spacing of another line, or of an earlier part of itself;
+- new seeds sit one spacing to either side of the lines already drawn, taken a line at a time in the order they were made.
+
+A grid that stores points per cell of one spacing makes the distance test cost a few comparisons per step.
+
+<PyExample file="bg-flows-spacing" title="Distances between neighbouring lines" alt="Left: concentric evenly spaced circles drawn as stream lines of a rotation, the first one highlighted. Right: a histogram of distances from points on each line to the nearest other line, divided by the spacing: a tall peak at 1, nothing left of the dashed stop line at 0.5" />
+
+### Fixed points by trace and determinant
+
+Near a fixed point the flow follows its linearisation x′ = J x, where J is the Jacobian there. In the plane, J has
+trace τ and determinant Δ, and its eigenvalues are $\lambda = \tfrac{1}{2}(\tau \pm \sqrt{\tau^2 - 4\Delta})$.
+- Δ < 0: the eigenvalues are real with opposite signs, so the point is a saddle.
+- Δ > 0 and τ² > 4Δ: both eigenvalues are real with the same sign, so it is a node.
+- Δ > 0 and τ² < 4Δ: the eigenvalues are complex, so it is a spiral; with τ = 0 it is a centre.
+- τ < 0 means stable.
+
+Splinx finds fixed points with Newton's method from a grid of seeds and computes J by central differences.
+
+<PyExample file="bg-flows-fixed" title="The pendulum on the trace–determinant plane" alt="A plane with τ across and Δ up, shaded above the parabola τ² = 4Δ and below Δ = 0, labelled with the kinds of fixed point. A sky path runs left along Δ = 1 from the centre through the spiral region into the node region as damping c grows, and a violet path runs left along Δ = −1 in the saddle region" />
+
+The pendulum's rest point has τ = −c and Δ = 1. It is a centre without damping, a stable spiral for 0 < c < 2 and a
+stable node beyond. Its saddle at π has Δ = −1 for every c.
+
+### Chaos and Lyapunov growth
+
+On a chaotic attractor, a small separation δ between two trajectories grows on average like $\delta\,e^{\lambda t}$.
+Here λ is the largest Lyapunov exponent, about 0.906 for Lorenz at the usual parameters. On a log scale that growth
+is a straight line of slope λ / ln 10. It bends over once the distance reaches the attractor's size. A start 1e-9
+away therefore parts from its neighbour after about $\ln(10^{9}) / \lambda \approx 23$ time units, whatever the
+step. Splinx estimates λ by Benettin's method: it follows a neighbour, measures its stretch every few steps, pulls
+it back, and averages the logarithms of the stretch.
+
+<PyExample file="bg-flows-chaos" title="Two trajectories, three offsets" alt="Top: x against t of two Lorenz trajectories in sky and coral, one curve until about t = 20, then two. Bottom, on the same time axis: the log distance for offsets 1e-12, 1e-9 and 1e-6, three parallel rising lines that level off at the same height, with a dashed orange line labelled λ" />

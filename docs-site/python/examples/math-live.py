@@ -150,3 +150,87 @@ with sx.doc("math-live-proof_template", 480, 270):
     sx.background("#08072A")
     r = sm.proof_template("inscribedAngle", x=0, y=0, width=480, height=270, statements=False)
     print(len(r["steps"]), r["readouts"], round(r["end"], 2))
+
+# %% vector_field
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-vector_field", 480, 270):
+    P = sx.Plot(0, 0, 480, 270, (-7.5, 7.5), (-4.22, 4.22))
+    # the app's Vector Field effect: stream lines by speed, nullclines, fixed points, separatrices, a trajectory
+    V = sm.vector_field(P, preset="pendulum", trajectories=[(-6, 2.6)], spacing=13)
+    print([p["name"] for p in V.points])
+
+# %% LiveField
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-LiveField", 480, 270):
+    P = sx.Plot(0, 0, 480, 270, (-2.4, 2.4), (-1.35, 1.35))
+    V = sm.vector_field(P, "[y, x - x^3 - damping*y]", damping=0.2, eigen=True, trajectories=[(0.1, 1.2)])
+    V.grow("Trajectory 1", at=0, duration=3)      # the trajectory draws itself over 3 s
+    V.key("damping", 0, 0.2)
+    V.key("damping", 4, 0.6)
+    print(V, sorted(V.parts)[:3])
+
+# %% flow_particles
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-flow_particles", 480, 270):
+    P = sx.Plot(0, 0, 480, 270, (-3.2, 3.2), (-1.8, 1.8))
+    V = sm.vector_field(P, preset="dipole", nullclines=False, points=False, arrows=False, spacing=18, line_width=0.6)
+    sm.flow_particles(over=V, count=2500, trail=0.4, time=2.0, blend="add")   # time given: a still frame
+
+# %% attractor
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-attractor", 480, 270):
+    sx.background("#08072A")
+    A = sm.attractor("lorenz", pair=1e-3, time=30, unit=4.5, rotate_x=-14)
+    print(A)
+
+# %% LiveAttractor
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-LiveAttractor", 480, 270):
+    sx.background("#08072A")
+    A = sm.attractor("rossler", mode="cloud", count=800, trail=0.6, time=25, unit=8)
+    A.orbit(0, 6, 0, 120)          # the camera turns a third of the way round in 6 s
+    A.key("c", 0, 5.7)
+    print(A.members)
+
+# %% separation_plot
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-separation_plot", 480, 270):
+    sx.background("#08072A")
+    r = sm.separation_plot((60, 30, 380, 200), time=30)
+    print(round(r["lyapunov"], 3))
+
+# %% field_integrate  [no picture]
+import splinx.math as sm
+
+t, pts = sm.field_integrate(preset="vanDerPol", start=(0.1, 0.0), t1=20, method="rk45", tol=1e-9)
+print(len(t), pts[-1])
+
+# %% field_fixed_points  [no picture]
+import splinx.math as sm
+
+r = sm.field_fixed_points("[a*x - b*x*y, c*x*y - d*y]", (-0.2, -0.2, 6, 4), a=1, b=0.5, c=0.5, d=1)
+print([(p["name"], p["at"]) for p in r["points"]])
+
+# %% field_streamlines  [no picture]
+import splinx.math as sm
+
+lines = sm.field_streamlines("[-y, x]", (-1, -1, 1, 1), spacing=0.2)
+print(len(lines), lines[0].shape)
+
+# %% separation  [no picture]
+import splinx.math as sm
+
+r = sm.separation("lorenz", t1=25)
+print(round(r["lyapunov"], 3), round(r["doubling"], 3))

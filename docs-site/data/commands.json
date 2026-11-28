@@ -7182,6 +7182,62 @@
   "params": "{name: thales|angleSum|pythagoras|inscribedAngle, x?, y?, width?, height? (the area, pt: the first artboard), theme?: dark|light, narrate?: bool (false: steps one after another; true: each step says a line and starts on its word), statements?: true, start?: s} a classical proof ready to play: Thales' theorem (the angle in a semicircle), the angle sum of a triangle (a parallel through a vertex), Pythagoras by rearrangement (four triangles in a square of side a + b), the inscribed angle theorem (the central angle is twice it); the figure is a live construction (drag its free points: the proof still holds, its readouts stay exact) with its statements beside it; one undo step → {id, equation, steps, end, readouts: [names]}"
  },
  {
+  "id": "math.integrate",
+  "label": "Integrate a Field",
+  "menu": [],
+  "shortcut": null,
+  "params": "{f | preset (as math.fixedPoints), params?, start: [x, y] or [x, y, z] (default the preset's), t0?: 0, t1?: end time (default t0 + 10), dt?: RK4 step (default the preset's, else 0.01; shortened a little so whole steps end on t1), method?: rk4 (fixed steps, what the live effects use) | rk45 (adaptive Dormand–Prince 5(4), each step's error under tol), tol?: 1e-8, every?: keep every n-th point (1)} the trajectory from start, at most 100000 points kept → {t: [times], points: [[x, y(, z)]], steps, rejected (rk45: steps tried again smaller), end: the last point}"
+ },
+ {
+  "id": "math.fixedPoints",
+  "label": "Fixed Points",
+  "menu": [],
+  "shortcut": null,
+  "params": "{f (a plane field [u, v] in x, y; see math.integrate) | preset, params?, window?: [x0, y0, x1, y1] (default the preset's, else [-2, -2, 2, 2]), seeds?: 24 (Newton from seeds × seeds points), nullclines?: bool (the curves u = 0 and v = 0, by marching squares), separatrices?: bool (each saddle's four branches), t?: how far separatrices are followed (20)} the fixed points of x' = u, y' = v in the window, each classified by the trace and determinant of its Jacobian: saddle (det < 0), node, spiral, centre, star, degenerate node, non-isolated; stable when trace < 0 → {points: [{at, name (e.g. \"stable spiral\"), kind, stable: true|false|null, trace, det, jacobian: [[a, b], [c, d]] (pass it to math.linearPlane as matrix to see the linearisation), eigenvalues: [[re, im]], eigenvectors: [{lambda, vector}]}], nullclines?: {u: [polyline], v: [polyline]}, separatrices?: [{at, stable: [polyline, polyline], unstable: [polyline, polyline]}]}"
+ },
+ {
+  "id": "math.separation",
+  "label": "Separation of Trajectories",
+  "menu": [],
+  "shortcut": null,
+  "params": "{f | preset (as math.integrate; default lorenz), params?, start?: [x, y, z] (the preset's), delta?: [dx, dy, dz] ([1e-8, 0, 0]), t1?: 30, dt?: the preset's step, every?: keep every n-th step (10), lyapunov?: bool (true: the largest Lyapunov exponent by Benettin's method along the same start)} two trajectories that start delta apart, integrated side by side by RK4 → {t: [times], distance: [|x₁ − x₂|], log10: [log10 distance], lyapunov?: λ (per unit time), doubling?: ln 2 / λ (time for the distance to double)}"
+ },
+ {
+  "id": "math.field",
+  "label": "Vector Field",
+  "menu": [],
+  "shortcut": null,
+  "params": "{f?: text [u, v] in x, y and t (as math.integrate) | preset?: pendulum|dipole|vortex|saddle|vanDerPol|duffing|predatorPrey (default pendulum), params?: {name: number}, <parameter>?: number, x?, y?, width?: 480, height?: 300 (centred on the first artboard), cx?, cy?, span?: the window (default the preset's, fitted into the box; the height follows the box), time?: t in the formula, spacing?: pt between stream lines (16), bands?: speed bands, slow to fast (5), arrowGap?: pt (110), arrowSize?: pt (5), streak?: pt (18), phase?: pt the streaks have run, draw?: 0–1 (stream lines grown from their seeds), theme?: dark|light, lineWidth?: 1, streamlines?: true, arrows?: true, streaks?: false, quiver?: false, nullclines?: true, separatrices?: true, eigen?: false (each fixed point's eigenvectors, λ > 0 and λ < 0), points?: true, trajectories?: [[x, y], …] (each followed for duration time units, drawn with part draw 0–1), duration?: 20, dt?, background?: true, name?} a phase portrait as a group with an Effect › Mathematics › Vector Field effect, worked out every frame: a clipping window, a background and one member per piece with a Vector Field Part effect (stream lines per speed band, arrows, streaks, quiver, nullclines dashed, separatrices, eigenvectors, trajectories, fixed points: filled stable, open unstable, crossed saddle, dotted centre). Every number is keyable (effect:math.field:/damping, /time, /phase, /draw, /span; effect:math.fieldPart:/draw on a trajectory); one undo step → {id, parts: {name: id}, params: [names f uses], points: [fixed points as math.fixedPoints]}"
+ },
+ {
+  "id": "math.flow",
+  "label": "Flowing Particles",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (else a new rectangle: x?, y?, width?: 480, height?: 270, centred on the first artboard) | over?: a math.field group (its field, parameters and window, on a rectangle of its size), f?: text [u, v] (as math.integrate) | preset? (default vortex), params?, <parameter>?: number, cx?, cy?, span?: the window (the preset's, fitted), count?: 3000 (at most 100000), life?: time units between births (3; 0: all born at the start), trail?: time units of tail (0.4; 0: dots), dt?: RK4 step, seed?: 0, seeds?: region|grid|ball|points, ballX?, ballY?, radius? (ball), points?: [[x, y], …], spread? (points), size?: pt head radius (1.4), tailWidth?: pt tail width (1.4), opacity?, colors?: [hex, …] slow to fast, speedMax?: speed at the last colour (0: automatic), blend?: normal|add, fade?: bool, rate?: flow time per second (1), time? (given: no clock), clock?: bool (true: /time gets the expression t), name?} an Effect › Mathematics › Flowing Particles live effect: particles carried by the field, seeded so every frame is the same each time; drawn on the GPU on the canvas and on the CPU in exports. Every number is keyable (effect:math.flow:/count, /trail, /sink); one undo step → {ids, params: [names f uses]}"
+ },
+ {
+  "id": "math.streamlines",
+  "label": "Stream Lines",
+  "menu": [],
+  "shortcut": null,
+  "params": "{f (a plane field [u, v] in x, y and t; see math.integrate) | preset, params?, window?: [x0, y0, x1, y1] (default the preset's, else [-2, -2, 2, 2]), spacing?: data units between lines (a thirtieth of the window), test?: 0.5 (a line stops this many spacings from another), t?: 0} evenly spaced stream lines (Jobard–Lefer), each in the field's direction, at most 2000 → {lines: [polyline], speed: [[|f| at each point]], spacing}"
+ },
+ {
+  "id": "math.flow3d",
+  "label": "Flow in Space",
+  "menu": [],
+  "shortcut": null,
+  "params": "{scene?: a threeD.scene group to add to (else a new scene), preset?: lorenz|rossler (default lorenz) | f: text [u, v, w] in x, y, z and t, params?, <parameter>?: number, mode?: trajectory|cloud, start?: [x, y, z], pair?: number | [dx, dy, dz] (a second trajectory that far away; trajectory mode), origin?: [x, y] the scene point at the system's centre (the artboard's), unit?: pt per data unit (lorenz 6, rossler 9), centre?: [x, y, z] data, up?: z|y, dt?, chunks?: 64, fade?: 0.15, trail?: time units shown (0: all; cloud 0.3), count?: 1000 (cloud, at most 5000), radius?: 1 (cloud), seed?, rate?: 1, time? (given: no clock), clock?: bool, orbit?: degrees per second the camera turns (the scene's rotateZ gets an expression of t), rotateX?: -12, rotateZ?: 0, colors?: [hex, hex] (sky, coral), lineWidth?: 1.2, name?} a system in space drawn in a 3D scene by the Effect › Mathematics › Flow in Space effect: a trajectory drawing itself (a fading tail in depth-sorted pieces) or a cloud of comets, through the scene's camera among its members; /time gets the expression t. Keys: effect:math.flow3d:/rho, /time; effect:threeD.scene:/rotateZ; one undo step → {id: the scene, members: {name: id}, params}"
+ },
+ {
+  "id": "math.separationPlot",
+  "label": "Separation Plot",
+  "menu": [],
+  "shortcut": null,
+  "params": "{x?, y?, width?: 420, height?: 200, preset?: lorenz (default) | rossler | f, params?, <parameter>?: number, start?: [x, y, z] (lorenz: [-8, 7, 27]), delta?: [1e-9, 0, 0], t1?: 30, dt?, yMin?: -10, yMax?: 2 (log10 distance at the bottom and top), slope?: true (the dashed line of growth at the largest Lyapunov exponent), theme?: dark|light, labelSize?: 11, rate?, time? (given: no clock), clock?, name?} the distance between two trajectories that start delta apart, on a log scale against time, drawn up to the Timeline's time by the Effect › Mathematics › Separation Plot effect, with axes, decade and time ticks; one undo step → {id, lyapunov, final: the last log10 distance}"
+ },
+ {
   "id": "bib.import",
   "label": "Import Bibliography…",
   "menu": [],

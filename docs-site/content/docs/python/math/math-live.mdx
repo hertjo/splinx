@@ -39,11 +39,56 @@ L.inverse()                               # and back again: its inverse, step by
 sm.eigen([[2, 1], [1, 2]])["values"]      # [[3, 0], [1, 0]]
 ```
 
+Flows place the Vector Field, Flowing Particles and Flow in Space effects: a field is text (`"[y, -sin(x) -
+damping*y]"`) or a preset (`"pendulum"`, `"dipole"`, `"vortex"`, `"lorenz"` …), its parameters keyword
+numbers and Timeline tracks:
+
+```python
+V = sm.vector_field(P, preset="pendulum", trajectories=[(0.5, 2.3)])   # stream lines, nullclines, fixed points
+V.key("damping", 0, 0.25); V.key("damping", 3, 0.0)                   # spirals open into centres
+sm.flow_particles(over=V, count=4000, trail=0.4)                      # comets on the same window
+A = sm.attractor("lorenz", pair=1e-5, orbit=15)                       # two trajectories in a 3D scene
+sm.separation("lorenz")["lyapunov"]                                   # 0.906
+```
+
 Settings are the effects' parameters (`sx.help("math-live")`), in snake_case or camelCase: `palette`
 ("splinx", "perceptual", "classic"), `modulus` ("lines", "shade", "none"), `base`, `phase_lines`,
 `line_width`, `strength`, `brightness`, `background`, `marks`, `mark_color`, `functions` and `step`
 (a sequence of functions, blended), and for the map `homotopy` ("linear", "power", "custom"), `k`,
 `tolerance`, `clip`.
+
+### LiveAttractor [#liveattractor-c]
+
+A system in space in a 3D scene (`attractor`): `id` is the scene group, `members` its trajectories
+(`"Trajectory"`, or `"Trajectory A"` and `"B"` with `pair`, or `"Cloud"`) by id.
+
+```python
+class sm.LiveAttractor(oid: int, members: dict, params=())
+```
+
+<Example title="LiveAttractor">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-LiveAttractor", 480, 270):
+    sx.background("#08072A")
+    A = sm.attractor("rossler", mode="cloud", count=800, trail=0.6, time=25, unit=8)
+    A.orbit(0, 6, 0, 120)          # the camera turns a third of the way round in 6 s
+    A.key("c", 0, 5.7)
+    print(A.members)
+```
+
+<Shot name="py/math-live-liveattractor-c" small alt="The figure the example draws with LiveAttractor" />
+
+Prints:
+
+```text
+{'Cloud': 4}
+```
+
+</Example>
 
 ### LiveConstruction [#liveconstruction-c]
 
@@ -128,6 +173,43 @@ LiveEffect(2, 'math.domainColor') ['a']
 
 </Example>
 
+### LiveField [#livefield-c]
+
+A phase portrait in the document (`vector_field`): a clip group with a Vector Field effect whose members
+are drawn from the field every frame. `parts` names the members (`"Stream lines 1"` slow … `"Separatrices"`,
+`"Stable points"`, `"Trajectory 1"`) by id; `points` are the fixed points the engine found (as
+`field_fixed_points` gives them). Key a parameter (`V.key("damping", t, v)`), `"time"`, `"phase"`
+(streaks) or `"draw"` (stream lines growing); `grow` reveals a trajectory.
+
+```python
+class sm.LiveField(oid: int, parts: dict, points: list, params=())
+```
+
+<Example title="LiveField">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-LiveField", 480, 270):
+    P = sx.Plot(0, 0, 480, 270, (-2.4, 2.4), (-1.35, 1.35))
+    V = sm.vector_field(P, "[y, x - x^3 - damping*y]", damping=0.2, eigen=True, trajectories=[(0.1, 1.2)])
+    V.grow("Trajectory 1", at=0, duration=3)      # the trajectory draws itself over 3 s
+    V.key("damping", 0, 0.2)
+    V.key("damping", 4, 0.6)
+    print(V, sorted(V.parts)[:3])
+```
+
+<Shot name="py/math-live-livefield-c" small alt="The figure the example draws with LiveField" />
+
+Prints:
+
+```text
+LiveField(24, 22 members, 3 fixed points) ['Arrows 1', 'Arrows 2', 'Arrows 3']
+```
+
+</Example>
+
 ### LivePlane [#liveplane-c]
 
 A plane under a matrix in the document (`linear_plane`): a clip group with a Linear Map effect.
@@ -163,6 +245,40 @@ Prints:
 
 ```text
 LivePlane(25, 4 matrices) [[1.0, 1.0], [0.0, 1.0]] ['Axes', 'Background', 'Grid', 'Grid before']
+```
+
+</Example>
+
+### attractor [#attractor]
+
+A system in space drawn in a 3D scene (`math.flow3d`): the trajectory from `start` drawing itself as the
+Timeline plays (`mode="trajectory"`, a fading tail cut into depth-sorted pieces) or a `cloud` of `count`
+comets from a small ball. `pair=1e-5` (or `(dx, dy, dz)`) adds a second trajectory that far away, `orbit`
+turns the camera (degrees per second), `scene` adds to an existing scene. The system's parameters are keywords
+(`rho=28`). Returns a `LiveAttractor`.
+
+```python
+sm.attractor(preset: str = 'lorenz', f=None, **settings) -> LiveAttractor
+```
+
+<Example title="attractor">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-attractor", 480, 270):
+    sx.background("#08072A")
+    A = sm.attractor("lorenz", pair=1e-3, time=30, unit=4.5, rotate_x=-14)
+    print(A)
+```
+
+<Shot name="py/math-live-attractor" small alt="The figure the example draws with attractor" />
+
+Prints:
+
+```text
+LiveAttractor(6, ['Trajectory A', 'Trajectory B'])
 ```
 
 </Example>
@@ -339,6 +455,116 @@ defective 90.0
 
 </Example>
 
+### field_fixed_points [#field_fixed_points]
+
+The fixed points of a plane field from the engine (`math.fixedPoints`), each with `name` ("stable spiral",
+"saddle" …), `kind`, `stable`, `trace`, `det`, `jacobian` and eigenvalues; with `nullclines` and
+`separatrices` the curves too. `box` is (x0, y0, x1, y1).
+
+```python
+sm.field_fixed_points(f=None, box=None, preset: str | None = None, nullclines: bool = False, separatrices: bool = False, **params) -> dict
+```
+
+<Example title="field_fixed_points">
+
+```python
+import splinx.math as sm
+
+r = sm.field_fixed_points("[a*x - b*x*y, c*x*y - d*y]", (-0.2, -0.2, 6, 4), a=1, b=0.5, c=0.5, d=1)
+print([(p["name"], p["at"]) for p in r["points"]])
+```
+
+Prints:
+
+```text
+[('saddle', [0.0, 0.0]), ('centre', [2.0, 2.0])]
+```
+
+</Example>
+
+### field_integrate [#field_integrate]
+
+Integrate a field with the engine (`math.integrate`): RK4 with a fixed step (`dt`) or adaptive `"rk45"`
+(`tol`). Returns `(t, points)` as arrays.
+
+```python
+sm.field_integrate(f=None, start=None, t1: float = 10.0, preset: str | None = None, method: str = 'rk4', **opts) -> tuple
+```
+
+<Example title="field_integrate">
+
+```python
+import splinx.math as sm
+
+t, pts = sm.field_integrate(preset="vanDerPol", start=(0.1, 0.0), t1=20, method="rk45", tol=1e-9)
+print(len(t), pts[-1])
+```
+
+Prints:
+
+```text
+466 [ 1.54558853 -0.75798288]
+```
+
+</Example>
+
+### field_streamlines [#field_streamlines]
+
+Evenly spaced stream lines of a plane field from the engine (`math.streamlines`, Jobard–Lefer): a list of
+(k, 2) arrays in data units, no two lines closer than half of `spacing` (data units; default a thirtieth of the
+box), each in the field's direction.
+
+```python
+sm.field_streamlines(f=None, box=None, spacing: float | None = None, preset: str | None = None, t: float = 0.0, **params) -> list
+```
+
+<Example title="field_streamlines">
+
+```python
+import splinx.math as sm
+
+lines = sm.field_streamlines("[-y, x]", (-1, -1, 1, 1), spacing=0.2)
+print(len(lines), lines[0].shape)
+```
+
+Prints:
+
+```text
+9 (16, 2)
+```
+
+</Example>
+
+### flow_particles [#flow_particles]
+
+Particles carried by a plane field as the app's Flowing Particles effect (`math.flow`): `count` dots or
+comets (`trail` time units long), born at seeded places every `life` time units, moved by RK4 steps, so every
+frame is the same each time it is drawn (on the GPU on the canvas, on the CPU in exports). On a Plot's box and
+window, a rect, or `over` a `LiveField` (its field, parameters and window). The flow's clock follows the
+Timeline (`rate` scales it). Keywords: `count`, `life`, `trail`, `dt`, `seed`, `seeds` ("region",
+"grid", "ball", "points"), `ball_x`, `ball_y`, `radius`, `points`, `size`, `tail_width`, `colors`,
+`speed_max`, `blend` ("normal", "add"), `fade`. Returns a `LiveEffect`.
+
+```python
+sm.flow_particles(P=None, f=None, preset: str | None = None, over=None, **settings) -> LiveEffect
+```
+
+<Example title="flow_particles">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-flow_particles", 480, 270):
+    P = sx.Plot(0, 0, 480, 270, (-3.2, 3.2), (-1.8, 1.8))
+    V = sm.vector_field(P, preset="dipole", nullclines=False, points=False, arrows=False, spacing=18, line_width=0.6)
+    sm.flow_particles(over=V, count=2500, trail=0.4, time=2.0, blend="add")   # time given: a still frame
+```
+
+<Shot name="py/math-live-flow_particles" small alt="The figure the example draws with flow_particles" />
+
+</Example>
+
 ### linear_map [#linear_map]
 
 Push any art through the matrix `M` about the window's origin (`math.linearMap`): the art's box is the
@@ -481,6 +707,101 @@ Prints:
 
 ```text
 7 ['rA', 'rB'] 18.61
+```
+
+</Example>
+
+### separation [#separation]
+
+Two trajectories `delta` apart side by side (`math.separation`): `{t, distance, log10, lyapunov,
+doubling}`.
+
+```python
+sm.separation(preset: str = 'lorenz', f=None, delta=(1e-08, 0.0, 0.0), t1: float = 30.0, start=None, **params) -> dict
+```
+
+<Example title="separation">
+
+```python
+import splinx.math as sm
+
+r = sm.separation("lorenz", t1=25)
+print(round(r["lyapunov"], 3), round(r["doubling"], 3))
+```
+
+Prints:
+
+```text
+0.915 0.758
+```
+
+</Example>
+
+### separation_plot [#separation_plot]
+
+The distance between two trajectories that start `delta` apart, on a log scale against time, drawn up to the
+Timeline's time with the dashed line of growth at the largest Lyapunov exponent (`math.separationPlot`).
+`rect` is `(x, y, w, h)`. Returns `{id, lyapunov, final}`.
+
+```python
+sm.separation_plot(rect=None, preset: str = 'lorenz', f=None, **settings) -> dict
+```
+
+<Example title="separation_plot">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-separation_plot", 480, 270):
+    sx.background("#08072A")
+    r = sm.separation_plot((60, 30, 380, 200), time=30)
+    print(round(r["lyapunov"], 3))
+```
+
+<Shot name="py/math-live-separation_plot" small alt="The figure the example draws with separation_plot" />
+
+Prints:
+
+```text
+0.893
+```
+
+</Example>
+
+### vector_field [#vector_field]
+
+Place a phase portrait of the plane field `f` (text `"[u, v]"` in x, y, t, or two component strings) or a
+`preset` on a Plot's box over its window (or a rect `(x, y, w, h)`, the preset's window), as the app's Vector
+Field effect (`math.field`): even-spaced stream lines coloured by speed with arrows, dashed nullclines, fixed
+points classified by the Jacobian, separatrices. Keywords: the field's parameters (`damping=0.3`), `spacing`,
+`bands`, `arrow_gap`, `streaks`, `quiver`, `eigen`, `trajectories=[(x, y), …]`, `duration`,
+`theme` ("dark", "light"), `nullclines`, `separatrices`, `points`, `streamlines`, `arrows`. Returns a
+`LiveField`.
+
+```python
+sm.vector_field(P, f=None, preset: str | None = None, **settings) -> LiveField
+```
+
+<Example title="vector_field">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+with sx.doc("math-live-vector_field", 480, 270):
+    P = sx.Plot(0, 0, 480, 270, (-7.5, 7.5), (-4.22, 4.22))
+    # the app's Vector Field effect: stream lines by speed, nullclines, fixed points, separatrices, a trajectory
+    V = sm.vector_field(P, preset="pendulum", trajectories=[(-6, 2.6)], spacing=13)
+    print([p["name"] for p in V.points])
+```
+
+<Shot name="py/math-live-vector_field" small alt="The figure the example draws with vector_field" />
+
+Prints:
+
+```text
+['stable spiral', 'saddle', 'stable spiral', 'saddle', 'stable spiral']
 ```
 
 </Example>

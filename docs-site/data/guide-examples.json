@@ -425,6 +425,18 @@
  "bg-fill-rings": {
   "media": "shot"
  },
+ "bg-flows-chaos": {
+  "media": "shot"
+ },
+ "bg-flows-fixed": {
+  "media": "shot"
+ },
+ "bg-flows-integrators": {
+  "media": "shot"
+ },
+ "bg-flows-spacing": {
+  "media": "shot"
+ },
  "bg-follow-keys": {
   "media": "shot"
  },
@@ -1164,6 +1176,21 @@
   "media": "clip"
  },
  "guide-maths-construct-locus": {
+  "media": "clip"
+ },
+ "guide-maths-flows-dipole": {
+  "media": "clip"
+ },
+ "guide-maths-flows-lorenz": {
+  "media": "clip"
+ },
+ "guide-maths-flows-portrait": {
+  "media": "clip"
+ },
+ "guide-maths-flows-separation": {
+  "media": "clip"
+ },
+ "guide-maths-flows-vortex": {
   "media": "clip"
  },
  "guide-maths-linear-det": {
