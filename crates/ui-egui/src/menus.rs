@@ -1439,6 +1439,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{id?, t: the step's time} the Edit Equation window on one step of an equation's derivation (the selected equation by default): the playhead goes to the step and the canvas shows the source as it is typed; equation.editor {text, render, apply, cancel} drive it as for the equation's own source; Apply sets the step's latex (equation.stepOptions) as one undo step. Double-clicking a step's chip on the Timeline opens it too → {id, t}",
     ),
     (
+        "equation.pairs",
+        "Pairs…",
+        "",
+        "{id?, t: the step's time} the Pairs window of one step of an equation's derivation: the step before above, this step below, a line between every two glyphs that become each other (coloured by the reason: tag or hint, term, sign, fold, order); click a glyph above then one below to pair them, ⌥-click above to strike it out (\\cancel in the step before), ⇧-click to make a glyph fade; each change is kept as the step's hints (equation.stepOptions) in one undo step; the slider scrubs the transition on the canvas → {id, t, a, b}",
+    ),
+    (
         "ui.equationSettingsDialog",
         "Equation Settings Dialog",
         "",
@@ -2295,6 +2301,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         "ui.insertFootnote" => crate::dialogs::citation::open_footnote(app),
         "ui.editField" => crate::dialogs::citation::open_edit(app),
         "equation.editor" => crate::equations::editor_command(app, p),
+        "equation.pairs" => crate::eqsteps_pairs::open_pairs(app, p),
         "equation.editStep" => {
             let ctx = app.equations.ctx.clone().unwrap_or_default();
             match p.get("t").and_then(Value::as_f64) {
@@ -2891,7 +2898,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.insertCitation" | "ui.insertFootnote" | "ui.editField" => crate::dialogs::citation::place(app).is_some(),
         "ui.equationEdit" => crate::equations::selected(app).is_some(),
         "equation.editor" => app.equations.editor.is_some() || crate::equations::selected(app).is_some(),
-        "equation.editStep" => crate::equations::selected(app).is_some(),
+        "equation.editStep" | "equation.pairs" => crate::equations::selected(app).is_some(),
         "object.editTikz" => crate::tikz::selected_figure(app).is_some(),
         "ui.swatchOptions" | "ui.newSwatch" | "ui.newColorGroup" => app.session.active().is_some(),
         "ui.graphicStyleOptions" => app.session.active().is_some(),

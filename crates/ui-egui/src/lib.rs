@@ -25,6 +25,7 @@ pub mod cursors;
 pub mod deck;
 pub mod dialogs;
 pub mod dock;
+pub mod eqsteps_pairs;
 pub mod eqsteps_ui;
 pub mod equations;
 pub mod find_font;
@@ -1175,6 +1176,7 @@ impl SplinxApp {
         });
         equations::show_inline(self, &ctx);
         equations::show_window(self, &ctx);
+        eqsteps_pairs::pairs_window(self, &ctx);
         if !home {
             layout_check::show(self, &ctx);
         }

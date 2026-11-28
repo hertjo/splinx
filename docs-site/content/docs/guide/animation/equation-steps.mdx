@@ -169,7 +169,7 @@ sx.Anim("derivation", 300, 230).mp4()
 | `ease` | smooth | The transition's ease: any of the Timeline's eases, springs included. |
 | `mode` | rewrite | `rewrite`: the equation changes where it stands. `below`: the step is built on the next line from copies of the line above, which stays. `replace`: the old line lifts away and the new one rises in. |
 | `align` | on | Keeps the first relation (`=`, `<`, `\le`) where it was, so the derivation lines up on it. |
-| `hints` | none | `[{a, b}]`: text of the step before and text of this step that become each other. |
+| `hints` | none | `[{a, b, na?, nb?}]`: text of the step before and text of this step that become each other; `na`, `nb` pick the occurrence (1 is the first). An empty `b` makes that part of the step before fade out, an empty `a` makes that part of this step fade in. |
 | `cancel` | none | Text of the step before to strike out, besides its `\cancel{…}`. |
 | `strikeColor` | the equation's | The colour of cancel strikes. |
 | `stagger` | 0.2 | How much of the transition the glyphs' starts are spread over, left to right. |
@@ -201,13 +201,29 @@ its bar.
 - Right-click a chip for the step's menu: <Click><Ui kind="option">Edit Step…</Ui></Click>,
   <Click><Ui kind="menu">Start on Word</Ui></Click> (the narration words and markers, or Not on a Word),
   <Click><Ui kind="menu">Ease</Ui></Click>, <Click><Ui kind="menu">Mode</Ui></Click> (Rewrite, Below, Replace),
-  <Click><Ui kind="option">Copy Step</Ui></Click> (its LaTeX),
+  <Click><Ui kind="option">Pairs…</Ui></Click>, <Click><Ui kind="option">Copy Step</Ui></Click> (its LaTeX),
   <Click><Ui kind="option">Insert Step After</Ui></Click> and <Click><Ui kind="option">Delete Step</Ui></Click>.
 - Insert Step After puts a copy of the step after it, halfway to the next step or a transition plus a second
   later, so a small edit of the copy becomes the next line.
 
 From a script: `equation.editStep {id, t}` opens the window, `equation.insertStep {id, t, latex?, at?}` inserts a
 step, and `equation.stepOptions {id, t, word}` starts a step on a word (`word: null` lets it go).
+
+## Pair glyphs by hand
+
+<Clip name="guide-animation-equation-steps-pairs" caption="The Pairs window for x + x = y into y = x + x. Lines join the glyphs that become each other, coloured by why they pair. A click on the second x above and then the first x below pairs those two, the line moves, and the slider scrubs the step on the canvas." />
+
+When Splinx pairs two glyphs you would pair differently, open <Click><Ui kind="option">Pairs…</Ui></Click> from
+the step's menu. The step before is shown above and the step below, with a line between every two glyphs that become
+each other.
+
+- Click a glyph above, then the glyph below it should become.
+- ⌥-click a glyph above to strike it out: its part gets `\cancel{…}` in the step before.
+- ⇧-click a glyph above or below to make it fade out or in where it is.
+- The slider under the two lines scrubs the transition on the canvas. Clear Pairs removes the step's hints.
+
+Each change is one undo step and is kept on the step as `hints`, with the occurrence of each text, so of two equal
+symbols the one you clicked is meant.
 
 ## A long derivation
 
