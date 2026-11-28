@@ -20,7 +20,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Equation Steps",
             [],
             None,
-            "{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there) or {at: a narration word or marker, n?, offset?} (complete on the word), or word: a narration word or marker (n?, offset?: the transition starts on it), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (false: leftover glyphs fade; true: they pair with copies of the same symbol), force?: bool, mode?: rewrite|below|replace (rewrite: in place; below: built on the next line from copies, the line above stays; replace: the old statement gives way), align?: bool (true: the first relation stays where it was), strikeColor?: #rrggbb (cancel strikes; the equation's colour by default)}], keep?: bool} a derivation on an equation (the selected one by default): each step rewrites the equation into its source, glyph by glyph (equation.match shows how); \\cancel{…} in a step strikes that part out in the next; replaces the equation's steps unless keep; one undo step → {id, steps, sources, waiting: sources still typesetting (the app typesets them in the background)}",
+            "{id?, steps: [{latex, t: seconds (the step is shown from then; its transition ends there) or {at: a narration word or marker, n?, offset?} (complete on the word), or word: a narration word or marker (n?, offset?: the transition starts on it), duration?: seconds of transition before t (1; 0: a cut), ease?, hints?: [{a, b}], cancel?: [text of the step before], stagger?: 0–0.9 (0.2), arc?: arc scale (1), copies?: bool (false: leftover glyphs fade; true: they pair with copies of the same symbol), force?: bool, mode?: rewrite|below|replace (rewrite: in place; below: built on the next line from copies, the line above stays; replace: the old statement gives way), align?: bool (true: the first relation stays where it was), strikeColor?: #rrggbb (cancel strikes; the equation's colour by default), keepColours?: bool (glyphs this source leaves in the equation's colour keep the colour they had in the step before)}], keep?: bool, keepColours?: bool (every step keeps colours unless it says otherwise)} a derivation on an equation (the selected one by default): each step rewrites the equation into its source, glyph by glyph (equation.match shows how); \\cancel{…} in a step strikes that part out in the next; replaces the equation's steps unless keep; one undo step → {id, steps, sources, waiting: sources still typesetting (the app typesets them in the background)}",
             has_doc,
             set_steps
         ),
@@ -29,7 +29,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Equation Step Options",
             [],
             None,
-            "{id?, t: the step's time, duration?, ease?, hints?, cancel?, stagger?, arc?, copies?, force?, mode?, align?, strikeColor?, latex?} change one step of an equation (the selected one by default); a step that starts on a word keeps starting there (a longer duration ends it later); no options → the step → {t, latex, ease, options, word: {at, n, offset, start} when it follows a narration word or marker}",
+            "{id?, t: the step's time, duration?, ease?, hints?, cancel?, stagger?, arc?, copies?, force?, mode?, align?, strikeColor?, keepColours?, latex?} change one step of an equation (the selected one by default); a step that starts on a word keeps starting there (a longer duration ends it later); no options → the step → {t, latex, ease, options, word: {at, n, offset, start} when it follows a narration word or marker}",
             has_doc,
             step_options
         ),
@@ -75,6 +75,9 @@ pub(crate) fn options(p: &Value, cmd: &str, mut o: StepOptions) -> Result<StepOp
     }
     if p.get("align").is_some() {
         o.align = bool_or(p, "align", true);
+    }
+    if p.get("keepColours").is_some() {
+        o.keep_colours = bool_or(p, "keepColours", false);
     }
     match p.get("strikeColor") {
         None => {}
@@ -136,10 +139,11 @@ fn parse_steps(s: &Session, p: &Value, cmd: &str) -> Result<Vec<Step>> {
         return Err(bad(cmd, format!("`steps` holds 1 to {MAX_STEPS} steps")));
     }
     let mut out = vec![];
+    let base = StepOptions { keep_colours: bool_or(p, "keepColours", false), ..StepOptions::default() };
     for st in list {
         let latex = latex_of(st.get("latex").unwrap_or(&Value::Null), cmd)?;
         let ease = super::animation::ease_of(cmd, st)?;
-        let mut options = options(st, cmd, StepOptions::default())?;
+        let mut options = options(st, cmd, base.clone())?;
         let (t, cue, on_word) = step_time(s, st, &options, cmd)?;
         options.on_word = on_word;
         out.push(Step { t, latex, ease, options, cue });
@@ -204,7 +208,7 @@ fn step_options(s: &mut Session, p: &Value) -> Result<Value> {
         let tr = d.animation.as_ref().and_then(|a| a.track(id, &Prop::Latex)).ok_or_else(|| bad(C, "the equation has no steps"))?;
         tr.keys.iter().find(|k| (k.t - t).abs() < 1e-3).cloned().ok_or_else(|| bad(C, format!("no step at {t} s")))?
     };
-    let asks = ["duration", "ease", "hints", "cancel", "stagger", "arc", "copies", "force", "mode", "align", "strikeColor", "latex"]
+    let asks = ["duration", "ease", "hints", "cancel", "stagger", "arc", "copies", "force", "mode", "align", "strikeColor", "keepColours", "latex"]
         .iter()
         .any(|k| p.get(*k).is_some());
     if !asks {
@@ -389,6 +393,18 @@ mod tests {
         // one undo step takes them all away
         s.execute("edit.undo", &json!({})).unwrap();
         assert!(s.doc().unwrap().doc.animation.as_ref().and_then(|a| a.track(NodeId(id), &Prop::Latex)).is_none_or(|t| t.keys.is_empty()));
+        // keepColours for every step, unless a step says otherwise
+        s.execute(
+            "equation.steps",
+            &json!({"id": id, "keepColours": true, "steps": [{"latex": "ab = c", "t": 0}, {"latex": "b = c", "t": 1}, {"latex": "c = b", "t": 2, "keepColours": false}]}),
+        )
+        .unwrap();
+        let keeps = |s: &Session| track(s, id).keys.iter().map(|k| k.step.as_ref().is_some_and(|o| o.keep_colours)).collect::<Vec<_>>();
+        assert_eq!(keeps(&s), [true, true, false]);
+        s.execute("equation.stepOptions", &json!({"id": id, "t": 2, "keepColours": true})).unwrap();
+        assert_eq!(keeps(&s), [true, true, true]);
+        s.execute("edit.undo", &json!({})).unwrap();
+        s.execute("edit.undo", &json!({})).unwrap();
         // errors
         assert!(s.execute("equation.steps", &json!({"id": id, "steps": []})).is_err());
         assert!(s.execute("equation.steps", &json!({"id": id, "steps": [{"latex": "x", "t": 1}, {"latex": "y", "t": 1}]})).is_err());

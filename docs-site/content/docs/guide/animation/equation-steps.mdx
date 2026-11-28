@@ -78,6 +78,20 @@ s.ex("equation.steps", id=eq, steps=[
 
 Colours also work inside `\morphid{name}{…}`.
 
+To colour a term once and have the colour follow it, give the steps `keepColours`. A glyph that a step's source
+leaves in the equation's colour then keeps the colour of the glyph it comes from, through every step that keeps
+colours. A colour the source writes still wins, and a step without `keepColours` lets carried colours go.
+
+```python
+s.ex("equation.steps", id=eq, keepColours=True, steps=[
+    {"latex": r"{\color[HTML]{E8590C} x^2} + 1 = y", "t": 0},
+    {"latex": "x^2 = y - 1", "t": 2},
+    {"latex": r"x = \sqrt{y - 1}", "t": 4},
+])
+```
+
+Here $x$ stays orange through both steps, and the square fades out in orange too.
+
 ## Complete the square
 
 <Clip name="guide-animation-equation-steps-square" caption="x² + 6x = 7 completed to (x + 3)² = 16 and solved: + 9 appears on both sides; x, the plus and the square go into (x + 3)² while 6x and 9 fade, and 7 + 9 is worked out to 16; the square root brings ± 4, and the 3 crosses the equals sign as −3." />
@@ -251,6 +265,9 @@ Each glyph keeps the colour the page draws it in: the source's colour, or the eq
 black. A glyph that stays changes colour along with its progress $u$, mixed in OKLab, where equal steps look like
 equal changes of colour: with $L_a, L_b$ its two colours in OKLab, it is drawn in $L_a + (L_b - L_a)\,u$, turned back
 into sRGB. Glyphs that fade in or out keep their own colour, and a cancelled part keeps its colour as it is struck.
+With `keepColours`, the colours of a step are worked out from the step before, ahead of any motion: each glyph the
+source leaves in the equation's colour takes the colour of the glyph it is paired with (moved, morphed or copied),
+step after step along the derivation. The recoloured step is made once and shared by every frame.
 
 ### Cancelling
 

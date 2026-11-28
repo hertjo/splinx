@@ -52,6 +52,10 @@ pub struct StepOptions {
     /// duration keeps the start where it is.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub on_word: bool,
+    /// Glyphs keep the colour they had in the step before when this step's source leaves them in the equation's
+    /// colour: a term coloured once keeps its colour as it moves through the steps that keep colours.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub keep_colours: bool,
 }
 
 /// Where a step goes ([`StepOptions::mode`]).
@@ -91,6 +95,7 @@ impl Default for StepOptions {
             align: true,
             strike_color: None,
             on_word: false,
+            keep_colours: false,
         }
     }
 }
@@ -275,6 +280,31 @@ fn advance(eq: &Equation, cur: &Line, next: std::sync::Arc<Spanned>, o: &StepOpt
     line
 }
 
+/// `next` (the step after `cur`) with the colours `cur`'s glyphs carry into it, when the step keeps colours
+/// ([`StepOptions::keep_colours`]): a glyph `next`'s source leaves in the equation's colour takes the colour of the
+/// glyph it comes from (moving, morphing or copied). Its own colour wins.
+fn carry_colours(cur: &std::sync::Arc<Spanned>, next: std::sync::Arc<Spanned>, o: &StepOptions) -> std::sync::Arc<Spanned> {
+    if !o.keep_colours || cur.glyphs.iter().all(|g| g.fill == 0) {
+        return next;
+    }
+    let c = store::correspondence(cur, &next, &o.pair_key());
+    let mut fills: Vec<u32> = next.glyphs.iter().map(|g| g.fill).collect();
+    let mut changed = false;
+    for p in &c.pairs {
+        use super::correspond::Motion;
+        if !matches!(p.motion, Motion::Move | Motion::Morph | Motion::Split) {
+            continue;
+        }
+        let (Some(i), Some(j)) = (p.a, p.b) else { continue };
+        let (Some(from), Some(to)) = (cur.glyphs.get(i as usize), fills.get_mut(j as usize)) else { continue };
+        if *to == 0 && from.fill != 0 {
+            *to = from.fill;
+            changed = true;
+        }
+    }
+    if changed { store::recoloured(&next, &fills) } else { next }
+}
+
 /// The derivation up to key `upto` (none: before the first key): the lines kept above (steps that continued below
 /// them) and the current one. None when the first source isn't typeset; a later source that isn't stops there.
 fn chain(track: &Track, eq: &Equation, upto: Option<usize>) -> Option<(Vec<Line>, Line)> {
@@ -290,6 +320,7 @@ fn chain(track: &Track, eq: &Equation, upto: Option<usize>) -> Option<(Vec<Line>
         }
         let Some(next) = store::get(head, src) else { break };
         let o = k.step.as_deref().cloned().unwrap_or_default();
+        let next = carry_colours(&cur.s, next, &o);
         let line = advance(eq, &cur, next, &o);
         if o.mode == StepMode::Below {
             kept.push(cur);
@@ -318,6 +349,7 @@ pub fn latex_pose(track: &Track, eq: &Equation, t: f64, base: Option<u32>) -> Op
         At::Hold(_) => hold(out, &cur),
         At::Between { to, s, options, .. } => {
             let Some(next) = store::get(&eq.preamble, to) else { return hold(out, &cur) };
+            let next = carry_colours(&cur.s, next, &options);
             let line = advance(eq, &cur, next, &options);
             let (a, b) = (&cur.s, &line.s);
             let c = store::correspondence(a, b, &options.pair_key());
@@ -506,6 +538,46 @@ mod tests {
         // without colours: nothing stored, one path
         let plain = latex_pose(tr, &eq, 4.5, None).unwrap();
         assert!(plain.colours.is_empty() && plain.subpaths == 0);
+    }
+
+    /// A glyph coloured in one step keeps its colour through the steps that keep colours, though their sources leave
+    /// it in the equation's colour; a step that doesn't keep them lets it go.
+    #[test]
+    fn steps_that_keep_colours_carry_a_colour_on() {
+        let head = "steps-keep-colours";
+        let (mut d, id) = doc(head);
+        let mut first = fake("2x + 3 = 7");
+        for g in 0..first.glyphs.len() {
+            if first.atom(g).is_some_and(|at| first.text(at) == "x") {
+                first.glyphs[g].fill = 0xE8590C;
+            }
+        }
+        store::put(head, Arc::new(first));
+        let eq = d.node(id).unwrap().equation.as_deref().unwrap().clone();
+        let orange = |tr: &Track, t: f64| latex_pose(tr, &eq, t, None).unwrap().colours.iter().any(|c| c.rgb == 0xE8590C);
+        let tr = d.animation.as_deref().unwrap().track(id, &Prop::Latex).unwrap().clone();
+        assert!(orange(&tr, 0.5), "the first step colours x");
+        assert!(!orange(&tr, 2.5), "the next source leaves x in the equation's colour");
+        // keep colours on both later steps: x stays orange, held and on the way
+        let a = d.animation.as_deref_mut().unwrap();
+        let tr = a.track_mut(id, &Prop::Latex);
+        for k in tr.keys.iter_mut().skip(1) {
+            let mut o = k.step.as_deref().cloned().unwrap_or_default();
+            o.keep_colours = true;
+            k.step = Some(Box::new(o));
+        }
+        let tr = tr.clone();
+        for t in [1.5, 2.5, 3.5, 4.5] {
+            assert!(orange(&tr, t), "at {t}");
+        }
+        // the copy with the carried colours is made once
+        let x = store::get(head, "2x = 4").unwrap();
+        let fills: Vec<u32> = x.glyphs.iter().map(|g| g.fill).collect();
+        assert!(Arc::ptr_eq(&store::recoloured(&x, &fills), &store::recoloured(&x, &fills)));
+        // the last step lets go: from 4 s x is the equation's colour again
+        let mut t2 = tr.clone();
+        t2.keys[2].step.as_mut().unwrap().keep_colours = false;
+        assert!(orange(&t2, 2.5) && !orange(&t2, 4.5));
     }
 
     #[test]
