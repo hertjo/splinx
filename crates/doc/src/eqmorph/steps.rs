@@ -380,6 +380,99 @@ pub fn latex_pose(track: &Track, eq: &Equation, t: f64, base: Option<u32>) -> Op
     }
 }
 
+/// One frame of a step track as [`super::pose::Piece`]s, for exporters that key motion rather than draw frames
+/// ([`step_frame`]): which stretch of the derivation it is in, the pieces, and what they are drawn from.
+pub struct StepFrame {
+    /// The key held (or, while `moving`, the key the step goes to).
+    pub key: usize,
+    pub moving: bool,
+    /// The equation's colour (`0xRRGGBB`): pieces without a colour of their own are drawn in it.
+    pub ink: u32,
+    pub pieces: Vec<super::pose::Piece>,
+    /// Lines kept above (steps that continued below them), as outlines in their colours.
+    pub kept: Vec<(BezPath, u32)>,
+    a: std::sync::Arc<Spanned>,
+    xa: Affine,
+    b: Option<(std::sync::Arc<Spanned>, Affine, std::sync::Arc<super::correspond::Correspondence>)>,
+}
+
+impl StepFrame {
+    /// The lines kept above alone (no pieces).
+    pub fn kept_only(f: &StepFrame) -> StepFrame {
+        StepFrame { key: f.key, moving: false, ink: f.ink, pieces: vec![], kept: f.kept.clone(), a: f.a.clone(), xa: f.xa, b: None }
+    }
+
+    /// A piece's outline in the document's rest space (none: a glyph or pair that isn't there).
+    pub fn run(&self, p: &super::pose::Piece) -> Option<Run> {
+        let empty = super::correspond::Correspondence::default();
+        let (b, xb, c) = match &self.b {
+            Some((b, xb, c)) => (b.as_ref(), *xb, c.as_ref()),
+            None => (self.a.as_ref(), self.xa, &empty),
+        };
+        super::pose::run_of(&self.a, b, c, self.xa, xb, p)
+    }
+}
+
+/// The equation `eq` with step track `track` at `t` as pieces (see [`StepFrame`]); none when a source it needs isn't
+/// typeset. `base` is the equation's colour at `t`.
+pub fn step_frame(track: &Track, eq: &Equation, t: f64, base: Option<u32>) -> Option<StepFrame> {
+    use super::pose::{Drawn, Piece};
+    let keys = &track.keys;
+    let i = keys.iter().rposition(|k| k.t <= t);
+    let (kept_lines, cur) = chain(track, eq, i)?;
+    let ink = base.unwrap_or(0);
+    let mut kept = vec![];
+    for l in &kept_lines {
+        for gl in &l.s.glyphs {
+            kept.push((l.xf * gl.outline(&l.s.path), if gl.fill == 0 { ink } else { gl.fill }));
+        }
+    }
+    let hold = |cur: &Line, kept: Vec<(BezPath, u32)>| {
+        let pieces = (0..cur.s.glyphs.len())
+            .map(|g| Piece {
+                shape: Drawn::Glyph { b: false, g: g as u32 },
+                xf: Affine::IDENTITY,
+                opacity: 1.0,
+                pair: Some(g as u32),
+                color: cur.s.glyphs.get(g).map(|x| x.fill).filter(|f| *f != 0),
+            })
+            .collect();
+        Some(StepFrame { key: i.unwrap_or(0), moving: false, ink, pieces, kept, a: cur.s.clone(), xa: cur.xf, b: None })
+    };
+    match at(track, eq.latex.as_str(), t) {
+        At::Hold(_) => hold(&cur, kept),
+        At::Between { to, s, options, .. } => {
+            let Some(next) = store::get(&eq.preamble, to) else { return hold(&cur, kept) };
+            let next = carry_colours(&cur.s, next, &options);
+            let line = advance(eq, &cur, next, &options);
+            let mut c = store::correspondence(&cur.s, &line.s, &options.pair_key());
+            let po = PoseOptions { base, ..options.pose_options() };
+            if options.mode == StepMode::Below {
+                // the line above stays; copies of its glyphs come down to build the new one
+                for gl in &cur.s.glyphs {
+                    kept.push((cur.xf * gl.outline(&cur.s.path), if gl.fill == 0 { ink } else { gl.fill }));
+                }
+                let mut c2 = (*c).clone();
+                c2.pairs.retain(|p| {
+                    !matches!(p.motion, super::correspond::Motion::FadeOut | super::correspond::Motion::Cancel | super::correspond::Motion::Merge)
+                });
+                c = std::sync::Arc::new(c2);
+            }
+            let pieces = super::pose::pieces(&cur.s, &line.s, &c, s, cur.xf, line.xf, &po);
+            Some(StepFrame {
+                key: i.map_or(0, |i| i + 1),
+                moving: true,
+                ink,
+                pieces,
+                kept,
+                a: cur.s.clone(),
+                xa: cur.xf,
+                b: Some((line.s.clone(), line.xf, c)),
+            })
+        }
+    }
+}
+
 /// Every source a step track shows (its keys' and the equation's own), for typesetting ahead.
 pub fn sources<'a>(track: &'a Track, rest: &'a str) -> Vec<&'a str> {
     let mut out: Vec<&str> = std::iter::once(rest).chain(track.keys.iter().filter_map(key_latex)).collect();

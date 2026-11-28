@@ -152,3 +152,47 @@ def test_camera_echo_particles_match_an_independent_player(tmp_path):
         a, b = theirs[..., 3] > 127, ours[..., 3] > 127
         iou = (a & b).sum() / max((a | b).sum(), 1)
         assert iou > 0.97, f"frame {f}: coverage overlap {iou:.3f}"
+
+
+def scene_equation_steps(out, then):
+    """An equation solved in two steps: a term changes side (its sign turns), then a common factor is struck out and
+    a slash becomes a fraction bar."""
+    with sx.doc("lottie-eqsteps", 240, 120, out=out):
+        s = sx.session()
+        a = r"\frac{\cancel{2}x}{\cancel{2}} + 1 = a/b"
+        eq = s.ex("equation.create", latex=a, x=20, y=70, size=22, color="#16143C")["id"]
+        s.ex("equation.steps", id=eq, steps=[
+            {"latex": a, "t": 0},
+            {"latex": "x + 1 = a/b", "t": 1},
+            {"latex": "x = a/b - 1", "t": 2},
+            {"latex": r"x = \frac{a}{b} - 1", "t": 3},
+        ])
+        keys.settings(duration=3, fps=24)
+        return then()
+
+
+def test_lottie_equation_steps_are_vectors(tmp_path):
+    path = str(tmp_path / "e.json")
+    r = scene_equation_steps(str(tmp_path), lambda: frames.lottie(path))
+    assert r["frameByFrame"] == 0, r
+    lot = json.load(open(path))
+    names = [l["nm"] for l in lot["layers"]]
+    assert any(" step " in n for n in names), names
+    assert any(" glyph " in n for n in names) and any(" morph " in n for n in names), names
+    text = json.dumps(lot)
+    assert '"ty": "tm"' in text, "cancel strikes draw on with trim paths"
+
+
+@pytest.mark.skipif(not os.environ.get("SPLINX_LOTTIE_PLAYER"), reason="set SPLINX_LOTTIE_PLAYER=1 with rlottie-python installed")
+def test_equation_steps_match_an_independent_player(tmp_path):
+    import numpy as np
+    from rlottie_python import LottieAnimation
+    path = str(tmp_path / "e.json")
+    scene_equation_steps(str(tmp_path), lambda: (frames.lottie(path), frames.render_frames(str(tmp_path / "own"), format="png", transparent=True)))
+    anim = LottieAnimation.from_file(path)
+    for f in range(0, 73, 6):
+        theirs = np.asarray(anim.render_pillow_frame(frame_num=f, width=240, height=120).convert("RGBA"), dtype=float)
+        ours = np.asarray(_alpha(str(tmp_path / "own" / f"f-{f + 1:05d}.png")), dtype=float)
+        a, b = theirs[..., 3] > 127, ours[..., 3] > 127
+        iou = (a & b).sum() / max((a | b).sum(), 1)
+        assert iou > 0.9, f"frame {f}: coverage overlap {iou:.3f}"

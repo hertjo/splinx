@@ -78,14 +78,33 @@ pub struct Run {
     pub color: Option<u32>,
 }
 
-impl Run {
-    fn new(path: BezPath, opacity: f64, pair: usize) -> Self {
-        Self { path, opacity, pair: u32::try_from(pair).ok(), color: None }
-    }
+/// What a [`Piece`] draws.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Drawn {
+    /// Glyph `g` of the first equation (`b`: of the second), as placed in the document at its end of the step.
+    Glyph { b: bool, g: u32 },
+    /// Pair `pair`'s outline morphing from its glyph in the first equation into its glyph in the second, `u` of the way,
+    /// centred on the origin ([`morph_of`]).
+    Morph { pair: u32, u: f64 },
+    /// A cancel strike: a stroke `w` wide from `p0` towards `p1`, drawn on to `draw` of its length.
+    Strike { p0: Point, p1: Point, w: f64, draw: f64 },
+}
 
-    /// The run in colour `color` (none: the equation's).
-    fn in_colour(self, color: Option<u32>) -> Self {
-        Self { color, ..self }
+/// One piece of a posed frame before it becomes outlines: a shape, the affine that puts it where it is in the frame
+/// (glyphs: from where the step's end places them), its opacity, its pair and colour. Exporters that key motion
+/// (Lottie) follow pieces from frame to frame; frames turn them into [`Run`]s.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Piece {
+    pub shape: Drawn,
+    pub xf: Affine,
+    pub opacity: f64,
+    pub pair: Option<u32>,
+    pub color: Option<u32>,
+}
+
+impl Piece {
+    fn glyph(b: bool, g: u32, xf: Affine, opacity: f64, pair: usize, color: Option<u32>) -> Self {
+        Self { shape: Drawn::Glyph { b, g }, xf, opacity, pair: u32::try_from(pair).ok(), color }
     }
 }
 
@@ -159,14 +178,14 @@ fn size(r: Rect) -> f64 {
     r.width().max(r.height()).max(1e-9)
 }
 
-/// `path` (with box `from`) moved and scaled so its box's centre is `c` and its size `k` times its own.
-fn moved(path: &BezPath, from: Rect, c: Point, k: f64) -> BezPath {
+/// The affine that moves and scales a shape with box `from` so its box's centre is `c` and its size `k` times its own.
+fn moved(from: Rect, c: Point, k: f64) -> Affine {
     let o = from.center();
-    Affine::translate(c.to_vec2()) * Affine::scale(k) * Affine::translate(-o.to_vec2()) * path.clone()
+    Affine::translate(c.to_vec2()) * Affine::scale(k) * Affine::translate(-o.to_vec2())
 }
 
 /// A morph of two outlines about their centres (cached by the shape-key cache).
-fn morph_of(pa: &BezPath, ba: Rect, pb: &BezPath, bb: Rect) -> Arc<splinx_geom::Morph> {
+pub fn morph_of(pa: &BezPath, ba: Rect, pb: &BezPath, bb: Rect) -> Arc<splinx_geom::Morph> {
     let a = PathData::from_bezpath(&(Affine::translate(-ba.center().to_vec2()) * pa.clone()));
     let b = PathData::from_bezpath(&(Affine::translate(-bb.center().to_vec2()) * pb.clone()));
     crate::shapekeys::morph(&a, &b, &MorphOptions { linear: true, ..Default::default() })
@@ -189,53 +208,61 @@ fn anchor(r: Rect, script: bool) -> Point {
     if script { Point::new(r.center().x, r.y1) } else { r.center() }
 }
 
-/// `path` (with box `from`) moved and scaled so its anchor is at `c`, `k` times its own size.
-fn moved_by(path: &BezPath, from: Rect, script: bool, c: Point, k: f64) -> BezPath {
+/// The affine that moves and scales a shape with box `from` so its anchor is at `c`, `k` times its own size.
+fn moved_by(from: Rect, script: bool, c: Point, k: f64) -> Affine {
     let o = anchor(from, script);
-    Affine::translate(c.to_vec2()) * Affine::scale(k) * Affine::translate(-o.to_vec2()) * path.clone()
+    Affine::translate(c.to_vec2()) * Affine::scale(k) * Affine::translate(-o.to_vec2())
 }
 
-/// One pair at its own share `u` of the way: its runs.
-fn pair_at(e: &Ends, i: usize, p: &Pair, u: f64, out: &mut Vec<Run>) {
+/// One pair at its own share `u` of the way: its pieces.
+fn pair_at(e: &Ends, i: usize, p: &Pair, u: f64, out: &mut Vec<Piece>) {
     let Ends { a, b, xa, xb, o, .. } = *e;
-    let ga = p.a.and_then(|g| placed(a, g, xa));
-    let gb = p.b.and_then(|g| placed(b, g, xb));
+    let ga = p.a.and_then(|g| placed(a, g, xa).map(|(_, r)| (g, r)));
+    let gb = p.b.and_then(|g| placed(b, g, xb).map(|(_, r)| (g, r)));
     let place = |s: &Spanned, g: Option<u32>| g.and_then(|g| s.atom(g as usize)).map(|at| at.place);
     let script = place(a, p.a).is_some_and(|x| x.is_script()) != place(b, p.b).is_some_and(|x| x.is_script());
     // its colour on the way (a glyph that leaves or arrives keeps its own)
     let (ca, cb) = (glyph_colour(a, p.a), glyph_colour(b, p.b));
     let colour = mix_colour(ca, cb, u, o.base);
-    let start = out.len();
     match (p.motion, ga, gb) {
-        (Motion::FadeOut, Some((pa, _)), _) => {
+        (Motion::FadeOut, Some((g, _)), _) => {
             let k = 1.0 - u;
             if k > 0.0 {
-                out.push(Run::new(pa, k, i).in_colour(ca));
+                out.push(Piece::glyph(false, g, Affine::IDENTITY, k, i, ca));
             }
         }
-        (Motion::FadeIn, _, Some((pb, _))) => {
+        (Motion::FadeIn, _, Some((g, _))) => {
             if u > 0.0 {
-                out.push(Run::new(pb, u, i).in_colour(cb));
+                out.push(Piece::glyph(true, g, Affine::IDENTITY, u, i, cb));
             }
         }
-        (Motion::Move | Motion::Split | Motion::Merge, Some((pa, ba)), Some((pb, bb))) => {
+        (Motion::Move | Motion::Split | Motion::Merge, Some((ia, ba)), Some((ib, bb))) => {
             let c = travel_point(p, anchor(ba, script), anchor(bb, script), u, o.arc, e.lift);
             let ratio = size(bb) / size(ba);
             let k = 1.0 + (ratio - 1.0) * u;
-            // a split copy is the new glyph from the start (the same symbol): drawn from b's outline
-            let path = if p.motion == Motion::Split { moved_by(&pb, bb, script, c, k / ratio) } else { moved_by(&pa, ba, script, c, k) };
             let opacity = if p.motion == Motion::Merge { 1.0 - ((u - 0.5) / 0.5).clamp(0.0, 1.0) } else { 1.0 };
             if opacity > 0.0 {
-                out.push(Run::new(path, opacity, i).in_colour(colour));
+                // a split copy is the new glyph from the start (the same symbol): drawn from b's outline
+                out.push(if p.motion == Motion::Split {
+                    Piece::glyph(true, ib, moved_by(bb, script, c, k / ratio), opacity, i, colour)
+                } else {
+                    Piece::glyph(false, ia, moved_by(ba, script, c, k), opacity, i, colour)
+                });
             }
         }
-        (Motion::Morph, Some((pa, ba)), Some((pb, bb))) => {
+        (Motion::Morph, Some((ia, ba)), Some((ib, bb))) => {
             let c = travel_point(p, ba.center(), bb.center(), u, o.arc, e.lift);
             let rule = |e: &Spanned, g: Option<u32>| g.and_then(|g| e.glyphs.get(g as usize)).is_some_and(|x| x.kind == super::GlyphKind::Rule);
             if rule(a, p.a) || rule(b, p.b) {
                 // a slash and a bar (simple outlines): one outline becomes the other
-                let m = morph_of(&pa, ba, &pb, bb);
-                out.push(Run::new(Affine::translate(c.to_vec2()) * m.at(u).to_bezpath(), 1.0, i));
+                let pair = u32::try_from(i).unwrap_or(u32::MAX);
+                out.push(Piece {
+                    shape: Drawn::Morph { pair, u },
+                    xf: Affine::translate(c.to_vec2()),
+                    opacity: 1.0,
+                    pair: Some(pair),
+                    color: colour,
+                });
             } else {
                 // two glyphs (+ and −, > and <): their outlines cross-fade at the top of the way; an outline morph
                 // between letters goes through shapes that are neither
@@ -243,14 +270,11 @@ fn pair_at(e: &Ends, i: usize, p: &Pair, u: f64, out: &mut Vec<Run>) {
                 let fade_out = 1.0 - ((u - 0.35) / 0.2).clamp(0.0, 1.0);
                 let fade_in = ((u - 0.45) / 0.2).clamp(0.0, 1.0);
                 if fade_out > 0.0 {
-                    out.push(Run::new(moved(&pa, ba, c, k), fade_out, i));
+                    out.push(Piece::glyph(false, ia, moved(ba, c, k), fade_out, i, colour));
                 }
                 if fade_in > 0.0 {
-                    out.push(Run::new(moved(&pb, bb, c, k * size(ba) / size(bb)), fade_in, i));
+                    out.push(Piece::glyph(true, ib, moved(bb, c, k * size(ba) / size(bb)), fade_in, i, colour));
                 }
-            }
-            for r in &mut out[start..] {
-                r.color = colour;
             }
         }
         _ => {}
@@ -279,25 +303,43 @@ fn stroke(p: Point, q: Point, w: f64) -> BezPath {
 
 /// The step from `a` to `b` at share `s` (0: `a`, 1: `b`), each equation placed in the document by its affine.
 pub fn pose(a: &Spanned, b: &Spanned, c: &Correspondence, s: f64, xa: Affine, xb: Affine, o: &PoseOptions) -> Vec<Run> {
+    pieces(a, b, c, s, xa, xb, o).iter().filter_map(|p| run_of(a, b, c, xa, xb, p)).collect()
+}
+
+/// A piece's outline in the frame (none: a glyph or pair that isn't there).
+pub fn run_of(a: &Spanned, b: &Spanned, c: &Correspondence, xa: Affine, xb: Affine, p: &Piece) -> Option<Run> {
+    let path = match p.shape {
+        Drawn::Glyph { b: false, g } => placed(a, g, xa)?.0,
+        Drawn::Glyph { b: true, g } => placed(b, g, xb)?.0,
+        Drawn::Morph { pair, u } => {
+            let q = c.pairs.get(pair as usize)?;
+            let ((pa, ba), (pb, bb)) = (placed(a, q.a?, xa)?, placed(b, q.b?, xb)?);
+            morph_of(&pa, ba, &pb, bb).at(u).to_bezpath()
+        }
+        Drawn::Strike { p0, p1, w, draw } => stroke(p0, p0.lerp(p1, draw), w),
+    };
+    Some(Run { path: p.xf * path, opacity: p.opacity, pair: p.pair, color: p.color })
+}
+
+/// The pieces of the step from `a` to `b` at share `s` (what [`pose`] draws, before it is turned into outlines).
+pub fn pieces(a: &Spanned, b: &Spanned, c: &Correspondence, s: f64, xa: Affine, xb: Affine, o: &PoseOptions) -> Vec<Piece> {
     let mut out = Vec::with_capacity(c.pairs.len());
     if c.replace {
         // the old statement lifts away and fades; the new one rises into place
         let k = smooth(s);
         let lift = 0.35 * EM_DOC * xa.determinant().abs().sqrt();
         for g in 0..a.glyphs.len() as u32 {
-            if let Some((p, _)) = placed(a, g, xa) {
-                let op = 1.0 - (k / 0.6).clamp(0.0, 1.0);
-                if op > 0.0 {
-                    out.push(Run { path: Affine::translate((0.0, -lift * k)) * p, opacity: op, pair: None, color: glyph_colour(a, Some(g)) });
-                }
+            let op = 1.0 - (k / 0.6).clamp(0.0, 1.0);
+            if op > 0.0 {
+                let xf = Affine::translate((0.0, -lift * k));
+                out.push(Piece { shape: Drawn::Glyph { b: false, g }, xf, opacity: op, pair: None, color: glyph_colour(a, Some(g)) });
             }
         }
         for g in 0..b.glyphs.len() as u32 {
-            if let Some((p, _)) = placed(b, g, xb) {
-                let op = ((k - 0.4) / 0.6).clamp(0.0, 1.0);
-                if op > 0.0 {
-                    out.push(Run { path: Affine::translate((0.0, lift * (1.0 - k))) * p, opacity: op, pair: None, color: glyph_colour(b, Some(g)) });
-                }
+            let op = ((k - 0.4) / 0.6).clamp(0.0, 1.0);
+            if op > 0.0 {
+                let xf = Affine::translate((0.0, lift * (1.0 - k)));
+                out.push(Piece { shape: Drawn::Glyph { b: true, g }, xf, opacity: op, pair: None, color: glyph_colour(b, Some(g)) });
             }
         }
         return out;
@@ -337,7 +379,7 @@ pub fn pose(a: &Spanned, b: &Spanned, c: &Correspondence, s: f64, xa: Affine, xb
 
 /// Cancelled glyphs: each `\\cancel{…}` is struck by a rising diagonal that draws on, then the glyphs and the strike
 /// shrink a little and fade.
-fn strikes(e: &Ends, c: &Correspondence, s: f64, out: &mut Vec<Run>) {
+fn strikes(e: &Ends, c: &Correspondence, s: f64, out: &mut Vec<Piece>) {
     let mut groups: Vec<u16> = c.pairs.iter().filter(|p| p.motion == Motion::Cancel).filter_map(|p| p.group).collect();
     groups.sort_unstable();
     groups.dedup();
@@ -350,14 +392,14 @@ fn strikes(e: &Ends, c: &Correspondence, s: f64, out: &mut Vec<Run>) {
     let k = 1.0 - 0.25 * gone;
     for g in groups {
         let members: Vec<(usize, &Pair)> = c.pairs.iter().enumerate().filter(|(_, p)| p.motion == Motion::Cancel && p.group == Some(g)).collect();
-        let placed_all: Vec<(usize, BezPath, Rect)> =
-            members.iter().filter_map(|(i, p)| placed(e.a, p.a?, e.xa).map(|(pa, ba)| (*i, pa, ba))).collect();
+        let placed_all: Vec<(usize, u32, Rect)> =
+            members.iter().filter_map(|(i, p)| placed(e.a, p.a?, e.xa).map(|(_, ba)| (*i, p.a.unwrap_or(0), ba))).collect();
         let Some(bx) = placed_all.iter().map(|(_, _, r)| *r).reduce(|x, y| x.union(y)) else { continue };
         let centre = bx.center();
         let shrink = Affine::translate(centre.to_vec2()) * Affine::scale(k) * Affine::translate(-centre.to_vec2());
-        for (i, pa, _) in &placed_all {
+        for (i, g, _) in &placed_all {
             let colour = glyph_colour(e.a, c.pairs.get(*i).and_then(|p| p.a));
-            out.push(Run::new(shrink * pa.clone(), opacity, *i).in_colour(colour));
+            out.push(Piece::glyph(false, *g, shrink, opacity, *i, colour));
         }
         if draw > 0.0 {
             // from below left to above right, a little beyond the glyphs
@@ -365,9 +407,8 @@ fn strikes(e: &Ends, c: &Correspondence, s: f64, out: &mut Vec<Run>) {
             let pad = 0.18 * h;
             let p0 = Point::new(bx.x0 - pad * 0.6, bx.y1 + pad * 0.4);
             let p1 = Point::new(bx.x1 + pad * 0.6, bx.y0 - pad * 0.4);
-            let q = p0.lerp(p1, draw);
             let w = (0.1 * h).max(0.6);
-            out.push(Run { path: shrink * stroke(p0, q, w), opacity, pair: None, color: e.o.strike });
+            out.push(Piece { shape: Drawn::Strike { p0, p1, w, draw }, xf: shrink, opacity, pair: None, color: e.o.strike });
         }
     }
 }

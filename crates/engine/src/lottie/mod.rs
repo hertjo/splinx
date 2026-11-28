@@ -15,6 +15,10 @@
 //! layer. What changes shape in ways Lottie can't key (other live effects, text animators, grid repeats) is written
 //! frame by frame: one layer per run of identical frames, shown only for those frames.
 //!
+//! **Equation steps** ([`steps`]) are vectors too: a held step is a layer of outlines, a transition a layer per glyph
+//! whose motion (the pose's affine at every frame) is keyed, with path keys where an outline morphs and trim paths
+//! where a cancel strike draws on.
+//!
 //! **Camera, echoes, particles.** The document camera is a null layer per depth (its view keyed frame by frame) that
 //! every top layer hangs from, so objects at a depth move with its parallax; attached objects stay as drawn. An
 //! echo trail is the object again in a precomposition, one layer per copy, its time remapped to run the copy's delay
@@ -23,6 +27,7 @@
 
 pub mod keys;
 mod shapes;
+mod steps;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -539,6 +544,15 @@ impl Comp<'_> {
                 self.flush(run);
             }
             self.particles(n);
+            return;
+        }
+        // equation steps: glyph layers with keyed motion
+        if self.has_steps(n) {
+            self.flush(run);
+            if self.equation_steps(n, owner) {
+                return;
+            }
+            self.frame_by_frame(n);
             return;
         }
         // frame by frame
