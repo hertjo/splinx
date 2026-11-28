@@ -4,8 +4,8 @@
 //! time it is complete, after a **transition bar** that runs from where the transition starts. Dragging the bar's
 //! left end changes the step's `duration`; a step that starts on a narration word shows the word on its bar.
 //! Double-clicking a chip opens the Edit Equation window on that step's source ([`crate::equations::open_step_editor`]).
-//! The chip's menu: Edit Step…, Start on Word ▸, Ease ▸, Mode ▸, Copy Step, Insert Step After, Delete
-//! Step.
+//! The chip's menu: Edit Step…, Start on Word ▸, Ease ▸, Mode ▸, Pairs… ([`crate::eqsteps_pairs`]), Copy Step, Insert
+//! Step After, Delete Step.
 
 use egui::{Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::json;
@@ -26,6 +26,8 @@ pub struct StepsUi {
     dur_drag: Option<(NodeId, f64, f64)>,
     /// The chip clicked last and when (app time, s): a second click soon after is a double click.
     last_click: Option<(egui::Id, f64)>,
+    /// The Pairs… window ([`crate::eqsteps_pairs`]).
+    pub pairs: Option<crate::eqsteps_pairs::PairsEdit>,
 }
 
 /// The highest a chip's thumbnail is, in points.
@@ -260,6 +262,10 @@ pub fn step_menu(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, id: NodeId,
                 }
             }
         });
+        if ui.button(tl!("Pairs…")).on_hover_text(tl!("Which glyph of the step before becomes which glyph of this one")).clicked() {
+            crate::menus::invoke(app, "equation.pairs", json!({"id": id.0, "t": t}));
+            ui.close();
+        }
     }
     ui.separator();
     if ui.button(tl!("Copy Step")).on_hover_text(tl!("Copy this step's LaTeX source")).clicked() {

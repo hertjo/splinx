@@ -72,7 +72,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Match Equations",
             [],
             None,
-            "{a: LaTeX, b: LaTeX, preamble?, hints?: [{a: text of a, b: text of b}] parts that become each other, cancel?: [text of a] parts struck out (besides a's \\cancel{…}), copies?: bool (false; true: leftover glyphs pair with copies of the same symbol), force?: bool (morph even between different statements), stagger?, arc?, strikeColor?: how the step plays (as in equation.steps), sheet?: path of a PNG to write: the in-betweens at 0, ¼, ½, ¾ and 1, one under the other, frames?: [shares 0–1]: those in-betweens as outlines} which glyph of equation a becomes which glyph of b, as an equation step plays it → {pairs: [{a, b: glyph indices (null: none), aText, bText: their atoms' source, motion: move|morph|split|merge|fadeOut|fadeIn|cancel, reason: hint|tag|term|sign|order|symbol|fold|copy|none, arc: degrees, transposed, travel: arcs clear of the line, order: 0–1 start, group: cancel group}], counts: {motion: n}, carry: share of glyphs that keep their order or of variables both have, whichever is more, replace: shown as one statement replacing the other (carry under 0.5 without marks), advice, coded: [a, b] glyphs traced to the source, collisions: how often two solid glyphs of different terms overlap in 30 in-betweens (0 reads cleanly), firstCollisions: [{at, pairs}], frames: [{at, runs: [{d: SVG path data, opacity, color}]}] when frames: [shares 0–1] asks (typeset space, points at 10 pt, baseline at y = 0), sheet}",
+            "{a: LaTeX, b: LaTeX, preamble?, hints?: [{a: text of a, b: text of b, na?, nb?: which occurrence (1)}] parts that become each other (one side empty: the other fades), cancel?: [text of a] parts struck out (besides a's \\cancel{…}), copies?: bool (false; true: leftover glyphs pair with copies of the same symbol), force?: bool (morph even between different statements), stagger?, arc?, strikeColor?: how the step plays (as in equation.steps), sheet?: path of a PNG to write: the in-betweens at 0, ¼, ½, ¾ and 1, one under the other, frames?: [shares 0–1]: those in-betweens as outlines} which glyph of equation a becomes which glyph of b, as an equation step plays it → {pairs: [{a, b: glyph indices (null: none), aText, bText: their atoms' source, motion: move|morph|split|merge|fadeOut|fadeIn|cancel, reason: hint|tag|term|sign|order|symbol|fold|copy|none, arc: degrees, transposed, travel: arcs clear of the line, order: 0–1 start, group: cancel group}], counts: {motion: n}, carry: share of glyphs that keep their order or of variables both have, whichever is more, replace: shown as one statement replacing the other (carry under 0.5 without marks), advice, coded: [a, b] glyphs traced to the source, collisions: how often two solid glyphs of different terms overlap in 30 in-betweens (0 reads cleanly), firstCollisions: [{at, pairs}], frames: [{at, runs: [{d: SVG path data, opacity, color}]}] when frames: [shares 0–1] asks (typeset space, points at 10 pt, baseline at y = 0), sheet}",
             has_doc,
             match_eqs
         ),
@@ -518,9 +518,23 @@ pub(crate) fn hints_param(p: &Value, cmd: &str) -> Result<Vec<splinx_doc::eqmorp
         None | Some(Value::Null) => Ok(vec![]),
         Some(Value::Array(v)) if v.len() <= 256 => v
             .iter()
-            .map(|h| match (h.get("a").and_then(Value::as_str), h.get("b").and_then(Value::as_str)) {
-                (Some(a), Some(b)) => Ok(splinx_doc::eqmorph::correspond::Hint { a: a.into(), b: b.into() }),
-                _ => Err(bad(cmd, "each hint is {a: text of the first source, b: text of the second}")),
+            .map(|h| {
+                let n = |k: &str| -> Result<Option<u32>> {
+                    match h.get(k) {
+                        None | Some(Value::Null) => Ok(None),
+                        Some(v) => v
+                            .as_u64()
+                            .filter(|n| (1..=10_000).contains(n))
+                            .map(|n| Some(n as u32))
+                            .ok_or_else(|| bad(cmd, format!("a hint's `{k}` is which occurrence: 1, 2, …"))),
+                    }
+                };
+                match (h.get("a").and_then(Value::as_str), h.get("b").and_then(Value::as_str)) {
+                    (Some(a), Some(b)) if !(a.is_empty() && b.is_empty()) => {
+                        Ok(splinx_doc::eqmorph::correspond::Hint { a: a.into(), b: b.into(), na: n("na")?, nb: n("nb")? })
+                    }
+                    _ => Err(bad(cmd, "each hint is {a: text of the first source, b: text of the second, na?, nb?: which occurrence} (one side empty: the other fades)")),
+                }
             })
             .collect(),
         Some(_) => Err(bad(cmd, "`hints` must be a list of up to 256 {a, b}")),

@@ -136,11 +136,17 @@ pub struct Pair {
     pub group: Option<u16>,
 }
 
-/// A text pairing hint: the part of the first source that becomes the part of the second.
+/// A text pairing hint: the part of the first source that becomes the part of the second. `na` and `nb` say which
+/// occurrence of the text is meant (1: the first, the default). A hint with an empty side makes the other side fade:
+/// `{a: "x", b: ""}` fades that x out, `{a: "", b: "y"}` fades that y in.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
 pub struct Hint {
     pub a: String,
     pub b: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub na: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nb: Option<u32>,
 }
 
 /// How two equations correspond ([`correspond`]).
@@ -572,12 +578,17 @@ impl<'a> Leftovers<'a> {
     }
 }
 
-/// Where `needle` first occurs in `hay` at or after byte `from`, as a byte range.
+/// Where `needle` first occurs in `hay`, as a byte range.
 fn find(hay: &str, needle: &str) -> Option<std::ops::Range<u32>> {
+    find_nth(hay, needle, 1)
+}
+
+/// Where the `n`th occurrence (from 1) of `needle` is in `hay`, as a byte range.
+fn find_nth(hay: &str, needle: &str, n: u32) -> Option<std::ops::Range<u32>> {
     if needle.is_empty() {
         return None;
     }
-    let i = hay.find(needle)?;
+    let (i, _) = hay.match_indices(needle).nth(n.max(1) as usize - 1)?;
     Some(i as u32..(i + needle.len()) as u32)
 }
 
@@ -619,11 +630,33 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
         m.used_a[g] = true;
     }
 
-    // 2. hints and tags
+    // 2. hints (pairs, and fades: a hint with one side only) and tags
+    let (mut fade_a, mut fade_b) = (vec![], vec![]);
     for h in o.hints {
-        if let (Some(ra), Some(rb)) = (find(&a.latex, &h.a), find(&b.latex, &h.b)) {
-            let (ga, gb) = (M::glyphs_in(a, ra), M::glyphs_in(b, rb));
-            split_merge(&mut m, &ga, &gb, Reason::Hint);
+        let ra = find_nth(&a.latex, &h.a, h.na.unwrap_or(1));
+        let rb = find_nth(&b.latex, &h.b, h.nb.unwrap_or(1));
+        match (ra, rb) {
+            (Some(ra), Some(rb)) => {
+                let (ga, gb) = (M::glyphs_in(a, ra), M::glyphs_in(b, rb));
+                split_merge(&mut m, &ga, &gb, Reason::Hint);
+            }
+            (Some(ra), None) if h.b.is_empty() => {
+                for g in M::glyphs_in(a, ra) {
+                    if g < na && !m.used_a[g] {
+                        m.used_a[g] = true;
+                        fade_a.push(g);
+                    }
+                }
+            }
+            (None, Some(rb)) if h.a.is_empty() => {
+                for g in M::glyphs_in(b, rb) {
+                    if g < nb && !m.used_b[g] {
+                        m.used_b[g] = true;
+                        fade_b.push(g);
+                    }
+                }
+            }
+            _ => {}
         }
     }
     for (ti, name) in a.parsed.tags.iter().enumerate() {
@@ -806,7 +839,7 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
         });
     }
     for (i, used) in used_a.iter().enumerate() {
-        if !used || i >= na {
+        if !used || i >= na || fade_a.contains(&i) {
             pairs.push(Pair {
                 a: Some(i as u32),
                 b: None,
@@ -822,7 +855,7 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
         }
     }
     for (j, used) in used_b.iter().enumerate() {
-        if !used || j >= nb {
+        if !used || j >= nb || fade_b.contains(&j) {
             pairs.push(Pair {
                 a: None,
                 b: Some(j as u32),
@@ -1187,13 +1220,44 @@ pub(crate) mod tests {
     #[test]
     fn hints_and_tags_pair_what_they_name() {
         let (a, b) = (fake("p + q"), fake("u + v"));
-        let hints = [Hint { a: "p".into(), b: "v".into() }, Hint { a: "q".into(), b: "u".into() }];
+        let hints = [Hint { a: "p".into(), b: "v".into(), ..Default::default() }, Hint { a: "q".into(), b: "u".into(), ..Default::default() }];
         let c = correspond(&a, &b, &MatchOptions { hints: &hints, ..Default::default() });
         let d = described(&a, &b, &c);
         assert!(has(&d, "p", "v", Motion::Morph) && has(&d, "q", "u", Motion::Morph), "{d:?}");
         let (a, b) = (fake("\\morphid{s}{p} + q"), fake("\\morphid{s}{w} + q"));
         let d = described(&a, &b, &correspond(&a, &b, &MatchOptions::default()));
         assert!(has(&d, "p", "w", Motion::Morph), "{d:?}");
+    }
+
+    /// The Pairs… editor's hints: which occurrence of a text is meant, and one side empty for a fade.
+    #[test]
+    fn hints_name_an_occurrence_and_one_sided_hints_fade() {
+        let (a, b) = (fake("x + x = y"), fake("y = x + x"));
+        let h = |a: &str, b: &str, na: Option<u32>, nb: Option<u32>| Hint { a: a.into(), b: b.into(), na, nb };
+        // the second x of a becomes the first x of b
+        let hints = [h("x", "x", Some(2), Some(1))];
+        let c = correspond(&a, &b, &MatchOptions { hints: &hints, ..Default::default() });
+        let xs = |s: &Spanned| (0..s.glyphs.len() as u32).filter(|g| s.atom(*g as usize).is_some_and(|at| s.text(at) == "x")).collect::<Vec<_>>();
+        let (xa, xb) = (xs(&a), xs(&b));
+        let p = c.pairs.iter().find(|p| p.a == Some(xa[1])).unwrap();
+        assert_eq!((p.b, p.reason), (Some(xb[0]), Reason::Hint), "{p:?}");
+        // fades: the first x of a fades out, the y of b fades in; every glyph still takes part once
+        let hints = [h("x", "", None, None), h("", "y", None, None)];
+        let c = correspond(&a, &b, &MatchOptions { hints: &hints, ..Default::default() });
+        let out = c.pairs.iter().find(|p| p.a == Some(xa[0])).unwrap();
+        assert_eq!((out.b, out.motion), (None, Motion::FadeOut));
+        let yb = (0..b.glyphs.len() as u32).find(|g| b.atom(*g as usize).is_some_and(|at| b.text(at) == "y")).unwrap();
+        let inn = c.pairs.iter().find(|p| p.b == Some(yb)).unwrap();
+        assert_eq!((inn.a, inn.motion), (None, Motion::FadeIn));
+        for g in 0..a.glyphs.len() as u32 {
+            assert_eq!(c.pairs.iter().filter(|p| p.a == Some(g)).count(), 1, "glyph {g} of a");
+        }
+        for g in 0..b.glyphs.len() as u32 {
+            assert_eq!(c.pairs.iter().filter(|p| p.b == Some(g)).count(), 1, "glyph {g} of b");
+        }
+        // an occurrence that isn't there does nothing
+        let hints = [h("x", "x", Some(9), None)];
+        assert_eq!(correspond(&a, &b, &MatchOptions { hints: &hints, ..Default::default() }), correspond(&a, &b, &MatchOptions::default()));
     }
 
     #[test]
