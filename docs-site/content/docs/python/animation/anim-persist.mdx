@@ -32,6 +32,9 @@ with p.Scene("intro", 640, 360) as sc:
 properties are written as `since("agent")` expressions, so re-voicing the narration moves them without edits.
 `sx.Anim(name, W, H, persistent=True)` gives the same `Scene`.
 
+`sc.morph(eq, latex)` and `sc.steps(eq, [...])` rewrite a live equation step by step (equation steps on the
+Timeline, see `splinx.anim.equations`).
+
 ### Scene [#scene-c]
 
 A document built once whose plays are keyframes (see the module). Use it as a context manager; the

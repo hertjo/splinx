@@ -21,14 +21,17 @@ def test_a_rewrite_morphs_and_a_new_statement_replaces():
     prior = Morph(eq(r"$p(\beta \mid y) \propto p(y \mid \beta)$"), eq(r"$p(\beta \mid y) \propto p(y \mid \beta)\, p(\beta)$"),
                   guard=True)
     assert not prior.replaced, "adding a term is a rewrite"
-    new = Morph(eq(MODEL), eq(ESTIMATOR), guard=True)
+    new = Morph(eq(r"$x^2 + 6x + 5 = 0$"), eq(r"$E = mc^2$"), guard=True)
     assert new.replaced and not new.pairs and new.carry < 0.5
+    # the engine's carry also counts the variables both share (of all they have): a model and its estimator share
+    # y, beta and x, so the estimator is morphed from the model (the 40 classic steps need this; see equation.match)
+    assert not Morph(eq(MODEL), eq(ESTIMATOR), guard=True).replaced
     q = Morph(eq(r"$y_t = \;?$"), eq(r"$y_t = \tau + f_1(x_{1,t}) + f_2(x_{2,t}) + \varepsilon_t$"), guard=True)
     assert q.replaced, "a question and its answer"
 
 
 def test_replacement_lifts_the_old_and_raises_the_new():
-    m = Morph(eq(MODEL), eq(ESTIMATOR), guard=True)
+    m = Morph(eq(MODEL), eq(r"$E = mc^2$"), guard=True)
     a0 = np.mean([it.center()[1] for it in m.a.items])
     mid = m.items(0.5)
     assert len(mid) == len(m.a.items) + len(m.b.items)
@@ -50,7 +53,7 @@ def test_carried_only_judges_equations():
 
 
 def test_transform_reports_it_to_the_layout_check():
-    a, b = eq(MODEL), eq(ESTIMATOR)
+    a, b = eq(r"$x^2 + 6x + 5 = 0$"), eq(r"$E = mc^2$")
     T = sx.Transform(a, b)
     T.prepare()
     check.begin(600, 120)

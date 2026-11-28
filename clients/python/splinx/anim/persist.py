@@ -20,6 +20,9 @@ on the app's Timeline, every key can be dragged and every beat retimed, and it r
 ``sc.at_word("agent")`` anchors the beats after it to a word of the narration (a Timeline marker): those
 properties are written as ``since("agent")`` expressions, so re-voicing the narration moves them without edits.
 ``sx.Anim(name, W, H, persistent=True)`` gives the same :class:`Scene`.
+
+``sc.morph(eq, latex)`` and ``sc.steps(eq, [...])`` rewrite a live equation step by step (equation steps on the
+Timeline, see :mod:`splinx.anim.equations`).
 """
 from __future__ import annotations
 
@@ -103,6 +106,7 @@ class Scene:
         self._baked: list = []       # (id, prop, [(t, v)])
         self._ctx = None
         self.labels: list = []       # [(label, t0, t1)]
+        self._steps: dict = {}       # equation id → [step]: written as equation.steps
 
     # -- the document -------------------------------------------------------------------------------------------
     def __enter__(self):
@@ -219,6 +223,55 @@ class Scene:
             markers.sound(sound, t=self.t + offset, db=db)
         return self
 
+    def morph(self, eq, latex: str, duration: float = 1.0, at_word: str | None = None, n: int = 1, hints=None,
+              cancel=None, ease: str = "smooth", **options):
+        r"""Rewrite the live equation ``eq`` into ``latex`` over ``duration`` seconds from the clock, glyph by glyph,
+        as an equation step (``equation.steps``): what stays slides to its new place, a term that changes side arcs
+        over the rest with its sign turning, and parts struck with ``\cancel{…}`` in the source before go.
+
+        ``at_word`` starts the step on that narration word or marker (its ``n``-th), and the clock goes there
+        first; after :meth:`at_word` the step is tied to that word too, so re-voicing moves it. ``hints``
+        (``{"part before": "part of latex"}``) pairs parts, ``cancel`` lists parts of the source before to strike
+        out; ``options`` are the step's other options (``stagger``, ``arc``, ``copies``, ``force``, ``mode``,
+        ``align``, ``strikeColor``). The clock moves on by ``duration``. Returns the scene."""
+        oid = eq.id if hasattr(eq, "id") else int(eq)
+        steps = self._steps.get(oid)
+        if steps is None:
+            s = self._session()
+            first = s.ex("equation.inspect", id=oid)["latex"]
+            steps = self._steps[oid] = [{"latex": first, "t": 0}]
+        if at_word is not None:
+            self.at_word(at_word, n)
+        step = {"latex": str(latex), "duration": float(duration), "ease": ease}
+        if hints:
+            step["hints"] = [{"a": a, "b": b} for a, b in dict(hints).items()]
+        if cancel:
+            step["cancel"] = [str(c) for c in cancel]
+        step.update(options)
+        if self._anchor is not None:
+            word, k, at = self._anchor
+            step.update(word=word, n=k)
+            if abs(self.t - at) > 1e-9:
+                step["offset"] = self.t - at
+        else:
+            step["t"] = self.t + float(duration)
+        steps.append(step)
+        self.t += float(duration)
+        return self
+
+    def steps(self, eq, lines, duration: float = 1.0, wait: float = 1.0, **options):
+        r"""Play a derivation on the live equation ``eq``: each of ``lines`` (LaTeX, or ``{latex, duration?,
+        at_word?, hints?, cancel?, …}``) is a :meth:`morph`, with ``wait`` seconds between them. Returns the
+        scene."""
+        for k, line in enumerate(lines):
+            if k:
+                self.wait(wait)
+            spec = dict(line) if isinstance(line, dict) else {"latex": line}
+            latex = spec.pop("latex")
+            d = spec.pop("duration", duration)
+            self.morph(eq, latex, d, **{**options, **spec})
+        return self
+
     # -- writing ------------------------------------------------------------------------------------------------
     def commit(self) -> dict:
         """Write the scene's keys and expressions into the document (done on leaving the block, and before an
@@ -238,6 +291,10 @@ class Scene:
         for oid, prop, samples in self._baked:
             r = s.ex("anim.bake", ids=[oid], prop=prop, samples=samples)
             baked += sum(tr["keys"] for tr in r["tracks"])
+        for oid, steps in self._steps.items():
+            # the first step is the equation as it was drawn: a step only starting on a word has no t
+            s.ex("equation.steps", id=oid, steps=steps)
+        self._steps = {}
         end = max([self.t] + [sg[1] for segs in self._segs.values() for sg in segs] +
                   [smp[-1][0] for _, _, smp in self._baked if smp])
         s.ex("anim.settings", duration=max(end, 1.0 / self.fps), fps=self.fps)

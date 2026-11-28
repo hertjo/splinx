@@ -8,6 +8,7 @@ other packs supply the drawings it animates.
 Everything here is also ``sx.<name>`` (``from splinx import draw as sx``); ``sx.help("anim")`` lists it.
 """
 from . import export as _export
+from .equations import *  # noqa: F401,F403  (EquationSteps, match_equations)
 from .export import *  # noqa: F401,F403  (Anim, MAX_PREVIEW_FRAMES)
 from .insets import Inset  # noqa: F401
 from .labels import callout, keep_clear, label_plan, plan_labels, LabelPlan  # noqa: F401

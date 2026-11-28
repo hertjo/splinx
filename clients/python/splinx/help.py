@@ -653,6 +653,9 @@ DOCUMENT MOTION  (keys in the document itself: the Timeline edits them, every ex
   repeaters.radial / grid / step(objs, copies, dx, dy, rotate, scale)   textanim.animate(text, based="characters")
   shapekeys.key(obj, t, d=svg | from_=id)  mask_key  morph_to(obj, target, t0, t1)  match(a, b)
   frames.render_frames(dir)  frames.export("v.mp4")  frames.lottie("a.json")   sx.safe_areas(index, action=90, title=80)
+  equation steps (persist.Scene): sc.morph(eq, latex, duration=1, at_word=None, hints={a: b}, cancel=[…]) rewrites a live
+    equation glyph by glyph (equation.steps)   sc.steps(eq, [latex | {latex, duration, at_word, …}], wait=1)
+    sx.match_equations(a, b, hints, cancel) → equation.match: which glyph becomes which, motions, carry
   transitions (scripted scenes, sx.play, sx.Transform…): sx.help("transitions")
 """,
     "transitions": r"""TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration from it, no loop)
@@ -696,6 +699,9 @@ DOCUMENT MOTION  (keys in the document itself: the Timeline edits them, every ex
   sx.Warp(fn, lambda x, y: (x2, y2), P=None)  sx.Homotopy(fn, lambda x, y, t: (x2, y2), P)   numpy arrays in/out
   sx.Blink(fn, n=2)   sx.TracedPath(lambda: (x(), y()), color, fade=None)
   sx.Transform(a, b, copy=True): a stays, a copy turns into b   sx.CrossFade(a, b)   sx.Circumscribe(fn, color, pad)
+  two LaTeX labels pair as the engine's equation steps pair them; sx.TransformMatchingTex(a, b, cancel=["3y"],
+    strike="#E8590C"): parts struck out first, the rest closes up   D = sx.EquationSteps(lines, x, y, size, align="=",
+    mode="below"|"rewrite", hints={k: {…}}, cancel={k: […]}): D[k] draws line k, D.step(k) the step into it, D.play()
   sx.Together(*anims, lag=0)  sx.Lagged(*anims, lag=0.25)  sx.Chain(*anims, weights=None)   nest freely in one play
   sx.Swap(a, b, arc=90)  sx.Cycle(*fns, arc=90): trade places on arcs   sx.Type(fn, cursor=True): glyph by glyph
   sx.ChangeSpeed(anim, {0: 1, 0.4: 0.2, 0.6: 0.2, 1: 1}): relative speeds through its play

@@ -140,6 +140,25 @@ def strip_morphid(tex: str) -> str:
     return _morphids(tex, lambda name, body: body if _operator_first(body) else "{" + body + "}")
 
 
+def strip_cancel(tex: str) -> str:
+    r"""Return the LaTeX with every ``\cancel{…}`` replaced by what it strikes (as equation steps show a step's
+    source: the strike is drawn by the transition into the next step)."""
+    out, i, mark = [], 0, "\\cancel{"
+    while True:
+        k = tex.find(mark, i)
+        if k < 0:
+            out.append(tex[i:])
+            return "".join(out)
+        body = _group(tex, k + len(mark) - 1)
+        if body is None:
+            out.append(tex[i:k + len(mark)])
+            i = k + len(mark)
+            continue
+        out.append(tex[i:k])
+        out.append(strip_cancel(body[0]))
+        i = body[1]
+
+
 def _tag_colour(i: int):
     return (4 * (i % 60 + 1), 4 * (i // 60), 8)
 

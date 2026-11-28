@@ -353,9 +353,10 @@ class Transform(Animation):
     copied out of another) unless ``unmatched`` says otherwise."""
 
     def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None,
-                 copy: bool = False, ease=None, force: bool = False):
+                 copy: bool = False, ease=None, force: bool = False, cancel=None, strike: str | None = None):
         self.a, self.b, self.arc, self.unmatched, self.ease = a, b, arc, unmatched, ease
         self.match, self.copy, self.force = match, copy, force
+        self.cancel, self.strike = list(cancel or []), strike
         self.shapes = getattr(self, "shapes", False)
         self._m = None
         self._src = a
@@ -373,7 +374,8 @@ class Transform(Animation):
         if self._m is None:
             from .morphs import Morph
             self._m = Morph(_pinned(self, self._src, "start"), _pinned(self, self.b, "end"), self.arc,
-                            self.unmatched, self.match, self.shapes, guard=not getattr(self, "force", False))
+                            self.unmatched, self.match, self.shapes, guard=not getattr(self, "force", False),
+                            cancel=getattr(self, "cancel", None), strike=getattr(self, "strike", None))
 
     def draw(self, u):
         if u == 0 or u == 1:
@@ -397,11 +399,18 @@ class TransformMatchingTex(Transform):
     ``{part: degrees}`` as in :class:`Transform`), and what only one side has fades out / in
     (``unmatched="scale"``: shrinks / grows too). ``key_map={"part of a": "part of b"}`` pairs those parts even
     where they differ (``a`` turning into ``b``); the extra glyphs of a longer part fly into (out of) the other
-    side's, fading. Matched glyphs keep the order of ``b``, above what fades, so nothing flickers in front."""
+    side's, fading. Matched glyphs keep the order of ``b``, above what fades, so nothing flickers in front.
+
+    Between two LaTeX labels the engine pairs the glyphs, exactly as its equation steps do (``equation.match``):
+    terms that change side keep their sign, which turns from plus to minus, and arcs clear the rest.
+    ``cancel=["part of a", …]`` strikes those parts out first (a diagonal draws across each, then it shrinks and
+    fades, in ``strike`` colour or the glyphs'), and the rest closes up. Drawings that aren't one LaTeX label each
+    (plain text, several labels) are paired by the figure package itself, as before."""
 
     def __init__(self, a, b, key_map: dict | None = None, unmatched: str = "fade", arc="auto", copy: bool = False,
-                 ease=None, force: bool = False):
-        super().__init__(a, b, arc=arc, unmatched=unmatched, match=key_map, copy=copy, ease=ease, force=force)
+                 ease=None, force: bool = False, cancel=None, strike: str | None = None):
+        super().__init__(a, b, arc=arc, unmatched=unmatched, match=key_map, copy=copy, ease=ease, force=force,
+                         cancel=cancel, strike=strike)
 
 
 class TransformMatchingShapes(Transform):

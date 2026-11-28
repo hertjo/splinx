@@ -651,6 +651,23 @@ def _arc_point(a, b, s, arc_deg):
     return o + np.array([c * r[0] - sn * r[1], sn * r[0] + c * r[1]])
 
 
+# How high a travelling glyph passes over its line, in sizes of its label (the engine's CLEAR, 1.3 em)
+TRAVEL_CLEAR = 1.3
+
+
+def _travel_point(a, b, s, arc_deg, lift):
+    """Where a travelling glyph is a fraction s of the way from a to b (as equation steps move it): it rises first,
+    glides across and lands, ``lift`` over the line (or under it, as the sign of ``arc_deg`` says: positive passes
+    over going right and under going left)."""
+    def smooth(v):
+        v = min(1.0, max(0.0, v))
+        return v * v * (3 - 2 * v)
+    across = smooth((s - 0.12) / 0.76)
+    up = math.sqrt(max(0.0, math.sin(math.pi * min(1.0, max(0.0, s)))))
+    over = (arc_deg >= 0) == (b[0] >= a[0])
+    return np.array([a[0] + (b[0] - a[0]) * across, a[1] + (b[1] - a[1]) * across + (-lift if over else lift) * up])
+
+
 def _sub_cost(a, b, ca, cb, sa, sb):
     """How badly subpath a (of an item centred ca, sized sa) fits b: distance of the normalised centroids plus
     the difference in size."""
@@ -679,6 +696,7 @@ class _Pair:
     segment counts; the look of each end."""
 
     fade = None  # "out" / "in": a glyph merging into / splitting from a partner another glyph has too
+    lift = 0.0   # a glyph that travels (equation steps): how high it passes over (or under) the line, in points
 
     def __init__(self, a: Item, b: Item, arc: float = 0.0):
         self.a, self.b, self.arc = a, b, arc
@@ -764,7 +782,10 @@ class _Pair:
             return [] if self.fade == "in" else [self.a]
         if s == 1:
             return [] if self.fade == "out" else [self.b]
-        c = _arc_point(self.ca, self.cb, s, self.arc if arc is None else arc)
+        if self.lift and arc is None:
+            c = _travel_point(self.ca, self.cb, s, self.arc, self.lift)
+        else:
+            c = _arc_point(self.ca, self.cb, s, self.arc if arc is None else arc)
         if self.image:
             return self._image_at(s, c)
         if self.fade:
@@ -985,7 +1006,7 @@ class Morph:
     """
 
     def __init__(self, a, b, arc=0.0, unmatched: str | None = None, match: dict | None = None,
-                 shapes: bool = False, guard: bool = False):
+                 shapes: bool = False, guard: bool = False, cancel=None, strike: str | None = None):
         if unmatched is not None and unmatched not in UNMATCHED:
             raise ValueError(f"unmatched must be one of {', '.join(UNMATCHED)}, not {unmatched!r}")
         hints = list((match or {}).items())
@@ -995,8 +1016,20 @@ class Morph:
         self.replaced = False
         self.carry = None
         self.advice = None
-        if guard and not hints and not shapes:
+        self.struck: list = []   # [(group, [items])]: struck out (cancel), then gone
+        self.strike = strike
+        # two LaTeX labels: the engine pairs their glyphs, as equation steps do (see splinx.anim.equations)
+        self.engine = None
+        if not shapes:
+            from .equations import engine_pairs
+            # leftover glyphs pair with copies only where the figure package's own matching would copy them
+            self.engine = engine_pairs(self.a, self.b, hints=dict(hints) or None, cancel=cancel,
+                                       copies=unmatched is None and not (guard and not hints), force=not guard)
+        if self.engine is not None:
+            self.carry = self.engine["carry"]
+        if guard and not hints and not shapes and self.engine is None:
             self.carry = carried(self.a, self.b)
+        if guard and (self.engine["replace"] if self.engine is not None else not hints and not shapes):
             if self.carry is not None and self.carry < CARRY_MIN:
                 # two different equations: a statement giving way to another, not letters flying about
                 self.replaced = True
@@ -1041,7 +1074,30 @@ class Morph:
         def dist(i, j):
             return np.hypot(*(self.b.items[j].center() - self.a.items[i].center()))
 
+        eng_a = {i for p in (self.engine or {}).get("pairs", ()) for i in (p[0],) if i is not None}
+        eng_b = {j for p in (self.engine or {}).get("pairs", ()) for j in (p[1],) if j is not None}
+        if self.engine is not None:
+            arc_auto = arc == "auto" or (isinstance(arc, dict) and not arc)
+            groups: dict = {}
+            for i, j, motion, deg, group, travel in self.engine["pairs"]:
+                if motion == "cancel":
+                    groups.setdefault(group, []).append(self.a.items[i])
+                elif motion == "fadeOut":
+                    self.gone.append((self.a.items[i], unmatched == "scale"))
+                elif motion == "fadeIn":
+                    self.new.append((self.b.items[j], unmatched == "scale"))
+                else:
+                    x, y = self.a.items[i], self.b.items[j]
+                    self.pairs.append((j, i, _Pair(x, y, deg if arc_auto else arc_for(x, y))))
+                    self.pairs[-1][2].fade = {"merge": "out", "split": "in"}.get(motion)
+                    if travel and arc_auto:
+                        # far, or across the relation: it lifts clear of the line, glides and lands
+                        self.pairs[-1][2].lift = TRAVEL_CLEAR * float(x.meta.get("size") or 12)
+            self.struck = sorted(groups.items(), key=lambda g: (g[0] is None, g[0] or 0))
+
         for key, (ia, ib) in buckets.items():
+            ia = [i for i in ia if i not in eng_a]
+            ib = [j for j in ib if j not in eng_b]
             ga = [i for i in ia if shapes or "glyph" in self.a.items[i].meta]
             gb = [j for j in ib if shapes or "glyph" in self.b.items[j].meta]
             pa = [i for i in ia if i not in set(ga)]
@@ -1084,6 +1140,13 @@ class Morph:
             out = [_faded(_moved(it, -self._lift * k), 1 - k / 0.6) for it, _ in self.gone]
             return out + [_faded(_moved(it, self._lift * (1 - k)), (k - 0.4) / 0.6) for it, _ in self.new]
         out = []
+        if self.struck:
+            # struck out first: a strike draws across each cancelled part, which shrinks and fades; then the rest
+            # closes up (as equation steps play it)
+            out += self._strikes(u)
+            s = u = min(1.0, max(0.0, (u - STRUCK_CLOSE) / (1 - STRUCK_CLOSE)))
+            if u == 0:
+                return out + [it for _, _, p in self.pairs for it in p.at(0)] + [it for it, _ in self.gone]
         for it, scale in self.gone:   # beneath the rest, as they leave
             out.append(_faded(_scaled(it, 1 - u) if scale else it, 1 - u / 0.6))
         out += [it for _, _, p in self.pairs for it in p.at(s)]
@@ -1091,9 +1154,49 @@ class Morph:
             out.append(_faded(_scaled(it, u) if scale else it, (u - 0.4) / 0.6))
         return out
 
+    def _strikes(self, u: float) -> list:
+        """The cancelled parts at ``u``: each struck by a rising diagonal that draws on, then shrinking a little
+        and fading with it."""
+        def smooth(v):
+            v = min(1.0, max(0.0, v))
+            return v * v * (3 - 2 * v)
+        # parts marked \cancel{…} in the source are shown struck at rest: their strikes are there from the start
+        draw = 1.0 if (self.engine or {}).get("marked") else smooth(u / STRIKE)
+        gone = smooth((u - STRIKE) / (STRUCK - STRIKE))
+        if gone >= 1:
+            return []
+        out = []
+        for _, items in self.struck:
+            boxes = np.array([it.bbox() for it in items])
+            x0, y0, x1, y1 = boxes[:, 0].min(), boxes[:, 1].min(), boxes[:, 2].max(), boxes[:, 3].max()
+            c = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
+            k = 1 - 0.25 * gone
+            M = [[k, 0, c[0] * (1 - k)], [0, k, c[1] * (1 - k)]]
+            out += [_faded(it.transformed(M), 1 - gone) for it in items]
+            if draw > 0:
+                h = max(y1 - y0, 0.6 * (x1 - x0))
+                pad = 0.18 * h
+                p0 = np.array([x0 - 0.6 * pad, y1 + 0.4 * pad])
+                p1 = np.array([x1 + 0.6 * pad, y0 - 0.4 * pad])
+                q = p0 + (p1 - p0) * draw
+                w = max(0.1 * h, 0.6) / 2
+                d = q - p0
+                n = np.array([-d[1], d[0]]) / max(float(np.hypot(*d)), 1e-9) * w
+                pts = [p0 + n, q + n, q - n, p0 - n]
+                path = "M " + " L ".join(f"{p[0]:.3f} {p[1]:.3f}" for p in pts) + " Z"
+                ink = self.strike or items[0].look.get("fill") or "#000000"
+                strike = Item(_parsed(path), {"fill": ink, "stroke": None, "width": 0.0, "dash": None, "cap": "butt",
+                                              "opacity": 100}).transformed(M)
+                out.append(_faded(strike, 1 - gone))
+        return out
+
     def draw(self, s: float):
         emit(self.items(s))
 
+
+# Cancelled parts (``cancel=``): the strike draws on until STRIKE of the way, the parts are gone by STRUCK, and the
+# rest closes up from STRUCK_CLOSE (the engine's equation steps play cancels the same way)
+STRIKE, STRUCK, STRUCK_CLOSE = 0.35, 0.65, 0.6
 
 # A LaTeX morph whose glyphs carry over less than this (in order, by identity, as a share of the longer side) is
 # between two different statements: it is shown as one replacing the other (see Morph(guard=True)).
