@@ -808,6 +808,16 @@ impl<'a> P<'a> {
         matches!(self.text(src.clone()), "+" | "-" | "\\pm" | "\\mp")
     }
 
+    /// Maths opens or closes (`$`, `\(`, `\)`, `\[`, `\]`): the term being read ends there, so its text (and its
+    /// normalised form) doesn't take in the delimiter. Otherwise the last term of `$a - b = c$` reads `c$`, and `b` in `$a = c + b$` doesn't
+    /// match the `b` of `$a - b = c$`.
+    fn maths_edge(&mut self, cx: Ctx) {
+        if cx.depth == 0 {
+            self.end_term();
+            self.last_line_role = None;
+        }
+    }
+
     /// Close the term being read (if any) and start afresh.
     fn end_term(&mut self) {
         if let Some(start) = self.term_start.take() {
@@ -829,11 +839,22 @@ impl<'a> P<'a> {
             // maths delimiters switch the mode
             if c == b'$' {
                 let n = if self.at(i + 1) == b'$' { 2 } else { 1 };
+                self.maths_edge(cx);
                 math = !math;
                 let t = self.text(i..i + n);
                 self.display.push_str(t);
                 self.coded.push_str(t);
                 i += n;
+                continue;
+            }
+            // `\)` and `\]` close inline and display maths
+            if math && c == b'\\' && matches!(self.at(i + 1), b')' | b']') {
+                self.maths_edge(cx);
+                math = false;
+                let t = self.text(i..i + 2);
+                self.display.push_str(t);
+                self.coded.push_str(t);
+                i += 2;
                 continue;
             }
             if c.is_ascii_whitespace() || c == b'&' || c == b'~' {
@@ -851,6 +872,7 @@ impl<'a> P<'a> {
                         continue;
                     }
                     if matches!(name, "(" | "[") {
+                        self.maths_edge(cx);
                         math = true;
                     } else if matches!(name, ")" | "]") {
                         math = false;
@@ -1278,6 +1300,23 @@ mod tests {
         let p = parse(s, false);
         assert_eq!(texts(s, &p), ["H", "e", "l", "l", "o", "x", "2"]);
         assert_eq!(p.display, s);
+    }
+
+    #[test]
+    fn terms_end_where_maths_ends() {
+        // inline maths: the closing delimiter isn't part of the last term, so terms compare as in bare maths
+        let bare = parse("a - b = c", true);
+        let want: Vec<(&str, i8, u16)> = bare.terms.iter().map(|t| (t.norm.as_str(), t.sign, t.side)).collect();
+        assert_eq!(want, vec![("a", 1, 0), ("b", -1, 0), ("c", 1, 1)]);
+        for src in ["$a - b = c$", "$$a - b = c$$", "\\(a - b = c\\)", "\\[a - b = c\\]", "$a - {\\color[HTML]{C8643F}b} = c$"] {
+            let p = parse(src, false);
+            let got: Vec<(&str, i8, u16)> = p.terms.iter().map(|t| (t.norm.as_str(), t.sign, t.side)).collect();
+            assert_eq!(got, want, "{src}");
+            assert!(p.terms[1].sign_atom.is_some(), "{src}: the minus is the sign of b");
+        }
+        // two pieces of maths in one source: each ends its own term
+        let p = parse("$x + 1$ and $y$", false);
+        assert!(p.terms.iter().all(|t| !t.norm.contains('$')), "{:?}", p.terms);
     }
 
     #[test]
