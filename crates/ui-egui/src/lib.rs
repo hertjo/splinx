@@ -19,11 +19,13 @@ mod brand;
 pub mod canvas;
 pub mod chrome;
 pub mod code_editor;
+pub mod construction_points;
 pub mod control;
 pub mod cursors;
 pub mod deck;
 pub mod dialogs;
 pub mod dock;
+pub mod eqsteps_ui;
 pub mod equations;
 pub mod find_font;
 pub mod font_menu;
@@ -45,7 +47,6 @@ pub mod prefs_dialog;
 pub mod present;
 pub mod print;
 pub mod puppet_pins;
-pub mod construction_points;
 pub mod recovery;
 pub mod render_worker;
 pub mod script;
@@ -95,8 +96,6 @@ mod tests_contextmenu;
 mod tests_controlpaint;
 #[cfg(test)]
 mod tests_cut;
-#[cfg(test)]
-mod tests_touchtype;
 #[cfg(test)]
 mod tests_distortkeys;
 #[cfg(test)]
@@ -177,6 +176,8 @@ mod tests_tabstrip;
 mod tests_textkeys;
 #[cfg(test)]
 mod tests_tikz;
+#[cfg(test)]
+mod tests_touchtype;
 #[cfg(test)]
 mod tests_transparencygrid;
 #[cfg(test)]

@@ -1433,6 +1433,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{id?, open?: true, live?: bool, text?, render?: bool, apply?: bool, cancel?: bool} the Edit Equation window on a live equation (the one being edited, else the selected one): a multi-line source on the left, the typeset preview on the right (scaled to fit). live: typeset as you type (the default, kept with the preferences) or only on render (the Render button, ⌘↩); text replaces the source as typing would; apply keeps it as one undo step, cancel puts it back, open: false hides the window and keeps editing. The inline field's expand button and ⌘⇧↩ open it too → {editor, live}",
     ),
     (
+        "equation.editStep",
+        "Edit Equation Step…",
+        "",
+        "{id?, t: the step's time} the Edit Equation window on one step of an equation's derivation (the selected equation by default): the playhead goes to the step and the canvas shows the source as it is typed; equation.editor {text, render, apply, cancel} drive it as for the equation's own source; Apply sets the step's latex (equation.stepOptions) as one undo step. Double-clicking a step's chip on the Timeline opens it too → {id, t}",
+    ),
+    (
         "ui.equationSettingsDialog",
         "Equation Settings Dialog",
         "",
@@ -2289,6 +2295,13 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         "ui.insertFootnote" => crate::dialogs::citation::open_footnote(app),
         "ui.editField" => crate::dialogs::citation::open_edit(app),
         "equation.editor" => crate::equations::editor_command(app, p),
+        "equation.editStep" => {
+            let ctx = app.equations.ctx.clone().unwrap_or_default();
+            match p.get("t").and_then(Value::as_f64) {
+                Some(t) => crate::equations::open_step_editor(app, &ctx, p.get("id").and_then(Value::as_u64), t),
+                None => Err("`t` (the step's time) is required".to_string()),
+            }
+        }
         "ui.equationEdit" | "ui.equationInsert" => {
             let ctx = app.equations.ctx.clone().unwrap_or_default();
             if id == "ui.equationInsert" {
@@ -2878,6 +2891,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.insertCitation" | "ui.insertFootnote" | "ui.editField" => crate::dialogs::citation::place(app).is_some(),
         "ui.equationEdit" => crate::equations::selected(app).is_some(),
         "equation.editor" => app.equations.editor.is_some() || crate::equations::selected(app).is_some(),
+        "equation.editStep" => crate::equations::selected(app).is_some(),
         "object.editTikz" => crate::tikz::selected_figure(app).is_some(),
         "ui.swatchOptions" | "ui.newSwatch" | "ui.newColorGroup" => app.session.active().is_some(),
         "ui.graphicStyleOptions" => app.session.active().is_some(),

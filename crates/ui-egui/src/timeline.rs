@@ -1530,6 +1530,7 @@ fn label(p: &Prop) -> String {
         Prop::Path => tl!("Shape").to_string(),
         Prop::MaskPath => tl!("Mask shape").to_string(),
         Prop::Text => tl!("Text").to_string(),
+        Prop::Latex => tl!("Equation steps").to_string(),
         Prop::DashOffset => tl!("Dash offset").to_string(),
         Prop::Dash { index } => format!("{} {}", if index % 2 == 0 { tl!("Dash") } else { tl!("Gap") }, index / 2 + 1),
         Prop::GradientAngle => tl!("Gradient angle").to_string(),
@@ -2639,6 +2640,12 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                     tl!("Out point: drag to trim where it goes (Alt+] at the playhead)")
                 });
             }
+        }
+        // an equation's steps: chips and transition bars under their keys
+        if matches!(prop, Some(Prop::Latex))
+            && let Some(a) = crate::eqsteps_ui::row(app, ui, &tp, anim, doc, *node, row, &x_of, &t_of)
+        {
+            action = Some(a);
         }
         // the keys: the object's row shows all its keys' times, a property's row its own
         let keys: Vec<(Prop, f64)> = match prop {

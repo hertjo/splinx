@@ -153,6 +153,8 @@ pub struct Editor {
     pub window_rect: Option<egui::Rect>,
     #[serde(skip)]
     pub window_focus: bool,
+    /// Editing a step of the equation's derivation: the step's time (its source is edited, not the equation's).
+    pub step: Option<f64>,
 }
 
 /// A change of Equation Settings waiting for its typesetting.
@@ -182,6 +184,8 @@ pub struct Equations {
     pub preview_zoom: f32,
     /// Bumped when the Edit Equation window is to be placed afresh ([`show_window`]).
     pub window_gen: u64,
+    /// Equation steps on the Timeline ([`crate::eqsteps_ui`]).
+    pub steps_ui: crate::eqsteps_ui::StepsUi,
 }
 
 fn now(ctx: &egui::Context) -> f64 {
@@ -396,8 +400,62 @@ pub fn open_editor(app: &mut SplinxApp, ctx: &egui::Context, id: Option<u64>, pl
         render: false,
         window_rect: None,
         window_focus: false,
+        step: None,
     });
     Ok(json!({ "id": id }))
+}
+
+/// The source of the step of equation `id` at `t`, and whether it is the first step.
+fn step_latex(app: &SplinxApp, id: u64, t: f64) -> Option<(String, bool)> {
+    let tr = app.session.active()?.doc.animation.as_ref()?.track(NodeId(id), &splinx_doc::animation::Prop::Latex)?;
+    let i = tr.keys.iter().position(|k| (k.t - t).abs() < 1e-4)?;
+    let k = tr.keys.get(i)?;
+    Some((splinx_doc::eqmorph::steps::key_latex(k)?.to_string(), i == 0))
+}
+
+/// Edit the source of the step of equation `id` (the selected one when `None`) at `t` in the Edit Equation window
+/// (the UI command `equation.editStep`; double-clicking a step's chip on the Timeline). The playhead goes to the
+/// step, so the canvas shows the source being typed; Apply keeps it as one undo step.
+pub fn open_step_editor(app: &mut SplinxApp, ctx: &egui::Context, id: Option<u64>, t: f64) -> Result<Value, String> {
+    let id = match id {
+        Some(i) => i,
+        None => selected(app).ok_or("select an equation (or give `id`)")?,
+    };
+    let (latex, _) = step_latex(app, id, t).ok_or_else(|| format!("#{id} has no step at {t} s"))?;
+    if app.equations.editor.is_some() {
+        commit(app, ctx);
+    }
+    // the window's preview shows the step's source from the start
+    if let Some(head) = preamble_of(app, id) {
+        let ts = app.session.typesetter.clone();
+        app.equations.jobs.submit(&ts, ctx, [TexKey::new(head, latex.clone())]);
+    }
+    let doc = app.session.active().map(|d| d.uid).ok_or("no document")?;
+    crate::timeline::scrub_to(app, t, false);
+    app.session.select(|_, sel| sel.set([NodeId(id)])).map_err(|e| e.to_string())?;
+    app.session.begin_interaction("Edit Equation Step").map_err(|e| e.to_string())?;
+    app.equations.window_gen += 1;
+    app.equations.preview_zoom = 1.0;
+    app.equations.editor = Some(Editor {
+        doc,
+        id,
+        place: Place::Canvas,
+        original: latex.clone(),
+        text: latex.clone(),
+        shown: latex,
+        requested: None,
+        edited_at: now(ctx),
+        error: None,
+        closing: false,
+        focus: true,
+        rect: None,
+        window: true,
+        render: false,
+        window_rect: None,
+        window_focus: true,
+        step: Some(t),
+    });
+    Ok(json!({ "id": id, "t": t }))
 }
 
 /// The field's text changed.
@@ -411,9 +469,23 @@ fn typed(app: &mut SplinxApp, ctx: &egui::Context, text: String) {
     }
 }
 
-/// Show `latex` on the canvas (typeset already).
-fn preview(app: &mut SplinxApp, id: u64, latex: &str) -> Result<(), String> {
-    app.session.preview("equation.edit", &json!({ "id": id, "latex": latex })).map(|_| ()).map_err(|e| e.to_string())
+/// Show `latex` on the canvas (typeset already): as the equation's source, or as the source of its step at `step`
+/// (the first step is the equation's own source too).
+fn preview(app: &mut SplinxApp, id: u64, step: Option<f64>, latex: &str) -> Result<(), String> {
+    let r = match step {
+        None => app.session.preview("equation.edit", &json!({ "id": id, "latex": latex })),
+        Some(t) => {
+            let first = step_latex(app, id, t).is_some_and(|(_, f)| f);
+            let set = json!({"command": "equation.stepOptions", "params": {"id": id, "t": t, "latex": latex}});
+            if first {
+                let edit = json!({"command": "equation.edit", "params": {"id": id, "latex": latex}});
+                app.session.preview("command.batch", &json!({"commands": [edit, set]}))
+            } else {
+                app.session.preview(set["command"].as_str().unwrap_or_default(), &set["params"])
+            }
+        }
+    };
+    r.map(|_| ()).map_err(|e| e.to_string())
 }
 
 fn editor_frame(app: &mut SplinxApp, ctx: &egui::Context) {
@@ -475,14 +547,14 @@ fn editor_frame(app: &mut SplinxApp, ctx: &egui::Context) {
         return;
     }
     let outcome = match result {
-        Some(Ok(_)) => preview(app, ed.id, &req).map(|_| req.clone()),
+        Some(Ok(_)) => preview(app, ed.id, ed.step, &req).map(|_| req.clone()),
         Some(Err(e)) => Err(e),
         None => Err("typesetting failed".into()),
     };
     let failed_preview = outcome.is_err() && matches!(ts.cached(&key), Some(Ok(_)));
     if failed_preview && ed.shown != ed.original {
         // The failed preview put the original back: show the last good one again.
-        let _ = preview(app, ed.id, &ed.shown);
+        let _ = preview(app, ed.id, ed.step, &ed.shown);
     }
     if let Some(e) = app.equations.editor.as_mut() {
         e.requested = None;
@@ -520,8 +592,8 @@ pub fn commit(app: &mut SplinxApp, ctx: &egui::Context) {
     if let Some(head) = preamble_of(app, ed.id) {
         let key = TexKey::new(head, ed.text.clone());
         if let Some(Ok(_)) = ts.cached(&key) {
-            if preview(app, ed.id, &ed.text).is_err() && ed.shown != ed.original {
-                let _ = preview(app, ed.id, &ed.shown);
+            if preview(app, ed.id, ed.step, &ed.text).is_err() && ed.shown != ed.original {
+                let _ = preview(app, ed.id, ed.step, &ed.shown);
             }
             finish(app);
             return;
@@ -829,7 +901,11 @@ pub fn show_window(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     let id = window_id(app);
     let centre = ctx.content_rect().center();
-    let window = egui::Window::new(tl!("Edit Equation"))
+    let title = match ed.step {
+        Some(t) => format!("{} · {t:.2} s", tl!("Edit Equation Step")),
+        None => tl!("Edit Equation").to_string(),
+    };
+    let window = egui::Window::new(title)
         .id(id)
         .open(&mut open)
         .resizable(true)
@@ -945,7 +1021,20 @@ fn preview_pane(app: &mut SplinxApp, ui: &mut egui::Ui, ed: &Editor, size: egui:
     ui.painter().rect_stroke(rect, 4.0, egui::Stroke::new(1.0, t.input_border), egui::StrokeKind::Inside);
     let ts = app.session.typesetter.clone();
     let typeset = preamble_of(app, ed.id).and_then(|h| ts.cached(&TexKey::new(h, ed.shown.clone()))).and_then(Result::ok);
-    if let Some(ty) = typeset {
+    // a step's source: drawn from the typeset steps the frames use (scaled to fit, as below)
+    let step_thumb = ed.step.and_then(|_| {
+        let head = preamble_of(app, ed.id)?;
+        let sp = splinx_doc::eqmorph::store::get(&head, &ed.shown)?;
+        let margin = 16.0;
+        let (w, h) = (sp.bx.width.max(1.0) as f32, sp.bx.height.max(1.0) as f32);
+        let fit = ((rect.width() - 2.0 * margin) / w).min((rect.height() - 2.0 * margin) / h).max(0.05);
+        let scale = (fit * app.equations.preview_zoom).min(60.0);
+        crate::eqsteps_ui::thumbnail(ui, &head, &ed.shown, (h * scale).min(2000.0), egui::Color32::from_rgb(0x14, 0x17, 0x21))
+    });
+    if let Some((tex, size)) = step_thumb {
+        let r = egui::Rect::from_center_size(rect.center(), size);
+        ui.painter_at(rect).image(tex.id(), r, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+    } else if let Some(ty) = typeset {
         let ppp = ui.ctx().pixels_per_point();
         let margin = 16.0;
         let (w, h) = (ty.bx.width.max(1.0) as f32, ty.bx.height.max(1.0) as f32);

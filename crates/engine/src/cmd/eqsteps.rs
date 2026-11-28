@@ -29,9 +29,18 @@ pub fn specs() -> Vec<CommandSpec> {
             "Equation Step Options",
             [],
             None,
-            "{id?, t: the step's time, duration?, ease?, hints?, cancel?, stagger?, arc?, copies?, force?, mode?, align?, strikeColor?, keepColours?, latex?} change one step of an equation (the selected one by default); a step that starts on a word keeps starting there (a longer duration ends it later); no options → the step → {t, latex, ease, options, word: {at, n, offset, start} when it follows a narration word or marker}",
+            "{id?, t: the step's time, duration?, ease?, hints?, cancel?, stagger?, arc?, copies?, force?, mode?, align?, strikeColor?, keepColours?, latex?, word?: a narration word or marker the transition starts on from now on (n?, offset?; null: it no longer follows a word)} change one step of an equation (the selected one by default); a step that starts on a word keeps starting there (a longer duration ends it later); no options → the step → {t, latex, ease, options, word: {at, n, offset, start} when it follows a narration word or marker}",
             has_doc,
             step_options
+        ),
+        cmd!(
+            "equation.insertStep",
+            "Insert Step After",
+            [],
+            None,
+            "{id?, t: the step's time, latex?: the new step's source (by default the step's own, to edit into the next), at?: seconds when the new step is complete (by default its transition plus a second after t, or halfway to the next step when that comes sooner)} a step after the step at t with the same options (not tied to a word); one undo step → {t, latex}",
+            has_doc,
+            insert_step
         ),
     ]
 }
@@ -208,23 +217,41 @@ fn step_options(s: &mut Session, p: &Value) -> Result<Value> {
         let tr = d.animation.as_ref().and_then(|a| a.track(id, &Prop::Latex)).ok_or_else(|| bad(C, "the equation has no steps"))?;
         tr.keys.iter().find(|k| (k.t - t).abs() < 1e-3).cloned().ok_or_else(|| bad(C, format!("no step at {t} s")))?
     };
-    let asks = ["duration", "ease", "hints", "cancel", "stagger", "arc", "copies", "force", "mode", "align", "strikeColor", "keepColours", "latex"]
-        .iter()
-        .any(|k| p.get(*k).is_some());
+    let asks =
+        ["duration", "ease", "hints", "cancel", "stagger", "arc", "copies", "force", "mode", "align", "strikeColor", "keepColours", "latex", "word"]
+            .iter()
+            .any(|k| p.get(*k).is_some());
     if !asks {
         let a = s.doc()?.doc.animation.as_deref().cloned().unwrap_or_default();
         return Ok(step_json(&a, id, &key));
     }
     let before = key.step.as_deref().cloned().unwrap_or_default();
-    let o = options(p, C, before.clone())?;
+    let mut o = options(p, C, before.clone())?;
     let ease = super::animation::ease_of(C, p)?;
     let latex = match p.get("latex") {
         Some(v) => Some(latex_of(v, C)?),
         None => None,
     };
-    // a step that starts on a word keeps starting there: a longer transition ends later
-    let shift = if o.on_word { o.duration - before.duration } else { 0.0 };
-    let new_t = (key.t + shift).max(0.0);
+    // `word`: the step starts on that word from now on (its key moves there, `duration` later); null: it no longer
+    // follows a word (it stays where it is)
+    let retie: Option<(f64, Option<splinx_doc::mix::Cue>)> = match p.get("word") {
+        None => None,
+        Some(Value::Null) => Some((key.t, None)),
+        Some(_) => {
+            let (t, cue, _) = step_time(s, p, &o, C)?;
+            Some((t, cue))
+        }
+    };
+    let new_t = match &retie {
+        Some((t, cue)) => {
+            o.on_word = cue.is_some();
+            *t
+        }
+        // a step that starts on a word keeps starting there: a longer transition ends later
+        None if o.on_word => (key.t + o.duration - before.duration).max(0.0),
+        None => key.t,
+    };
+    let shift = if retie.is_none() { new_t - key.t } else { 0.0 };
     {
         let d = &s.doc()?.doc;
         let clash = d
@@ -256,6 +283,13 @@ fn step_options(s: &mut Session, p: &Value) -> Result<Value> {
                 tie.cue.offset += shift;
             }
         }
+        if let Some((_, cue)) = retie {
+            let latex = Tied::Key(Prop::Latex);
+            a.ties.retain(|x| !(x.node == id && x.what == latex && (x.t - key.t).abs() < 1e-4));
+            if let Some(cue) = cue {
+                a.tie(id, latex, new_t, cue);
+            }
+        }
         a.duration = a.duration.max(new_t);
         Ok(())
     })?;
@@ -263,6 +297,51 @@ fn step_options(s: &mut Session, p: &Value) -> Result<Value> {
     let a = s.doc()?.doc.animation.as_deref().cloned().unwrap_or_default();
     let k = a.track(id, &Prop::Latex).and_then(|tr| tr.keys.iter().find(|k| (k.t - new_t).abs() < 1e-9)).ok_or(EngineError::NoNode(id))?;
     Ok(step_json(&a, id, k))
+}
+
+fn insert_step(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "equation.insertStep";
+    let id = target(s, p, C)?;
+    let t = p.get("t").and_then(Value::as_f64).filter(|t| t.is_finite()).ok_or_else(|| bad(C, "`t` (the step's time) is required"))?;
+    let (key, next) = {
+        let d = &s.doc()?.doc;
+        let tr = d.animation.as_ref().and_then(|a| a.track(id, &Prop::Latex)).ok_or_else(|| bad(C, "the equation has no steps"))?;
+        let i = tr.keys.iter().position(|k| (k.t - t).abs() < 1e-3).ok_or_else(|| bad(C, format!("no step at {t} s")))?;
+        (tr.keys.get(i).cloned().ok_or(EngineError::NoNode(id))?, tr.keys.get(i + 1).map(|k| k.t))
+    };
+    let mut o = key.step.as_deref().cloned().unwrap_or_default();
+    o.on_word = false;
+    let latex = match p.get("latex") {
+        Some(v) => latex_of(v, C)?,
+        None => steps::key_latex(&key).unwrap_or_default().to_string(),
+    };
+    let gap = o.duration.max(0.5) + 1.0;
+    let at = match p.get("at") {
+        Some(v) => {
+            v.as_f64().filter(|a| a.is_finite() && *a > key.t + 1e-3 && *a <= 86_400.0).ok_or_else(|| bad(C, "`at` is a time after the step"))?
+        }
+        None => match next {
+            Some(n) if n - key.t < 2.0 * gap => (key.t + n) / 2.0,
+            _ => key.t + gap,
+        },
+    };
+    if next.is_some_and(|n| (n - at).abs() < 1e-4) {
+        return Err(bad(C, "there is a step at that time already"));
+    }
+    // the new step's transition fits between the two
+    o.duration = o.duration.min(at - key.t);
+    s.edit("Insert Step", |d, _| {
+        let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+        let tr = a.track_mut(id, &Prop::Latex);
+        tr.set(at, AnimValue::Text(latex.clone()), Some(key.ease));
+        if let Some(k) = tr.keys.iter_mut().find(|k| (k.t - at).abs() < 1e-4) {
+            k.step = (o != StepOptions::default()).then(|| Box::new(o));
+        }
+        a.duration = a.duration.max(at);
+        Ok(())
+    })?;
+    s.sync_steps();
+    Ok(json!({"t": at, "latex": latex}))
 }
 
 impl Session {
@@ -502,5 +581,56 @@ mod tests {
         s.execute("equation.steps", &json!({"id": id, "steps": [{"latex": "ab = c", "t": 0}, {"latex": "b = c", "t": 2}]})).unwrap();
         s.execute("anim.marker.set", &json!({"name": "subtract", "t": 6.0})).unwrap();
         assert_eq!(times(&s), [0.0, 2.0]);
+    }
+
+    /// Start on Word and Not on a Word (the Timeline's step menu), then the word moving takes the step with it.
+    #[test]
+    fn a_step_starts_on_a_word_given_later_and_lets_go_of_it() {
+        let (mut s, id) = session();
+        s.execute("anim.marker.set", &json!({"name": "divide", "t": 4.0})).unwrap();
+        s.execute("equation.steps", &json!({"id": id, "steps": [{"latex": "ab = c", "t": 0}, {"latex": "b = c", "t": 2, "duration": 0.8}]})).unwrap();
+        let times = |s: &Session| track(s, id).keys.iter().map(|k| k.t).collect::<Vec<_>>();
+        let r = s.execute("equation.stepOptions", &json!({"id": id, "t": 2, "word": "divide"})).unwrap();
+        assert_eq!(r["t"], 4.8, "the transition starts on the word: {r}");
+        assert_eq!(r["word"]["at"], "divide");
+        assert_eq!(r["word"]["start"], true);
+        assert_eq!(times(&s), [0.0, 4.8]);
+        s.execute("anim.marker.set", &json!({"name": "divide", "t": 6.0})).unwrap();
+        assert_eq!(times(&s), [0.0, 6.8], "it follows the word");
+        let r = s.execute("equation.stepOptions", &json!({"id": id, "t": 6.8, "word": null})).unwrap();
+        assert!(r["word"].is_null(), "{r}");
+        s.execute("anim.marker.set", &json!({"name": "divide", "t": 1.0})).unwrap();
+        assert_eq!(times(&s), [0.0, 6.8], "it stays where it was");
+        assert!(s.execute("equation.stepOptions", &json!({"id": id, "t": 6.8, "word": "nowhere"})).is_err());
+        // one undo step each: undoing the last marker move and Not on a Word ties it to the word again
+        s.execute("edit.undo", &json!({})).unwrap();
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!(times(&s), [0.0, 6.8]);
+        assert_eq!(s.execute("equation.stepOptions", &json!({"id": id, "t": 6.8})).unwrap()["word"]["at"], "divide");
+    }
+
+    /// Insert Step After: a copy of the step after it, with its options, between it and the next.
+    #[test]
+    fn insert_step_after_copies_the_step_between_it_and_the_next() {
+        let (mut s, id) = session();
+        s.execute(
+            "equation.steps",
+            &json!({"id": id, "steps": [{"latex": "ab = c", "t": 0}, {"latex": "b = c", "t": 2, "duration": 0.5, "stagger": 0.4}, {"latex": "c = b", "t": 3}]}),
+        )
+        .unwrap();
+        let r = s.execute("equation.insertStep", &json!({"id": id, "t": 2})).unwrap();
+        assert_eq!(r["t"], 2.5, "halfway to the next step, which comes sooner than 1.5 s: {r}");
+        assert_eq!(r["latex"], "b = c");
+        let tr = track(&s, id);
+        assert_eq!(tr.keys.iter().map(|k| k.t).collect::<Vec<_>>(), [0.0, 2.0, 2.5, 3.0]);
+        let o = tr.keys[2].step.as_deref().cloned().unwrap();
+        assert_eq!((o.duration, o.stagger), (0.5, 0.4));
+        // after the last step: its transition plus a second
+        let r = s.execute("equation.insertStep", &json!({"id": id, "t": 3, "latex": "c = a b"})).unwrap();
+        assert_eq!((r["t"].as_f64(), r["latex"].as_str()), (Some(5.0), Some("c = a b")));
+        assert!(s.execute("equation.insertStep", &json!({"id": id, "t": 3, "at": 2})).is_err(), "before the step");
+        assert!(s.execute("equation.insertStep", &json!({"id": id, "t": 9})).is_err(), "no step there");
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!(track(&s, id).keys.len(), 4);
     }
 }
