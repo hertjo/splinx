@@ -94,7 +94,7 @@ with sx.doc("item", 300, 140):
 The correspondence between two drawings, computed once, from which any in-between is drawn.
 
 ```python
-class sx.Morph(a, b, arc=0.0, unmatched: str | None = None, match: dict | None = None, shapes: bool = False, guard: bool = False)
+class sx.Morph(a, b, arc=0.0, unmatched: str | None = None, match: dict | None = None, shapes: bool = False, guard: bool = False, cancel=None, strike: str | None = None)
 ```
 
 `items` gives the in-between at a fraction `s` of the way.

@@ -1055,6 +1055,9 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
     parts = [(p, p) for p in (colors or {})]
     # captured for a transition with match= hints: those parts tagged, so their glyphs pair up
     src = ses.hinted(s, parts) if capturing else (_tex.tag_parts(s, parts) if parts else s)
+    if capturing and "\\cancel{" in src:
+        # captured for a transition: \cancel{…} marks what the transition strikes out (it draws the strikes)
+        src = _tex.strip_cancel(src)
     t = render(src, 10.0)
     hint_parts = {f"match{k}": p for k, (p, _) in enumerate(getattr(ses, "hints", []) or [])}
 
@@ -1079,7 +1082,7 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
         for i, ((dd, _), g) in enumerate(zip(t["paths"], t["glyphs"])):
             ses.queue("path.create", d=xform(dd, sc, 0, 0, sc, tx, top), closed=True,
                       appearance={"fill": ink(g["tag"]), "stroke": None, **fade},
-                      _meta={"glyph": g["id"], "tag": g["tag"], "group": group, "index": i, "size": size})
+                      _meta={"glyph": g["id"], "tag": g["tag"], "group": group, "index": i, "size": size, "tex": s})
         return w
     if colors:
         by: dict = {}
@@ -1772,6 +1775,7 @@ _PACK_NAMES = {
                        'Type', 'Blink', 'TransformMatchingTex', 'TransformMatchingShapes',
                        'ValueTracker',),
     ".anim.updaters": ('Updated', 'updated', 'now', 'always_redraw',),
+    ".anim.equations": ('EquationSteps', 'match_equations',),
     ".compute_cache": ('cached',),
     ".look": ('finish', 'FINISH_PRESETS',),
     ".diagram.core": ('Penrose',),

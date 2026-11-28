@@ -39,6 +39,16 @@
   "ok": true,
   "prints": "0.0"
  },
+ "splinx.anim.equations.EquationSteps": {
+  "media": "clip",
+  "ok": true,
+  "prints": "wrote ./equationsteps.mp4 (72 frames, 12 fps)"
+ },
+ "splinx.anim.equations.match_equations": {
+  "media": null,
+  "ok": true,
+  "prints": "2 -> 2 move term\nx -> x move term\n= -> = move order\n7 -> 7 move term\n+ -> - morph sign transposed\n3 -> 3 move term transposed\ncarry 1.0 replace False"
+ },
  "splinx.anim.export.Anim": {
   "media": "clip",
   "ok": true,

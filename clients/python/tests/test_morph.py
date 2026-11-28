@@ -304,16 +304,18 @@ def test_equations_morph_glyph_by_glyph():
     m = eq_morph(r"$e^{i\pi}+1=0$", r"$e^{i\pi}=-1$")
     assert (0, 0) in pairs_of(m) and (1, 1) in pairs_of(m) and (2, 2) in pairs_of(m)
     assert (5, 3) in pairs_of(m) and (4, 5) in pairs_of(m), "= and 1 find their new places"
-    assert len(m.gone) == 2 and len(m.new) == 1, "+ and 0 fade out, the minus fades in"
+    assert (3, 4) in pairs_of(m), "the 1 changes side: its plus turns into the minus (the engine's matcher)"
+    assert len(m.gone) == 1 and not m.new, "only the 0 fades out"
 
 
 def test_expanding_copies_terms_out_of_the_original():
     m = eq_morph(r"$(a+b)^2$", r"$a^2+2ab+b^2$")
     got = pairs_of(m)
-    assert {j for _, j in got} == set(range(9)), "every glyph of the expansion comes from somewhere"
+    assert {j for _, j in got} == set(range(9)) - {6}, "every glyph of the expansion but the new + comes from somewhere"
     assert (1, 0) in got and (1, 4) in got, "both a's come out of the one a"
     assert (5, 3) in got, "the coefficient 2 comes out of the exponent: same shape, another size"
     assert len(m.gone) == 2, "the parentheses fade"
+    assert len(m.new) == 1, "operators are never copied: the second + fades in"
     assert len(eq_morph(r"$(a+b)^2$", r"$a^2+2ab+b^2$", unmatched="fade").new) == 5
 
 
@@ -728,10 +730,16 @@ def test_transform_matching_tex_fades_the_rest_and_arcs_grow_with_the_distance()
     t = TransformMatchingTex(a, b)
     t.prepare()
     m = t._m
-    assert len(m.gone) == 1 and len(m.new) == 1, "+ fades out, - fades in: nothing is copied"
-    arcs = {round(float(np.hypot(*(p.cb - p.ca))), 1): p.arc for _, _, p in m.pairs}
+    assert not m.gone and not m.new, "b² changes side: its + turns into the - (the engine's matcher)"
+    assert any(p.a.meta.get("index") == 2 and p.b.meta.get("index") == 5 for _, _, p in m.pairs)
+    arcs = {round(float(np.hypot(*(p.cb - p.ca))), 1): p for _, _, p in m.pairs}
     near, far = min(arcs), max(arcs)
-    assert arcs[near] < 10 and 30 < arcs[far] <= 90, f"a nudge stays straight, a long way swings: {arcs}"
+    nudge = arcs[near]
+    assert not nudge.lift and min(it.bbox()[1] for it in nudge.at(0.5)) > min(nudge.a.bbox()[1], nudge.b.bbox()[1]) - 3, \
+        "a nudge stays on the line"
+    assert arcs[far].lift > 20, "the transposed term lifts clear of the line (1.3 sizes) and lands"
+    top = min(it.bbox()[1] for it in arcs[far].at(0.5))
+    assert top < min(arcs[far].a.bbox()[1], arcs[far].b.bbox()[1]) - 20, "half way it passes high over the rest"
     mid = m.items(0.5)
     k = len(m.gone)
     assert all(it.look["opacity"] < 100 for it in mid[:k]), "what fades is drawn beneath what flies"

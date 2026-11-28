@@ -1151,7 +1151,7 @@ sx.Anim("tracedpath", 300, 160, fps=12).mp4()
 Morph drawing `a` into drawing `b`, putting their shapes in correspondence and interpolating them.
 
 ```python
-class sx.Transform(a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None, copy: bool = False, ease=None, force: bool = False)
+class sx.Transform(a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None, copy: bool = False, ease=None, force: bool = False, cancel=None, strike: str | None = None)
 ```
 
 `a` and `b` are drawing functions or captured drawings (see `splinx.morph`). When `a` is on screen it is replaced; `b` stays afterwards.
@@ -1233,7 +1233,7 @@ sx.Anim("transformmatchingshapes", 300, 160, fps=12).mp4()
 Turn one equation into another by its matching parts, so shared glyphs fly to their new places.
 
 ```python
-class sx.TransformMatchingTex(a, b, key_map: dict | None = None, unmatched: str = 'fade', arc='auto', copy: bool = False, ease=None, force: bool = False)
+class sx.TransformMatchingTex(a, b, key_map: dict | None = None, unmatched: str = 'fade', arc='auto', copy: bool = False, ease=None, force: bool = False, cancel=None, strike: str | None = None)
 ```
 
 The equations are LaTeX or `text`. Glyphs both have fly to their new places, each on an arc that grows with how far it goes (`arc="auto"`; a number or
@@ -1241,6 +1241,12 @@ The equations are LaTeX or `text`. Glyphs both have fly to their new places, eac
 (`unmatched="scale"`: shrinks / grows too). `key_map={"part of a": "part of b"}` pairs those parts even
 where they differ (`a` turning into `b`); the extra glyphs of a longer part fly into (out of) the other
 side's, fading. Matched glyphs keep the order of `b`, above what fades, so nothing flickers in front.
+
+Between two LaTeX labels the engine pairs the glyphs, exactly as its equation steps do (`equation.match`):
+terms that change side keep their sign, which turns from plus to minus, and arcs clear the rest.
+`cancel=["part of a", …]` strikes those parts out first (a diagonal draws across each, then it shrinks and
+fades, in `strike` colour or the glyphs'), and the rest closes up. Drawings that aren't one LaTeX label each
+(plain text, several labels) are paired by the figure package itself, as before.
 
 <Example title="TransformMatchingTex">
 

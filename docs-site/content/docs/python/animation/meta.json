@@ -3,6 +3,7 @@
   "icon": "dt-keyframe",
   "pages": [
     "anim-clips",
+    "anim-equations",
     "anim-export",
     "anim-frames",
     "anim-insets",
