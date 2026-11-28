@@ -20,10 +20,15 @@ pub const PAIRS: usize = 256;
 /// A kept correspondence: its two ends, options, result and when it was last used.
 type PairEntry = (Arc<Spanned>, Arc<Spanned>, PairKey, Arc<Correspondence>, u64);
 
+/// A recoloured copy: the source, its colours, the copy and when it was last used.
+type RecolouredEntry = (Arc<Spanned>, Vec<u32>, Arc<Spanned>, u64);
+
 #[derive(Default)]
 struct Store {
     sources: HashMap<(String, String), (Arc<Spanned>, u64)>,
     pairs: HashMap<u64, PairEntry>,
+    /// Typeset steps with glyph colours carried into them ([`recoloured`]): (source, fills) → the copy, last used.
+    recoloured: HashMap<u64, RecolouredEntry>,
     tick: u64,
 }
 
@@ -73,6 +78,36 @@ pub fn get(head: &str, latex: &str) -> Option<Arc<Spanned>> {
 /// Is the step there (without marking it used)?
 pub fn has(head: &str, latex: &str) -> bool {
     lock().sources.contains_key(&(head.to_string(), latex.to_string()))
+}
+
+/// `s` with its glyphs in colours `fills` (one per glyph, 0: the equation's), made once per source and colours, so
+/// the same copy (and its correspondences) serves every frame.
+pub fn recoloured(s: &Arc<Spanned>, fills: &[u32]) -> Arc<Spanned> {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (Arc::as_ptr(s) as usize, fills).hash(&mut h);
+    let fp = h.finish();
+    let mut st = lock();
+    st.tick += 1;
+    let tick = st.tick;
+    if let Some(e) = st.recoloured.get_mut(&fp)
+        && Arc::ptr_eq(&e.0, s)
+        && e.1 == fills
+    {
+        e.3 = tick;
+        return e.2.clone();
+    }
+    let mut copy = (**s).clone();
+    for (g, f) in copy.glyphs.iter_mut().zip(fills) {
+        g.fill = *f;
+    }
+    let copy = Arc::new(copy);
+    if st.recoloured.len() >= PAIRS
+        && let Some(old) = st.recoloured.iter().min_by_key(|(_, e)| e.3).map(|(k, _)| *k)
+    {
+        st.recoloured.remove(&old);
+    }
+    st.recoloured.insert(fp, (s.clone(), fills.to_vec(), copy.clone(), tick));
+    copy
 }
 
 /// The correspondence of `a` and `b` under `key`, computed once (outside the lock) and kept.
