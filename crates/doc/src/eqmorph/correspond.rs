@@ -853,19 +853,32 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
         });
         p.travel = p.transposed || crosses || dist(p).is_some_and(|d| d > TRAVEL * EM);
     }
-    // two glyphs that change places on the line (one going left past one going right): the one going left travels
+    // two glyphs that change places on the line (one going left past one going right): one of them travels. The
+    // one going left does, unless every glyph it changes places with moves more than twice as far: then those travel
+    // over it and it slides. (The minus of `s - 1` becoming the leading minus of `-(1 - s)` hops one place left
+    // while the `s` crosses the whole group: the `s` passes over, the minus doesn't loop high over a short hop.)
     let span = |p: &Pair| p.a.zip(p.b).map(|(i, j)| (a.glyphs[i as usize].bbox.center().x, at_b(j).x));
-    let swaps: Vec<usize> = (0..pairs.len())
-        .filter(|&i| {
-            let Some((x0, x1)) = span(&pairs[i]).filter(|(x0, x1)| x1 < &(x0 - 0.3 * EM)) else { return false };
-            !pairs[i].travel
-                && pairs.iter().enumerate().any(|(k, q)| {
-                    k != i
-                        && span(q)
-                            .is_some_and(|(y0, y1)| y1 > y0 + 0.3 * EM && y0 < x0 && y1 > x1 && !matches!(q.motion, Motion::FadeIn | Motion::FadeOut))
-                })
-        })
-        .collect();
+    let mut swaps: Vec<usize> = vec![];
+    for i in 0..pairs.len() {
+        let Some((x0, x1)) = span(&pairs[i]).filter(|(x0, x1)| x1 < &(x0 - 0.3 * EM)) else { continue };
+        if pairs[i].travel {
+            continue;
+        }
+        let crossing: Vec<(usize, f64)> = pairs
+            .iter()
+            .enumerate()
+            .filter(|(k, q)| *k != i && !matches!(q.motion, Motion::FadeIn | Motion::FadeOut))
+            .filter_map(|(k, q)| span(q).filter(|(y0, y1)| *y1 > y0 + 0.3 * EM && *y0 < x0 && *y1 > x1).map(|(y0, y1)| (k, y1 - y0)))
+            .collect();
+        if crossing.is_empty() {
+            continue;
+        }
+        if crossing.iter().all(|(_, d)| *d > 2.0 * (x0 - x1)) {
+            swaps.extend(crossing.iter().map(|(k, _)| *k));
+        } else {
+            swaps.push(i);
+        }
+    }
     for i in swaps {
         pairs[i].travel = true;
     }

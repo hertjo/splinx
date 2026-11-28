@@ -920,6 +920,59 @@ mod tests {
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
+    /// The zeta showcase's step from `Γ(s/2)ζ(s) = π^{s-1/2}…` to `π^{-s/2}Γ(s/2)ζ(s) = π^{-(1-s)/2}…` (real tools,
+    /// skipped without them): the minus of `s - 1/2` becomes the leading minus of `-(1-s)/2` one place to its left
+    /// and slides there, while the `s` it changes places with passes over. It used to loop 220° over the short hop.
+    #[test]
+    fn a_sign_hopping_one_place_slides_while_the_far_glyph_passes_over() {
+        use splinx_doc::eqmorph::correspond::{MatchOptions, correspond};
+        if crate::tex::find_tool("tectonic").is_none() || crate::tex::find_tool("pdftocairo").is_none() {
+            return;
+        }
+        let ts = crate::tex::Typesetter::default();
+        let head = splinx_doc::equation::default_head();
+        let g1 = r"\morphid{g1}{\Gamma\Bigl(\frac{1-s}{2}\Bigr)}";
+        let z1 = r"\morphid{z1}{\zeta(1-s)}";
+        let gs = r"\morphid{gs}{\Gamma(s/2)}";
+        let f4 = format!(r"{gs}\zeta(s) = \pi^{{s-1/2}}\,{g1}{z1}");
+        let f5 = format!(r"\pi^{{-s/2}}\,{gs}\zeta(s) = \pi^{{-(1-s)/2}}\,{g1}{z1}");
+        let a = ts.spanned(&head, &f4).unwrap();
+        let b = ts.spanned(&head, &f5).unwrap();
+        assert!(a.coded && b.coded);
+        let c = correspond(&a, &b, &MatchOptions::default());
+        fn text(e: &splinx_doc::eqmorph::Spanned, g: u32) -> &str {
+            e.atom(g as usize).map_or("", |at| e.text(at))
+        }
+        // the exponent's minus is a's leftmost minus right of the equals sign
+        let eq_x = (0..a.glyphs.len()).find(|g| text(&a, *g as u32) == "=").map(|g| a.glyphs[g].bbox.x0).unwrap();
+        let minus = (0..a.glyphs.len() as u32)
+            .filter(|g| text(&a, *g) == "-" && a.glyphs[*g as usize].bbox.x0 > eq_x)
+            .min_by(|x, y| a.glyphs[*x as usize].bbox.x0.total_cmp(&a.glyphs[*y as usize].bbox.x0))
+            .unwrap();
+        let p = c.pairs.iter().find(|p| p.a == Some(minus)).unwrap();
+        assert_eq!(p.b.map(|j| text(&b, j)), Some("-"), "{p:?}");
+        assert!(!p.travel && p.arc.abs() < 90.0, "the minus slides: {p:?}");
+        // the s of s - 1/2 passes over instead
+        let s_pair = c
+            .pairs
+            .iter()
+            .find(|q| {
+                q.a.is_some_and(|g| {
+                    text(&a, g) == "s" && a.glyphs[g as usize].bbox.x0 > eq_x && a.glyphs[g as usize].bbox.x0 < a.glyphs[minus as usize].bbox.x0
+                })
+            })
+            .unwrap();
+        assert!(s_pair.travel, "{s_pair:?}");
+        // no sign loops
+        for q in &c.pairs {
+            if q.a.is_some_and(|g| matches!(text(&a, g), "-" | "+")) {
+                assert!(q.arc.abs() < 180.0, "{q:?}");
+            }
+        }
+        let (xa, xb) = splinx_doc::eqmorph::pose::aligned(&a, &b);
+        assert!(splinx_doc::eqmorph::pose::collisions(&a, &b, &c, xa, xb, &Default::default(), 30).is_empty());
+    }
+
     /// `src` with its first letter or digit (outside command names) coloured: `{\color[HTML]{E8590C}x}` (style 0) or
     /// `\textcolor{teal}{x}`.
     fn colour_first(src: &str, style: usize) -> String {
