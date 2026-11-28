@@ -10,7 +10,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Export Lottie",
         [],
         None,
-        "{path: file .json, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), artboard?: index (0)} write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines, the document camera as null layers per depth, echo trails as delayed copies of a precomposition, particles sampled frame by frame (left out past 60000 particle drawings, with a warning); whatever else changes shape is written frame by frame → {path, bytes, layers, keyed, frameByFrame, precomps, echoes, particles, warnings, frames}",
+        "{path: file .json, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), artboard?: index (0)} write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines, the document camera as null layers per depth, echo trails as delayed copies of a precomposition, particles sampled frame by frame (left out past 60000 particle drawings, with a warning), equation steps as vectors (a layer per glyph with keyed motion, path keys where an outline morphs, trim paths for cancel strikes); whatever else changes shape is written frame by frame → {path, bytes, layers, keyed, frameByFrame, precomps, echoes, particles, warnings, frames}",
         has_doc,
         export_lottie
     )]
@@ -296,5 +296,40 @@ mod tests {
         let (_, r) = export(&mut s, "particles-heavy");
         assert_eq!(r["particles"], 0, "{r}");
         assert!(r["warnings"][0].as_str().unwrap().contains("left out"), "{r}");
+    }
+
+    /// Equation steps as vectors (real tools, skipped without them): held steps are layers of outlines, a transition a
+    /// layer per glyph with keyed position and opacity, the slash that becomes a fraction bar a keyed path, the cancel
+    /// strikes trim paths that draw on; nothing frame by frame.
+    #[test]
+    fn equation_steps_are_glyph_layers_with_keyed_motion() {
+        if crate::tex::find_tool("tectonic").is_none() || crate::tex::find_tool("pdftocairo").is_none() {
+            return;
+        }
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 300, "height": 120})).unwrap();
+        let a = r"\frac{\cancel{2}x}{\cancel{2}} = a/b";
+        let id = s.execute("equation.create", &json!({"latex": a, "x": 30, "y": 70, "size": 24})).unwrap()["id"].as_u64().unwrap();
+        s.execute(
+            "equation.steps",
+            &json!({"id": id, "steps": [{"latex": a, "t": 0}, {"latex": "x = a/b", "t": 1.5, "duration": 1}, {"latex": r"x = \frac{a}{b}", "t": 3, "duration": 1}]}),
+        )
+        .unwrap();
+        s.execute("anim.settings", &json!({"duration": 3, "fps": 12})).unwrap();
+        let (v, r) = export(&mut s, "eqsteps");
+        assert_eq!(r["frameByFrame"], 0, "{r}");
+        let layers = v["layers"].as_array().unwrap();
+        let named = |part: &str| layers.iter().filter(|l| l["nm"].as_str().unwrap_or("").contains(part)).collect::<Vec<_>>();
+        assert_eq!(named("step").len(), 3, "the three held steps");
+        let glyphs = named("glyph");
+        assert!(glyphs.len() >= 3, "a layer per glyph in the transition");
+        assert!(glyphs.iter().any(|l| l["ks"]["p"]["a"] == 1), "moving glyphs have position keys");
+        assert!(glyphs.iter().all(|l| l["ip"].as_f64().unwrap() >= 5.0), "transition layers live in it");
+        let text = serde_json::to_string(&v).unwrap();
+        assert!(text.contains("\"ty\":\"tm\""), "cancel strikes draw on with trim paths");
+        let morph = named("morph");
+        let all: Vec<&str> = layers.iter().map(|l| l["nm"].as_str().unwrap_or("")).collect();
+        assert_eq!(morph.len(), 1, "the slash becomes the bar: {all:?}");
+        assert_eq!(morph[0]["shapes"][0]["ks"]["a"], 1, "a keyed path");
     }
 }
