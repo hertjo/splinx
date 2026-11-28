@@ -131,6 +131,36 @@ s.ex("equation.steps", id=eq, steps=[
 
 <Clip name="guide-animation-equation-steps-revoice" caption="One derivation on four words, subtract, simplify, divide and solve, voiced twice: above at the first pace, below 45 % slower. The steps were set once; in the slower take every step starts later, on its word." />
 
+## From Python
+
+A persistent scene records steps on a live equation with `sc.morph` and `sc.steps` (one `equation.steps` when the
+scene is committed). `at_word` starts a step on a narration word, `hints` and `cancel` work as in the step options.
+
+```python
+from splinx import draw as sx
+from splinx.anim import persist as p
+
+with p.Scene("solve", 640, 240) as sc:
+    eq = sx.session().ex("equation.create", latex="3x + 5 = 20", x=320, y=130, size=40, anchor="center")["id"]
+    sc.wait(0.5)
+    sc.steps(eq, ["3x = 20 - 5", "3x = 15", r"x = \frac{15}{3}", "x = 5"], duration=1.0, wait=1.0)
+    sc.export("solve.mp4")
+```
+
+In scripted scenes (`sx.play`), [`sx.TransformMatchingTex`](/docs/python/animation/anim-timeline) between two LaTeX
+labels pairs their glyphs through `equation.match`, so a script plays a step as the Timeline does. `cancel=[…]`
+strikes parts out first. [`sx.EquationSteps`](/docs/python/animation/anim-equations) writes a derivation line under
+line, lined up on the equals sign:
+
+```python
+D = sx.EquationSteps([r"2x + 3 = 7", r"2x = 7 - 3", r"2x = 4", r"x = 2"], 150, 44, 22)
+D.play(duration=1.1, wait=0.4)
+sx.Anim("derivation", 300, 230).mp4()
+```
+
+`sx.match_equations(a, b)` returns the pairs as a dictionary. The examples `anim/derivation_steps.py` and
+`math/complete_the_square.py` in the Python package show both ways.
+
 ## Step options
 
 | Option | Default | What it does |

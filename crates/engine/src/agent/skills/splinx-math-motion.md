@@ -5,8 +5,7 @@ description: Native mathematics in motion in Splinx documents (no script): equat
 
 # Mathematics in motion
 
-Native and keyable: the document keeps one live equation, the Timeline holds its steps, exports and the app play
-them. No script runs per frame.
+Native and keyable: one live equation, its steps on the Timeline; exports and the app play them.
 
 ## Equation steps
 
@@ -14,10 +13,9 @@ them. No script runs per frame.
 2. `equation.steps {id, steps: [{latex, t}, …]}`: each step is shown from `t` on; its transition (default 1 s) ends
    at `t`. With narration, `word: "subtract"` (after `anim.marker.fromNarration`) starts the step on that word and
    follows it when re-voiced. One undo step; replaces the equation's steps (`keep: true` adds).
-3. Review before committing a step that looks risky: `equation.match {a, b}` lists which glyph becomes which
-   (`motion`), `carry` and `collisions` (keep it 0); `sheet: "/path.png"` writes the in-betweens at 0, ¼, ½, ¾,
-   1. Look at it.
-4. Render a few frames (`anim.renderFrames {from, to}`) and look at them.
+3. Review a risky step first: `equation.match {a, b}` lists which glyph becomes which (`motion`), `carry` and
+   `collisions` (keep 0); `sheet: "/p.png"` writes in-betweens at 0, ¼, ½, ¾, 1; look at it.
+4. Render frames (`anim.renderFrames {from, to}`) and look.
 
 Per step: `duration` (s, 0 = cut), `ease` (any engine ease), `stagger` (0–0.9, 0.2), `arc` (scale, 1),
 `hints: [{a, b}]` (text of the step before → text of this one), `cancel: [text]`, `strikeColor`, `mode`
@@ -34,13 +32,19 @@ Per step: `duration` (s, 0 = cut), `ease` (any engine ease), `stagger` (0–0.9,
 - `\cancel{…}` in a step's source marks what is struck out on the way to the next step (shown without the
   strike). `\morphid{name}{…}` around parts of two steps pairs
   them: use it when a side collapses (`x^2 + 6x + 9` into `(x + 3)^2`).
-- A number worked out (`20 - 5` into `15`) cross-fades.
-- Coloured terms (`{\color[HTML]{E8590C} x^2}`) keep their colour and pair as if plain.
+- Coloured terms (`{\color[HTML]{E8590C} x^2}`) keep their colour, pairing as if plain.
 - Two different statements (`carry` under 0.5, no marks) replace each other: the old one lifts away. Pair parts
   with `hints` or `\morphid`, or `force: true`.
 
+## From Python
+
+`sc.morph(eq, latex, duration, at_word=…, hints={a: b}, cancel=[…])` and `sc.steps(eq, [latex, …], wait=1)` on a
+`persist.Scene` record `equation.steps`. Scripted scenes: `sx.TransformMatchingTex(a, b, cancel=[…])` pairs
+glyphs through `equation.match`; `sx.EquationSteps(lines, x, y, size, align="=")` writes a derivation line under
+line (`D.play()`).
+
 ## Good derivations
 
-- One idea per step: move one term, divide both sides, cancel one factor. Big jumps read as replacements.
-- Give each step 0.8–1.2 s and leave 1–2 s of hold before the next, so the viewer reads it.
+- One idea per step: move a term, divide both sides, cancel a factor. Big jumps read as replacements.
+- Give each step 0.8–1.2 s and hold 1–2 s before the next.
 - Bare maths is fine (`2x + 3 = 7`); environments need `$…$`.
