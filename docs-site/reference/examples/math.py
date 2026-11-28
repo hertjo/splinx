@@ -21,12 +21,18 @@ FIXTURES = {
             "pa": {"kind": "segment", "of": ["P", "A"]}, "pb": {"kind": "segment", "of": ["P", "B"]},
             "right": {"kind": "angle", "of": ["A", "P", "B"]}}}),
     ],
+    "math-field": [
+        (None, "file.new", {"width": 320, "height": 200}),
+        ("field", "math.field", {"x": 0, "y": 0, "width": 320, "height": 200, "preset": "vortex", "spacing": 12,
+                                 "nullclines": False, "separatrices": False}),
+    ],
     "math-plane": [
         (None, "file.new", {"width": 320, "height": 200}),
         ("plane", "math.linearPlane", {"x": 0, "y": 0, "width": 320, "height": 200, "span": 8, "matrix": [[1, 0], [0, 1]]}),
     ],
 }
 FIXTURE_NOTES = {
+    "math-field": "a 320 × 200 document filled with the phase portrait of a draining vortex (math.field)",
     "math-domain": "a 320 × 200 document with the domain colouring of (z² − a)/(z² + 1), a = 1, filling it",
     "math-art": "a dark 320 × 200 document with a violet five-pointed star in the middle",
     "math-plane": "a 320 × 200 document filled by a plane under the identity (math.linearPlane), 40 pt per unit",
@@ -100,4 +106,26 @@ EXAMPLES = {
         ("file.new", {"width": 480, "height": 270}),
         ("shape.rectangle", {"x": 0, "y": 0, "width": 480, "height": 270, "appearance": {"fill": "#08072A", "stroke": None}}),
         ("math.proof.template", {"name": "thales", "statements": False})]},
+    "math.integrate": {"title": "The pendulum from (0.5, 2.3) for 5 time units, adaptive", "picture": False, "calls": [
+        ("math.integrate", {"preset": "pendulum", "start": [0.5, 2.3], "t1": 5, "method": "rk45", "tol": 1e-9, "every": 20})]},
+    "math.fixedPoints": {"title": "The Duffing oscillator's two wells and the saddle between them", "picture": False, "calls": [
+        ("math.fixedPoints", {"preset": "duffing"})]},
+    "math.streamlines": {"title": "Evenly spaced stream lines of a rotation", "picture": False, "calls": [
+        ("math.streamlines", {"f": "[-y, x]", "window": [-1, -1, 1, 1], "spacing": 0.25})]},
+    "math.separation": {"title": "Two Lorenz trajectories 1e-8 apart, and the Lyapunov exponent", "picture": False, "calls": [
+        ("math.separation", {"preset": "lorenz", "t1": 25, "every": 500})]},
+    "math.field": {"title": "The damped pendulum's phase portrait with one trajectory", "calls": [
+        ("file.new", {"width": 320, "height": 200}),
+        ("math.field", {"x": 0, "y": 0, "width": 320, "height": 200, "preset": "pendulum", "spacing": 12,
+                        "trajectories": [[-6, 2.6]], "arrowGap": 70, "arrowSize": 4})]},
+    "math.flow": {"title": "Comets running over a vortex's stream lines", "fixture": "math-field", "calls": [
+        ("math.flow", {"over": "$field", "count": 1500, "trail": 0.5, "time": 3, "blend": "add", "size": 1, "tailWidth": 1})]},
+    "math.flow3d": {"title": "The Lorenz attractor up to t = 30", "calls": [
+        ("file.new", {"width": 320, "height": 200}),
+        ("shape.rectangle", {"x": 0, "y": 0, "width": 320, "height": 200, "appearance": {"fill": "#08072A", "stroke": None}}),
+        ("math.flow3d", {"preset": "lorenz", "time": 30, "unit": 3.4, "rotateX": -14, "lineWidth": 0.8})]},
+    "math.separationPlot": {"title": "Two Lorenz trajectories 1e-9 apart, on a log scale", "calls": [
+        ("file.new", {"width": 320, "height": 200}),
+        ("shape.rectangle", {"x": 0, "y": 0, "width": 320, "height": 200, "appearance": {"fill": "#08072A", "stroke": None}}),
+        ("math.separationPlot", {"x": 50, "y": 20, "width": 250, "height": 140, "labelSize": 9})]},
 }

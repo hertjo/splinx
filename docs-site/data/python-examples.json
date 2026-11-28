@@ -2750,6 +2750,11 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.math.live.LiveAttractor": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'Cloud': 4}"
+ },
  "splinx.math.live.LiveConstruction": {
   "media": "shot",
   "ok": true,
@@ -2760,10 +2765,20 @@
   "ok": true,
   "prints": "LiveEffect(2, 'math.domainColor') ['a']"
  },
+ "splinx.math.live.LiveField": {
+  "media": "shot",
+  "ok": true,
+  "prints": "LiveField(24, 22 members, 3 fixed points) ['Arrows 1', 'Arrows 2', 'Arrows 3']"
+ },
  "splinx.math.live.LivePlane": {
   "media": "shot",
   "ok": true,
   "prints": "LivePlane(25, 4 matrices) [[1.0, 1.0], [0.0, 1.0]] ['Axes', 'Background', 'Grid', 'Grid before']"
+ },
+ "splinx.math.live.attractor": {
+  "media": "shot",
+  "ok": true,
+  "prints": "LiveAttractor(6, ['Trajectory A', 'Trajectory B'])"
  },
  "splinx.math.live.ceval": {
   "media": null,
@@ -2792,6 +2807,25 @@
   "ok": true,
   "prints": "distinct [[3.0, 0.0], [1.0, 0.0]] [0.7071, 0.7071] 3.0\ndefective 90.0"
  },
+ "splinx.math.live.field_fixed_points": {
+  "media": null,
+  "ok": true,
+  "prints": "[('saddle', [0.0, 0.0]), ('centre', [2.0, 2.0])]"
+ },
+ "splinx.math.live.field_integrate": {
+  "media": null,
+  "ok": true,
+  "prints": "466 [ 1.54558853 -0.75798288]"
+ },
+ "splinx.math.live.field_streamlines": {
+  "media": null,
+  "ok": true,
+  "prints": "9 (16, 2)"
+ },
+ "splinx.math.live.flow_particles": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.math.live.linear_map": {
   "media": "shot",
   "ok": true
@@ -2813,6 +2847,21 @@
   "media": "shot",
   "ok": true,
   "prints": "7 ['rA', 'rB'] 18.61"
+ },
+ "splinx.math.live.separation": {
+  "media": null,
+  "ok": true,
+  "prints": "0.915 0.758"
+ },
+ "splinx.math.live.separation_plot": {
+  "media": "shot",
+  "ok": true,
+  "prints": "0.893"
+ },
+ "splinx.math.live.vector_field": {
+  "media": "shot",
+  "ok": true,
+  "prints": "['stable spiral', 'saddle', 'stable spiral', 'saddle', 'stable spiral']"
  },
  "splinx.math.live.zeros_poles": {
   "media": null,

@@ -228,7 +228,7 @@ Draw the phase portrait of `f(x, y) = (u, v)` on the plot `P`: stream lines, nul
 classified fixed points and trajectories.
 
 ```python
-sx.phase_portrait(P, f, density: float = 1.2, starts=None, t: float = 20.0, dt: float = 0.02, arrows=0, arrow=None, cap=None, nullclines: bool = True, separatrices: bool = True, points: bool = True, n: int = 24, jac=None, stream=None, null_u=None, null_v=None, sep=None, ink=None, colors=None, w: float = 1.4, r: float = 3.2, bg=None) -> dict
+sx.phase_portrait(P, f, density: float = 1.2, starts=None, t: float = 20.0, dt: float = 0.02, arrows=0, arrow=None, cap=None, nullclines: bool = True, separatrices: bool = True, points: bool = True, n: int = 24, jac=None, stream=None, null_u=None, null_v=None, sep=None, ink=None, colors=None, w: float = 1.4, r: float = 3.2, bg=None, live: bool = False, **params) -> dict
 ```
 
 `density` spaces the stream lines (0: none); `arrows` puts an arrow at every point of an `arrows` ×
@@ -240,6 +240,10 @@ each start.
 `fixed_points`. Colours: `stream` the stream lines, `null_u` / `null_v` the nullclines (dashed),
 `sep` the separatrices, `ink` the fixed points, `bg` the hole of an open ring (default the theme's).
 Returns `{"points": [FixedPoint], "nullclines": (u0, v0), "separatrices": [dict], "paths": (k, m, 2)}`.
+
+`live=True` with `f` as text (`"[y, -sin(x) - damping*y]"`, parameters by keyword) places the app's native
+Vector Field effect instead (`vector_field`): the same pieces, worked out every frame,
+every parameter a Timeline track; it returns the `LiveField`.
 
 <Example title="phase_portrait">
 

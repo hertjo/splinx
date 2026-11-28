@@ -4,7 +4,8 @@
     "index",
     "complex-functions",
     "linear-maps",
-    "constructions-and-proofs"
+    "constructions-and-proofs",
+    "flows-and-dynamical-systems"
   ],
   "icon": "dt-spiral"
 }
