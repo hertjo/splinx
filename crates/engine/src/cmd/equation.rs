@@ -920,6 +920,35 @@ mod tests {
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
+    /// Sources written as inline maths (`$…$`) pair like bare ones (real tools, skipped without them): the minus of a
+    /// term that changes side travels with it and turns into a plus, rather than fading where it stood.
+    #[test]
+    fn inline_maths_keeps_the_sign_with_its_term() {
+        if crate::tex::find_tool("tectonic").is_none() || crate::tex::find_tool("pdftocairo").is_none() {
+            return;
+        }
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 400, "height": 120})).unwrap();
+        let rows = |r: &Value| {
+            r["pairs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|q| (q["aText"].clone(), q["bText"].clone(), q["motion"].clone(), q["reason"].clone(), q["transposed"].clone()))
+                .collect::<Vec<_>>()
+        };
+        let bare = s.execute("equation.match", &json!({"a": "a - b = c", "b": "a = c + b"})).unwrap();
+        assert!(rows(&bare).iter().any(|r| r.0 == "-" && r.1 == "+" && r.2 == "morph" && r.4 == true), "{:?}", rows(&bare));
+        for (la, lb) in [
+            ("$a - b = c$", "$a = c + b$"),
+            (r"\(a - b = c\)", r"\(a = c + b\)"),
+            (r"$a - {\color[HTML]{C8643F}b} = c$", r"$a = c + {\color[HTML]{C8643F}b}$"),
+        ] {
+            let r = s.execute("equation.match", &json!({"a": la, "b": lb})).unwrap();
+            assert_eq!(rows(&r), rows(&bare), "{la} → {lb}");
+        }
+    }
+
     /// The zeta showcase's step from `Γ(s/2)ζ(s) = π^{s-1/2}…` to `π^{-s/2}Γ(s/2)ζ(s) = π^{-(1-s)/2}…` (real tools,
     /// skipped without them): the minus of `s - 1/2` becomes the leading minus of `-(1-s)/2` one place to its left
     /// and slides there, while the `s` it changes places with passes over. It used to loop 220° over the short hop.
