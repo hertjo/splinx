@@ -11,7 +11,7 @@ below is only for what you want to do with it.
 
 The DMG also has a short `Start Here.html` with the same steps and a few things to try.
 
-Windows and Linux: there's no download yet. Build from source (below).
+There are no prebuilt downloads on GitHub yet. On Windows and Linux, build from source (below).
 
 ### Tools
 
@@ -43,14 +43,30 @@ brew install uv tectonic poppler ffmpeg node
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
-| Rust (stable) | [rustup](https://rustup.rs) | [rustup](https://rustup.rs) | [rustup](https://rustup.rs) |
-| C toolchain | `xcode-select --install` | build-essential and the packages below | Visual Studio Build Tools, "Desktop development with C++" |
+| Rust 1.95 or newer (stable) | [rustup](https://rustup.rs) | [rustup](https://rustup.rs) | [rustup](https://rustup.rs), the default MSVC toolchain |
+| C/C++ toolchain | `xcode-select --install` | build-essential (below) | Visual Studio Build Tools, "Desktop development with C++" |
+| CMake | `brew install cmake` | `cmake` (below) | `winget install Kitware.CMake` |
+| libclang | comes with the Xcode tools | `libclang-dev` (below) | `winget install LLVM.LLVM` |
 
-Linux (Debian/Ubuntu) window and GPU libraries:
+CMake and libclang are for `whisper.cpp`, the offline speech-to-text library Splinx uses for dictation.
+It's compiled from source as part of the normal build.
+
+Linux (Debian/Ubuntu), the same window, GPU and audio libraries CI installs, plus the build tools:
 
 ```sh
-sudo apt-get install build-essential libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+sudo apt-get install build-essential pkg-config cmake libclang-dev \
+  libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev libasound2-dev
 ```
+
+Fedora, the same packages under their Fedora names (CI doesn't build on Fedora):
+
+```sh
+sudo dnf install gcc-c++ pkgconf-pkg-config cmake clang-devel \
+  libxkbcommon-devel wayland-devel libX11-devel libXrandr-devel libXi-devel mesa-libGL-devel alsa-lib-devel
+```
+
+On Windows, open a new terminal after the installs so `cmake` is on the PATH. The LLVM installer puts
+libclang in `C:\Program Files\LLVM\bin`, where the build finds it; elsewhere, set `LIBCLANG_PATH` to its folder.
 
 ### Build and run
 
@@ -60,7 +76,13 @@ cargo build --release -p splinx-cli             # the headless engine (the Pytho
 ```
 
 A build from the repo finds the Python package in `clients/python` and the engine in `target/release` by
-itself.
+itself. If you build into another folder (`CARGO_TARGET_DIR`), point `SPLINX_CLI` at the `splinx-cli` binary.
+
+Check the engine with a one-line export:
+
+```sh
+target/release/splinx-cli run --in examples/dusk-poster.splinx --export dusk.pdf
+```
 
 ### Python
 
@@ -69,14 +91,22 @@ cd clients/python
 uv run --no-project --with numpy --with pillow python examples/readme_figures.py
 ```
 
-Or a virtual environment: `pip install -e "clients/python[test]"`. The tools from the table above (tectonic,
-poppler, ffmpeg) apply here too, for the same things.
+Or a virtual environment. The package isn't on PyPI, so install it from the repo:
+
+```sh
+python3 -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -e "clients/python"                        # extras: [voice], [deck], [test]
+python clients/python/examples/readme_rose.py          # writes figs/rose.pdf
+```
+
+The tools from the table above (tectonic, poppler, ffmpeg) apply here too, for the same things.
 
 Optional, only for special cases:
 
 | Package | Needed for |
 |---|---|
-| `pikepdf` (`pip install "splinx[deck]"`) | web decks and animated PDFs from `deck build` |
+| `pikepdf` (`pip install -e "clients/python[deck]"`) | web decks and animated PDFs from `deck build` |
+| Kokoro (`pip install -e "clients/python[voice]"`) | the neural narration voice, offline; its model downloads on first use. Python 3.10 to 3.13: the voice package doesn't support 3.14 yet |
 | RDKit | chemistry: turning a SMILES string into a 3D molecule offline |
 
 ### Tests

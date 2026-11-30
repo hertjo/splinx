@@ -16,6 +16,9 @@ vector PDFs, SVGs, slides and videos.
 
 <p align="center"><sub>The SVD of a 2×2 matrix, step by step. Drawn and animated in Splinx.</sub></p>
 
+There are no prebuilt downloads yet. To try it, [build it](#-build-it): with Rust installed it's one
+`cargo run` on macOS, Linux or Windows.
+
 ## ▶ What it does
 
 ```text
@@ -48,40 +51,69 @@ vector PDFs, SVGs, slides and videos.
  MCP         Every command is an MCP tool, so an agent can build the figure.
 ```
 
-The docs have a page for each:
-[equation steps](https://splinx-docs.vercel.app/docs/guide/animation/equation-steps),
-[complex functions](https://splinx-docs.vercel.app/docs/guide/mathematics/complex-functions),
-[linear maps](https://splinx-docs.vercel.app/docs/guide/mathematics/linear-maps),
-[constructions and proofs](https://splinx-docs.vercel.app/docs/guide/mathematics/constructions-and-proofs),
-[flows](https://splinx-docs.vercel.app/docs/guide/mathematics/flows-and-dynamical-systems),
-[keyframes](https://splinx-docs.vercel.app/docs/guide/animation/timeline) and
-[expressions](https://splinx-docs.vercel.app/docs/guide/animation/expressions),
-[ray tracing](https://splinx-docs.vercel.app/docs/guide/3d/ray-tracing),
-[Blender import](https://splinx-docs.vercel.app/docs/guide/3d/import-from-blender),
-[narration](https://splinx-docs.vercel.app/docs/guide/explainer-video/narration) and
-[captions](https://splinx-docs.vercel.app/docs/guide/explainer-video/captions),
-[Python](https://splinx-docs.vercel.app/docs/python),
-[MCP](https://splinx-docs.vercel.app/docs/automate/mcp).
+## ▶ Gallery
 
-<p align="center">
-  <img src="docs-site/public/media/automate-script-panel.webp" width="270" alt="The Script panel: a Python script with sliders for its parameters, and the Lissajous curve it draws">
-  <img src="docs-site/public/media/guide-explainer-video-narration-panel.webp" width="270" alt="The Narration panel: three narration lines pinned to segments of the timeline, with their audio tracks">
-  <img src="docs-site/public/media/get-started-tour.webp" width="270" alt="A results plot with confidence bands open in Splinx">
-</p>
+Each clip links to its page in the docs.
 
-## ▶ Press start
+<table>
+<tr>
+<td width="33%"><a href="https://splinx-docs.vercel.app/docs/guide/animation/equation-steps"><img src="docs/images/readme/equation-steps.webp" width="100%" alt="An equation step: the series 1 + 1/4 + 1/9 + … slides out of the expansion of sin πx / πx and lines up under π²/6"></a><br><sub><b>Equation steps.</b> One step of the derivation of ζ(2) = π²/6.</sub></td>
+<td width="33%"><a href="https://splinx-docs.vercel.app/docs/guide/mathematics/complex-functions"><img src="docs/images/readme/zeta-domain.webp" width="100%" alt="Domain colouring of the Riemann zeta function with the pole and the zeros marked; the view zooms onto the first zero on the critical line, where every colour meets, and back out"></a><br><sub><b>Complex functions.</b> ζ(s) coloured by phase, zooming onto its first zero.</sub></td>
+<td width="33%"><a href="https://splinx-docs.vercel.app/docs/guide/mathematics/flows-and-dynamical-systems"><img src="docs/images/readme/lorenz.webp" width="100%" alt="The Lorenz attractor drawing itself as one thin curve while the view turns round it"></a><br><sub><b>Flows.</b> The Lorenz attractor drawing itself.</sub></td>
+</tr>
+<tr>
+<td><a href="https://splinx-docs.vercel.app/docs/guide/mathematics/linear-maps"><img src="docs/images/readme/eigen.webp" width="100%" alt="The grid leans and stretches under the matrix [[2, 1], [1, 2]]; the two eigenlines stay fixed and the arrows on them only grow, with det and the eigenvalues counted live"></a><br><sub><b>Linear maps.</b> The eigenlines stay put while the grid moves.</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/guide/mathematics/constructions-and-proofs"><img src="docs/images/readme/euler-line.webp" width="100%" alt="A triangle with its circumcircle, nine-point circle and the Euler line through H, G and O; a vertex is dragged and everything follows"></a><br><sub><b>Constructions.</b> Drag a vertex and the Euler line follows.</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/python/three/three-video#turntable"><img src="docs/images/readme/raytraced-turntable.webp" width="100%" alt="A turntable of five ray-traced balls on a sandstone slab: stone, wood, hammered copper, clear glass and chrome"></a><br><sub><b>Ray tracing.</b> Five materials on a turntable, ray traced on the GPU.</sub></td>
+</tr>
+<tr>
+<td><a href="https://splinx-docs.vercel.app/docs/guide/3d/import-from-blender"><img src="docs/images/readme/still-life-slider.webp" width="100%" alt="A divider sweeps across a still life with an orrery, a nautilus and a glass Klein bottle: the Blender Cycles render on the left, the same file imported and ray traced in Splinx on the right"></a><br><sub><b>Blender import.</b> Cycles on the left, the same file ray traced in Splinx on the right.</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/guide/3d/import-from-blender"><img src="docs/images/readme/orrery-gears.webp" width="100%" alt="The imported orrery: one keyed crank turns the gear train and every arm and planet follows, with the gear ratios typeset beside it"></a><br><sub><b>Driven by its gears.</b> One keyed number turns the imported orrery.</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/guide/3d/desk-scene"><img src="docs/images/readme/desk-hologram.webp" width="100%" alt="A desk by a window at night: points leave the screen of a laptop running Splinx and form the Riemann zeta function above the desk"></a><br><sub><b>Desk scene.</b> Modelled and rendered in Blender; the screen and the points are ζ from Splinx.</sub></td>
+</tr>
+</table>
 
-Download the app for macOS, Windows or Linux from
-[Releases](https://github.com/hertjo/splinx/releases). The macOS build isn't notarized yet, so the first
-start needs **System Settings › Privacy & Security › Open Anyway**. [SETUP.md](SETUP.md) has the details
-and the optional tools (uv for Python, tectonic for LaTeX, ffmpeg for video).
+More pictures and the longer feature notes are in [docs/showcase.md](docs/showcase.md).
 
-Or build it. You need [Rust](https://rustup.rs):
+## ▶ Build it
+
+You need Rust 1.95 or newer from [rustup](https://rustup.rs), CMake (the offline speech-to-text library builds
+with it), and a C/C++ toolchain:
+
+```text
+ MACOS     xcode-select --install
+           brew install cmake
+
+ LINUX     sudo apt-get install build-essential pkg-config cmake libclang-dev \
+             libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev \
+             libgl1-mesa-dev libasound2-dev
+
+ WINDOWS   Visual Studio Build Tools with "Desktop development with C++"
+           winget install Kitware.CMake
+           winget install LLVM.LLVM
+```
+
+Then:
 
 ```sh
-cargo run --release -p splinx            # the app
-cargo build --release -p splinx-cli      # the headless engine Python uses
+git clone https://github.com/hertjo/splinx && cd splinx
+cargo run --release -p splinx                # the app
+cargo build --release -p splinx-cli          # the headless engine; Python renders with it
 ```
+
+The first build compiles everything and takes a while. Check the engine works by exporting an example:
+
+```sh
+target/release/splinx-cli run --in examples/dusk-poster.splinx --export dusk.pdf
+```
+
+The Python package lives in `clients/python`. It isn't on PyPI, so install it from the repo:
+
+```sh
+pip install -e "clients/python"              # Python 3.10 or newer
+```
+
+The `[voice]` extra adds the offline narration voice and needs Python 3.10 to 3.13 for now.
 
 ```text
  ⌘⇧/           search every command
@@ -90,6 +122,10 @@ cargo build --release -p splinx-cli      # the headless engine Python uses
  F5            present the deck or the animation
  DOUBLE-CLICK  edit an equation in place
 ```
+
+On Linux and Windows it's Ctrl instead of ⌘. [SETUP.md](SETUP.md) has the optional tools (uv, tectonic for
+LaTeX, ffmpeg for video, node for the Agent panel), Fedora packages and the tests. The
+[documentation](https://splinx-docs.vercel.app/docs) has the guide, the Python reference and every command.
 
 ## ▶ A figure from Python
 
@@ -106,9 +142,8 @@ def rose():
 sx.single("rose", 360, 400, rose)            # writes figs/rose.pdf
 ```
 
-Run it from the repo with `cd clients/python && uv run --no-project --with numpy --with pillow python
-examples/readme_rose.py`. It finds `splinx-cli` in `target/` by itself. Run the same script in the app's
-Script panel and the figure shows up on the canvas, where you can keep editing it by hand.
+That's `clients/python/examples/readme_rose.py`. It finds `splinx-cli` in `target/` by itself. Run the same
+script in the app's Script panel and the figure shows up on the canvas, where you can keep editing it by hand.
 
 <p align="center">
   <img src="docs/images/readme-python-rose.png" width="300" alt="A Maurer rose: the rose r = sin 6θ walked in steps of 71 degrees, with its formula typeset underneath">
@@ -116,7 +151,7 @@ Script panel and the figure shows up on the canvas, where you can keep editing i
 
 ## ▶ Drive it from outside
 
-Every menu item, tool and panel action is a command with an id and parameters. That makes the same commands
+Every menu item, tool and panel action is a command with an id and parameters. The same commands are
 reachable from all of these:
 
 ```text
@@ -129,7 +164,6 @@ reachable from all of these:
 ```
 
 The details are in [docs/control-protocol.md](docs/control-protocol.md) and [docs/mcp.md](docs/mcp.md).
-It runs on macOS, Windows, Linux and in the browser.
 
 ## ▶ Read more
 
@@ -137,8 +171,8 @@ It runs on macOS, Windows, Linux and in the browser.
   with an example.
 - [Tutorials](https://splinx-docs.vercel.app/docs/tutorials): a paper figure, a lecture deck and a full
   explainer video, start to finish.
-- [More pictures and feature notes](docs/showcase.md): animations from my talks, the maths pack, 3D and
-  ray tracing, slides and decks, and the automation interfaces.
+- [Showcase](docs/showcase.md): animations from my talks, the maths pack, 3D and ray tracing, slides and decks,
+  and the automation interfaces.
 - [ROADMAP.md](ROADMAP.md): what works and what's next.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to build, test and send a PR. Small PRs are best.
 
