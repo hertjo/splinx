@@ -85,6 +85,9 @@ pub fn write_stems(app: &mut SplinxApp, folder: &str) -> Result<Value, String> {
             .map_err(|e| e.to_string())?;
         app.narration.stems = Some(rx);
     }
+    // the web build writes no files: the mix settings go unused there
+    #[cfg(target_arch = "wasm32")]
+    let _ = (&p, ceiling, &gains);
     Ok(json!({"files": files, "writing": true}))
 }
 

@@ -356,7 +356,8 @@ impl SplinxApp {
     /// doesn't tell) go: onto the canvas of the open document (Shift embeds them), else opened. An
     /// unknown position counts as the middle of the view.
     pub fn drop_target(&self, pos: Option<egui::Pos2>, shift: bool) -> DropTarget {
-        // the agent panel drawn this frame or the last, under the pointer
+        // the agent panel drawn this frame or the last, under the pointer (desktop only)
+        #[cfg(not(target_arch = "wasm32"))]
         if let (Some(p), Some((r, _))) = (pos, self.agent.panel_rect)
             && r.contains(p)
             && crate::agent::panel_shown(self)
@@ -386,6 +387,7 @@ pub fn drop_files(app: &mut SplinxApp, files: Vec<(String, Option<String>, Vec<u
                 p["link"] = json!(!embed);
                 run(app, &p).map(|_| ())
             }
+            #[cfg(not(target_arch = "wasm32"))]
             DropTarget::Agent => match &path {
                 Some(path) => crate::agent::attach::add(app, path),
                 None => {
@@ -394,6 +396,9 @@ pub fn drop_files(app: &mut SplinxApp, files: Vec<(String, Option<String>, Vec<u
                     crate::agent::attach::add_bytes(app, &stem, &ext, &bytes).map(|_| ())
                 }
             },
+            // the web build has no Agent panel, so nothing is dropped on it
+            #[cfg(target_arch = "wasm32")]
+            DropTarget::Agent => Err("the Agent panel runs in the desktop app".to_string()),
             DropTarget::Open => io::open_bytes(app, &name, &bytes, path.clone()).map(|_| {
                 if let Some(path) = &path {
                     io::note_recent(app, path);

@@ -157,7 +157,10 @@ fn narrator(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
             if let Some(v) = voice_menu(app, ui, "narrator-voice", n.voice.as_deref(), tl!("Best installed (af_heart)"), 170.0) {
                 cmd(app, "narration.narrator", json!({"voice": v}));
             }
+            #[cfg(not(target_arch = "wasm32"))]
             let busy = app.narration.preview_want.is_some() || app.narration.preview.is_some();
+            #[cfg(target_arch = "wasm32")]
+            let busy = app.narration.preview_want.is_some();
             let preview = play_round(ui, "narrator-preview", busy, t.accent, t).on_hover_text(tl!("Hear this voice"));
             if preview.clicked() {
                 preview_voice(app, n.voice.clone());
@@ -1327,6 +1330,7 @@ fn learn_card(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
     let Some(l) = app.narration.learn.learn.as_ref() else { return };
     let written = l.written.clone();
     /// The stage, copied out so the card can change the learning.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     enum View {
         Listening(f32),
         Recognising,

@@ -19,11 +19,13 @@ use crate::SplinxApp;
 pub mod activity;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ansi;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod attach;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod brand;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod canvas;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod changes;
 #[cfg(not(target_arch = "wasm32"))]
 mod demo;
@@ -37,15 +39,22 @@ pub mod markdown;
 pub mod math;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod md_view;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod media;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod meter;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod palette;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod plan;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod point;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod slash;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod suggest;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub mod panel;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod question;
@@ -330,6 +339,7 @@ pub fn short_dir(dir: &str) -> String {
 }
 
 /// `{on?: bool}`: the value to set, or the opposite of `current` when omitted.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn flag(p: &Value, current: bool) -> Result<bool, String> {
     match p.get("on") {
         None | Some(Value::Null) => Ok(!current),

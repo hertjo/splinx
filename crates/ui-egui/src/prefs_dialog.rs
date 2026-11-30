@@ -25,6 +25,7 @@ pub const UI_FIELDS: &[(&str, &str, &str)] = &[
 /// (desktop) the agents' house style.
 fn categories() -> Vec<&'static str> {
     let shown = shown_categories();
+    #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
     let mut c: Vec<&'static str> = PREF_CATEGORIES.iter().copied().filter(|c| shown.contains(c) || UI_FIELDS.iter().any(|f| f.1 == *c)).collect();
     #[cfg(not(target_arch = "wasm32"))]
     c.push(crate::agent::style_prefs::CATEGORY);

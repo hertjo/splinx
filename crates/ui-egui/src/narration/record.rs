@@ -148,7 +148,7 @@ pub fn takes_folder(app: &SplinxApp) -> Option<(std::path::PathBuf, bool)> {
             let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
             Some((p.parent()?.join(format!("{stem} takes")), true))
         }
-        None => splinx_engine::agent_workspace::support_dir().map(|s| (s.join("Takes").join(format!("document-{uid}")), false)),
+        None => splinx_engine::support_dir().map(|s| (s.join("Takes").join(format!("document-{uid}")), false)),
     }
 }
 

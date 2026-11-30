@@ -18,7 +18,7 @@ pub struct Global {
 
 /// The global list's file.
 pub fn global_path() -> Option<std::path::PathBuf> {
-    splinx_engine::agent_workspace::support_dir().map(|d| d.join("pronunciation.json"))
+    splinx_engine::support_dir().map(|d| d.join("pronunciation.json"))
 }
 
 impl Global {

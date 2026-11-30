@@ -351,11 +351,18 @@ pub fn with_voice_packages(mut py: crate::script::PythonCommand) -> crate::scrip
 
 /// Splinx's own Python environment (`~/.cache/splinx-venv`), with the same environment as `py`: tried when `py`
 /// lacks the voice's package. None when it isn't there or is `py` already.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn fallback_python(py: &crate::script::PythonCommand) -> Option<crate::script::PythonCommand> {
     let dir = splinx_engine::storage::python_env_dir()?;
     let exe = if cfg!(windows) { dir.join("Scripts").join("python.exe") } else { dir.join("bin").join("python3") };
     let program = exe.to_string_lossy().into_owned();
     (exe.is_file() && py.program != program).then(|| crate::script::PythonCommand { program, args: Vec::new(), env: py.env.clone() })
+}
+
+/// The web build runs no Python: no fallback there.
+#[cfg(target_arch = "wasm32")]
+pub fn fallback_python(_py: &crate::script::PythonCommand) -> Option<crate::script::PythonCommand> {
+    None
 }
 
 /// Whether an error says the Python lacks the neural voice's (or the recogniser's) packages.

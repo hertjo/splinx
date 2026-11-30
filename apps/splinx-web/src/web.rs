@@ -111,7 +111,8 @@ impl eframe::App for WebShell {
                                 DropTarget::Place { at, embed } => {
                                     place_inbox.lock().unwrap_or_else(|e| e.into_inner()).push(PlaceArrival { name, bytes, drop: Some((at, embed)) })
                                 }
-                                DropTarget::Open => inbox.lock().unwrap_or_else(|e| e.into_inner()).push((name, bytes)),
+                                // the web build has no Agent panel to drop on: open the file instead
+                                DropTarget::Open | DropTarget::Agent => inbox.lock().unwrap_or_else(|e| e.into_inner()).push((name, bytes)),
                             }
                             ctx.request_repaint();
                         }

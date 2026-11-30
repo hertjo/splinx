@@ -29,6 +29,7 @@ pub enum Area {
 }
 
 impl Area {
+    #[cfg(not(target_arch = "wasm32"))]
     fn file(self) -> &'static str {
         match self {
             Area::Settings => "settings.json",
@@ -58,6 +59,7 @@ pub fn valid_key(k: &str) -> bool {
     (1..=128).contains(&k.len()) && k.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn path(id: &str, area: Area) -> Option<PathBuf> {
     // `p-` keeps ids such as ".." from naming a folder outside the root.
     ROOT.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(|r| r.join(format!("p-{id}")).join(area.file()))
@@ -161,6 +163,7 @@ pub fn clear(id: &str, area: Area) -> usize {
 /// plug-in loaded again from the plug-ins folder keeps its grant.
 static GRANTS: Mutex<Option<BTreeMap<String, Vec<String>>>> = Mutex::new(None);
 
+#[cfg(not(target_arch = "wasm32"))]
 fn grants_path() -> Option<PathBuf> {
     ROOT.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(|r| r.join("grants.json"))
 }

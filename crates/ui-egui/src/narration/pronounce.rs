@@ -244,7 +244,7 @@ fn folder(app: &SplinxApp, global: bool) -> Option<(std::path::PathBuf, Option<S
         let stem = f.file_name().map(|s| s.to_string_lossy().into_owned());
         return Some((f, if relative { stem } else { None }));
     }
-    splinx_engine::agent_workspace::support_dir().map(|d| (d.join("Pronunciations"), None))
+    splinx_engine::support_dir().map(|d| (d.join("Pronunciations"), None))
 }
 
 /// A file name for the word: its letters and digits, then a stamp.
@@ -429,6 +429,7 @@ pub fn respell(app: &mut SplinxApp, text: &str) -> Result<(), String> {
 }
 
 /// Make the reading `ipa` (from `source`) the one under review, offered first among the choices.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn offer(l: &mut Learn, ipa: String, source: &str) {
     if let Stage::Review(h) = &mut l.stage {
         h.choices.retain(|c| c.ipa != ipa);
