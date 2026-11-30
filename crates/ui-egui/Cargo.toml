@@ -3,6 +3,7 @@ name = "splinx-ui-egui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Splinx egui frontend (menus, panels, tools and canvas); swappable — nothing below depends on it"
 
 [lints]

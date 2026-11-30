@@ -8,7 +8,7 @@ See README.md.
 from .client import SplinxError, Pending, Session, find_cli
 
 __all__ = ["SplinxError", "Pending", "Session", "find_cli"]
-__version__ = "0.1.0"
+__version__ = "0.4.0"
 
 # a script the app started ends when the app (or uv) is gone: never an orphan busy for hours
 from . import _watchdog as _wd  # noqa: E402

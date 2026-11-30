@@ -3,6 +3,7 @@ name = "splinx-splat"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Splinx Gaussian splat scenes: PLY/.splat readers, EWA projection, a CPU renderer and vector conversion"
 
 [lints]

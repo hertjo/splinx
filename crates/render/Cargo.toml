@@ -3,6 +3,7 @@ name = "splinx-render"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Splinx renderer: document to pixels (vello_cpu backend)"
 
 [lints]

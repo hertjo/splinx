@@ -3,6 +3,8 @@ name = "splinx"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Splinx desktop app: a vector app for maths figures and explainer videos"
+repository.workspace = true
 publish = false
 default-run = "splinx"
 

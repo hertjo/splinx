@@ -3,7 +3,8 @@ name = "splinx-geom"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Splinx geom"
+repository.workspace = true
+description = "Splinx geometry: Bezier paths, hit testing, snapping, morphing and projective transforms"
 
 [lints]
 workspace = true

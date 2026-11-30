@@ -3,6 +3,7 @@ name = "splinx-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 description = "Splinx command line: MCP server (stdio) and headless batch runs"
 

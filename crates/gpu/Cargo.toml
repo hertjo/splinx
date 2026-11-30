@@ -3,6 +3,7 @@ name = "splinx-gpu"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Splinx on the GPU: the ray tracer's paths traced in a compute shader (wgpu: Metal, Vulkan, DirectX 12)"
 
 [lints]

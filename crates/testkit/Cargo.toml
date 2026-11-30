@@ -3,6 +3,7 @@ name = "splinx-testkit"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Splinx test helpers: fixtures, generators, render comparison, geometry assertions"
 publish = false
 
