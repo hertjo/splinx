@@ -15,7 +15,11 @@ Splinx reads files and messages from outside, so these are in scope:
 - a document, SVG, PDF, EPS, image or 3D file that crashes the app, hangs it or runs code;
 - the control channel (`splinx --control`) or `splinx-cli serve` doing something a local web page or another
   user on the machine shouldn't be able to make it do;
-- the MCP server or a plug-in escaping its limits (files, network, memory).
+- the MCP server or a plug-in escaping its limits (files, network, memory);
+- the Agent panel's agent doing something that should ask first without a card: reading or writing a file
+  outside its working folder, running a shell command or Python, using the network, installing a plug-in, or
+  answering its own permission request. What it may do without asking is listed in the docs
+  (the agent setup page, "What the agent can see and change") and in `crates/engine/src/agent_permissions.rs`.
 
 The control channel and the MCP server are meant for your own machine. They listen on `127.0.0.1` only.
 

@@ -74,16 +74,37 @@ not in its environment; open Splinx from a terminal to use one.
 
 ## What the agent can see and change
 
-- **It can read** the open documents through Splinx's MCP server: layers, objects, ids, bounds, styles, the
-  Script panel's script, the timeline, and pictures of the canvas. These queries run without asking.
-- **It can change** a document only through commands, and every tool that changes the canvas asks first with a
-  card in the chat (**Allow the agent to do this?**), unless you chose the option that allows that tool for the
-  rest of the session. Requests the agent makes for its own tools (running a program, editing a file) come with
-  the options it offers, such as allowing once, allowing for the session or denying.
-- **It works in a folder**, shown as the folder chip at the bottom left of the input. By default that is the
-  **Agent Workspace** in Splinx's support folder; click the chip to choose another folder (for example the one with
-  your data and scripts), and right-click it to go back to <Ui>Use the Agent Workspace</Ui>. The next message
-  starts a new session there.
+The agent asks only when a request reaches past the open documents and its working folder. Each request is judged
+when it is made, and a card names exactly what it is about.
+
+| Without asking | Asks first |
+|---|---|
+| Reading the open documents: layers, objects, styles, the script, the timeline, pictures of the canvas | Reading or writing a file outside the working folder (the card shows the path) |
+| Changing the open documents with Splinx's commands (each change is in the document's history and the [changes card](/docs/agent/changes)) | Saving a document over its own file, or exporting an animation to the Desktop when no file is named |
+| Reading and writing files inside its working folder | Running a shell command (the card shows the command and the agent's reason) |
+| Reading Splinx's examples and the files you attached to a message | Running Python: a script in the Script panel, a profile, a deck rebuild |
+| Showing a panel, a frame of the timeline or a slide | Using the network: a web page or search (the card shows the address), a DOI lookup |
+| Asking you a question | Installing a plug-in or changing what it may do (the card lists the permissions) |
+| | Changing its own settings or instructions in the working folder (`.claude/`, `CLAUDE.md`, `AGENTS.md`, `.git`) |
+
+A card has three buttons:
+
+- **Allow once** allows this one request.
+- **Allow for this workspace** allows the same request (this path, this command, this address, or Python) in this
+  working folder from now on, also after a restart. `agent.permissions {}` lists what was allowed for the folder;
+  `agent.permissions {forget: true}` forgets it.
+- **Deny** refuses it. If the agent asks the same thing again in the same turn, it is refused without another
+  card.
+
+The agent can't answer a card itself: Splinx's agent commands (answering requests, the microphone, `!` commands,
+sending messages) are refused to it, and keys or clicks sent to the app while a card is open are refused too. The
+microphone is only on while you hold or click the mic button.
+
+**It works in a folder**, shown as the folder chip at the bottom left of the input. By default that is the
+**Agent Workspace** in Splinx's support folder; click the chip to choose another folder (for example the one with
+your data and scripts), and right-click it to go back to <Ui>Use the Agent Workspace</Ui>. The next message
+starts a new session there. Your home folder or a drive's root is never treated as a working folder: there every
+file asks.
 
 The stop button (the square that replaces the send button while the agent works) ends the turn under way.
 
@@ -105,8 +126,13 @@ them; the default dictation runs on this computer.
 The support folder is `~/Library/Application Support/Splinx` on macOS, `%APPDATA%\Splinx` on Windows and
 `~/.config/splinx` (or `$XDG_CONFIG_HOME/splinx`) on Linux.
 
-The workspace's settings for Claude Code also deny searches that would walk your whole home folder and reading private data
-folders (mail, messages, calendars, photos) that figures never need.
+The workspace's settings for Claude Code (`.claude/settings.json`, rewritten when a session starts) allow only the
+Splinx tools that never ask, each by its exact name, and deny searches that would walk your whole home folder and
+reading private data folders (mail, messages, calendars, photos) that figures never need. They grant no shell
+commands, no network and no folder outside the workspace. Rules you added to Claude Code's own settings in your home
+folder still apply. Codex uses its own sandbox settings; Splinx writes nothing for it, and its requests get the same
+cards. "Allow for this workspace" is kept in `agent-permissions.json` in the support folder, outside every working
+folder, so the agent can't change it.
 
 <PyExample file="agent-setup-house-style" title="The house style the agent follows, read from Python" />
 
@@ -151,16 +177,20 @@ The MCP server's tools fall into two groups:
   examples and the help. Tools that only change what the app shows (opening a panel, moving the timeline to a
   frame, showing a slide) count with them. They run without asking.
 - **Commands** change a document: the same named commands with JSON parameters that the menus, the command
-  palette and the Python package run (`shape.ellipse`, `paint.setFill`, `graph.create`, …), or a Python script.
-  Each asks for your approval first, unless you allowed that tool for the session.
+  palette and the Python package run (`shape.ellipse`, `paint.setFill`, `graph.create`, …). They run without
+  asking too, since each lands in the document's history.
+- **Files, Python and the network** ask: a tool or command whose parameters name a file outside the working folder,
+  a Python script, a DOI lookup, a plug-in install.
+
+Every MCP tool declares one of these classes; a test fails when a tool is added without one.
 
 ### One tool call, start to finish
 
 When the agent decides to call a Splinx tool, the call passes four stations:
 
-1. **Permission.** The agent asks the panel over ACP whether it may run the tool. A query is approved at once; a
-   command shows a card with the tool and its arguments, and waits for your answer or for an earlier *allow for
-   this session*.
+1. **Permission.** The agent asks the panel over ACP whether it may run the tool. A query or a command on the
+   document is approved at once; a call that reaches a file outside the working folder, Python or the network
+   shows a card naming it, and waits for your answer or for an earlier *Allow for this workspace*.
 2. **MCP server.** The approved call reaches `splinx-cli mcp`. Calls that change something run one at a time, in
    the order they arrived; queries run beside them, so a status check answers while a long script records (see
    [MCP server](/docs/automate/mcp)).
