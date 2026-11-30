@@ -361,8 +361,10 @@ mod tests {
             kind: "execute".into(),
             tool: "x".into(),
             key: "k".into(),
+            resource: "ls".into(),
             detail: None,
             choices: vec![Choice { id: "once".into(), name: "Allow once".into(), kind: "allow_once".into() }],
+            options: vec![],
             answer: answer.map(str::to_string),
         }
     }

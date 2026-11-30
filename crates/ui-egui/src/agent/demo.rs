@@ -62,14 +62,15 @@ pub fn fill(app: &mut SplinxApp) {
     rt.push(Entry::Tool(edit));
     rt.push(Entry::Permission {
         request: 0,
-        title: "Run circle.py on the document".into(),
+        title: "Run this command in a shell on this computer; it can read and change any of your files.".into(),
         kind: "execute".into(),
         tool: "t3".into(),
-        key: "python3 circle.py".into(),
-        detail: Some("python3 circle.py".into()),
-        choices: vec![
+        key: "shell:python3 circle.py".into(),
+        resource: "python3 circle.py".into(),
+        detail: Some("The agent's reason: Apply the new fill to the document".into()),
+        choices: super::permission::standard_choices(),
+        options: vec![
             Choice { id: "once".into(), name: "Allow once".into(), kind: "allow_once".into() },
-            Choice { id: "always".into(), name: "Allow for session".into(), kind: "allow_always".into() },
             Choice { id: "no".into(), name: "Deny".into(), kind: "reject_once".into() },
         ],
         answer: None,
@@ -179,8 +180,10 @@ pub fn activity(app: &mut SplinxApp) {
         kind: "edit".into(),
         tool: "a4".into(),
         key: String::new(),
+        resource: String::new(),
         detail: None,
         choices: vec![],
+        options: vec![],
         answer: Some("Allowed once".into()),
     });
     rt.push(edit("a4", "logo.py", 1.6, 2.9));

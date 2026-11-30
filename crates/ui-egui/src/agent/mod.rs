@@ -46,6 +46,8 @@ pub mod meter;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod palette;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod permission;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod plan;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod point;
@@ -490,44 +492,8 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
             None => Err("model must be a string".into()),
         },
-        "agent.permission" => {
-            let (Some(request), Some(option)) = (p.get("request").and_then(Value::as_u64), p.get("option").and_then(Value::as_str)) else {
-                return Some(Err("request (a number) and option (an option id) are required".into()));
-            };
-            let mut found = None;
-            let mut send_option = option.to_string();
-            let mut remember = None;
-            for e in app.agent.entries.iter_mut() {
-                if let Entry::Permission { request: r, choices, answer, key, .. } = e
-                    && *r == request
-                    && answer.is_none()
-                {
-                    let Some(choice) = choices.iter().find(|c| c.id == option) else {
-                        return Some(Err(format!("{option} is not an option of request {request}")));
-                    };
-                    let name = transcript::answered_label(&choice.kind, &choice.name);
-                    if choice.kind == "allow_always" {
-                        // Allowed for this session: the panel remembers it, and the agent is
-                        // told "once" so nothing outlives the session in its settings.
-                        remember = Some(key.clone());
-                        if let Some(once) = choices.iter().find(|c| c.kind == "allow_once") {
-                            send_option = once.id.clone();
-                        }
-                    }
-                    *answer = Some(name.clone());
-                    found = Some(name);
-                }
-            }
-            match found {
-                Some(name) => {
-                    if let (Some(k), Some(c)) = (remember, app.agent.connection.as_mut()) {
-                        c.session_allowed.insert(k);
-                    }
-                    session::command(app, splinx_agent::Command::Permission { request, option: Some(send_option) }).map(|_| json!({"answer": name}))
-                }
-                None => Err(format!("No open permission request {request}")),
-            }
-        }
+        "agent.permission" => permission::answer_command(app, p),
+        "agent.permissions" => permission::list_command(app, p),
         "agent.answer" => question::answer_command(app, p),
         "agent.ask" => question::ask_command(app, p),
         "agent.signIn" => signin::sign_in_command(app, p),
@@ -981,14 +947,14 @@ mod tests {
         });
         app.run("agent.permission", json!({"request": request, "option": "always"})).unwrap();
         poll_until(&mut app, |a| a.agent.busy.is_none());
-        // Allow for session: the agent hears "once" (nothing persists in its settings) and the
-        // panel answers the same tool by itself from now on.
+        // Allow for this workspace: the agent hears "once" (nothing persists in its settings) and
+        // the panel answers the same request by itself from now on.
         assert!(app.agent.entries.iter().any(|e| matches!(e, Entry::Agent { text } if text.starts_with("Permission: once."))));
         let cards = |a: &SplinxApp| a.agent.entries.iter().filter(|e| matches!(e, Entry::Permission { .. })).count();
         assert_eq!(cards(&app), 1);
         app.run("agent.send", json!({"text": "permission again"})).unwrap();
         poll_until(&mut app, |a| a.agent.busy.is_none());
-        assert_eq!(cards(&app), 1, "no second question for a tool allowed for the session");
+        assert_eq!(cards(&app), 1, "no second question for a request allowed for this workspace");
         assert_eq!(app.agent.entries.iter().filter(|e| matches!(e, Entry::Agent { text } if text.starts_with("Permission: once."))).count(), 2);
         app.run("agent.send", json!({"text": "wait"})).unwrap();
         poll_until(&mut app, |a| a.agent.connection.as_ref().is_some_and(|c| c.ready));
@@ -1111,7 +1077,6 @@ mod tests {
         assert_eq!(app.run("agent.askStatus", json!({"id": id})).unwrap()["state"], "expired");
         app.run("agent.new", json!({})).unwrap();
         assert_eq!(app.run("agent.askStatus", json!({"id": id})).unwrap()["state"], "cancelled");
-        assert!(canvas::auto_allowed(Some("mcp__splinx__ask_user"), "Ask the user"), "asking needs no approval");
     }
 
     #[test]
