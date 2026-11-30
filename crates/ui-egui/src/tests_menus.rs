@@ -84,9 +84,7 @@ impl Window {
     /// has a check mark or its room before the label).
     fn item_visible(&self, label: &str) -> bool {
         let screen = Rect::from_min_size(Pos2::ZERO, self.size);
-        self.texts.iter().any(|(t, r, c)| {
-            t.trim_start_matches(['✓', ' ']) == label && c.height() >= r.height() - 0.5 && screen.contains_rect(*r)
-        })
+        self.texts.iter().any(|(t, r, c)| t.trim_start_matches(['✓', ' ']) == label && c.height() >= r.height() - 0.5 && screen.contains_rect(*r))
     }
 
     /// Whether `text` is drawn whole and inside the window.
@@ -197,7 +195,8 @@ fn long_menus_and_submenus_stay_in_the_window_and_scroll() {
     w.hover(at);
     assert!(!w.visible(last));
     let reached = w.scroll_to(at, last, 30);
-    let low: Vec<_> = w.texts.iter().filter(|(_, r, _)| r.left() > object.x + 60.0 && r.top() > 560.0).map(|(t, r, c)| (t.clone(), r.top(), c.height())).collect();
+    let low: Vec<_> =
+        w.texts.iter().filter(|(_, r, _)| r.left() > object.x + 60.0 && r.top() > 560.0).map(|(t, r, c)| (t.clone(), r.top(), c.height())).collect();
     assert!(reached, "{last} is reached in the submenu at {at:?}: {:?}; near the bottom: {low:?}", open_popups(&w));
 }
 

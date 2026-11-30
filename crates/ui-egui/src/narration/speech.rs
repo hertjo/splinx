@@ -202,6 +202,7 @@ impl Words {
 }
 
 /// A worker's answer: the sound's file and its words, or why it failed.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 type Answer = (String, Result<(String, Option<Words>), String>);
 
 /// The lines' sounds: what is made, what is being made, what failed.

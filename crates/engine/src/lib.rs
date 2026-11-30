@@ -32,7 +32,7 @@ pub mod units;
 
 /// The Splinx support folder ([`agent_workspace::support_dir`]), where presets and templates of your own are kept.
 /// The web build has no file system for them: none there, so callers fall back to the built-in ones.
-pub(crate) fn support_dir() -> Option<std::path::PathBuf> {
+pub fn support_dir() -> Option<std::path::PathBuf> {
     #[cfg(not(target_arch = "wasm32"))]
     return agent_workspace::support_dir();
     #[cfg(target_arch = "wasm32")]

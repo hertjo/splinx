@@ -111,7 +111,9 @@ fn the_window_menu_and_the_panel_open_every_library() {
         .map(|e| e.params["library"].clone())
         .collect();
     assert_eq!(opened, STYLE_LIBRARIES.iter().map(|b| json!(b.id)).collect::<Vec<_>>());
-    let has = |cmd: &str| entries.iter().any(|e| e.path == ["Window", "Libraries", "Graphic Style Libraries"] && e.command.as_deref() == Some(cmd) && e.enabled);
+    let has = |cmd: &str| {
+        entries.iter().any(|e| e.path == ["Window", "Libraries", "Graphic Style Libraries"] && e.command.as_deref() == Some(cmd) && e.enabled)
+    };
     assert!(has("window.graphicStyleLibrary.other") && has("ui.saveGraphicStyleLibrary"));
     assert!(!entries.iter().any(|e| e.path == ["Window", "Libraries", "Graphic Style Libraries", "User Defined"]), "empty slots are hidden");
     // The Graphic Styles panel's library button and menu.
