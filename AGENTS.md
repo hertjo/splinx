@@ -1,16 +1,17 @@
-# Splinx — instructions for agents
+# Splinx: notes for coding agents
 
-Splinx is a clean-room, open-source, Rust-native vector illustration app targeting Adobe Illustrator parity (and beyond). It runs natively on macOS, Windows and Linux, and on the web via WASM.
+Splinx is an open-source, Rust-native vector app for maths figures and explainer videos. It runs on macOS,
+Windows and Linux, and in the browser via WASM. Human contributors: [CONTRIBUTING.md](CONTRIBUTING.md) is the
+short version of this file.
 
-## Start every session here
-1. Read [`ROADMAP.md`](ROADMAP.md#by-dimension): where we stand by dimension, **where we're lacking** (the prioritized gap list) and **where we're going**. Unless the user gives you a task, pick work from that list.
-2. Read `plan/STATUS.md` (local session notes, may lag the ROADMAP), then the task in `plan/execution-plan.md` §3 and the relevant `plan/architecture.md` section. Behaviour reference: `plan/illustrator/*.md`.
-3. Follow the autonomous operation protocol (`plan/execution-plan.md` §7): orient → plan → implement + test → verify → record → commit. Don't stop to ask unless §7 lists the decision as the user's.
-
-`plan/` is gitignored (local only).
+## Start here
+1. Read [`ROADMAP.md`](ROADMAP.md) for where things stand and what's next. Unless you were given a task, pick work
+   from its "Next" list. Vector-editor gaps are listed area by area in [`docs/parity.md`](docs/parity.md).
+2. Maintainers may keep local notes in the gitignored `plan/` folder. Read `plan/STATUS.md` when it exists.
+3. Work in small steps: plan, implement with tests, verify (look at the result), then commit.
 
 ## Non-negotiables
-- **Clean-room.** Never read, disassemble or copy anything inside the Illustrator bundle (names/listings only). Never copy Adobe icons, artwork, presets or wording beyond feature names. Behaviour comes from public docs and black-box observation of the running app with synthetic documents only (screenshots by window id, stored under `plan/illustrator/screenshots/`, never committed). Never copy GPL/AGPL code (Inkscape, lib2geom…).
+- **Clean-room.** Never read, disassemble or copy anything from proprietary apps. Never copy their icons, artwork, presets or wording beyond feature names. Behaviour comes from public docs and black-box observation with synthetic documents only; reference screenshots are never committed. Never copy GPL/AGPL code (Inkscape, lib2geom…).
 - **Assets: no Adobe iconography or images — ever (absolute rule, from the project owner).**
   - Never add, copy, trace, redraw-from, embed or ship any icon, image, artwork, cursor, preset, swatch/brush/symbol/pattern/style library, ICC profile or screenshot from Adobe products or from any other source whose licence doesn't allow it.
   - Every image, icon, font or other asset must be one of:
@@ -23,7 +24,6 @@ Splinx is a clean-room, open-source, Rust-native vector illustration app targeti
   - **Never commit a font file beyond the bundled fonts listed in [`ASSETS.md`](ASSETS.md).** Chinese, Japanese and Korean text (documents and UI) uses the installed system fonts. Details: `docs/development.md` › Fonts.
   - Code and original assets are MIT (`LICENSE-MIT`, `NOTICE`).
   - Prefer art generated in code for defaults (swatches, brushes, symbols, patterns, cursors). If the provenance of an asset is unclear, don't add it.
-  - Reference screenshots of Illustrator stay local under the gitignored `plan/` and are never committed, published or used as assets.
 - **Never crash: no panics in shipped code.** A crash loses the user's unsaved work. Files, pasted data, MCP and control messages, and command params are all untrusted input.
   - Fallible work returns `Result` (or `Option`); callers handle it or propagate it with `?`. Failures reach the user as an error message (`EngineError` for commands, the crate's own error type or `String` below the engine), never as an abort.
   - Workspace clippy lints ban these outside tests, so `cargo xtask ci` fails on them: `unwrap()`, `expect()`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`. Use instead: `?`, `.ok_or(…)?`, `let … else { return … }`, `if let`, `unwrap_or` / `unwrap_or_default` / `unwrap_or_else`, `.first()` / `.last()` / `.split_last()`, and a real error for a match arm you believe is impossible.
@@ -37,19 +37,19 @@ Splinx is a clean-room, open-source, Rust-native vector illustration app targeti
 - **The UI is thin**: panels read engine state and act through `app.run(id, params)`. Colours come from `theme::Tokens`.
 - **Rust only** (no handwritten JS/TS). **Never break wasm** (`cargo xtask wasm`). Exception: `clients/python` is the Python client and figure-drawing package (not part of the app); keep it in step with the control protocol.
 - **Test corpora.** Never commit large binary fixtures to this repo; fetch them pinned by commit and sha256-verified (`cargo xtask corpus`).
-- **Quality gates** before every commit: `cargo xtask ci` (fmt, clippy -D warnings including the no-panic lints, tests, layers, wasm). One task id per commit (`M2.1: pen tool`).
+- **Quality gates** before every commit: `cargo xtask ci` (fmt, clippy -D warnings including the no-panic lints, tests, assets, brands, layers, wasm). Small PRs, one change each, with a plain description of what changed and how it was checked.
+- **Cross-platform.** Every feature works on macOS, Windows and Linux; desktop-only code sits behind `#[cfg(not(target_arch = "wasm32"))]`.
+- **Docs.** When a change affects what a reader should know, update `docs-site/content/docs` (and `docs/` for internals) in the same PR.
 
 ## Running and looking at the app
 - `cargo run --release -p splinx -- --control 7979 [file.svg|file.splinx]` (sibling apps' agents use the same default port: if the log says it failed to bind, pick another port — otherwise your requests reach a different app).
 - Drive it: JSON lines on `127.0.0.1:7979`, e.g. `{"id":1,"method":"engine.execute","params":{"command":"shape.rectangle","params":{"x":10,"y":10,"width":100,"height":50}}}` then `{"id":2,"method":"ui.screenshot","params":{"path":"/tmp/shot.png"}}`. Methods: `crates/ui-egui/src/control.rs`.
-- **For UI work, look at the result** (take `ui.screenshot`, read the PNG) and compare with `plan/illustrator/02-ui-ux.md` / `10-observed-ui.md`. `ui.screenshot` needs a presented frame: if it errors (screen locked), check the art with `ui.render` / `splinx-cli run … --export x.png`, and cover panels with a headless egui frame test (see `panels/transparency.rs` tests).
+- **For UI work, look at the result** (take `ui.screenshot`, read the PNG). `ui.screenshot` needs a presented frame: if it errors (screen locked), check the art with `ui.render` / `splinx-cli run … --export x.png`, and cover panels with a headless egui frame test (see `panels/transparency.rs` tests).
 - **Performance:** `splinx-cli perf` checks the budgets (render/pan/zoom, hit test, save/open, SVG, Pathfinder) on a synthetic 50k-path document; `splinx-cli bench FILE` times one file. Run them before and after renderer, format or geometry changes, on an idle machine (the report warns when the load average makes timings noise).
 - MCP: `splinx-cli mcp` (see `docs/mcp.md`).
-- Shell gotcha: `mv`/`cp` are aliased interactive here — use `/bin/mv -f` / `/bin/cp -f`.
 - Parallel agents: separate `CARGO_TARGET_DIR` per agent; edit only the crates you own; write manifests atomically. Each target dir grows to ~30 GB: delete yours when you finish (a full disk fails links with `errno=28`).
 
 ## Roadmap
-`ROADMAP.md` (committed) is the shared picture of where Splinx stands. It holds status, the honest assessment (by dimension, the gap list, the direction), milestones, the parity table and time-to-parity estimates.
-- When a task lands, update it in the same PR: the milestone row, the parity-table row (score, missing items, hours), "Shipped so far", and the gap list if the gap closed or shrank.
-- Grade by behaviour against `plan/illustrator/`, not by whether a menu item exists. Scores are self-assessed, so err low.
-- Keep the README's Status section in step with the ROADMAP headline.
+[`ROADMAP.md`](ROADMAP.md) is the short public picture; [`docs/parity.md`](docs/parity.md) holds the detailed vector-editor tracking (by dimension, the gap list, milestones, the parity table).
+- When a task lands, update the ROADMAP table if it moves an area forward, and in `docs/parity.md` the milestone row, the parity-table row (score, missing items, hours), "Shipped so far" and the gap list.
+- Grade by behaviour, not by whether a menu item exists. Scores are self-assessed, so err low.

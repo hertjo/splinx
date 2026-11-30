@@ -433,6 +433,8 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/splinx-build.webp` | Johannes Herter | Screen recording of Splinx itself building the app icon (control-channel driven), encoded with cwebp/webpmux | MIT |  |
 | `docs/images/readme-packs.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_packs.py` (1440 px frames encoded with cwebp and webpmux) | MIT |  |
 | `docs/images/readme-math.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_math.py` (1280 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/readme-hero-svd.webp` | Johannes Herter | Rendered by Splinx (the docs site's SVD hero clip, `docs-site/public/media/showcase/hero-svd.mp4`, 880 px frames at 12 fps encoded with img2webp) | MIT |  |
+| `docs/images/readme-python-rose.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_rose.py` (pdftocairo at 144 dpi) | MIT |  |
 | `docs/images/splinx-scripting.webp` | Johannes Herter | Screen recording of Splinx itself, control-channel driven (a short Riemann-sphere script after `clients/python/examples/math/riemann_sphere.py` typed into the Script panel, run, and its timeline played zoomed in), sped up, encoded with cwebp/webpmux | MIT |  |
 | `docs/images/splinx-scripting.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT |  |
 | `docs/images/deck-view.png` | Johannes Herter | Screenshot of Splinx itself showing the Deck view with the owner's lecture deck on integration on manifolds (drawn with Splinx and `sx.deck`) | MIT | The ETH Zürich logo on the slide belongs to ETH Zürich and is shown as part of the owner's lecture slide |
@@ -495,7 +497,6 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/splinx-3d-materials.webp` | Johannes Herter | Screen recording of Splinx (3D and Materials), encoded with img2webp | MIT |  |
 | `docs/images/splinx-3d-materials.mp4` | Johannes Herter | Screen recording of Splinx (3D and Materials) | MIT |  |
 | `docs/images/agent-panel.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT | Same brand-mark note as the WebP above |
-| `docs/images/readme-docs-button.png` | Johannes Herter | README link to the documentation, drawn with Inter and the Splinx mark | MIT |  |
 
 ## Documentation site media (`docs-site/public/media/`)
 
