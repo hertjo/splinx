@@ -81,7 +81,7 @@ fn opening_a_deck_by_folder_json_or_pdf() {
         let st = app.run("deck.status", json!({})).unwrap();
         assert_eq!((st["slides"].as_u64(), st["current"].as_u64(), st["title"].as_str()), (Some(5), Some(1), Some("A talk")));
         assert_eq!(st["animations"][0]["slides"], json!([3, 5]));
-        assert_eq!(st["animations"][0]["script"], json!(dir.join("figs/wave.py").display().to_string()));
+        assert_eq!(st["animations"][0]["script"], json!(dir.join("figs").join("wave.py").display().to_string()));
     }
     let mut app = SplinxApp::new(Session::new(), Default::default());
     assert!(app.run("deck.open", json!({"path": dir.join("figs").display().to_string()})).unwrap_err().contains("not a deck"));

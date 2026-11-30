@@ -86,6 +86,11 @@ impl Tracer {
             instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() }),
         )
         .ok()?;
+        // A software rasteriser (llvmpipe, lavapipe, WARP) counts as no GPU: wgpu's GL backend on llvmpipe times out
+        // locking its context when several threads render at once. The CPU renders instead.
+        if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+            return None;
+        }
         let hardware = hardware && adapter.features().contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY);
         if hardware && let Some(t) = Tracer::make(&adapter, true) {
             return Some(t);

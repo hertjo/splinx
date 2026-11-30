@@ -1,0 +1,3 @@
+# Text files check out with LF on every platform: the engine embeds Markdown and other text with
+# include_str! and parses it by lines, and tests compare files byte for byte.
+* text=auto eol=lf

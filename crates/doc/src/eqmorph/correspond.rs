@@ -605,12 +605,8 @@ pub fn correspond(a: &Spanned, b: &Spanned, o: &MatchOptions) -> Correspondence 
     let (ca, cb) = cls.split_at(a.glyphs.len());
     let mut m = M { a, b, ca: ca.to_vec(), cb: cb.to_vec(), used_a: vec![false; a.glyphs.len()], used_b: vec![false; b.glyphs.len()], pairs: vec![] };
     // glyphs beyond the cap only fade
-    for i in na..a.glyphs.len() {
-        m.used_a[i] = true;
-    }
-    for j in nb..b.glyphs.len() {
-        m.used_b[j] = true;
-    }
+    m.used_a[na..].fill(true);
+    m.used_b[nb..].fill(true);
     let marked = !o.hints.is_empty() || !a.parsed.tags.is_empty() || !o.cancel.is_empty() || a.parsed.atoms.iter().any(|at| at.cancel.is_some());
 
     // 1. cancels: struck out, never paired

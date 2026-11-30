@@ -149,7 +149,7 @@ fn the_examples_menu_inserts_a_snippet_and_the_preview_follows_typing() {
     h.run_steps(2);
     let entries: Vec<&str> = splinx_engine::tikz_examples::EXAMPLES.iter().map(|e| e.label).collect();
     for label in &entries {
-        assert!(h.query_by_label(label).is_some(), "{label} in the menu");
+        assert!(h.query_by_label(label).is_some(), "{label} in the menu (preview error: {:?})", h.state().tikz.preview.error);
     }
     assert!(entries.iter().any(|l| l.starts_with("Transformer")));
     h.get_by_label("Commutative diagram (tikz-cd)").click();

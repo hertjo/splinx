@@ -68,8 +68,8 @@ fn picture(doc: &splinx_doc::Document, r: DocRect, accent: Color32) -> Option<Ve
             *p = image::Rgba([accent.r(), accent.g(), accent.b(), 255]);
         } else if !inside {
             // dimmed, toward a cool grey
-            for c in 0..3 {
-                p.0[c] = (f32::from(p.0[c]) * 0.62 + 18.0) as u8;
+            for c in &mut p.0[..3] {
+                *c = (f32::from(*c) * 0.62 + 18.0) as u8;
             }
         }
     }

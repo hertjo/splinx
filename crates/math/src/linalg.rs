@@ -120,12 +120,12 @@ impl Mat {
             m.a[1][0] = -a[1][0] / d;
             m.a[1][1] = a[0][0] / d;
         } else {
-            for i in 0..3 {
-                for j in 0..3 {
+            for (i, row) in m.a.iter_mut().enumerate() {
+                for (j, e) in row.iter_mut().enumerate() {
                     // cofactor (j, i) over det
                     let (r0, r1) = ((j + 1) % 3, (j + 2) % 3);
                     let (c0, c1) = ((i + 1) % 3, (i + 2) % 3);
-                    m.a[i][j] = (a[r0][c0] * a[r1][c1] - a[r0][c1] * a[r1][c0]) / d;
+                    *e = (a[r0][c0] * a[r1][c1] - a[r0][c1] * a[r1][c0]) / d;
                 }
             }
         }

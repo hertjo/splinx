@@ -609,20 +609,20 @@ mod tests {
         with_timeline(&mut app);
         let s = spec_from(&app, &json!({})).unwrap();
         assert_eq!((s.format, s.width, s.fps, s.bg.clone()), (Format::Mp4, Some(1920), 24.0, Background::Document));
-        assert!(s.path.ends_with("/wave.mp4"), "{}", s.path);
+        assert!(std::path::Path::new(&s.path).ends_with("wave.mp4"), "{}", s.path);
         let s = spec_from(&app, &json!({"preset": "4k", "fps": 60, "path": "/tmp/out"})).unwrap();
         assert_eq!((s.format, s.width, s.fps, s.path.as_str()), (Format::Mp4, Some(3840), 60.0, "/tmp/out.mp4"));
         let s = spec_from(&app, &json!({"format": "webp", "bg": "transparent"})).unwrap();
         assert_eq!(s.bg, Background::Transparent);
         let s = spec_from(&app, &json!({"format": "mov"})).unwrap();
         assert_eq!((s.format, s.bg.clone(), s.width), (Format::Mov, Background::Transparent, Some(1920)), "alpha video: transparent");
-        assert!(s.path.ends_with("/wave.mov"), "{}", s.path);
+        assert!(std::path::Path::new(&s.path).ends_with("wave.mov"), "{}", s.path);
         let s = spec_from(&app, &json!({"preset": "webm", "bg": "document", "path": "/tmp/clip"})).unwrap();
         assert_eq!((s.format, s.bg.clone(), s.path.as_str()), (Format::Webm, Background::Document, "/tmp/clip.webm"));
         let env: Value = serde_json::from_str(&spec_from(&app, &json!({"preset": "mov"})).unwrap().env()).unwrap();
         assert_eq!((env["format"].as_str(), env["bg"].as_str()), (Some("mov"), Some("transparent")));
         let s = spec_from(&app, &json!({"preset": "frames", "bg": "#FF0000"})).unwrap();
-        assert!(s.path.ends_with("/wave-frames") && s.bg == Background::Color("#ff0000".into()));
+        assert!(std::path::Path::new(&s.path).ends_with("wave-frames") && s.bg == Background::Color("#ff0000".into()));
         assert_eq!(spec_from(&app, &json!({"format": "gif"})).unwrap().width, None, "a GIF keeps the animation's size");
         for bad in [
             json!({"format": "avi"}),
@@ -645,12 +645,14 @@ mod tests {
         with_timeline(&mut app);
         app.ui.script.text = "import splinx\n".into();
         let ctx = egui::Context::default();
-        let v = app.run("script.export", json!({"preset": "4k", "path": "/tmp/wave.mp4"})).unwrap();
+        // a folder that exists on every system
+        let out = |name: &str| std::env::temp_dir().join(name).to_string_lossy().into_owned();
+        let v = app.run("script.export", json!({"preset": "4k", "path": out("wave.mp4")})).unwrap();
         assert_eq!(v["state"], "running");
         let job = jobs.lock().unwrap()[0].clone();
         assert_eq!(job.text, "import splinx\n", "the panel's current script, unedited");
         let env: Value = serde_json::from_str(job.export.as_deref().unwrap()).unwrap();
-        assert_eq!((env["width"].as_u64(), env["path"].as_str()), (Some(3840), Some("/tmp/wave.mp4")));
+        assert_eq!((env["width"].as_u64(), env["path"].as_str()), (Some(3840), Some(out("wave.mp4").as_str())));
         assert!(app.run("script.export", json!({})).is_err(), "one at a time");
         let send = |e: ScriptEvent| tx.lock().unwrap().as_ref().unwrap().send(e).unwrap();
         send(ScriptEvent::Stdout(format!("{PREFIX}{}", json!({"total": 4, "name": "wave"}))));
@@ -662,7 +664,7 @@ mod tests {
         let st = app.run("script.export.status", json!({})).unwrap();
         assert_eq!((st["state"].as_str(), st["frames"].as_u64(), st["total"].as_u64()), (Some("running"), Some(2), Some(4)));
         assert!(app.ui.status.contains("2 / 4"), "{}", app.ui.status);
-        let done = json!({"path": "/tmp/wave.mp4", "frames": 4, "fps": 24, "width": 3840, "height": 2160, "size": 1000, "duration": 1.0});
+        let done = json!({"path": out("wave.mp4"), "frames": 4, "fps": 24, "width": 3840, "height": 2160, "size": 1000, "duration": 1.0});
         send(ScriptEvent::Stdout(format!("{PREFIX}{}", json!({"done": done}))));
         send(ScriptEvent::Exit(Some(0)));
         poll(&mut app, &ctx);
@@ -670,11 +672,11 @@ mod tests {
         assert_eq!((st["state"].as_str(), st["width"].as_u64(), st["size"].as_u64()), (Some("done"), Some(3840), Some(1000)));
         assert!(app.ui.status.starts_with("Exported wave.mp4"), "{}", app.ui.status);
         // A script that never exports, and one that fails.
-        app.run("script.export", json!({"path": "/tmp/w2.mp4"})).unwrap();
+        app.run("script.export", json!({"path": out("w2.mp4")})).unwrap();
         send(ScriptEvent::Exit(Some(0)));
         poll(&mut app, &ctx);
         assert!(app.run("script.export.status", json!({})).unwrap()["error"].as_str().unwrap().contains("no animation named \"wave\""));
-        app.run("script.export", json!({"path": "/tmp/w3.mp4"})).unwrap();
+        app.run("script.export", json!({"path": out("w3.mp4")})).unwrap();
         send(ScriptEvent::Stderr("Traceback (most recent call last):".into()));
         send(ScriptEvent::Stderr("  File \"x.py\", line 3".into()));
         send(ScriptEvent::Stderr("RuntimeError: mp4() needs ffmpeg".into()));
@@ -682,7 +684,7 @@ mod tests {
         poll(&mut app, &ctx);
         assert_eq!(app.run("script.export.status", json!({})).unwrap()["error"], "RuntimeError: mp4() needs ffmpeg");
         // Cancel.
-        app.run("script.export", json!({"path": "/tmp/w4.mp4"})).unwrap();
+        app.run("script.export", json!({"path": out("w4.mp4")})).unwrap();
         assert_eq!(app.run("script.export.cancel", json!({})).unwrap()["cancelled"], true);
         assert_eq!(app.run("script.export.status", json!({})).unwrap()["state"], "cancelled");
         assert!(app.run("script.export", json!({"path": "/nonexistent-folder/x.mp4"})).unwrap_err().contains("doesn't exist"));

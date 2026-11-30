@@ -1614,11 +1614,34 @@ mod tests {
 
     use crate::Session;
 
+    /// A session that typesets with the test runner, so the templates with equations open without
+    /// LaTeX installed.
+    fn session() -> Session {
+        let mut s = Session::new();
+        s.typesetter = std::sync::Arc::new(crate::tex::Typesetter::new(Some(crate::tex::tests::FakeRunner::new())));
+        s
+    }
+
+    /// Typesets every equation as one 4 × 6 box. The test runner's box per character of the
+    /// source makes long sources far wider than LaTeX would; this checks where things go on the
+    /// page, not how wide an equation is.
+    struct OneBox;
+
+    impl crate::tex::TexRunner for OneBox {
+        fn svg(&self, _: &crate::tex::TexKey) -> Result<String, crate::tex::TexFailure> {
+            Ok("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 5 9\">\
+                <defs><g><g id=\"glyph-0-0\"><path d=\"M 0 0 L 4 0 L 4 -6 L 0 -6 Z\"/></g></g></defs>\
+                <g><use xlink:href=\"#glyph-0-0\" x=\"0\" y=\"7\"/></g></svg>"
+                .into())
+        }
+    }
+
     #[test]
     fn every_template_opens_in_every_look_inside_its_page() {
         for t in super::TEMPLATES {
             for l in super::LOOKS {
                 let mut s = Session::new();
+                s.typesetter = std::sync::Arc::new(crate::tex::Typesetter::new(Some(std::sync::Arc::new(OneBox))));
                 s.execute("template.new", &json!({"template": t.id, "look": l.id})).unwrap_or_else(|e| panic!("{} {}: {e}", t.id, l.id));
                 let st = s.doc().unwrap();
                 let board = st.doc.artboards[0].rect.inflate(1.0, 1.0);
@@ -1645,7 +1668,7 @@ mod tests {
 
     #[test]
     fn the_fourier_pen_draws_the_curve_its_terms_sum_to() {
-        let mut s = Session::new();
+        let mut s = session();
         s.execute("template.new", &json!({"template": "fourier"})).unwrap();
         let st = s.doc().unwrap();
         let a = st.doc.animation.as_ref().unwrap();
@@ -1669,7 +1692,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sx-my-templates-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         super::TEST_DIR.with(|d| *d.borrow_mut() = Some(dir.clone()));
-        let mut s = Session::new();
+        let mut s = session();
         s.execute("template.new", &json!({"template": "results"})).unwrap();
         let saved = s.execute("template.save", &json!({"name": "Lab: results / v2"})).unwrap();
         assert_eq!(saved["name"], "Lab- results - v2", "a safe file name");
