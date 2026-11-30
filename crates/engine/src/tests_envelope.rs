@@ -217,6 +217,9 @@ fn envelope_options_round_trip_natively_and_old_files_load() {
 /// warped line of type exported the same whatever its bend.
 #[test]
 fn enveloped_type_exports_distorted_in_every_format() {
+    // One fixed export time: PDF writes it in more places than the lines stripped below (XMP, the file ID), and a slow
+    // machine can cross a second between two exports.
+    splinx_doc::metadata::set_fixed_now(Some(1_700_000_000));
     let mut s = session();
     let t = id_of(&s.execute("text.create", &json!({"x": 100, "y": 200, "text": "Envelope", "size": 48})).unwrap());
     sel(&mut s, &[t]);
