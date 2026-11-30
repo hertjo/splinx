@@ -664,8 +664,8 @@ mod tests {
         let s = swarm(1.0);
         for k in 0..10 {
             let f = s.frame_fresh(k as f64 * 0.37);
-            for i in 0..f.len() {
-                assert!(f.age[i] >= 0.0 && f.age[i] <= 1.0);
+            for a in &f.age[..f.len()] {
+                assert!(*a >= 0.0 && *a <= 1.0);
             }
         }
         // a field that blows up loses the particle, not the frame
