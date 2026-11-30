@@ -664,12 +664,22 @@ mod tests {
         assert_eq!(nvm_bin(&nvm), None, "the system's Node: nothing from nvm");
         set("../../etc/passwd");
         assert_eq!(nvm_bin(&nvm), Some(newest));
-        // NVM_DIR wins over ~/.nvm.
+        // NVM_DIR wins over ~/.nvm (node_dirs looks for nothing on Windows).
+        if cfg!(windows) {
+            return;
+        }
         set("24");
         let home = d.0.join("home");
         std::fs::create_dir_all(&home).unwrap();
+        // N_PREFIX points at an empty folder: a Node installed with n in /usr/local (as on CI
+        // runners) would otherwise be found too.
         let nvm_dir = nvm.clone().into_os_string();
-        let var = move |k: &str| (k == "NVM_DIR").then(|| nvm_dir.clone());
+        let no_n = d.0.join("no-n").into_os_string();
+        let var = move |k: &str| match k {
+            "NVM_DIR" => Some(nvm_dir.clone()),
+            "N_PREFIX" => Some(no_n.clone()),
+            _ => None,
+        };
         assert_eq!(node_dirs(Some(&home), &var), [want]);
     }
 

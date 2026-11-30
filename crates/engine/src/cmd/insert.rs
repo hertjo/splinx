@@ -1049,9 +1049,17 @@ mod tests {
 
     use crate::Session;
 
+    /// A session that typesets with the test runner, so the items with equations insert without
+    /// LaTeX installed.
+    fn session() -> Session {
+        let mut s = Session::new();
+        s.typesetter = std::sync::Arc::new(crate::tex::Typesetter::new(Some(crate::tex::tests::FakeRunner::new())));
+        s
+    }
+
     #[test]
     fn every_item_inserts_as_one_undo_step_sized_from_the_label_size_and_centred_where_asked() {
-        let mut s = Session::new();
+        let mut s = session();
         s.execute("file.new", &json!({"preset": "ACM Column"})).unwrap();
         assert_eq!(s.doc().unwrap().doc.label_size(), 8.0);
         for it in super::ITEMS {
