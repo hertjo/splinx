@@ -86,8 +86,8 @@ impl Tracer {
             instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() }),
         )
         .ok()?;
-        // A software rasteriser (llvmpipe, lavapipe, WARP) is slower than the CPU renderer, and wgpu's GL backend on one
-        // times out locking its context when several threads render at once: the CPU renders instead.
+        // A software rasteriser (llvmpipe, lavapipe, WARP) counts as no GPU: wgpu's GL backend on llvmpipe times out
+        // locking its context when several threads render at once. The CPU renders instead.
         if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
             return None;
         }
