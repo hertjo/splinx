@@ -627,6 +627,9 @@ mod tests {
         None
     }
 
+    // nvm is a Unix tool (node_dirs looks for nothing on Windows), and its alias names, such as
+    // `lts/*`, aren't valid Windows file names.
+    #[cfg(unix)]
     #[test]
     fn nvm_follows_its_default_alias() {
         let d = dir("nvm");
@@ -664,10 +667,7 @@ mod tests {
         assert_eq!(nvm_bin(&nvm), None, "the system's Node: nothing from nvm");
         set("../../etc/passwd");
         assert_eq!(nvm_bin(&nvm), Some(newest));
-        // NVM_DIR wins over ~/.nvm (node_dirs looks for nothing on Windows).
-        if cfg!(windows) {
-            return;
-        }
+        // NVM_DIR wins over ~/.nvm.
         set("24");
         let home = d.0.join("home");
         std::fs::create_dir_all(&home).unwrap();

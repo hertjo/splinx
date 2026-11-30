@@ -610,7 +610,10 @@ mod tests {
         assert!((a["settings"]["params"]["scale"].as_f64().unwrap() - 0.2).abs() < 1e-9);
         let b = s.execute("anim.queue.add", &json!({"preset": "lottie", "path": tmp.join("web").to_string_lossy()})).unwrap();
         assert!(b["path"].as_str().unwrap().ends_with("web.json"), "{b}");
-        s.execute("anim.queue.add", &json!({"preset": "tiny", "path": "/nonexistent-root-dir/x/y"})).unwrap();
+        // a folder inside a file can't be made on any system (a root folder can on Windows)
+        std::fs::create_dir_all(&tmp).unwrap();
+        std::fs::write(tmp.join("file"), "").unwrap();
+        s.execute("anim.queue.add", &json!({"preset": "tiny", "path": tmp.join("file").join("x").to_string_lossy()})).unwrap();
         let r = s.execute("anim.queue.run", &json!({})).unwrap();
         assert_eq!(r["rendered"], 2, "{r}");
         assert_eq!(r["failed"], 1, "a failure is recorded, the rest render: {r}");

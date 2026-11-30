@@ -6,16 +6,18 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use egui::{Sense, Stroke, StrokeKind, Ui, vec2};
 use serde_json::json;
 use splinx_engine::cmd::insert::{ITEMS, Item};
+use splinx_engine::tex::Typesetter;
 
 use crate::SplinxApp;
 use crate::theme::{self, Tokens};
 
-/// A thumbnail of `it`, made once per size in a scratch document of its own.
-fn thumb(ui: &Ui, it: &Item, px: u32) -> Option<egui::TextureHandle> {
+/// A thumbnail of `it`, made once per size in a scratch document of its own, its equations set by `typesetter`.
+fn thumb(ui: &Ui, it: &Item, px: u32, typesetter: &Arc<Typesetter>) -> Option<egui::TextureHandle> {
     thread_local! {
         static RENDERER: RefCell<splinx_render::Renderer> = RefCell::new(splinx_render::Renderer::new());
         static CACHE: RefCell<HashMap<(&'static str, u32), Option<egui::TextureHandle>>> = RefCell::new(HashMap::new());
@@ -25,6 +27,7 @@ fn thumb(ui: &Ui, it: &Item, px: u32) -> Option<egui::TextureHandle> {
     }
     let made = (|| {
         let mut s = splinx_engine::Session::new();
+        s.typesetter = typesetter.clone();
         s.execute("file.new", &json!({"width": 400, "height": 300})).ok()?;
         s.edit("Size", |d, _| {
             d.label_size = Some(10.0);
@@ -225,6 +228,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     }
     let tile = vec2(((ui.available_width() - 12.0) / 2.0).clamp(96.0, 160.0), 0.0);
     let thumb_h = tile.x * 0.62;
+    let typesetter = app.session.typesetter.clone();
     let yours: Vec<Mine> = {
         let words: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
         mine(ui)
@@ -274,7 +278,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             for pair in row.chunks(2) {
                 ui.horizontal(|ui| {
                     for it in pair {
-                        let resp = paint_tile(ui, &t, vec2(tile.x, thumb_h + 24.0), thumb_h, it.name, |ui, px| thumb(ui, it, px));
+                        let resp = paint_tile(ui, &t, vec2(tile.x, thumb_h + 24.0), thumb_h, it.name, |ui, px| thumb(ui, it, px, &typesetter));
                         if resp.on_hover_text(format!("Insert {} at the centre of the view", it.name)).clicked() {
                             clicked = Some(it.id);
                         }
@@ -326,10 +330,12 @@ mod tests {
 
     #[test]
     fn every_item_has_a_thumbnail() {
+        // equations set without LaTeX, so the test runs where it isn't installed
+        let typesetter = Arc::new(Typesetter::new(Some(Arc::new(splinx_testkit::fixtures::BoxTypesetter))));
         let ctx = egui::Context::default();
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             for it in ITEMS {
-                assert!(thumb(ui, it, 64).is_some(), "{}", it.id);
+                assert!(thumb(ui, it, 64, &typesetter).is_some(), "{}", it.id);
             }
         });
         out.textures_delta.clear();
