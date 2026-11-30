@@ -52,9 +52,10 @@ def find_cli() -> str:
         return on_path
     repo = Path(__file__).resolve().parents[3]
     for profile in ("release", "debug"):
-        exe = repo / "target" / profile / "splinx-cli"
-        if exe.is_file():
-            return str(exe)
+        for name in ("splinx-cli", "splinx-cli.exe"):
+            exe = repo / "target" / profile / name
+            if exe.is_file():
+                return str(exe)
     raise FileNotFoundError(
         "splinx-cli not found: build it (cargo build --release -p splinx-cli) or set SPLINX_CLI to its path"
     )
