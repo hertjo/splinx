@@ -1,4 +1,4 @@
-"""3D axes with ticks (Manim's ThreeDAxes): numbered axes with cone tips and an xy grid plane through a shaded
+"""3D axes with ticks: numbered axes with cone tips and an xy grid plane through a shaded
 sphere, with a helix winding around it, seen from a moving camera. The numbers stay upright and face the viewer;
 the parts of the axes, the grid and the helix inside or behind the sphere are hidden.
 
