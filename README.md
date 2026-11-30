@@ -11,10 +11,10 @@ script it from Python, or let an agent drive it over MCP, and all three edit the
 vector PDFs, SVGs, slides and videos.
 
 <p align="center">
-  <img src="docs/images/readme-hero-svd.webp" width="760" alt="A singular value decomposition, animated: a matrix A = UΣVᵀ on a tilted grid, a shape is turned by Vᵀ, stretched along the axes by Σ and turned again by U, with the ellipse and σ₁u₁, σ₂u₂ drawn on top">
+  <img src="docs/images/readme-hero-split.webp" width="100%" alt="Left: the Splinx window, sped up, where a plane under the matrix [[1, 0], [1, 1.5]] with its singular vectors is inserted, the matrix typed into the Linear Map dialog, keys set on the Timeline, the equation A = UΣVᵀ typed and the animation rendered. Right: the full SVD animation rendered by Splinx, a grid turned by Vᵀ, stretched by Σ and turned by U, with the ellipse and σ₁u₁, σ₂u₂">
 </p>
 
-<p align="center"><sub>The SVD of a 2×2 matrix, step by step. Drawn and animated in Splinx.</sub></p>
+<p align="center"><sub>Left: an SVD figure built by hand in Splinx, sped up. Right: the full SVD animation, rendered by Splinx.</sub></p>
 
 There are no prebuilt downloads yet. To try it, [build it](#-build-it): with Rust installed it's one
 `cargo run` on macOS, Linux or Windows.
