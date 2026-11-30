@@ -152,8 +152,7 @@ the frames it occurs in (`[frames 3-5]`). Pass options as a dict: `check={"scale
 
 ## Text in ordinary fonts
 
-`sx.text` sets text in any bundled or installed font (Manim's `Text`, beside `sx.tex` for LaTeX, Manim's
-`MathTex`). The engine's own type engine lays it out (shaping, kerning, ligatures, fallback fonts for missing
+`sx.text` sets text in any bundled or installed font (beside `sx.tex` for LaTeX). The engine's own type engine lays it out (shaping, kerning, ligatures, fallback fonts for missing
 glyphs) and it is drawn as glyph outlines. It therefore animates like LaTeX: `sx.Write` traces the glyphs,
 `sx.FadeIn(…, lag=…)` and `sx.Type` go glyph by glyph, and `sx.Transform` pairs the same glyphs between two
 texts (an anagram's letters fly to their new places).
@@ -952,7 +951,7 @@ cameras smoothly, easing in and out. `fit="sphere"` keeps the scale fixed while 
 ### 3D axes with ticks
 
 `sx.ThreeDAxes(W, H, x_range=(-3, 3, 1), y_range=…, z_range=…, camera=…)` is a `Scene3D` whose box is the ranges,
-one unit as long on every axis; after `place()`, `S.axes()` draws Manim's ThreeDAxes: axis lines through `origin`
+one unit as long on every axis; after `place()`, `S.axes()` draws 3D axes: axis lines through `origin`
 with cone tips, tick marks at the ranges' steps (or `step=`, `ticks={"x": [...]}`), numbers (`fmt`), the axis names
 at the tips and optional grid planes (`planes="xy"`, `("xy", "xz")` or `{"xy": -2}` for a floor).
 
@@ -974,8 +973,8 @@ numbers or name. `text=` takes another label function, e.g. a plain font.
 
 ### 3D arrows
 
-`S.arrow(start, end)` and `S.arrows(starts, ends | vectors=…)` draw arrows with a round shaft and a cone tip
-(Manim's `Arrow3D` / `Vector`), shaded by the same camera-fixed light as the solids. Thickness and tip are in pt, so
+`S.arrow(start, end)` and `S.arrows(starts, ends | vectors=…)` draw arrows with a round shaft and a cone tip,
+shaded by the same camera-fixed light as the solids. Thickness and tip are in pt, so
 an arrow looks the same whatever the box's units; one too short for its tip shrinks with it. By default they go
 into the z-buffer (before `place()`), all arrows in one vectorized pass, so they hide and are hidden by surfaces,
 solids and each other per pixel; `render="vector"` (after `place()`) draws each as its projected silhouette

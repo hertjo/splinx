@@ -1,4 +1,4 @@
-"""Plain text in ordinary fonts (Manim's Text): a title written in Inter SemiBold, an anagram whose letters fly to
+"""Plain text in ordinary fonts: a title written in Inter SemiBold, an anagram whose letters fly to
 their new places in Source Serif 4, a line typed in JetBrains Mono and a caption in a light weight. Every label is
 glyph outlines, so Write traces them and Transform pairs the same glyphs.
 
