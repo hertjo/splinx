@@ -244,7 +244,11 @@ fn protected(p: &Path, cwd: &Path) -> bool {
 pub fn shown(p: &Path) -> String {
     match home().map(|h| resolve(&h)).and_then(|h| p.strip_prefix(&h).ok().map(Path::to_path_buf)) {
         Some(rel) if !rel.as_os_str().is_empty() => format!("~/{}", rel.display()),
-        _ => p.display().to_string(),
+        // Windows' verbatim prefix (`\\?\C:\…`, from resolving the path) isn't shown.
+        _ => {
+            let s = p.display().to_string();
+            s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s)
+        }
     }
 }
 
