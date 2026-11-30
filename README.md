@@ -11,10 +11,10 @@ script it from Python, or let an agent drive it over MCP, and all three edit the
 vector PDFs, SVGs, slides and videos.
 
 <p align="center">
-  <img src="docs/images/readme-hero-split.webp" width="100%" alt="Left: the Splinx window, sped up, where a plane under the matrix [[1, 0], [1, 1.5]] with its singular vectors is inserted, the matrix typed into the Linear Map dialog, keys set on the Timeline, the equation A = UΣVᵀ typed and the animation rendered. Right: the full SVD animation rendered by Splinx, a grid turned by Vᵀ, stretched by Σ and turned by U, with the ellipse and σ₁u₁, σ₂u₂">
+  <img src="docs/images/readme-hero-split.webp" width="100%" alt="Left: the Splinx window, sped up: a grid drawn with the grid tool, the axes, î, ĵ, the unit circle and the right singular vectors drawn as lines, the Splinx mark placed, all grouped under a Linear Map with the matrix [[1, 0], [1, 1.5]] typed in, T keyed on the Timeline so the circle becomes the ellipse, A = UΣVᵀ and the σ labels typed as equations, the figure rendered, then the SVD script pasted into the Script panel, run, and its animation played. Right: that animation, a grid turned by Vᵀ, stretched by Σ and turned by U, with the ellipse and σ₁u₁, σ₂u₂">
 </p>
 
-<p align="center"><sub>Left: an SVD figure built by hand in Splinx, sped up. Right: the full SVD animation, rendered by Splinx.</sub></p>
+<p align="center"><sub>Left: the SVD figure built by hand in Splinx, then its animation script run in the app, sped up. Right: the rendered animation.</sub></p>
 
 There are no prebuilt downloads yet. To try it, [build it](#-build-it): with Rust installed it's one
 `cargo run` on macOS, Linux or Windows.

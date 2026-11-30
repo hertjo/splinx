@@ -7,12 +7,15 @@
 //!
 //! A scene: `{"size": [w, h], "fps": 30, "setup": [[command, params], …], "steps": [step, …]}` where a step is
 //! `{"move": target}` (glide there), `{"click": target}` (`"with": "Alt"`: modifiers held, shown as a key chip), `{"doubleClick": target}`, `{"rightClick": target}` (a context menu), `{"drag": [target, target, …]}` (button held through every
-//! point: a stroke as drawn by hand), where a target is a label, `[x, y]` on screen, `{"at": label, "dx", "dy"}` (that far from a control) or
+//! point: a stroke as drawn by hand; a `{"key": name}` among them is pressed while the button is held), where a target is a label, `[x, y]` on screen, `{"at": label, "dx", "dy"}` (that far from a control) or
 //! `{"doc": [x, y]}` (a point of the document, where the canvas shows it),
 //! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"scroll": [dx, dy]}` (the wheel, in points; `[dx, dy, "Cmd"]` with modifiers held), `{"run": [command, params]}`,
 //! `{"wait": seconds}`, `{"speak": true}` (the scene's `"mic"`, a WAV file in the scenes' folder, played into a virtual microphone in
 //! real time from here on). `"realtime": true` runs the app's clock at the film's frame rate (double clicks need it). `"typeset": true` typesets equations (and step sources) in the setup as it goes, so a scene needs no precomputed outlines. `"python": true` lets the app run the package's Python (`$SX_FILM_PYTHON`, else
-//! `python3`, with `clients/python` on its path), for scenes that speak or recognise. A label is matched
+//! `python3`, with `clients/python` on its path), for scenes that speak, recognise or run scripts. `"pick": [path, …]`
+//! answers the app's open and place dialogs in turn (File › Place…, Open Script…), and `"clipboard": path` is the text
+//! another app copied, so ⌘V pastes it (paths relative to the scenes' folder). With `"python": true` the Script panel
+//! runs too: a loopback control server and a runner stand in for the desktop host's. A label is matched
 //! exactly first, then as the start of a control's label; `"Label#2"` takes the second match.
 //!
 //! Frames are 2 px a point, so a scene may be up to 4,096 points a side (1920 × 1080 is fine); `file.open` (in the setup
@@ -40,6 +43,138 @@ struct Film {
 /// The wgpu renderer without the test harness's own pointer: the harness paints a small triangle at the hover
 /// position on every render, which showed in the clips as a second pointer under the one film.py draws.
 struct NoCursor(egui_kittest::wgpu::WgpuTestRenderer);
+
+/// The system clipboard as another app left it: the scene's `"clipboard"` text, and whatever the app copies after.
+struct Clipboard(Vec<splinx_engine::cmd::clipboard::Flavour>);
+
+impl crate::SystemClipboard for Clipboard {
+    fn write(&mut self, flavours: &[splinx_engine::cmd::clipboard::Flavour]) -> Result<(), String> {
+        self.0 = flavours.to_vec();
+        Ok(())
+    }
+    fn holds_ours(&mut self) -> bool {
+        false
+    }
+    fn read(&mut self, mimes: &[&'static str]) -> Option<splinx_engine::cmd::clipboard::Flavour> {
+        mimes.iter().find_map(|m| self.0.iter().find(|f| f.mime == *m).cloned())
+    }
+    fn has(&mut self, mimes: &[&'static str]) -> bool {
+        self.read(mimes).is_some()
+    }
+}
+
+/// The desktop host's script services for a filmed app: the loopback control server scripts talk to (JSON lines, one
+/// request and one reply per line) and a runner that starts the script with `$SX_FILM_PYTHON` and streams its output.
+mod host {
+    use std::io::{BufRead, BufReader, Write};
+    use std::sync::mpsc::channel;
+
+    use serde_json::{Value, json};
+
+    use crate::{ControlRequest, ScriptEvent, ScriptJob, ScriptRun};
+
+    pub fn start_control(ctx: egui::Context) -> Result<(u16, std::sync::mpsc::Receiver<ControlRequest>), String> {
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
+        let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+        let (tx, rx) = channel::<ControlRequest>();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let (tx, ctx) = (tx.clone(), ctx.clone());
+                std::thread::spawn(move || {
+                    let Ok(read) = stream.try_clone() else { return };
+                    let mut out = stream;
+                    for line in BufReader::new(read).lines() {
+                        let Ok(line) = line else { return };
+                        let Ok(req) = serde_json::from_str::<Value>(&line) else { return };
+                        let method = req["method"].as_str().unwrap_or_default().to_string();
+                        let (r, reply) = ControlRequest::new(method, req.get("params").cloned().unwrap_or(json!({})));
+                        if tx.send(r).is_err() {
+                            return;
+                        }
+                        ctx.request_repaint();
+                        let mut answer = reply.recv().unwrap_or_else(|_| json!({"ok": false, "error": "the app is gone"}));
+                        if let Some(o) = answer.as_object_mut() {
+                            o.insert("id".into(), req.get("id").cloned().unwrap_or(Value::Null));
+                        }
+                        if writeln!(out, "{answer}").and_then(|()| out.flush()).is_err() {
+                            return;
+                        }
+                    }
+                });
+            }
+        });
+        Ok((port, rx))
+    }
+
+    pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
+        let dir = std::env::temp_dir().join(format!("sx-film-script-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let path = match (&job.path, job.saved) {
+            (Some(p), true) => std::path::PathBuf::from(p),
+            _ => {
+                let p = dir.join("script.py");
+                std::fs::write(&p, &job.text).map_err(|e| e.to_string())?;
+                p
+            }
+        };
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut cmd = std::process::Command::new(std::env::var("SX_FILM_PYTHON").unwrap_or_else(|_| "python3".into()));
+        cmd.arg(&path)
+            .current_dir(&dir)
+            .env("PYTHONPATH", root.join("clients/python"))
+            .env("PYTHONUNBUFFERED", "1")
+            .env("SPLINX_TMP", dir.join("tmp"))
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        match &job.export {
+            Some(spec) => cmd.env("SPLINX_EXPORT", spec).env_remove("SPLINX_LIVE").env_remove("SPLINX_PORT"),
+            None => cmd.env("SPLINX_PORT", job.port.to_string()).env("SPLINX_LIVE", "1").env_remove("SPLINX_EXPORT"),
+        };
+        if let Some(q) = &job.quick {
+            cmd.env("SPLINX_QUICK", q);
+        }
+        let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+        let (tx, rx) = channel();
+        let mut readers = vec![];
+        if let Some(o) = child.stdout.take() {
+            let tx = tx.clone();
+            readers.push(std::thread::spawn(move || {
+                BufReader::new(o).lines().map_while(Result::ok).for_each(|l| drop(tx.send(ScriptEvent::Stdout(l))))
+            }));
+        }
+        if let Some(e) = child.stderr.take() {
+            let tx = tx.clone();
+            readers.push(std::thread::spawn(move || {
+                BufReader::new(e).lines().map_while(Result::ok).for_each(|l| drop(tx.send(ScriptEvent::Stderr(l))))
+            }));
+        }
+        let child = std::sync::Arc::new(std::sync::Mutex::new(child));
+        let waiting = child.clone();
+        std::thread::spawn(move || {
+            let code = loop {
+                match waiting.lock().map(|mut c| c.try_wait()) {
+                    Ok(Ok(Some(s))) => break s.code(),
+                    Ok(Ok(None)) => std::thread::sleep(std::time::Duration::from_millis(25)),
+                    _ => break None,
+                }
+            };
+            readers.into_iter().for_each(|r| drop(r.join()));
+            let _ = tx.send(ScriptEvent::Exit(code));
+        });
+        let stop = move || {
+            if let Ok(mut c) = child.lock() {
+                let _ = c.kill();
+            }
+        };
+        Ok(ScriptRun { path: path.to_string_lossy().into_owned(), events: rx, stop: Box::new(stop) })
+    }
+}
+
+/// A path in a scene: relative to the scenes' folder.
+fn scene_path(p: &str) -> std::path::PathBuf {
+    std::path::Path::new(&std::env::var("SX_SCENES").unwrap_or_default()).join(p)
+}
 
 impl egui_kittest::TestRenderer for NoCursor {
     fn handle_delta(&mut self, delta: &mut egui::TexturesDelta) {
@@ -234,13 +369,27 @@ fn film(scene: &Value, dir: &str, dark: bool) {
     let size =
         scene["size"].as_array().map_or(egui::vec2(1000.0, 640.0), |a| egui::vec2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32));
     // files open from disk (file.open in a scene's setup or steps)
-    let services = crate::Services { read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))), ..Default::default() };
+    let mut services = crate::Services { read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))), ..Default::default() };
+    // the open and place dialogs answered in turn ("pick"), the clipboard another app filled ("clipboard")
+    if let Some(picks) = scene["pick"].as_array() {
+        let mut picks: std::collections::VecDeque<String> =
+            picks.iter().filter_map(Value::as_str).map(|p| scene_path(p).to_string_lossy().into_owned()).collect();
+        services.pick_open = Some(Box::new(move |_| picks.pop_front()));
+    }
+    let clipboard_text = scene["clipboard"].as_str().map(|p| std::fs::read_to_string(scene_path(p)).unwrap_or_else(|e| panic!("clipboard {p}: {e}")));
+    if let Some(p) = scene["clipboard"].as_str() {
+        let text = std::fs::read(scene_path(p)).unwrap_or_else(|e| panic!("clipboard {p}: {e}"));
+        let flavour = splinx_engine::cmd::clipboard::Flavour { mime: splinx_engine::cmd::clipboard::TEXT, data: text };
+        services.system_clipboard = Some(Box::new(Clipboard(vec![flavour])));
+    }
     let mut app = SplinxApp::new(Session::new(), services);
     // the pointer is scripted: the app paints no cursor of its own (film.py draws one steady pointer; two would
     // flicker as the app's changed shape from frame to frame)
     app.pointer_synthetic = true;
     app.filming = true;
     if scene["python"].as_bool() == Some(true) {
+        app.services.run_script = Some(Box::new(host::run));
+        app.services.start_control = Some(Box::new(|| host::start_control(egui::Context::default())));
         let program = std::env::var("SX_FILM_PYTHON").unwrap_or_else(|_| "python3".into());
         let pkg = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../clients/python").to_string_lossy().into_owned();
         app.services.python_command = Some(Box::new(move |_| crate::script::PythonCommand {
@@ -348,11 +497,23 @@ fn film(scene: &Value, dir: &str, dark: bool) {
             f.hold(&mut h, 0.25);
         } else if let Some(d) = step.get("drag").and_then(Value::as_array) {
             // through every point given, button held: a straight drag, or a stroke drawn as a hand would
-            let pts: Vec<Pos2> = d.iter().map(|t| locate(&h, t)).collect();
-            f.glide(&mut h, pts[0]);
+            // a point may be {"key": "ArrowUp"}: a key pressed while the button is held (a grid's rows as it is drawn)
+            let first = locate(&h, &d[0]);
+            f.glide(&mut h, first);
             f.press(&mut h, true);
-            for p in &pts[1..] {
-                f.stroke_to(&mut h, *p);
+            for t in &d[1..] {
+                if let Some(k) = t.get("key").and_then(Value::as_str) {
+                    let (m, key, shown) = chord(k);
+                    f.key = Some(shown);
+                    h.event(Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: m });
+                    f.frame(&mut h);
+                    h.event(Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers: m });
+                    f.hold(&mut h, 0.15);
+                    f.key = None;
+                    continue;
+                }
+                let p = locate(&h, t);
+                f.stroke_to(&mut h, p);
             }
             f.press(&mut h, false);
         } else if let Some(text) = step.get("type").and_then(Value::as_str) {
@@ -363,7 +524,12 @@ fn film(scene: &Value, dir: &str, dark: bool) {
         } else if let Some(k) = step.get("key").and_then(Value::as_str) {
             let (m, key, shown) = chord(k);
             f.key = Some(shown);
-            h.event(Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: m });
+            // ⌘V pastes the clipboard's text, as the windowing layer turns it into a paste event
+            let pasted = (m.command && key == Key::V).then(|| clipboard_text.clone()).flatten();
+            match pasted {
+                Some(text) => h.event(Event::Paste(text)),
+                None => h.event(Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: m }),
+            }
             f.frame(&mut h);
             h.event(Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers: m });
             f.hold(&mut h, 0.6);
