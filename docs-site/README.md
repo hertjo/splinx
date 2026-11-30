@@ -92,3 +92,6 @@ python docs-site/scripts/film.py /tmp/film          # → public/media/<scene>.m
 
 `SX_SCENE=<name>` films one scene. The pointer, click ripples and key chips are drawn by `film.py`; each scene is
 filmed in the light and the dark theme, and `<Clip name="<scene>">` shows the one that matches the reader's theme.
+A scene can answer file dialogs (`"pick"`), fill the clipboard for ⌘V (`"clipboard"`), press keys during a drag
+(`{"key": "ArrowUp"}` among its points) and, with `"python": true`, run scripts from the Script panel; the steps are
+listed at the top of `crates/ui-egui/src/tests_film.rs`.
