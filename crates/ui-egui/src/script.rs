@@ -2180,7 +2180,8 @@ mod tests {
         assert_eq!(n.command.as_deref(), Some("python3 -m pip install opencv-python"));
         assert!(!n.uv);
         let n = missing_note(&m("numpy"), None, "/My Pythons/python3");
-        assert!(n.command.unwrap().starts_with('\''), "a path with a space is quoted");
+        let quote = if cfg!(windows) { '"' } else { '\'' };
+        assert!(n.command.unwrap().starts_with(quote), "a path with a space is quoted");
     }
 
     #[test]

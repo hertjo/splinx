@@ -335,15 +335,20 @@ pub fn child_path() -> OsString {
     compose(std::env::var_os("PATH").as_deref(), &extra, login_path().as_deref())
 }
 
-/// `name` with the platform's executable suffix.
-fn exe(name: &str) -> String {
-    if cfg!(windows) && Path::new(name).extension().is_none() { format!("{name}.exe") } else { name.to_string() }
+/// The file names `name` runs from: on Windows with each executable suffix (Node's `npx` is
+/// `npx.cmd`), elsewhere `name` itself.
+fn exes(name: &str) -> Vec<String> {
+    if cfg!(windows) && Path::new(name).extension().is_none() {
+        ["exe", "cmd", "bat"].iter().map(|x| format!("{name}.{x}")).collect()
+    } else {
+        vec![name.to_string()]
+    }
 }
 
 /// Where `name` is on `path`.
 pub fn find_in(name: &str, path: &OsStr) -> Option<PathBuf> {
-    let exe = exe(name);
-    std::env::split_paths(path).filter(|d| !d.as_os_str().is_empty()).map(|d| d.join(&exe)).find(|p| p.is_file())
+    let exes = exes(name);
+    std::env::split_paths(path).filter(|d| !d.as_os_str().is_empty()).flat_map(|d| exes.iter().map(move |x| d.join(x))).find(|p| p.is_file())
 }
 
 /// A command-line tool: `$SPLINX_<NAME>`, else on [`child_path`]. Missing: an error naming the
@@ -376,17 +381,19 @@ pub fn tool_at(path: &str, name: &str) -> Result<PathBuf, String> {
         (Some(rest), Some(h)) => h.join(rest),
         _ => PathBuf::from(given),
     };
-    let exe = exe(name);
+    let exes = exes(name);
+    let exe = &exes[0];
+    let first_in = |dirs: &[PathBuf]| dirs.iter().flat_map(|d| exes.iter().map(move |x| d.join(x))).find(|t| t.is_file());
     if p.is_dir() {
-        return [p.join(&exe), p.join("bin").join(&exe)].into_iter().find(|t| t.is_file()).ok_or_else(|| format!("{given} has no {exe} in it"));
+        return first_in(&[p.clone(), p.join("bin")]).ok_or_else(|| format!("{given} has no {exe} in it"));
     }
     if !p.is_file() {
         return Err(format!("{given} doesn't exist"));
     }
-    if p.file_name().is_some_and(|f| f == OsStr::new(&exe)) {
+    if p.file_name().is_some_and(|f| exes.iter().any(|x| f == OsStr::new(x))) {
         return Ok(p);
     }
-    p.parent().map(|d| d.join(&exe)).filter(|t| t.is_file()).ok_or_else(|| format!("there is no {exe} next to {given}"))
+    p.parent().and_then(|d| first_in(&[d.to_path_buf()])).ok_or_else(|| format!("there is no {exe} next to {given}"))
 }
 
 #[cfg(test)]

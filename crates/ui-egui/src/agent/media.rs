@@ -30,12 +30,13 @@ fn named(text: &str, cwd: &str, out: &mut Vec<String>) {
         }
         let path = if let Some(rest) = tok.strip_prefix("~/") {
             format!("{home}/{rest}")
-        } else if tok.starts_with('/') {
-            tok.to_string()
         } else if tok.contains("://") {
             continue;
+        } else if tok.starts_with('/') || Path::new(tok).is_absolute() {
+            // `C:\…` on Windows
+            tok.to_string()
         } else {
-            format!("{}/{tok}", cwd.trim_end_matches('/'))
+            Path::new(cwd).join(tok).to_string_lossy().into_owned()
         };
         if !out.contains(&path) {
             out.push(path);
