@@ -152,6 +152,9 @@ fn script_sounds_are_heard_on_their_sample_past_the_holds() {
 
 #[test]
 fn the_audio_clock_drives_the_frame_shown() {
+    // the clock stands still: the output plays only the frames taken below, however slow the machine
+    let now = 1.0e12;
+    crate::set_test_clock(now);
     let s = Sounds::new();
     let bed = s.pad("bed.wav", 3.0);
     let mut app = app_with(90, 30.0, segs(), json!([{"path": bed, "start": 0.0, "end": 3.0, "volume": 1.0, "offset": 0.0, "kind": "music"}]));
@@ -162,11 +165,12 @@ fn the_audio_clock_drives_the_frame_shown() {
     assert!(matches!(drive(&mut app), Some(Drive::Frame(_))));
     assert!(app.narration.audio.driving);
     let t = app.narration.audio.transport.clone().unwrap();
-    // 1.21 s of sound played: animation time 1.21 → frame 35 (90 frames over 3 s, the last at 3 s: one every 3/89 s) (the position: where the last block began, plus the
-    // time since; a block of no frames marks the moment)
-    let now = crate::now_ms() + 10_000.0;
-    // where the last block began (a moment before it was made: no time since added)
-    let at0 = t.position(0.0);
+    // started from frame 1 (index 0), nothing played yet: no time added
+    let at0 = t.position(now);
+    assert_eq!(at0, app.narration.asm.frame_time(&app.script.timeline, 0));
+    // 1.21 s of sound played: animation time 1.21 → frame 35 (90 frames over 3 s, the last at 3 s: one every 3/89 s)
+    // (the position: where the last block began, plus the time since; a block of no frames marks the moment)
+    let now = now + 10_000.0;
     app.narration.audio.take(58_080 - (at0 * 48_000.0).round() as usize, now).unwrap();
     app.narration.audio.take(0, now).unwrap();
     let at = t.position(now);
@@ -1416,6 +1420,9 @@ fn readout(h: &egui_kittest::Harness<'_, SplinxApp>) -> String {
 
 #[test]
 fn the_tracks_play_button_plays_a_keyframe_animation_and_the_ruler_seeks_it() {
+    // the clock stands still: only the sound taken below moves the playhead
+    let now = 1.0e12;
+    crate::set_test_clock(now);
     let app = keyed_app(true);
     assert_eq!(plays(&app), Plays::Keys);
     with_tracks(app, 1000.0, 300.0, |h| {
@@ -1427,7 +1434,7 @@ fn the_tracks_play_button_plays_a_keyframe_animation_and_the_ruler_seeks_it() {
         assert!(is_playing(h.state()));
         // the sound plays half a second: the playhead follows it
         let app = h.state_mut();
-        let now = crate::now_ms() + 60_000.0;
+        let now = now + 60_000.0;
         app.narration.audio.take(24_000, now).unwrap();
         app.narration.audio.take(0, now).unwrap();
         crate::timeline_sound::position(app, now);

@@ -82,10 +82,29 @@ impl DocMetadata {
     }
 }
 
-/// The current time as Unix seconds (UTC); `None` where the platform has no clock (the web build).
+thread_local! {
+    /// A fixed time for [`now_unix`] on this thread (tests that compare two exports byte for byte).
+    static FIXED_NOW: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
+}
+
+/// Make [`now_unix`] return `t` on the calling thread (`None`: the real clock again). Files exported meanwhile carry
+/// that time in their dates, so two exports of the same document are byte-identical.
+pub fn set_fixed_now(t: Option<i64>) {
+    FIXED_NOW.with(|c| c.set(t));
+}
+
+/// The current time as Unix seconds (UTC) for the dates written into exported files: the thread's fixed time if one
+/// is set ([`set_fixed_now`]), else `SOURCE_DATE_EPOCH` if it holds a number (reproducible builds), else the clock.
+/// `None` where the platform has no clock (the web build).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn now_unix() -> Option<i64> {
     use std::time::{SystemTime, UNIX_EPOCH};
+    if let Some(t) = FIXED_NOW.with(std::cell::Cell::get) {
+        return Some(t);
+    }
+    if let Some(t) = std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|v| v.trim().parse::<i64>().ok()) {
+        return Some(t);
+    }
     SystemTime::now().duration_since(UNIX_EPOCH).ok().and_then(|d| i64::try_from(d.as_secs()).ok())
 }
 #[cfg(target_arch = "wasm32")]

@@ -175,14 +175,27 @@ mod tests {
         h.get_by_label("Render").click();
         h.run_steps(3);
         // the queue renders on its own thread; the dialog follows it
-        let t0 = std::time::Instant::now();
-        while h.state_mut().run("anim.queue.list", json!({})).unwrap().get("running").is_some() && t0.elapsed().as_secs() < 30 {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-        }
+        let l = settle(&mut h);
+        assert_eq!(l["items"][0]["status"], "done", "{l}");
         h.run_steps(2);
         assert!(dir.join("web.json").exists(), "rendered");
         assert!(h.query_by_label("Cancel Rendering").is_none(), "done: no Cancel");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Runs UI frames until the background run is over and the first item has a final status (at most 30 s) → the
+    /// last listing.
+    fn settle(h: &mut egui_kittest::Harness<'_, SplinxApp>) -> serde_json::Value {
+        let t0 = std::time::Instant::now();
+        loop {
+            h.run_steps(1);
+            let l = h.state_mut().run("anim.queue.list", json!({})).unwrap();
+            let fin = !matches!(l["items"][0]["status"].as_str(), Some("waiting" | "rendering"));
+            if (l.get("running").is_none() && fin) || t0.elapsed().as_secs() >= 30 {
+                return l;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
     }
 
     /// Render returns at once: the UI keeps running while the queue renders, the item shows its progress, and
@@ -226,11 +239,7 @@ mod tests {
             h.run_steps(1);
         }
         h.run_steps(2);
-        let t0 = std::time::Instant::now();
-        while h.state_mut().run("anim.queue.list", json!({})).unwrap().get("running").is_some() && t0.elapsed().as_secs() < 30 {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-        }
-        let l = h.state_mut().run("anim.queue.list", json!({})).unwrap();
+        let l = settle(&mut h);
         assert_eq!(l["items"][0]["status"], "cancelled", "{l}");
         let _ = std::fs::remove_dir_all(&dir);
     }

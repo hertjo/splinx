@@ -68,6 +68,7 @@ fn accept_loop(listener: TcpListener, max: usize) {
             open.fetch_sub(1, Ordering::SeqCst);
             // Best effort: the connection is dropped either way.
             let _ = writeln!(stream, "{}", json!({"ok": false, "error": "too many control connections"}));
+            splinx_mcp::control_lines::close_tcp(&stream);
             continue;
         }
         let open = Arc::clone(&open);
@@ -79,8 +80,9 @@ fn accept_loop(listener: TcpListener, max: usize) {
 }
 
 fn serve_stream(stream: TcpStream) {
-    let Ok(read) = stream.try_clone() else { return };
+    let (Ok(read), Ok(close)) = (stream.try_clone(), stream.try_clone()) else { return };
     session(read, stream);
+    splinx_mcp::control_lines::close_tcp(&close);
 }
 
 #[cfg(test)]
