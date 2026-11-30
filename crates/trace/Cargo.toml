@@ -3,6 +3,7 @@ name = "splinx-trace"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Splinx Image Trace: raster to vector tracing (quantize, boundary follow, polygon, Bezier fit)"
 
 [lints]

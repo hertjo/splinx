@@ -3,6 +3,7 @@ name = "splinx-sim"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Splinx simulations: a 2D liquid (Position Based Fluids) drawn as shaded shapes, and a jelly's drop and wobble"
 
 [lints]

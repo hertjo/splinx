@@ -3,6 +3,7 @@ name = "splinx-voice"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Splinx voice: the microphone and speakers, dictation (speech to text) and a voice that reads replies aloud, on the computer or through a cloud service"
 
 [dependencies]

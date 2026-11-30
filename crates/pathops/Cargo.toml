@@ -3,6 +3,7 @@ name = "splinx-pathops"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Splinx path operations: booleans (Pathfinder), shape builder regions, offset, outline stroke, simplify"
 
 [lints]

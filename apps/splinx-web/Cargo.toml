@@ -4,6 +4,7 @@ description = "Splinx in the browser (eframe web runner, WebGPU with WebGL2 fall
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 
 [lints]

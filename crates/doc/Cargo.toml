@@ -3,6 +3,7 @@ name = "splinx-doc"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Splinx document model: artboards, layers, objects, appearance (pure data + serde)"
 
 [lints]

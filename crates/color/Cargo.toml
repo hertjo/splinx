@@ -3,7 +3,8 @@ name = "splinx-color"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Splinx color"
+repository.workspace = true
+description = "Splinx colour: colour models, swatches, gradients, blending, recolouring and colour management"
 
 [lints]
 workspace = true

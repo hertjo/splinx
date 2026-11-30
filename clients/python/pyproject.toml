@@ -4,11 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "splinx"
-version = "0.1.0"
+version = "0.4.0"
 description = "Python client and figure-drawing API for the Splinx vector app"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = ["numpy", "pillow"]
+
+[project.urls]
+Homepage = "https://github.com/hertjo/splinx"
+Documentation = "https://splinx-docs.vercel.app/docs/python"
 
 [project.optional-dependencies]
 test = ["pytest", "pytest-xdist"]  # pytest -n auto: the suite on every core
