@@ -1148,8 +1148,9 @@ mod tests {
 
         // The splinx venv with numpy wins over a virtualenv without; none ready: the first that exists.
         let (home, venv) = (root.join("home"), root.join("venv"));
-        let py = |v: &std::path::Path| if cfg!(windows) { v.join("Scripts/python.exe") } else { v.join("bin/python3") };
-        let splinx_venv = py(&home.join(".cache/splinx-venv"));
+        // one component per join: the paths are compared as text, and Windows separates with `\`
+        let py = |v: &std::path::Path| if cfg!(windows) { v.join("Scripts").join("python.exe") } else { v.join("bin").join("python3") };
+        let splinx_venv = py(&home.join(".cache").join("splinx-venv"));
         for p in [py(&venv), splinx_venv.clone()] {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(&p, "").unwrap();
