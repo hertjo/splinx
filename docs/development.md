@@ -239,9 +239,17 @@ runtime is compiled out of the web build, where the commands say so.
   Collapse All (`agent.expandAll {on?}`); `agent.group {index, open?}` opens or closes one group. Which groups
   are open is kept with the chat; tool calls keep their start and end times for the row's duration. Folded
   entries are never laid out (a 1,500-entry chat draws in ~0.2 ms folded or expanded).
-- **Permissions:** each request shows what the tool will run with Allow once / Allow for session / Deny
-  (`agent.permission`). Allow for session is kept by the panel for that session only, keyed by the tool's
-  name; the agent is answered "once", so no rule persists in its own settings.
+- **Permissions** (`agent/permission.rs`, policy in `splinx_engine::agent_permissions`): every request is
+  judged before a card shows. Reading, Splinx's own commands on the open documents and the agent's reads
+  and edits inside its working folder run at once; a file outside it, a shell command, Python, the network,
+  a plug-in install or a change to the agent's own settings (`.claude/`, `CLAUDE.md`…) shows one card with a
+  sentence, the exact path, command or address, and Allow once / Allow for this workspace / Deny
+  (`agent.permission`). "This workspace" is kept per working folder in `agent-permissions.json` in the
+  support folder, keyed by the exact resource (`agent.permissions {forget?}` lists or clears it); a denial
+  holds for the rest of the turn, so a retry is denied without a second card. The panel's own commands
+  (`agent.*`) are refused to the agent, and synthetic keys and clicks are refused while a card waits. The
+  agent is always answered "once", so no rule persists in its own settings. Every MCP tool declares a
+  permission class in `TOOL_CLASSES` (a test in `splinx-mcp` fails otherwise).
 - **Questions** (`agent/question.rs`): a form elicitation becomes a question card: per question a header chip,
   the text, its options as rows with descriptions (radio buttons for one choice, checkboxes for several) and an
   "Other…" field when the form has one (the adapter's `question_<n>_custom` fields, or a field titled Other);

@@ -1,7 +1,7 @@
 //! The agent and the open document: Splinx's own MCP server (`splinx-cli mcp`, connected to this
 //! app's control port) is handed to every session, so the agent can read the document and act
-//! on it live. Tools that only read (inspect, screenshot) run freely; every tool that changes
-//! the canvas asks first unless the user allowed that tool for the session. Context chips
+//! on it live. Reading and Splinx's own commands on the open documents run without asking; files
+//! outside the working folder, Python and the rest ask first ([`super::permission`]). Context chips
 //! (`@document`, `@selection`, `@script`) attach what the user points at to a message.
 
 use std::path::PathBuf;
@@ -14,39 +14,6 @@ use crate::SplinxApp;
 
 /// The MCP server's name in the agent (its tools show as `mcp__splinx__<tool>`).
 pub const SERVER: &str = "splinx";
-
-/// Splinx MCP tools that only read: they never need the user's approval.
-pub const READ_ONLY_TOOLS: &[&str] = &[
-    "list_commands",
-    "inspect_document",
-    "check_layout",
-    "inspect_ui",
-    "screenshot",
-    "script_status",
-    "script_get",
-    "python_help",
-    "ask_user",
-    "timeline_contact_sheet",
-    "check_animation",
-    "find_examples",
-    "get_example",
-    // Only computes a palette from colours the agent found (a swatch card in a temporary folder).
-    "propose_palette",
-    // These only change what the app shows (a panel, the timeline's frame or playback), never a
-    // document: a card for them only made the agent wait (194 s for the first `open_panel`).
-    "open_panel",
-    "timeline_control",
-    // The Deck view: showing a deck or a slide and reading it (deck_rebuild runs Python and asks).
-    "deck_open",
-    "deck_goto",
-    "deck_status",
-    "deck_sheet",
-    "deck_notes",
-];
-
-/// Splinx tools a session allows once the user allowed another one for it: `script_profile`
-/// runs the Script panel's script (the one `script_run` put there) headless, touching nothing.
-const ALLOWED_WITH: &[(&str, &str)] = &[("script_profile", "script_run")];
 
 /// Characters of one attached context, at most.
 const MAX_CONTEXT: usize = 60_000;
@@ -120,13 +87,7 @@ pub fn mcp_server(app: &mut SplinxApp) -> Result<McpServer, String> {
 /// The Splinx tool a tool call runs (`mcp__splinx__draw_shape`, `splinx/draw_shape`… →
 /// `draw_shape`), if it is one.
 pub fn splinx_tool(name: &str) -> Option<&str> {
-    let n = name.trim();
-    for prefix in ["mcp__splinx__", "splinx__", "splinx/", "splinx."] {
-        if let Some(rest) = n.strip_prefix(prefix) {
-            return Some(rest);
-        }
-    }
-    None
+    splinx_engine::agent_permissions::splinx_tool(name)
 }
 
 /// A tool's title as the chat shows it: MCP tool names (`mcp__splinx__set_paint`) read
@@ -144,25 +105,6 @@ pub fn display_title(title: &str) -> String {
     };
     let server = if server == SERVER { "Splinx".to_string() } else { human(server) };
     format!("{server}: {}", human(tool))
-}
-
-/// Whether a permission request may be granted without asking: a Splinx tool that only reads.
-pub fn auto_allowed(name: Option<&str>, title: &str) -> bool {
-    name.or(Some(title)).and_then(splinx_tool).is_some_and(|t| READ_ONLY_TOOLS.contains(&t))
-}
-
-/// Whether the session's allowed tools (their [`session_key`]s) cover this one: it is among them,
-/// or it is allowed together with one of them ([`ALLOWED_WITH`]).
-pub fn session_allows(allowed: &std::collections::HashSet<String>, key: &str) -> bool {
-    allowed.contains(key)
-        || splinx_tool(key).is_some_and(|t| {
-            ALLOWED_WITH.iter().filter(|(tool, _)| *tool == t).any(|(_, with)| allowed.iter().any(|k| splinx_tool(k) == Some(*with)))
-        })
-}
-
-/// What identifies "the same tool" for Allow for session: its name, else its title.
-pub fn session_key(name: Option<&str>, title: &str) -> String {
-    name.filter(|n| !n.is_empty()).unwrap_or(title).to_string()
 }
 
 fn capped(s: String) -> String {
@@ -237,7 +179,7 @@ pub fn context_parts(app: &mut SplinxApp, chips: &[Chip]) -> Vec<PromptPart> {
 /// its project instructions and skills are ([`super::workspace::note`]).
 pub fn intro(canvas: bool, workspace: Option<&str>) -> PromptPart {
     let tools = if canvas {
-        "The `splinx` MCP server's tools act on the open document live (inspect_document, screenshot, draw_shape, run_command, …). Reading is free; every change asks the user first. Follow the guide in the server's instructions: animations, sliders and data-driven figures are Python scripts (`from splinx import draw as sx`) run with script_run, so they play in the Script panel's timeline; before writing one, call find_examples and adapt the closest example; after building or editing a figure, run check_layout and fix what it finds; before finishing an animation, review it with timeline_contact_sheet and check_animation; never render frames or GIFs with other tools or open a browser; export an animation with timeline_export, never by rewriting or re-running the script. Before non-trivial work whose request leaves real choices open (style, palette, layout, length, scope…), ask with a structured question tool (AskUserQuestion, else the server's ask_user) with 2–4 options and your recommendation first; when blocked, ask rather than work around it."
+        "The `splinx` MCP server's tools act on the open document live (inspect_document, screenshot, draw_shape, run_command, …). Reading and changing the open documents are free; files outside your working folder, Python, shell commands and the network ask the user first, so keep files in your working folder. A request the user denied stays denied: don't retry it, say what you couldn't do. Follow the guide in the server's instructions: animations, sliders and data-driven figures are Python scripts (`from splinx import draw as sx`) run with script_run, so they play in the Script panel's timeline; before writing one, call find_examples and adapt the closest example; after building or editing a figure, run check_layout and fix what it finds; before finishing an animation, review it with timeline_contact_sheet and check_animation; never render frames or GIFs with other tools or open a browser; export an animation with timeline_export, never by rewriting or re-running the script. Before non-trivial work whose request leaves real choices open (style, palette, layout, length, scope…), ask with a structured question tool (AskUserQuestion, else the server's ask_user) with 2–4 options and your recommendation first; when blocked, ask rather than work around it."
     } else {
         "Splinx's canvas tools are not connected in this session."
     };
@@ -273,43 +215,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn script_profile_is_allowed_with_script_run() {
-        let mut allowed = std::collections::HashSet::new();
-        assert!(!session_allows(&allowed, "mcp__splinx__script_profile"));
-        allowed.insert("mcp__splinx__script_run".to_string());
-        assert!(session_allows(&allowed, "mcp__splinx__script_run"));
-        assert!(session_allows(&allowed, "mcp__splinx__script_profile"), "it runs the script script_run put in the panel");
-        assert!(!session_allows(&allowed, "mcp__splinx__draw_shape"));
-        assert!(!session_allows(&allowed, "Bash"));
-        // Only that way round: allowing the profile doesn't allow running scripts in the app.
-        let profile_only: std::collections::HashSet<String> = ["mcp__splinx__script_profile".to_string()].into();
-        assert!(!session_allows(&profile_only, "mcp__splinx__script_run"));
-    }
-
-    #[test]
-    fn splinx_tools_are_recognised_and_read_only_ones_run_freely() {
+    fn splinx_tools_are_recognised() {
         assert_eq!(splinx_tool("mcp__splinx__draw_shape"), Some("draw_shape"));
         assert_eq!(splinx_tool("Bash"), None);
-        assert!(auto_allowed(Some("mcp__splinx__screenshot"), "Screenshot"));
-        assert!(auto_allowed(None, "mcp__splinx__inspect_document"));
-        assert!(!auto_allowed(Some("mcp__splinx__draw_shape"), "Draw"));
-        assert!(auto_allowed(Some("mcp__splinx__python_help"), "Python API help"));
-        assert!(auto_allowed(Some("mcp__splinx__timeline_contact_sheet"), "Timeline contact sheet"));
-        assert!(auto_allowed(Some("mcp__splinx__check_animation"), "Check animation"));
-        assert!(auto_allowed(Some("mcp__splinx__find_examples"), "Find examples"));
-        assert!(auto_allowed(Some("mcp__splinx__get_example"), "Get example"));
-        assert!(auto_allowed(Some("mcp__splinx__propose_palette"), "Propose palette"), "it only computes");
-        assert!(!auto_allowed(Some("mcp__splinx__script_run"), "Run script"), "running a script changes the canvas: it asks");
-        assert!(auto_allowed(Some("mcp__splinx__open_panel"), "Open panel"), "showing a panel needs no approval");
-        assert!(auto_allowed(Some("mcp__splinx__timeline_control"), "Timeline control"));
-        assert!(!auto_allowed(Some("mcp__splinx__script_profile"), "Profile script"), "it runs code: asked unless script_run is allowed");
-        for tool in ["deck_open", "deck_goto", "deck_status", "deck_sheet"] {
-            assert!(auto_allowed(Some(&format!("mcp__splinx__{tool}")), tool), "{tool} only shows or reads");
-        }
-        assert!(!auto_allowed(Some("mcp__splinx__deck_rebuild"), "Rebuild deck"), "a rebuild runs Python and TeX: it asks");
-        assert!(!auto_allowed(Some("Bash"), "ls"));
-        assert_eq!(session_key(Some("mcp__splinx__draw_shape"), "Draw a star"), "mcp__splinx__draw_shape");
-        assert_eq!(session_key(None, "touch x"), "touch x");
         assert_eq!(display_title("mcp__splinx__set_paint"), "Splinx: Set paint");
         assert_eq!(display_title("mcp__my-db__run_query"), "My db: Run query");
         assert_eq!(display_title("Edit notes.txt"), "Edit notes.txt");

@@ -57,13 +57,12 @@ impl Tool {
 }
 
 /// The panel's own words for a way to answer a permission request (the agent's wording shows
-/// on hover): Allow once, Allow for session, Deny.
+/// on hover): Allow once, Allow for this workspace, Deny.
 pub fn choice_label(kind: &str, agent_name: &str) -> String {
     match kind {
         "allow_once" => "Allow once".into(),
-        "allow_always" => "Allow for session".into(),
-        "reject_once" => "Deny".into(),
-        "reject_always" => "Always deny".into(),
+        "allow_workspace" => "Allow for this workspace".into(),
+        "reject_once" | "reject_always" => "Deny".into(),
         _ => agent_name.to_string(),
     }
 }
@@ -72,7 +71,7 @@ pub fn choice_label(kind: &str, agent_name: &str) -> String {
 pub fn answered_label(kind: &str, agent_name: &str) -> String {
     match kind {
         "allow_once" => "Allowed once".into(),
-        "allow_always" => "Allowed for this session".into(),
+        "allow_workspace" | "allow_always" => "Allowed for this workspace".into(),
         "reject_once" | "reject_always" => "Denied".into(),
         _ => agent_name.to_string(),
     }
@@ -83,7 +82,7 @@ pub fn answered_label(kind: &str, agent_name: &str) -> String {
 pub struct Choice {
     pub id: String,
     pub name: String,
-    /// `allow_once`, `allow_always`, `reject_once`, `reject_always`.
+    /// `allow_once`, `allow_workspace` (the panel's), `allow_always`, `reject_once`, `reject_always`.
     pub kind: String,
 }
 
@@ -108,17 +107,21 @@ pub enum Entry {
     Tool(Tool),
     /// The agent's plan: (step, status: `pending`, `in_progress`, `completed`).
     Plan(Vec<(String, String)>),
-    /// The agent asks before running a tool; `answer` is the chosen option's name once answered.
-    /// `tool`: the tool call's id; `detail`: what it will run or change (its input).
+    /// The agent asks before running a tool (`splinx_engine::agent_permissions`); `answer` is what
+    /// was chosen once answered. `title`: one sentence on what will happen; `resource`: exactly
+    /// what (the path, the command, the address); `detail`: more to look at (a script, the agent's
+    /// reason); `tool`: the tool call's id; `key`: what "Allow for this workspace" remembers (empty:
+    /// nothing is remembered); `choices`: the buttons; `options`: the agent's own ways to answer.
     Permission {
         request: u64,
         title: String,
         kind: String,
         tool: String,
-        /// What Allow for session remembers ([`super::canvas::session_key`]).
         key: String,
+        resource: String,
         detail: Option<String>,
         choices: Vec<Choice>,
+        options: Vec<Choice>,
         answer: Option<String>,
     },
     /// The agent asks the user questions ([`super::question`]).
@@ -156,10 +159,12 @@ impl Entry {
             Entry::Thought { text, .. } => json!({"kind": "thought", "text": text}),
             Entry::Tool(t) => json!({"kind": "tool", "id": t.id, "title": t.title, "tool": t.kind, "status": t.status, "diffs": t.diffs.len()}),
             Entry::Plan(steps) => json!({"kind": "plan", "steps": steps.iter().map(|(s, st)| json!({"step": s, "status": st})).collect::<Vec<_>>()}),
-            Entry::Permission { request, title, choices, answer, .. } => json!({
+            Entry::Permission { request, title, resource, detail, choices, answer, .. } => json!({
                 "kind": "permission",
                 "request": request,
                 "title": title,
+                "resource": resource,
+                "detail": detail,
                 "options": choices.iter().map(|c| json!({"id": c.id, "name": c.name, "kind": c.kind})).collect::<Vec<_>>(),
                 "answer": answer,
             }),
@@ -297,6 +302,11 @@ pub struct Runtime {
     pub auth: super::signin::AuthState,
     /// Dictation and the voice reading replies ([`super::voice`]).
     pub voice: super::voice::Voice,
+    /// What "Allow for this workspace" granted, by working folder (loaded on first use from the
+    /// support folder, outside every workspace).
+    pub grants: Option<splinx_engine::agent_permissions::Grants>,
+    /// What the user denied in this turn: asked again, it is denied without a second card.
+    pub denied: std::collections::HashSet<String>,
     /// Tests: the mock agent's login, shared by its connections.
     #[cfg(test)]
     pub mock_auth: Option<std::sync::Arc<splinx_agent::mock::MockAuth>>,

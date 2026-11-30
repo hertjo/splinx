@@ -133,7 +133,9 @@ pub fn save_entries(entries: &[Entry]) -> Vec<Saved> {
                 ended: t.ended,
             },
             Entry::Plan(steps) => Saved::Plan { steps: steps.clone() },
-            Entry::Permission { title, answer, .. } => Saved::Permission { title: title.clone(), answer: answer.clone() },
+            Entry::Permission { title, resource, answer, .. } => {
+                Saved::Permission { title: if resource.is_empty() { title.clone() } else { format!("{title}\n{resource}") }, answer: answer.clone() }
+            }
             Entry::Question(c) => Saved::Question {
                 questions: c.items.iter().map(|i| (i.question.header.clone(), i.question.text.clone())).collect(),
                 answer: c.summary.clone(),
@@ -186,8 +188,10 @@ pub fn load_entries(saved: Vec<Saved>) -> Vec<Entry> {
                 kind: String::new(),
                 tool: String::new(),
                 key: String::new(),
+                resource: String::new(),
                 detail: None,
                 choices: Vec::<Choice>::new(),
+                options: vec![],
                 answer: Some(answer.unwrap_or_else(|| "Not answered".into())),
             },
             Saved::Question { questions, answer } => {

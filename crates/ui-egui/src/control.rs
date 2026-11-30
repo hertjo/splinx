@@ -170,6 +170,12 @@ fn handle_active(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest)
     let s = |k: &str| p.get(k).and_then(Value::as_str);
     // A running script's requests: the document it is about to change, as it was.
     crate::script_changes::before_request(app);
+    // While a permission card waits for the user, synthetic keys and clicks are refused: nothing
+    // driving the app (an agent's press_key, a script) can answer it in the user's place.
+    #[cfg(not(target_arch = "wasm32"))]
+    if matches!(req.method.as_str(), "ui.key" | "ui.text" | "ui.click" | "ui.drag") && crate::agent::permission::waiting(app) {
+        return err("a permission request in the Agent panel is waiting for the user's answer");
+    }
     match req.method.as_str() {
         "engine.execute" | "ui.menu.invoke" | "command" => {
             let Some(id) = s("command").or(s("id")) else { return err("missing `command`") };

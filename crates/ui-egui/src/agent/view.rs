@@ -228,7 +228,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             }
             super::plan::card(ui, steps, env.live);
         }
-        Entry::Permission { request, title, kind: tool_kind, detail, choices, answer, .. } => {
+        Entry::Permission { request, title, kind: tool_kind, resource, detail, choices, answer, .. } => {
             if !prev_agentish {
                 agent_label(ui, kind, name);
             }
@@ -248,10 +248,18 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                 });
                 ui.add_space(4.0);
                 ui.add(egui::Label::new(RichText::new(super::canvas::display_title(title)).size(12.5).color(t.text)).wrap());
+                if !resource.is_empty() {
+                    ui.add_space(4.0);
+                    code_box(ui, None, resource, false, i, env.actions);
+                }
                 if let Some(d) = detail {
                     ui.add_space(4.0);
                     let shown: String = d.lines().take(8).collect::<Vec<_>>().join("\n");
-                    code_box(ui, None, &shown, false, i, env.actions);
+                    if d.starts_with("The agent's reason:") || d.starts_with("Permissions:") {
+                        ui.add(egui::Label::new(RichText::new(shown).size(12.0).color(t.text_dim)).wrap());
+                    } else {
+                        code_box(ui, None, &shown, false, i, env.actions);
+                    }
                 }
                 ui.add_space(8.0);
                 match answer {
@@ -394,6 +402,7 @@ fn pill(ui: &mut Ui, label: &str, primary: bool, danger: bool) -> egui::Response
     let t = Tokens::get(ui.ctx());
     let galley = ui.painter().layout_no_wrap(label.to_string(), theme::semibold(12.0), Color32::PLACEHOLDER);
     let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 24.0, 26.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
     let (fill, fg) = if primary {
         (if resp.hovered() { t.accent } else { t.accent_strong }, Color32::WHITE)
     } else {
