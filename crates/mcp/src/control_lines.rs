@@ -89,6 +89,24 @@ pub fn serve_lines<R: Read, W: Write>(read: R, out: W, handle: impl FnMut(String
     serve_lines_bounded(read, out, MAX_LINE, handle);
 }
 
+/// Close a TCP control connection cleanly once [`serve_lines`] returns. Closing a socket that still has unread input
+/// makes Windows (and sometimes Linux) send a reset instead of a normal close, and the peer can then lose the reply
+/// written just before, such as the error for a junk line. So: end our side, then read and drop what the peer still
+/// sends until it closes too, for at most about a second and 1 MiB.
+pub fn close_tcp(stream: &std::net::TcpStream) {
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(250)));
+    let started = std::time::Instant::now();
+    let (mut buf, mut drained) = ([0u8; 4096], 0usize);
+    let mut r = stream;
+    while drained < (1 << 20) && started.elapsed() < std::time::Duration::from_secs(1) {
+        match r.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => drained += n,
+        }
+    }
+}
+
 /// [`serve_lines`] with lines capped at `limit` bytes.
 fn serve_lines_bounded<R: Read, W: Write>(read: R, mut out: W, limit: usize, mut handle: impl FnMut(String, Value) -> Option<Value>) {
     let mut reader = BufReader::new(read);

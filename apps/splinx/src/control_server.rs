@@ -16,7 +16,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use serde_json::json;
-use splinx_mcp::control_lines::serve_lines;
+use splinx_mcp::control_lines::{close_tcp, serve_lines};
 use splinx_ui_egui::ControlRequest;
 /// Connections served at once; further ones get an error line and are closed.
 pub const MAX_CONNECTIONS: usize = 16;
@@ -39,6 +39,7 @@ fn accept_loop(listener: TcpListener, tx: Sender<ControlRequest>, ctx: egui::Con
             open.fetch_sub(1, Ordering::SeqCst);
             // Best effort: the connection is dropped either way, and a peer that can't read the reason loses nothing.
             let _ = writeln!(stream, "{}", json!({"ok": false, "error": "too many control connections"}));
+            close_tcp(&stream);
             continue;
         }
         let tx = tx.clone();
@@ -52,13 +53,14 @@ fn accept_loop(listener: TcpListener, tx: Sender<ControlRequest>, ctx: egui::Con
 }
 
 fn serve(stream: TcpStream, tx: &Sender<ControlRequest>, ctx: &egui::Context) {
-    let Ok(read) = stream.try_clone() else { return };
+    let (Ok(read), Ok(close)) = (stream.try_clone(), stream.try_clone()) else { return };
     serve_lines(read, stream, |method, params| {
         let (req, rrx) = ControlRequest::new(method, params);
         tx.send(req).ok()?;
         ctx.request_repaint();
         Some(rrx.recv_timeout(Duration::from_secs(60)).unwrap_or_else(|_| json!({"ok": false, "error": "timeout"})))
     });
+    close_tcp(&close);
 }
 
 #[cfg(test)]
@@ -76,8 +78,9 @@ mod tests {
         let addr = listener.local_addr().unwrap();
         let server = std::thread::spawn(move || {
             let (s, _) = listener.accept().unwrap();
-            let read = s.try_clone().unwrap();
+            let (read, close) = (s.try_clone().unwrap(), s.try_clone().unwrap());
             serve_lines(read, s, |_, _| Some(json!({"ok": true})));
+            close_tcp(&close);
         });
         let mut c = TcpStream::connect(addr).unwrap();
         c.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
