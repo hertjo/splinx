@@ -53,27 +53,28 @@ There are no prebuilt downloads yet. To try it, [build it](#-build-it): with Rus
 
 ## ▶ Gallery
 
-Each clip links to its page in the docs.
-
 <table>
 <tr>
-<td width="33%"><a href="https://splinx-docs.vercel.app/docs/guide/animation/equation-steps"><img src="docs/images/readme/equation-steps.webp" width="100%" alt="An equation step: the series 1 + 1/4 + 1/9 + … slides out of the expansion of sin πx / πx and lines up under π²/6"></a><br><sub><b>Equation steps.</b> One step of the derivation of ζ(2) = π²/6.</sub></td>
-<td width="33%"><a href="https://splinx-docs.vercel.app/docs/guide/mathematics/complex-functions"><img src="docs/images/readme/zeta-domain.webp" width="100%" alt="Domain colouring of the Riemann zeta function with the pole and the zeros marked; the view zooms onto the first zero on the critical line, where every colour meets, and back out"></a><br><sub><b>Complex functions.</b> ζ(s) coloured by phase, zooming onto its first zero.</sub></td>
-<td width="33%"><a href="https://splinx-docs.vercel.app/docs/guide/mathematics/flows-and-dynamical-systems"><img src="docs/images/readme/lorenz.webp" width="100%" alt="The Lorenz attractor drawing itself as one thin curve while the view turns round it"></a><br><sub><b>Flows.</b> The Lorenz attractor drawing itself.</sub></td>
+<td width="33%"><a href="https://splinx-docs.vercel.app/docs/python/three/three-scene#camera_path"><img src="docs/images/readme/alexander-horned-sphere.webp" width="100%" alt="The Alexander horned sphere growing its clasps while the camera zooms in"></a><br><sub>The Alexander horned sphere growing its clasps.</sub></td>
+<td width="33%"><a href="https://splinx-docs.vercel.app/docs/guide/decks/building-a-deck#add-frames"><img src="docs/images/readme/calabi-yau-quintic.webp" width="100%" alt="A slice of the Calabi–Yau quintic z₁⁵ + z₂⁵ = 1 turning in 3D, one sheet at a time highlighted beside its branch points"></a><br><sub>A slice of the Calabi–Yau quintic z₁⁵ + z₂⁵ = 1.</sub></td>
+<td width="33%"><a href="https://splinx-docs.vercel.app/docs/guide/decks/building-a-deck#add-frames"><img src="docs/images/readme/torus-fibration.webp" width="100%" alt="A torus fibration over a circle"></a><br><sub>A torus fibration over a circle.</sub></td>
 </tr>
 <tr>
-<td><a href="https://splinx-docs.vercel.app/docs/guide/mathematics/linear-maps"><img src="docs/images/readme/eigen.webp" width="100%" alt="The grid leans and stretches under the matrix [[2, 1], [1, 2]]; the two eigenlines stay fixed and the arrows on them only grow, with det and the eigenvalues counted live"></a><br><sub><b>Linear maps.</b> The eigenlines stay put while the grid moves.</sub></td>
-<td><a href="https://splinx-docs.vercel.app/docs/guide/mathematics/constructions-and-proofs"><img src="docs/images/readme/euler-line.webp" width="100%" alt="A triangle with its circumcircle, nine-point circle and the Euler line through H, G and O; a vertex is dragged and everything follows"></a><br><sub><b>Constructions.</b> Drag a vertex and the Euler line follows.</sub></td>
-<td><a href="https://splinx-docs.vercel.app/docs/python/three/three-video#turntable"><img src="docs/images/readme/raytraced-turntable.webp" width="100%" alt="A turntable of five ray-traced balls on a sandstone slab: stone, wood, hammered copper, clear glass and chrome"></a><br><sub><b>Ray tracing.</b> Five materials on a turntable, ray traced on the GPU.</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/python/transport/math-prob-bridge#schrodingerbridge-c"><img src="docs/images/readme/schrodinger-bridge.webp" width="100%" alt="Free diffusion and a Schrödinger bridge from two peaks"></a><br><sub>Free diffusion against a Schrödinger bridge.</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/python/transport/math-prob-sde"><img src="docs/images/readme/ode-vs-sde-3d.webp" width="100%" alt="ODE and SDE paths from noise to data in 3D"></a><br><sub>Probability-flow ODE and SDE paths from noise to data.</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/guide/decks/building-a-deck#add-frames"><img src="docs/images/readme/relu-regions.webp" width="100%" alt="Linear regions of ReLU networks of growing depth"></a><br><sub>Linear regions of ReLU networks of growing depth.</sub></td>
 </tr>
 <tr>
-<td><a href="https://splinx-docs.vercel.app/docs/guide/3d/import-from-blender"><img src="docs/images/readme/still-life-slider.webp" width="100%" alt="A divider sweeps across a still life with an orrery, a nautilus and a glass Klein bottle: the Blender Cycles render on the left, the same file imported and ray traced in Splinx on the right"></a><br><sub><b>Blender import.</b> Cycles on the left, the same file ray traced in Splinx on the right.</sub></td>
-<td><a href="https://splinx-docs.vercel.app/docs/guide/3d/import-from-blender"><img src="docs/images/readme/orrery-gears.webp" width="100%" alt="The imported orrery: one keyed crank turns the gear train and every arm and planet follows, with the gear ratios typeset beside it"></a><br><sub><b>Driven by its gears.</b> One keyed number turns the imported orrery.</sub></td>
-<td><a href="https://splinx-docs.vercel.app/docs/guide/3d/desk-scene"><img src="docs/images/readme/desk-hologram.webp" width="100%" alt="A desk by a window at night: points leave the screen of a laptop running Splinx and form the Riemann zeta function above the desk"></a><br><sub><b>Desk scene.</b> Modelled and rendered in Blender; the screen and the points are ζ from Splinx.</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/guide/3d/splats"><img src="docs/images/readme/splat-fly.webp" width="100%" alt="A cluster fly, a 3D Gaussian Splatting capture of 624,180 splats, turning once round"></a><br><sub>A Gaussian splat capture of a cluster fly by Dany Bittel (CC BY 4.0).</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/python/proteins/chem-folding#fold"><img src="docs/images/readme/protein-folding.webp" width="100%" alt="Protein G B1 folding from a random coil, with contact map, Q and RMSD plots"></a><br><sub>Protein G B1 folding from a random coil.</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/guide/3d/ray-tracing"><img src="docs/images/readme/raytracing-materials.webp" width="100%" alt="Six ray-traced materials and lens effects: frosted glass, subsurface scattering, glow, dispersion, depth of field and fog"></a><br><sub>Frosted glass, wax and jade, glow, dispersion, depth of field and fog, ray traced.</sub></td>
+</tr>
+<tr>
+<td><a href="https://splinx-docs.vercel.app/docs/guide/3d/ray-tracing#glass-and-water-together"><img src="docs/images/readme/raytraced-still-life.webp" width="100%" alt="A ray-traced still life: a glass carafe and a tumbler of water, a gold sphere and a ceramic bunny on a stone table"></a><br><sub>A ray-traced still life with water in glass.</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/python/three/three-video#turntable"><img src="docs/images/readme/raytraced-turntable.webp" width="100%" alt="A turntable of five ray-traced balls on a sandstone slab: stone, wood, hammered copper, clear glass and chrome"></a><br><sub>Five materials on a ray-traced turntable.</sub></td>
+<td><a href="https://splinx-docs.vercel.app/docs/guide/3d/desk-scene"><img src="docs/images/readme/desk-hologram.webp" width="100%" alt="A desk by a window at night: points leave the screen of a laptop running Splinx and form the Riemann zeta function above the desk"></a><br><sub>Modelled and rendered in Blender. The screen and the points come from Splinx.</sub></td>
 </tr>
 </table>
-
-More pictures and the longer feature notes are in [docs/showcase.md](docs/showcase.md).
 
 ## ▶ Build it
 
@@ -92,8 +93,6 @@ with it), and a C/C++ toolchain:
            winget install Kitware.CMake
            winget install LLVM.LLVM
 ```
-
-Then:
 
 ```sh
 git clone https://github.com/hertjo/splinx && cd splinx
@@ -124,8 +123,7 @@ The `[voice]` extra adds the offline narration voice and needs Python 3.10 to 3.
 ```
 
 On Linux and Windows it's Ctrl instead of ⌘. [SETUP.md](SETUP.md) has the optional tools (uv, tectonic for
-LaTeX, ffmpeg for video, node for the Agent panel), Fedora packages and the tests. The
-[documentation](https://splinx-docs.vercel.app/docs) has the guide, the Python reference and every command.
+LaTeX, ffmpeg for video, node for the Agent panel), Fedora packages and the tests.
 
 ## ▶ A figure from Python
 
@@ -151,9 +149,6 @@ script in the app's Script panel and the figure shows up on the canvas, where yo
 
 ## ▶ Drive it from outside
 
-Every menu item, tool and panel action is a command with an id and parameters. The same commands are
-reachable from all of these:
-
 ```text
  PYTHON     from splinx import draw as sx       figures, animations, slides
  SCRIPT     the Script panel runs that Python against the open canvas
@@ -163,8 +158,6 @@ reachable from all of these:
  BATCH      splinx-cli run --in fig.splinx --cmd ... --export fig.pdf
 ```
 
-The details are in [docs/control-protocol.md](docs/control-protocol.md) and [docs/mcp.md](docs/mcp.md).
-
 ## ▶ Read more
 
 - [Documentation](https://splinx-docs.vercel.app/docs): the guide, the Python reference and every command
@@ -173,6 +166,8 @@ The details are in [docs/control-protocol.md](docs/control-protocol.md) and [doc
   explainer video, start to finish.
 - [Showcase](docs/showcase.md): animations from my talks, the maths pack, 3D and ray tracing, slides and decks,
   and the automation interfaces.
+- [docs/control-protocol.md](docs/control-protocol.md) and [docs/mcp.md](docs/mcp.md): the JSON control protocol
+  and the MCP tools.
 - [ROADMAP.md](ROADMAP.md): what works and what's next.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to build, test and send a PR. Small PRs are best.
 
