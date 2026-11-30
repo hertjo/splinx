@@ -4,14 +4,15 @@
 
 ## How it was tested
 
-<!-- Tests added, and how you checked the behaviour (CLI, MCP, screenshots). -->
+<!-- Tests added, and how you checked the behaviour (app, CLI, Python, screenshots). -->
 
 ## Checklist
 
-- [ ] `cargo xtask ci` passes (fmt, clippy, tests, assets, brands, layers, wasm).
-- [ ] No panics in shipped code: no `unwrap()`, `expect()`, `panic!`, `unreachable!`, `todo!` or
-      `unimplemented!` outside tests, and no unchecked indexing on data from files, parameters or
-      messages. Errors are returned as `Result` and shown to the user
+- [ ] One change per PR, small enough to review in one sitting.
+- [ ] `cargo xtask ci` passes (fmt, clippy -D warnings, tests, assets, brands, layers, wasm).
+- [ ] Tests for new behaviour, or a test that failed before the fix.
+- [ ] Works on macOS, Windows, Linux and the web build (desktop-only code is behind `cfg`).
+- [ ] No panics in shipped code: no `unwrap()`, `expect()`, `panic!` or unchecked indexing outside tests
       ([why and how](https://github.com/hertjo/splinx/blob/main/docs/development.md#robustness-splinx-never-crashes)).
-- [ ] Clean-room: nothing copied from Adobe products or GPL/AGPL code ([AGENTS.md](https://github.com/hertjo/splinx/blob/main/AGENTS.md)).
-- [ ] Every new asset has a row in `ASSETS.md`.
+- [ ] Docs updated where a reader should know about the change.
+- [ ] Every new asset has a row in `ASSETS.md`; nothing copied from proprietary apps or GPL/AGPL code.
