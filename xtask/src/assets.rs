@@ -9,7 +9,7 @@ use std::path::Path;
 
 const ASSET_EXT: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "ico", "icns", "svg", "pdf", "ai", "eps", "psd", "icc", "icm", "ttf", "otf", "woff",
-    "woff2", "ase", "aco", "abr", "splinx", "mp4", "wav", "mp3", "glb", "gltf",
+    "woff2", "ase", "aco", "abr", "splinx", "mp4", "wav", "mp3", "m4a", "glb", "gltf", "obj", "ply", "hdr",
 ];
 const ASSET_DIRS: &[&str] = &["assets/", "docs/images/", "examples/"];
 
