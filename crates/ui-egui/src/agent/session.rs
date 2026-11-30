@@ -6,7 +6,7 @@ use serde_json::Value;
 use splinx_agent::{Command, Event, Launch, PromptPart, Session, ToolContent, ToolUpdate};
 
 use super::AgentKind;
-use super::transcript::{Choice, Entry, ModelChoice, Tool};
+use super::transcript::{Entry, ModelChoice, Tool};
 use crate::SplinxApp;
 
 /// Events applied per frame; the rest wait for the next one (which is asked for at once).
@@ -27,8 +27,6 @@ pub struct Connection {
     pub queued: Vec<Vec<PromptPart>>,
     /// The id of the session's model option.
     pub model_option: Option<String>,
-    /// Tools the user allowed for this session ([`super::canvas::session_key`]): asked no more.
-    pub session_allowed: std::collections::HashSet<String>,
     /// The session has Splinx's canvas tools; its first prompt said where it is.
     pub canvas: bool,
     /// What the first prompt says about the workspace's instructions and skills.
@@ -158,7 +156,6 @@ fn start(app: &mut SplinxApp, session: Session, command: String, canvas: bool, w
         ready: false,
         queued: vec![],
         model_option: None,
-        session_allowed: Default::default(),
         canvas,
         workspace_note,
         intro_sent: false,
@@ -338,6 +335,14 @@ fn apply(app: &mut SplinxApp, e: Event) {
 }
 
 fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
+    let e = match e {
+        Event::Permission { request, tool, options } => return super::permission::request(app, request, tool, options),
+        Event::TurnEnded(reason) => {
+            super::permission::turn_ended(app);
+            Event::TurnEnded(reason)
+        }
+        other => other,
+    };
     let rt = &mut app.agent;
     match e {
         Event::Started { agent, version, auth_methods, logout } => {
@@ -460,31 +465,8 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
         }
         Event::Commands(c) => rt.agent_commands = c,
         Event::Usage { used, size } => rt.usage = Some((used, size)),
-        Event::Permission { request, tool, options } => {
-            let title = tool.title.clone().unwrap_or_else(|| "Run a tool".to_string());
-            let key = super::canvas::session_key(tool.name.as_deref(), &title);
-            let allowed = rt.connection.as_ref().is_some_and(|c| super::canvas::session_allows(&c.session_allowed, &key));
-            if super::canvas::auto_allowed(tool.name.as_deref(), &title) || allowed {
-                // Reading the canvas, or a tool allowed for this session: no question.
-                let pick = options.iter().find(|o| o.kind == "allow_once").or_else(|| options.iter().find(|o| o.kind == "allow_always"));
-                if let (Some(o), Some(c)) = (pick, rt.connection.as_ref()) {
-                    if let Err(e) = c.session.send(Command::Permission { request, option: Some(o.id.clone()) }) {
-                        rt.push(Entry::Notice { text: e, error: true });
-                    }
-                    return;
-                }
-            }
-            let kind = tool.kind.clone().unwrap_or_default();
-            let detail = tool.raw_input.as_ref().map(show_input).filter(|d| !d.trim().is_empty() && *d != title);
-            let choices = options.into_iter().map(|o| Choice { id: o.id, name: o.name, kind: o.kind }).collect();
-            rt.push(Entry::Permission { request, title, kind, tool: tool.id, key, detail, choices, answer: None });
-            // The agent waits for this answer: a user looking at another window is told (the
-            // Dock icon bounces once on macOS, the taskbar button flashes on Windows, an urgency
-            // hint on Linux; nothing while the app is in front).
-            if let Some(ctx) = rt.ctx.as_ref() {
-                ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(egui::UserAttentionType::Informational));
-            }
-        }
+        // Judged before the match (`super::permission::request`).
+        Event::Permission { .. } => {}
         Event::Questions { request, tool, message, questions } => {
             if let Some(id) = tool {
                 // The question card stands for the tool call that asks (Claude Code's).

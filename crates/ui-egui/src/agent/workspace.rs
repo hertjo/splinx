@@ -9,7 +9,7 @@ use splinx_engine::agent_workspace as ws;
 use crate::SplinxApp;
 
 /// The support folder: in tests a temporary one, so tests never touch the user's.
-fn support() -> Option<PathBuf> {
+pub fn support() -> Option<PathBuf> {
     #[cfg(test)]
     {
         Some(test_support())
@@ -83,6 +83,11 @@ fn machine(app: &SplinxApp) -> ws::Machine {
     let quote = |a: &str| if a.contains(' ') { format!("\"{a}\"") } else { a.to_string() };
     let python = std::iter::once(c.program.as_str()).chain(c.args.iter().map(String::as_str)).map(quote).collect::<Vec<_>>().join(" ");
     ws::Machine { package, python: Some(python), cli }
+}
+
+/// Splinx's Python package folder here (the agent reads its examples without asking).
+pub fn package(app: &SplinxApp) -> Option<String> {
+    machine(app).package
 }
 
 /// What the first message says about the workspace's instructions: agents that load them from

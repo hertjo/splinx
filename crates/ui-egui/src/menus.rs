@@ -526,7 +526,13 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "agent.permission",
         "Answer Agent Permission",
         "",
-        "{request, option} answer the agent's permission request with one of its options (an option id: allow once, allow for the session, deny…)",
+        "{request, option: once|workspace|deny} answer the agent's permission request: allow once, allow for this workspace (remembered for the working folder), or deny (denied for the rest of the turn)",
+    ),
+    (
+        "agent.permissions",
+        "Agent Workspace Permissions",
+        "",
+        "{forget?: bool} what was allowed for the agent's working folder → {folder, allowed: [keys]}; forget: true forgets it → {folder, forgotten}",
     ),
     ("agent.stop", "Stop Agent", "", "{} stop the agent's turn under way"),
     (

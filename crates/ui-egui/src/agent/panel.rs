@@ -65,7 +65,7 @@ pub fn show_window(app: &mut SplinxApp, ctx: &egui::Context) {
 }
 
 /// Header, chat and input, filling `ui`.
-fn contents(app: &mut SplinxApp, ui: &mut Ui) {
+pub(super) fn contents(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let whole = ui.max_rect();
     app.agent.panel_rect = Some((whole, ui.ctx().cumulative_frame_nr()));
