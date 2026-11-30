@@ -30,35 +30,6 @@ pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-3d", include_str!("agent/skills/splinx-3d.md")),
     ("splinx-narration", include_str!("agent/skills/splinx-narration.md")),
 ];
-/// The workspace's Claude Code settings: the searches that would walk the user's protected folders (each one a
-/// macOS permission dialog in Splinx's name) and the private data folders figures never need are denied.
-pub const SETTINGS: &str = r#"{
-  "permissions": {
-    "deny": [
-      "Bash(find / :*)",
-      "Bash(find /Users :*)",
-      "Bash(find /Users/ :*)",
-      "Bash(find /System/Volumes/Data :*)",
-      "Bash(find /Volumes :*)",
-      "Bash(find ~ :*)",
-      "Bash(find ~/ :*)",
-      "Bash(find $HOME :*)",
-      "Bash(mdfind:*)",
-      "Bash(locate:*)",
-      "Bash(ls -R ~:*)",
-      "Bash(du ~:*)",
-      "Read(~/Music/**)",
-      "Read(~/Pictures/Photos Library.photoslibrary/**)",
-      "Read(~/Library/Mail/**)",
-      "Read(~/Library/Messages/**)",
-      "Read(~/Library/Calendars/**)",
-      "Read(~/Library/Application Support/AddressBook/**)",
-      "Read(~/Library/Safari/**)",
-      "Read(~/Library/Mobile Documents/**)"
-    ]
-  }
-}
-"#;
 
 /// Where Splinx's own files are on this computer, for the project instructions (so an agent never has to search
 /// for them): the `splinx` Python package, the command the Script panel runs Python with, and `splinx-cli`.
@@ -202,13 +173,13 @@ pub fn project_markdown(style: &Value, style_path: &str, machine: &Machine) -> S
 pub const SKILL_FILES: &[(&str, &str, &str)] = &[("splinx-narration", "reference.md", include_str!("agent/skills/splinx-narration-reference.md"))];
 
 /// Every file the workspace holds, relative to it: `CLAUDE.md`, `AGENTS.md` (the same text, for
-/// agents that read that name), the settings ([`SETTINGS`]) and each skill's `.claude/skills/<name>/SKILL.md`.
+/// agents that read that name), the agent program's settings ([`crate::agent_permissions::agent_settings`]) and each skill's `.claude/skills/<name>/SKILL.md`.
 pub fn workspace_files(style: &Value, style_path: &str, machine: &Machine) -> Vec<(PathBuf, String)> {
     let project = project_markdown(style, style_path, machine);
     let mut files = vec![
         (PathBuf::from("CLAUDE.md"), project.clone()),
         (PathBuf::from("AGENTS.md"), project),
-        (PathBuf::from(".claude/settings.json"), SETTINGS.to_string()),
+        (PathBuf::from(".claude/settings.json"), crate::agent_permissions::agent_settings()),
     ];
     for (name, text) in SKILLS {
         files.push((Path::new(".claude/skills").join(name).join("SKILL.md"), text.to_string()));
@@ -277,13 +248,13 @@ mod tests {
             assert!(md.contains(needle), "{needle} in {md}");
         }
         assert!(!project_markdown(&Value::Null, "/s", &Machine::default()).contains("{{"));
-        let settings: Value = serde_json::from_str(SETTINGS).unwrap();
+        let settings: Value = serde_json::from_str(&crate::agent_permissions::agent_settings()).unwrap();
         let deny: Vec<&str> = settings["permissions"]["deny"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
         for rule in ["Bash(find / :*)", "Bash(find ~ :*)", "Bash(mdfind:*)", "Read(~/Music/**)", "Read(~/Library/Mail/**)"] {
             assert!(deny.contains(&rule), "{rule}");
         }
         let files = workspace_files(&Value::Null, "/s", &m);
-        assert!(files.iter().any(|(p, t)| p == Path::new(".claude/settings.json") && t == SETTINGS));
+        assert!(files.iter().any(|(p, t)| p == Path::new(".claude/settings.json") && *t == crate::agent_permissions::agent_settings()));
     }
 
     #[test]
