@@ -358,6 +358,7 @@ fn known(c: &str, p: &Value, keys: &[&str]) -> Result<()> {
 /// shows as rendering; a finished run is let go.
 fn sync(s: &mut Session) {
     let Some(run) = &s.queue_run else { return };
+    let cancelled = run.watch.cancelled();
     let (current, results, finished) = {
         let mut st = run.shared.lock().unwrap_or_else(|e| e.into_inner());
         (st.current, std::mem::take(&mut st.results), st.finished)
@@ -375,6 +376,12 @@ fn sync(s: &mut Session) {
         }
     }
     if finished {
+        // nothing is rendering any more: an item still shown so is final (cancelled if a cancel was asked for)
+        for it in &mut s.render_queue {
+            if matches!(it.status, Status::Rendering) {
+                it.status = if cancelled { Status::Cancelled } else { Status::Waiting };
+            }
+        }
         s.queue_run = None;
     }
 }
@@ -436,6 +443,32 @@ fn render_item(s: &mut Session, it: &QueueItem) -> Status {
     }
 }
 
+/// The background run: render `todo` one after another with `worker`, reporting into `st`. Each item is claimed
+/// (made `current`) and reported (its result in, `current` cleared) under one lock, so a listing never sees an item
+/// that is neither. A cancel stops before the next item; the item claimed for it (the first one is claimed before
+/// the thread starts) is reported cancelled, so a finished run leaves no item rendering.
+fn work(worker: &mut Session, todo: &[QueueItem], st: &Mutex<RunState>, wt: &RenderWatch) {
+    let lock = || st.lock().unwrap_or_else(|e| e.into_inner());
+    for it in todo {
+        {
+            let mut g = lock();
+            if wt.cancelled() {
+                break;
+            }
+            g.current = Some(it.id);
+        }
+        let status = crate::guard::catch_panic(|| render_item(worker, it)).unwrap_or_else(|m| Status::Failed(format!("internal error: {m}")));
+        let mut g = lock();
+        g.results.push((it.id, status));
+        g.current = None;
+    }
+    let mut g = lock();
+    if let Some(id) = g.current.take() {
+        g.results.push((id, if wt.cancelled() { Status::Cancelled } else { Status::Waiting }));
+    }
+    g.finished = true;
+}
+
 /// Start rendering the waiting items on a thread of their own, from a copy of the document.
 fn run_in_background(s: &mut Session) -> Result<Value> {
     const C: &str = "anim.queue.run";
@@ -453,18 +486,7 @@ fn run_in_background(s: &mut Session) -> Result<Value> {
             worker.preset_dir = preset_dir;
             worker.render_watch = Some(wt.clone());
             worker.add_document((*doc).clone(), None);
-            for it in &todo {
-                if wt.cancelled() {
-                    break;
-                }
-                st.lock().unwrap_or_else(|e| e.into_inner()).current = Some(it.id);
-                let status =
-                    crate::guard::catch_panic(|| render_item(&mut worker, it)).unwrap_or_else(|m| Status::Failed(format!("internal error: {m}")));
-                let mut g = st.lock().unwrap_or_else(|e| e.into_inner());
-                g.results.push((it.id, status));
-                g.current = None;
-            }
-            st.lock().unwrap_or_else(|e| e.into_inner()).finished = true;
+            work(&mut worker, &todo, &st, &wt);
         })
         .map_err(|e| bad(C, format!("no thread to render on: {e}")))?;
     s.queue_run = Some(QueueRun { shared, watch });
@@ -633,6 +655,34 @@ mod tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
+    }
+
+    /// A cancel that lands before the worker thread starts the first item (claimed when the run began, so already
+    /// listed as rendering) leaves that item cancelled, not rendering, once the run is over; the rest stay waiting.
+    #[test]
+    fn a_cancel_before_the_worker_starts_leaves_no_item_rendering() {
+        let mut s = Session::new();
+        let tmp = std::env::temp_dir().join(format!("sx-queue-early-{}", std::process::id()));
+        s.execute("file.new", &json!({"width": 160, "height": 90})).unwrap();
+        for n in ["a", "b"] {
+            s.execute("anim.queue.add", &json!({"preset": "lottie", "path": tmp.join(n).to_string_lossy()})).unwrap();
+        }
+        let todo: Vec<QueueItem> = s.render_queue.clone();
+        // the state run_in_background starts with, its thread not yet going
+        let shared = Arc::new(Mutex::new(RunState { current: Some(todo[0].id), ..Default::default() }));
+        let watch = Arc::new(RenderWatch::default());
+        s.queue_run = Some(QueueRun { shared: shared.clone(), watch: watch.clone() });
+        let l = s.execute("anim.queue.list", &json!({})).unwrap();
+        assert_eq!((l["items"][0]["status"].as_str(), l["running"].as_bool()), (Some("rendering"), Some(true)), "{l}");
+        let c = s.execute("anim.queue.cancel", &json!({})).unwrap();
+        assert_eq!(c["cancelled"], todo[0].id, "{c}");
+        // now the worker gets to run: it sees the cancel before rendering anything
+        work(&mut Session::new(), &todo, &shared, &watch);
+        let l = s.execute("anim.queue.list", &json!({})).unwrap();
+        assert!(l.get("running").is_none(), "{l}");
+        let st: Vec<&str> = l["items"].as_array().unwrap().iter().map(|i| i["status"].as_str().unwrap()).collect();
+        assert_eq!(st, ["cancelled", "waiting"], "{l}");
+        assert!(!tmp.join("a.json").exists(), "nothing rendered");
     }
 
     /// In the background the queue renders on its own thread: run returns at once with the first item rendering,
