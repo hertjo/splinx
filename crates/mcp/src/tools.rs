@@ -987,6 +987,26 @@ impl Backend for Targeted<'_> {
     }
 }
 
+/// Why an Agent panel session (the app sets `SPLINX_AGENT` for the server it starts) may never
+/// make this call: the panel's own commands (answering permission requests, the microphone, `!`
+/// shell commands) are the user's. Everything else the panel judges before the call reaches here
+/// (`splinx_engine::agent_permissions`).
+fn refused_for_agents(name: &str, args: &Value) -> Option<String> {
+    if std::env::var("SPLINX_AGENT").map_or(true, |v| v.trim().is_empty()) {
+        return None;
+    }
+    agent_refusal(name, args)
+}
+
+/// [`refused_for_agents`] without looking at the environment.
+pub(crate) fn agent_refusal(name: &str, args: &Value) -> Option<String> {
+    use splinx_engine::agent_permissions::{Need, Places, splinx_call};
+    match splinx_call(name, args, &Places::default()) {
+        Need::Refuse(why) => Some(why),
+        _ => None,
+    }
+}
+
 /// Run one tool. Failures (unknown tool, bad arguments, command errors) come back as an
 /// `isError` result so the model can read and correct them. Tools in [`DOC_TOOLS`] take `doc`.
 pub fn call_tool(b: &mut dyn Backend, name: &str, args: &Value) -> ToolResult {
@@ -996,6 +1016,9 @@ pub fn call_tool(b: &mut dyn Backend, name: &str, args: &Value) -> ToolResult {
         Value::Null => &empty,
         _ => return ToolResult::error("tool arguments must be a JSON object"),
     };
+    if let Some(why) = refused_for_agents(name, args) {
+        return ToolResult::error(format!("{name}: {why}"));
+    }
     let r = match a.get("doc").filter(|d| !d.is_null()) {
         None => dispatch(b, name, a),
         Some(_) if !DOC_TOOLS.contains(&name) => Err("`doc` isn't taken here: this tool acts on the app or the active document".into()),

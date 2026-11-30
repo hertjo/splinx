@@ -95,6 +95,31 @@ fn initialize_negotiates_version() {
 
 // ---------- tools/list ----------
 
+/// Every tool has a declared permission class (what the Agent panel lets it do without asking), and
+/// every class names a tool that exists: a new tool can't slip in unclassified.
+#[test]
+fn every_tool_has_a_permission_class() {
+    use splinx_engine::agent_permissions::{TOOL_CLASSES, tool_class};
+    let names: Vec<String> = tool_definitions().iter().filter_map(|t| t["name"].as_str().map(str::to_string)).collect();
+    for name in &names {
+        assert!(tool_class(name).is_some(), "MCP tool `{name}` has no permission class: add it to splinx_engine::agent_permissions::TOOL_CLASSES");
+    }
+    for (name, _) in TOOL_CLASSES {
+        assert!(names.iter().any(|n| n == name), "TOOL_CLASSES names `{name}`, which isn't a tool");
+    }
+}
+
+/// The panel's own commands are refused to agent sessions before they reach the app.
+#[test]
+fn the_panels_own_commands_are_refused_to_agents() {
+    for cmd in ["agent.permission", "agent.shell", "agent.voice.listen"] {
+        assert!(crate::tools::agent_refusal("run_command", &json!({"command": cmd})).is_some(), "{cmd}");
+        assert!(crate::tools::agent_refusal("invoke_menu", &json!({"command": cmd})).is_some(), "{cmd}");
+    }
+    assert!(crate::tools::agent_refusal("run_command", &json!({"command": "shape.ellipse"})).is_none());
+    assert!(crate::tools::agent_refusal("draw_shape", &json!({"shape": "star"})).is_none());
+}
+
 #[test]
 fn tool_schemas_are_valid() {
     let tools = tool_definitions();

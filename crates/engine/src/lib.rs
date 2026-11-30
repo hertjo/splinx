@@ -10,6 +10,7 @@
 /// figures as Script panel scripts): the MCP server's instructions and the agent panel's system
 /// prompt.
 pub const AGENT_GUIDE: &str = include_str!("agent_guide.md");
+pub mod agent_permissions;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod agent_workspace;
 pub mod cmd;
