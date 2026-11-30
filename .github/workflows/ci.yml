@@ -1,6 +1,6 @@
-# The checks every pull request and every push to main must pass: the same steps as `cargo xtask ci`
-# (fmt, clippy, tests, assets, brands, layers, wasm), with the tests on Linux, macOS and Windows, plus the
-# docs site's MDX and maths checks.
+# The same steps as `cargo xtask ci` (fmt, clippy, tests, assets, brands, layers, wasm) plus the docs site's MDX and
+# maths checks. Only what a change touches runs: a README or docs-only PR runs no Rust jobs, a Rust PR doesn't run the
+# docs checks. Pull requests test on Linux; macOS and Windows run on main, weekly and on PRs labelled `full-ci`.
 #
 # Hosted runners are free for public repositories. While the repository is private the jobs only run
 # when started by hand (Actions › CI › Run workflow), so pull requests don't use up paid minutes.
@@ -10,6 +10,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '23 4 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -29,9 +31,56 @@ env:
   CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
 jobs:
+  changes:
+    name: what changed
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.f.outputs.rust == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+      docs: ${{ steps.f.outputs.docs == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+      test_os: ${{ steps.os.outputs.list }}
+    steps:
+      # PRs test on Linux only, unless labelled `full-ci`; main, the weekly run and manual runs test everywhere.
+      - id: os
+        env:
+          EVENT: ${{ github.event_name }}
+          FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+        run: |
+          if [ "$EVENT" = pull_request ] && [ "$FULL" != true ]; then
+            echo 'list=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'list=["ubuntu-latest","macos-latest","windows-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
+        id: f
+        with:
+          filters: |
+            rust:
+              - '**/*.rs'
+              - '**/Cargo.toml'
+              - 'Cargo.lock'
+              - '.cargo/**'
+              - 'crates/**'
+              - 'apps/**'
+              - 'xtask/**'
+              - 'assets/**'
+              - 'clients/**'
+              - 'examples/**'
+              - 'ASSETS.md'
+              - 'NOTICE'
+              - 'rustfmt.toml'
+              - 'clippy.toml'
+              - '.github/workflows/ci.yml'
+            docs:
+              - 'docs-site/**'
+              - '.github/workflows/ci.yml'
+
   fmt:
     name: fmt
-    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -43,7 +92,8 @@ jobs:
 
   clippy:
     name: clippy
-    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -64,11 +114,12 @@ jobs:
 
   test:
     name: test (${{ matrix.os }})
-    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.rust == 'true' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(needs.changes.outputs.test_os) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
@@ -88,7 +139,8 @@ jobs:
 
   repo-checks:
     name: assets, brands, layers
-    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -104,7 +156,8 @@ jobs:
 
   wasm:
     name: wasm
-    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -122,7 +175,8 @@ jobs:
 
   docs:
     name: docs site (MDX, maths)
-    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.docs == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
