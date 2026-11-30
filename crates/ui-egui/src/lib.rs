@@ -897,7 +897,24 @@ impl SplinxApp {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: this thread's clock (ms), set with [`set_test_clock`]; none: the wall clock.
+    static TEST_CLOCK: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+}
+
+/// Tests: stop the wall clock on this thread at `ms`, so time moves only when the test moves it (each test runs on a
+/// thread of its own).
+#[cfg(test)]
+pub(crate) fn set_test_clock(ms: f64) {
+    TEST_CLOCK.with(|c| c.set(Some(ms)));
+}
+
 pub fn now_ms() -> f64 {
+    #[cfg(test)]
+    if let Some(ms) = TEST_CLOCK.with(std::cell::Cell::get) {
+        return ms;
+    }
     #[cfg(not(target_arch = "wasm32"))]
     {
         use std::time::{SystemTime, UNIX_EPOCH};

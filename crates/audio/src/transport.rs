@@ -48,7 +48,8 @@ fn load_f32(a: &AtomicU32) -> f32 {
 pub struct Shared {
     rate: u32,
     playing: AtomicBool,
-    /// The timeline frame at the start of the block last made, and when it was made (ms on the caller's clock).
+    /// The timeline frame at the start of the block last made, and when it was made (ms on the caller's clock; NaN
+    /// after a seek or a start, until the next block: no time since to add).
     pos: AtomicU64,
     stamp: AtomicU64,
     /// The output's latency (frames).
@@ -160,6 +161,8 @@ impl Transport {
 
     /// Play from where it is.
     pub fn play(&self) {
+        // the stamp is the last block's, made before the pause: no time has passed since in playback
+        store_f64(&self.shared.stamp, f64::NAN);
         self.shared.playing.store(true, Ordering::Release);
     }
 
@@ -177,6 +180,7 @@ impl Transport {
         store_f64(&self.shared.seek_to, f);
         // the position reads the new place at once, before the next block
         store_f64(&self.shared.pos, f);
+        store_f64(&self.shared.stamp, f64::NAN);
         self.shared.seek_gen.fetch_add(1, Ordering::Release);
     }
 
@@ -230,7 +234,9 @@ impl Transport {
             return pos / rate;
         }
         let speed = load_f64(&s.speed);
-        let since = (now_ms - load_f64(&s.stamp)).clamp(0.0, 100.0) / 1000.0;
+        // no block made since a seek or a start: the position is the place itself
+        let stamp = load_f64(&s.stamp);
+        let since = if stamp.is_nan() { 0.0 } else { (now_ms - stamp).clamp(0.0, 100.0) / 1000.0 };
         let latency = s.latency.load(Ordering::Relaxed) as f64;
         ((pos + (since * rate - latency) * speed) / rate).max(0.0)
     }
@@ -594,6 +600,25 @@ mod tests {
         t.pause();
         v.take(480, 160.0);
         assert!(!t.playing());
+    }
+
+    #[test]
+    fn the_clock_adds_no_time_before_the_first_block() {
+        let (t, r) = Transport::new(48_000);
+        t.set_program(program(48_000, 2.0));
+        let mut v = Virtual::new(r);
+        t.play_from(0.5);
+        assert_eq!(t.position(1e12), 0.5, "started, nothing made yet: where it starts");
+        v.take(4800, 1000.0);
+        assert!((t.position(1050.0) - 0.55).abs() < 1e-9);
+        // a seek while playing, then a pause and a play long after the last block
+        t.seek(1.0);
+        assert_eq!(t.position(1050.0), 1.0);
+        v.take(4800, 2000.0);
+        t.pause();
+        v.take(480, 2100.0);
+        t.play();
+        assert!((t.position(9000.0) - 1.1).abs() < 1e-9, "resumed where it paused");
     }
 
     #[test]
