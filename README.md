@@ -147,6 +147,12 @@ script in the app's Script panel and the figure shows up on the canvas, where yo
   <img src="docs/images/readme-python-rose.png" width="300" alt="A Maurer rose: the rose r = sin 6θ walked in steps of 71 degrees, with its formula typeset underneath">
 </p>
 
+The package comes in packs, and each one loads only when you first use it:
+
+<p align="center">
+  <img src="docs/images/readme-packs.webp" width="100%" alt="One animated tile per pack: Core, Animation, Plots, Geometry, 3D and Materials (four ray-traced Klein bottles in chrome, hammered copper, oak and lavender, water poured over the oak one as the tray turns), Computer science, Physics, Chemistry and Protein structures">
+</p>
+
 ## ▶ Drive it from outside
 
 ```text
