@@ -36,6 +36,19 @@ commands are in <Click><Ui kind="menu">Window</Ui><Ui>Script</Ui></Click> for us
 palette: <Ui>Run Script</Ui> (<Kbd>⌘↩</Kbd>), <Ui>Stop Script</Ui>, <Ui>Live Run</Ui> (a switch, ticked while on)
 and <Ui>Save Script</Ui>, which asks for a file name the first time.
 
+### Switch between two scripts
+
+Open your first script, then choose **Open in Second Tab…** from the Script panel’s **≡** menu.
+Click either filename above the toolbar to switch. Each tab keeps its edits, output, controls and
+most recent comparison. Wait for a run to finish or click **Stop** before switching.
+
+For example, run an animation in one tab and a still in the other. Give the figures different
+document names. Switching to the still pauses playback. Switch back to resume at the same frame
+without recording again. You can also click either figure’s document tab to select its script.
+
+**Save Script** saves the selected tab. A dot marks unsaved changes. Choose **Close Script Tab**
+from the panel menu to return to one editor. Splinx asks before discarding edits.
+
 ### Run a script file in one step
 
 <Click><Ui kind="menu">File</Ui><Ui kind="menu">Scripts</Ui><Ui>Other Script…</Ui></Click> (<Kbd>⌘F12</Kbd>)
@@ -112,9 +125,11 @@ Every object a script draws remembers the line that drew it, and the lines that 
 
 ## What a run changed
 
-After each run the canvas outlines what changed since the previous run: added objects, changed objects (with their
-old outline dashed beside them) and removed ones (a dashed ghost). The outlines fade after a couple of seconds; the
-document itself is not touched and gets no undo step.
+For a still figure, Splinx outlines new and changed objects on the canvas. Dashed lines show the
+previous shapes of changed objects and the outlines of removed ones. These highlights fade after
+a couple of seconds. They leave the document and its undo history intact.
+
+Animation runs skip this comparison because each frame redraws the figure.
 
 <Steps>
 <Step>

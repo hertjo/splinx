@@ -53,9 +53,9 @@ Ordered by how much each gap blocks someone from switching. Sizes are one-agent 
    initial support. 35–48 h across type core and advanced.
 5. **Brushes, symbols and libraries:** brush options depth; more original libraries generated in code (never
    Adobe's; brush, symbol and graphic-style libraries and Global Edit are done); dynamic symbols. 8–14 h.
-6. **Automation:** a scripting surface over the command registry (Variables with data sets, CSV/XML import and
-   batch export are done; left: graph data from XML in the original library format, an image variable's paths
-   relative to the data file). 4–8 h.
+6. **Automation:** the command registry supports two script tabs, Variables with data sets, CSV/XML import and
+   batch export. Remaining work includes graph data from XML in the original library format and image paths
+   relative to the data file. 4–8 h.
 7. **Views:** done (video and global rulers, Split View instead of a second window).
 8. **Hardening at scale:** a corpus of real-world SVG/PDF/EPS files, idle-machine perf budgets, Windows, Linux and
    browser QA, accessibility, packaging. 50–80 h.
@@ -97,6 +97,7 @@ grade by behaviour against `plan/illustrator/`, not by whether a menu item exist
 ## Shipped so far
 - **Architecture:** 19+ crates with enforced layering (`cargo xtask layers`). Every action is a command (~400 engine + ~50 UI). Undo is unlimited via structural sharing. `command.batch` runs several commands as one transaction.
 - **Automation:**
+  - The Script panel keeps two Python files open. Switching tabs preserves edits, parameters, comparisons and recorded frames.
   - Actions panel (record/playback, persisted), generic parameter dialogs for every "…" command.
   - JSON-lines control channel with real egui pointer and keyboard injection.
   - Agent panel: a chat with Claude Code, Codex or any ACP agent beside the canvas. It reads the document and, with approval per change, edits it through the MCP tools. Markdown, typeset math, tool cards with diffs, question cards for the agent's structured questions, `!command` terminal blocks, context chips, past chats; tool activity folds into one summary row per group once the agent answers; sign-in through the agents' own login (ACP authenticate or a terminal login in the panel), with the signed-in account in the header; animations export to MP4 (1080p, 4K), GIF, WebP or PNG frames from the timeline (and the timeline_export tool) without editing the script.
@@ -192,7 +193,7 @@ grade by behaviour against `plan/illustrator/`, not by whether a menu item exist
 | M10 | Brushes, symbols, patterns, Repeat | 🟡 pattern swatches (5 tile types, Pattern Options, editing mode, SVG `<pattern>`/PDF export) and live Repeat (radial/grid/mirror) done; brushes/symbols in progress | 23–37 |
 | M11 | Artboards & views (artboard panel/tool, Trim View, middle-button pan, print tiling and the status bar's artboard navigator done; multiple windows, presentation polish) | 🟡 | 15–25 |
 | M12 | Advanced color & art (CMYK/ICC, separations, Gradient Mesh, Live Paint, Image Trace, Graphs) | 🟡 Gradient Mesh, Live Paint, Image Trace (14 presets incl. Logo and Whiteboard and Scan, shared gap-free boundaries, background removal), Recolor Artwork, colour management (ICC, soft proofing, separations preview), Graphs (all 9 tools, Graph Data/Type, regenerate in place) done; graph Design/Column/Marker designs pending | 6–10 |
-| M13 | Automation (Actions ✅ record/playback, persisted; variables, scripting, batch) | 🟡 | 18–27 |
+| M13 | Automation (Actions ✅ record/playback, persisted; variables, two script tabs, batch) | 🟡 | 18–27 |
 | M14 | 1.0 polish (preferences, shortcut editor, workspaces, accessibility, packaging for all OSes) | 🟡 Preferences, shortcut editor (chords with Shift and a punctuation key fire as typed), workspaces, a custom title bar on Windows/Linux with a Home button, content-sized dialogs and menus that scroll when longer than the window done; accessibility, Windows/Linux packaging pending | 18–28 |
 | — | Interaction fidelity pass (every tool's modifiers, Properties panel per context, isolation, nuance) | ⬜ | 60–90 |
 | — | Hardening at scale (big-file corpus, fuzzing, cross-platform + browser QA) | 🟡 | 50–80 |
@@ -231,7 +232,7 @@ about 1–1.5 agent-hours each, so the other rows (estimated on the older scale)
 | File formats | 6 | 85% | DWG (no open spec: DXF instead), PSD placement as layers, Illustrator EPS checked against more real files (two Illustrator 30 files open as vectors so far), the remaining fidelity polish; EPS, DXF, EMF/WMF, TIFF, BMP, Targa, PSD export, SVGZ, PDF security, PDF/X, PDF layers and presets are done | 6–10 |
 | Export for Screens, Asset Export, slices, Save for Web | 3 | 85% | polish only (all four are done) | 2–4 |
 | Print, colour management, separations, flattener | 3 | 80% | print preview fidelity (flattener presets in PDF and print, overprint in PDF and composite print, Print dialog, presets, PostScript, marks, separations, Print Tiling, print overprint/flattener/bitmap options and printer profile are done) | 1–2 |
-| Automation | 3 | 75% | scripting surface (Variables, data sets and batch export are done) | 4–8 |
+| Automation | 3 | 75% | graph XML and relative image paths (two script tabs, Variables, data sets and batch export are done) | 4–8 |
 | UI chrome (panels, contextual Properties, workspaces, prefs) | 6 | 80% | Properties per context, context menus beyond the canvas (Links, Asset Export, CSS Properties, Attributes and the canvas context menu are done) | 15–25 |
 | Libraries, Links, Package | 2 | 50% | a local Libraries panel (no cloud by design); Links and Package are done | 5–8 |
 | **Feature parity** | **103** | **~75%** | | **~210–330** |

@@ -226,6 +226,14 @@ toggles), is saved with the preferences and captured by workspaces. Classic (for
 Preferences saved in Essentials by an older version move to Studio once (`studioMigrated` in the UI state).
 The command palette lists every panel as "Panel: Name" (it runs `window.panel {panel}`).
 
+Use `script.open {path, tab: true}` to open a second Python script while keeping the first one.
+Omit `path` to use the file picker. `script.tabs` returns the active zero-based index, a list of
+`tabs` with `name`, `path`, `dirty` and result document `doc`, and whether switching is `available`.
+`script.switch {index: 0}` selects the first tab and `script.switch {index: 1}` selects the second.
+`script.closeTab` closes the selected tab. It returns `confirm` for unsaved edits unless the caller
+passes `discard: true`. A run or export must finish before you switch. Script commands act on
+the selected tab.
+
 Script panel (`window.panel {panel: "script"}`, the Inspector's fourth tab): a Python code editor that runs the
 script against this app (desktop). `script.setText {text}` or `script.open {path}` loads a script, `script.run` starts
 it (with `SPLINX_PORT` set to this app's control port, started on demand on a free 127.0.0.1 port when the app runs

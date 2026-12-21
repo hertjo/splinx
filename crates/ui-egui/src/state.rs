@@ -407,6 +407,9 @@ pub struct UiState {
     /// The Script panel's script, file, Live flag and console height.
     #[serde(default)]
     pub script: crate::script::ScriptState,
+    /// Keep the other script's text and unsaved edits in the same preferences.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script_partner: Option<Box<crate::script_tabs::Partner>>,
     /// The Agent panel: open, docked or floating, the sent messages, the working folder.
     #[serde(default)]
     pub agent: crate::agent::AgentPrefs,
@@ -529,6 +532,7 @@ impl Default for UiState {
             tab_strip: Default::default(),
             window: None,
             script: Default::default(),
+            script_partner: None,
             agent: Default::default(),
             three_d_materials: false,
         }

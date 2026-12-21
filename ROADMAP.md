@@ -3,7 +3,7 @@
 Splinx is a vector app for maths figures and explainer videos. This page says what works today and what comes
 next. The detailed tracking of the vector editor, area by area, is in [docs/parity.md](docs/parity.md).
 
-_Last updated: 2026-11-29._
+_Last updated: 2026-12-20._
 
 ## What works
 
@@ -16,7 +16,7 @@ _Last updated: 2026-11-29._
 | Explainer video | Narration lines with a local voice or your recording, sound and music tracks, loudness, captions, a long timeline. |
 | 3D | Extruded, revolved and combined solids, materials and lights, a ray tracer on the CPU and the GPU, Gaussian splats, Blender and glTF import. |
 | Decks | Slides from a script, a Beamer theme, the Deck view and presenter mode. |
-| Automation | Every feature is a command: the Python package, the JSON control channel, the headless `splinx-cli` and an MCP server all reach it. |
+| Automation | Two Python tabs keep separate recordings and comparisons. Commands are available through the Python package, the JSON control channel, the headless `splinx-cli` and an MCP server all reach it. |
 | Platforms | macOS, Windows, Linux and the browser (WebGPU or WebGL2). macOS gets the most testing. |
 
 ## Next

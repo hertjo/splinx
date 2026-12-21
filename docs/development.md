@@ -91,7 +91,12 @@ document of its own and updates in place on every run.
   again) and Choose Python… (`edit.preferences {focus: "scriptPython"}` opens Preferences at that field).
   `script.status` has it as `missingModule {module, package, command}`. The parsers read untrusted text: unit tests
   and proptests.
-- **Commands** (`UI_COMMANDS`): `script.new`, `script.open {path?}`, `script.save {path?}`, `script.run` (⌘↩, only
+- **Script tabs** (`crates/ui-egui/src/script_tabs.rs`) let the panel switch between two Python files.
+  The selected buffer uses the existing editor and runtime. Preferences keep the other buffer under
+  `script_partner`. Switching exchanges the two editor states, runtimes and track views, so the
+  recording and visual comparison stay with the file that produced them. Distinct result documents
+  also select their scripts when the user switches document tabs.
+- **Commands** (`UI_COMMANDS`): `script.tabs`, `script.switch {index}`, `script.closeTab`, `script.new`, `script.open {path?, tab?}`, `script.save {path?}`, `script.run` (⌘↩, only
   while the panel shows or its editor has the keyboard), `script.stop`, `script.live {on?}`, `script.goto {line}`,
   `script.setText {text}`, `script.text` (the script), `script.python` (how scripts' Python runs), `script.clearOutput`, `script.status` (state, exit code, output, markers),
   `script.params`, `script.param.set {name, value}`, `script.param.reset {name?}`, `script.timeline.*` (below), `script.sourceOf`, `script.objectsOf` (Click to source). New

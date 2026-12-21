@@ -59,6 +59,7 @@ pub mod script_params;
 pub mod script_privacy;
 pub mod script_review;
 pub mod script_source;
+pub mod script_tabs;
 pub mod script_timeline;
 pub mod shortcut_editor;
 pub mod shortcuts;
@@ -384,6 +385,7 @@ pub struct SplinxApp {
     pub control_port: Option<u16>,
     /// The Script panel's running script and output ([`script`]).
     pub script: script::Runtime,
+    pub(crate) script_tabs: script_tabs::Pair,
     /// Render Video: a ray-traced turntable rendering on its own thread ([`video`]).
     pub video: video::Render,
     /// The Timeline: keyframe animation at a playhead ([`timeline`]).
@@ -520,6 +522,7 @@ impl SplinxApp {
             control_rx: None,
             control_port: None,
             script: Default::default(),
+            script_tabs: Default::default(),
             video: Default::default(),
             timeline: Default::default(),
             poses: Default::default(),

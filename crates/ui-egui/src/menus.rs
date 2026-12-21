@@ -707,8 +707,16 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "script.open",
         "Open Script…",
         "",
-        "{path?, discard?: bool} open a Python file in the Script panel (no path: the open dialog); with unsaved changes it asks first unless discard is true",
+        "{path?, discard?: bool, tab?: bool} open a Python file in the Script panel. With tab set, open a second tab and keep the first buffer",
     ),
+    (
+        "script.closeTab",
+        "Close Script Tab",
+        "",
+        "{discard?: bool} close the selected script tab. Ask before discarding edits unless discard is true.",
+    ),
+    ("script.tabs", "List Script Tabs", "", "List open Python scripts and the selected index"),
+    ("script.switch", "Switch Script Tab", "", "{index: 0|1} activate the selected Python script and its figure"),
     (
         "script.runFile",
         "Other Script…",

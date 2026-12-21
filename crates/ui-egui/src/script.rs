@@ -265,6 +265,7 @@ pub struct OutputLine {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Confirm {
     New,
+    CloseTab,
     Open(Option<String>),
     /// File › Scripts › Other Script…: open the file, then run it.
     RunFile(Option<String>),
@@ -429,6 +430,7 @@ pub fn shortcut_active(app: &SplinxApp) -> bool {
 /// Whether Script commands are enabled (menus, the native menu bar's shortcuts).
 pub fn enabled(app: &SplinxApp, id: &str) -> Option<bool> {
     Some(match id {
+        "script.switch" | "script.closeTab" => app.ui.script_partner.is_some() && crate::script_tabs::available(app),
         "script.run" => app.services.run_script.is_some() && shortcut_active(app),
         "script.runFile" => app.services.run_script.is_some(),
         "script.stop" => app.script.running() || app.script.waiting(),
@@ -462,6 +464,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             app.script.confirm = None;
             app.ui.script = ScriptState { text: BLANK.to_string(), live: app.ui.script.live, ..app.ui.script.clone() };
             app.ui.script.path = None;
+            app.script_tabs.doc = None;
             // A new script starts from its own defaults.
             app.ui.script.params.remove(&crate::script_params::script_key(&app.ui.script));
             app.script.params.declared.clear();
@@ -472,6 +475,35 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             app.script.goto = Some((1, false));
             show_panel(app);
             Ok(json!({"name": app.ui.script.name()}))
+        }
+        "script.tabs" => Ok(crate::script_tabs::status(app)),
+        "script.switch" => {
+            let Some(index) = p.get("index").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok()) else {
+                return Some(Err("Pass a script tab index".into()));
+            };
+            crate::script_tabs::switch(app, index)
+        }
+        "script.open" if p.get("tab").and_then(Value::as_bool) == Some(true) => {
+            let path = match pick_path(app, path) {
+                Ok(Some(p)) => p,
+                Ok(None) => return Some(Ok(Value::Null)),
+                Err(e) => return Some(Err(e)),
+            };
+            let opened = crate::script_tabs::open(app, path);
+            if opened.is_ok() {
+                show_panel(app);
+            }
+            opened
+        }
+        "script.closeTab" => {
+            if app.ui.script_partner.is_none() {
+                return Some(Err("There is only one script tab".into()));
+            }
+            if app.ui.script.dirty && !discard {
+                return Some(ask(app, Confirm::CloseTab));
+            }
+            app.script.confirm = None;
+            crate::script_tabs::close(app)
         }
         "script.open" => {
             if app.ui.script.dirty && !discard {
@@ -599,24 +631,32 @@ pub fn set_text(app: &mut SplinxApp, text: String) {
     }
 }
 
-fn open(app: &mut SplinxApp, path: Option<String>) -> Result<Value, String> {
-    let path = match path {
-        Some(p) => p,
-        None => {
-            let folder = app.ui.script.path.as_deref().and_then(|p| std::path::Path::new(p).parent()).map(|p| p.to_string_lossy().to_string());
-            let pick = crate::FilePick { folder, filters: vec![("Python", &["py"])], ..Default::default() };
-            let Some(pick_open) = app.services.pick_open.as_mut() else { return Err("no file dialog here: pass a path".into()) };
-            match pick_open(&pick) {
-                Some(p) => p,
-                None => return Ok(Value::Null),
-            }
-        }
-    };
+fn pick_path(app: &mut SplinxApp, path: Option<String>) -> Result<Option<String>, String> {
+    if let Some(path) = path {
+        return Ok(Some(path));
+    }
+    let folder = app.ui.script.path.as_deref().and_then(|p| std::path::Path::new(p).parent()).map(|p| p.to_string_lossy().to_string());
+    let pick = crate::FilePick { folder, filters: vec![("Python", &["py"])], ..Default::default() };
+    let Some(pick_open) = app.services.pick_open.as_mut() else { return Err("no file dialog here: pass a path".into()) };
+    Ok(pick_open(&pick))
+}
+
+pub(crate) fn read_text(app: &SplinxApp, path: &str) -> Result<String, String> {
     let Some(read) = app.services.read.as_ref() else { return Err("can't read files here".into()) };
-    let bytes = read(&path)?;
+    let bytes = read(path)?;
     let text = String::from_utf8(bytes).map_err(|_| format!("{path} isn't UTF-8 text"))?;
+    Ok(text.replace("\r\n", "\n"))
+}
+
+fn open(app: &mut SplinxApp, path: Option<String>) -> Result<Value, String> {
+    let Some(path) = pick_path(app, path)? else { return Ok(Value::Null) };
+    if crate::script_tabs::is_partner(app, &path) {
+        return crate::script_tabs::switch(app, 1 - crate::script_tabs::active(app));
+    }
+    let text = read_text(app, &path)?;
     app.script.stop();
-    app.ui.script.text = text.replace("\r\n", "\n");
+    app.script_tabs.doc = None;
+    app.ui.script.text = text;
     app.ui.script.path = Some(path.clone());
     app.ui.script.dirty = false;
     app.script.output.clear();
@@ -641,6 +681,9 @@ fn save(app: &mut SplinxApp, path: Option<String>) -> Result<Value, String> {
             }
         }
     };
+    if crate::script_tabs::is_partner(app, &path) {
+        return Err("That file is open in the other script tab.".into());
+    }
     let Some(write) = app.services.write.as_mut() else { return Err("can't write files here".into()) };
     write(&path, app.ui.script.text.as_bytes())?;
     app.ui.script.path = Some(path.clone());
@@ -907,6 +950,9 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
                     let animated = crate::script_timeline::run_ended(app, code);
                     // A deck animation's script: its frames in the deck again ([`crate::deck`]).
                     crate::deck::edit::script_ended(app, code);
+                    if code == Some(0) {
+                        app.script_tabs.doc = app.script.timeline.doc.or_else(|| app.session.active().map(|doc| doc.uid));
+                    }
                     if !app.script.params.quiet_run && !animated {
                         crate::script_changes::run_ended(app);
                     }
@@ -933,6 +979,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     crate::video::poll(app, ctx);
     crate::present::poll(app, ctx);
     crate::script_source::poll(app);
+    crate::script_tabs::follow(app);
 }
 
 // ---------------------------------------------------------------- the panel
@@ -944,6 +991,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     if full.height() < 40.0 || full.width() < 40.0 {
         return;
     }
+    let full = crate::script_tabs::show(app, ui, full);
     let bar = Rect::from_min_size(full.min, vec2(full.width(), BAR));
     toolbar(app, ui, bar);
     let mut top = bar.bottom();
@@ -966,9 +1014,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let output = Rect::from_min_max(egui::pos2(rest.left(), timeline.bottom()), rest.max);
     let markers = app.script.markers();
     let goto = app.script.goto.take();
+    let editor_key = if crate::script_tabs::active(app) == 0 { "script-editor" } else { "script-editor-second" };
     let mut text = std::mem::take(&mut app.ui.script.text);
     let r = ui
-        .scope_builder(egui::UiBuilder::new().max_rect(editor).id_salt("script-editor"), |ui| {
+        .scope_builder(egui::UiBuilder::new().max_rect(editor).id_salt(editor_key), |ui| {
             ui.set_clip_rect(editor.intersect(ui.clip_rect()));
             let decor = code_editor::Decor {
                 linked: &app.script.source.linked,
@@ -1235,6 +1284,7 @@ fn confirm_strip(app: &mut SplinxApp, ui: &mut Ui, strip: Rect) {
     if bar_button(ui, discard, tl!("Discard"), None, false, true).clicked() {
         let what = app.script.confirm.take();
         let r = match what {
+            Some(Confirm::CloseTab) => app.run("script.closeTab", json!({"discard": true})),
             Some(Confirm::New) => app.run("script.new", json!({"discard": true})),
             Some(Confirm::Open(path)) => app.run("script.open", json!({"discard": true, "path": path})),
             Some(Confirm::RunFile(path)) => app.run("script.runFile", json!({"discard": true, "path": path})),
@@ -1675,6 +1725,17 @@ fn spinner(ui: &Ui, center: egui::Pos2, color: Color32) {
 pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     let running = app.script.running() || app.script.waiting();
     let has_params = app.ui.script.params.get(&crate::script_params::script_key(&app.ui.script)).is_some_and(|m| !m.is_empty());
+    let paired = app.ui.script_partner.is_some();
+    let tab_item = if paired { "Close Script Tab" } else { "Open in Second Tab…" };
+    let tab_enabled = crate::script_tabs::available(app) && (paired || app.services.pick_open.is_some());
+    if widgets::menu_item(ui, tab_item, tab_enabled, false) {
+        if paired {
+            crate::menus::invoke(app, "script.closeTab", json!({}));
+        } else {
+            crate::menus::invoke(app, "script.open", json!({"tab":true}));
+        }
+        ui.close();
+    }
     let items: [(&str, &str, bool, bool); 11] = [
         ("New Script", "script.new", true, false),
         ("Open Script…", "script.open", app.services.pick_open.is_some(), false),
