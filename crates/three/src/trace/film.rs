@@ -102,6 +102,13 @@ impl Film {
     }
 }
 
+/// Averaged light (linear, premultiplied by coverage) as shown: sRGB with straight coverage.
+pub(crate) fn shown(s: [f32; 4]) -> [f32; 4] {
+    let a = s[3].clamp(0.0, 1.0);
+    let colour = |c: f32| if a > 0.0 { encode(tone(c / a)) } else { 0.0 };
+    [colour(s[0]), colour(s[1]), colour(s[2]), a]
+}
+
 /// A gentle shoulder: linear up to a knee, then highlights roll off towards white instead of clipping.
 fn tone(x: f32) -> f32 {
     const KNEE: f32 = 0.8;

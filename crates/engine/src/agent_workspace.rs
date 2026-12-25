@@ -382,6 +382,16 @@ mod tests {
         assert!(text[quick..].contains("then one full run"));
     }
 
+    /// A zoom on a 3D object is linked by the app: the skill says so before an agent writes a script that polls.
+    #[test]
+    fn the_3d_skill_covers_every_detail_view_command() {
+        let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-3d").expect("splinx-3d is bundled");
+        for id in crate::cmd::three_detail::specs().iter().map(|c| c.id) {
+            assert!(text.contains(&format!("`{id}")), "{id} missing from splinx-3d");
+        }
+        assert!(text.contains("never a script that polls"));
+    }
+
     #[test]
     fn the_motion_skill_covers_editable_motion_and_the_animation_skill_points_to_it() {
         let (_, motion) = SKILLS.iter().find(|(n, _)| *n == "splinx-motion").expect("splinx-motion is bundled");

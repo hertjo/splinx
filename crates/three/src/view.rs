@@ -93,7 +93,7 @@ impl Projector {
     }
 
     /// How much a view-space point at depth `z` is enlarged on the page (1 without perspective).
-    pub(crate) fn scale_at(&self, z: f64) -> f64 {
+    pub fn scale_at(&self, z: f64) -> f64 {
         match self.eye {
             Some(d) => d / (d - z).max(1e-6),
             None => 1.0,
@@ -368,128 +368,280 @@ pub fn draw_mapped_with(
     material: &Material,
     laid: &crate::map::MapPieces,
 ) -> Vec<DrawnFace> {
+    draw_window(mesh, camera, lighting, base, pivot, material, laid, None)
+}
+
+/// A part of the page to draw: faces that don't reach it are left out before anything is worked out for them.
+/// `reach` is the farthest any corner of a face of the mesh lies from the face's first corner.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Window {
+    pub lo: P2,
+    pub hi: P2,
+    pub reach: f64,
+}
+
+impl Window {
+    /// Could a face whose first corner is drawn at `q`, enlarged there by `scale`, reach the window?
+    pub fn near(&self, q: P2, scale: f64) -> bool {
+        // (perspective enlarges a nearer corner of the face more than its first: doubled to be sure)
+        let r = 2.0 * self.reach * scale.max(1.0);
+        (0..2).all(|k| q[k] + r >= self.lo[k] && q[k] - r <= self.hi[k])
+    }
+}
+
+/// A triangle of a face as drawn: its corners on the page and their colours (sRGB, 0–1).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FaceTriangle {
+    pub at: [P2; 3],
+    pub rgb: [[f32; 3]; 3],
+}
+
+/// The faces [`draw_with`] gives, as triangles in the same order with the same colours, without a path for each: what the
+/// canvas draws many times a second. `None` for a solid that needs more than that: a see-through one, one whose faces are
+/// put in order one by one, or one with faces that aren't triangles or four-sided (an extrusion's caps).
+pub fn draw_triangles(
+    mesh: &Mesh,
+    camera: &Camera,
+    lighting: &Lighting,
+    base: [f64; 3],
+    pivot: Option<(V3, f64)>,
+    material: &Material,
+) -> Option<Vec<FaceTriangle>> {
+    if material.see_through() || mesh.concave {
+        return None;
+    }
+    let (center, size) = pivot.filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0).unwrap_or((mesh.center(), mesh.size()));
+    let pr = camera.projector(center, size);
+    // (rank and depth to order by, the triangle, and a four-sided face's second one)
+    type Placed = (u8, f64, FaceTriangle, Option<FaceTriangle>);
+    let parts = crate::in_stretches(mesh.faces.len(), 1500, &|stretch: std::ops::Range<usize>| -> Option<Vec<Placed>> {
+        let mut out = Vec::with_capacity(stretch.len() / 2);
+        for (fi, f) in stretch.clone().zip(mesh.faces.get(stretch.clone())?) {
+            let [ring] = f.contours.as_slice() else { return None };
+            let sides = ring.len();
+            if !(3..=4).contains(&sides) {
+                return None;
+            }
+            let n = apply(&pr.m, f.normal);
+            let view = match pr.eye {
+                Some(d) => unit(sub([0.0, 0.0, d], apply(&pr.m, sub(ring[0], pr.center)))).unwrap_or([0.0, 0.0, 1.0]),
+                None => [0.0, 0.0, 1.0],
+            };
+            let facing = dot(n, view);
+            if mesh.closed && facing <= 1e-9 {
+                continue;
+            }
+            let turned = |v: V3| if facing < 0.0 { [-v[0], -v[1], -v[2]] } else { v };
+            let (mut at, mut depth) = ([[0.0; 2]; 4], 0.0);
+            for (p, q) in at.iter_mut().zip(ring) {
+                let (s, z) = pr.project(*q);
+                *p = s;
+                depth += z / sides as f64;
+            }
+            let colors = mesh.vertex_colors.get(fi).and_then(|r| r.first());
+            let mean = || {
+                colors.map_or(base, |c| {
+                    let n = c.len().max(1) as f64;
+                    [0, 1, 2].map(|k| c.iter().map(|c| c[k]).sum::<f64>() / n)
+                })
+            };
+            let lit = |n: V3, b: [f64; 3]| shade_material(b, n, view, lighting, material).0.map(|v| v as f32);
+            let mut rgb = [[0.0f32; 3]; 4];
+            match mesh.vertex_normals.get(fi).and_then(|r| r.first()) {
+                Some(normals) => {
+                    for (k, (c, vn)) in rgb.iter_mut().zip(normals).enumerate() {
+                        let b = colors.and_then(|c| c.get(k)).copied().unwrap_or_else(mean);
+                        *c = lit(turned(apply(&pr.m, *vn)), b);
+                    }
+                }
+                None => rgb = [lit(turned(n), mean()); 4],
+            }
+            let tri = |a: usize, b: usize, c: usize| FaceTriangle { at: [at[a], at[b], at[c]], rgb: [rgb[a], rgb[b], rgb[c]] };
+            let rank = u8::from(mesh.closed && matches!(f.part, Part::Front | Part::Back));
+            out.push((rank, depth, tri(0, 1, 2), (sides == 4).then(|| tri(0, 2, 3))));
+        }
+        Some(out)
+    });
+    let parts: Vec<Vec<Placed>> = parts.into_iter().collect::<Option<_>>()?;
+    let placed: Vec<&Placed> = parts.iter().flatten().collect();
+    let mut order: Vec<(u8, f64, u32)> = placed.iter().enumerate().map(|(i, p)| (p.0, p.1, i as u32)).collect();
+    order.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+    Some(order.iter().filter_map(|(_, _, i)| placed.get(*i as usize)).flat_map(|p| std::iter::once(p.2).chain(p.3)).collect())
+}
+
+/// What one stretch of a mesh's faces draws: the pieces with their rank, the face each belongs to, and (faces put in
+/// order one by one) the faces' corners.
+struct Stretch {
+    out: Vec<(u8, DrawnFace)>,
+    owner: Vec<usize>,
+    corners: Vec<(usize, [[f64; 3]; 3])>,
+}
+
+/// [`draw_mapped_with`], only the faces that reach `window` (their colours, shading and order as in the whole picture).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_window(
+    mesh: &Mesh,
+    camera: &Camera,
+    lighting: &Lighting,
+    base: [f64; 3],
+    pivot: Option<(V3, f64)>,
+    material: &Material,
+    laid: &crate::map::MapPieces,
+    window: Option<&Window>,
+) -> Vec<DrawnFace> {
     let see_through = material.see_through();
     let (center, size) = pivot.filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0).unwrap_or((mesh.center(), mesh.size()));
     let pr = camera.projector(center, size);
     let (c, m, eye) = (pr.center, pr.m, pr.eye);
     let project = |p: V3| pr.project(p);
-    let mut out: Vec<(u8, DrawnFace)> = Vec::with_capacity(mesh.faces.len());
-    // the face each drawn piece belongs to
-    let mut owner: Vec<usize> = Vec::with_capacity(mesh.faces.len());
     // a concave solid, or a small scene member ([`crate::model::ORDERED_FACES`]), open or closed: ordered face by face
     let ordered = mesh.concave && !see_through;
     // each face's corners on the page with their depths, for ordering triangles where their pictures overlap
     let mut corners: Vec<Option<[[f64; 3]; 3]>> = if ordered { vec![None; mesh.faces.len()] } else { vec![] };
-    for (fi, f) in mesh.faces.iter().enumerate() {
-        let Some(first) = f.contours.first().and_then(|c| c.first()) else { continue };
-        let n = apply(&m, f.normal);
-        let p0 = apply(&m, sub(*first, c));
-        let view = match eye {
-            Some(d) => unit(sub([0.0, 0.0, d], p0)).unwrap_or([0.0, 0.0, 1.0]),
-            None => [0.0, 0.0, 1.0],
-        };
-        let facing = dot(n, view);
-        if mesh.closed && facing <= 1e-9 && !see_through {
-            continue;
-        }
-        // the far side of a transparent solid shows dimmer through the near side
-        let far = see_through && mesh.closed && facing < 0.0;
-        let n = if facing < 0.0 { [-n[0], -n[1], -n[2]] } else { n };
-        let (mut sum, mut count) = (0.0, 0usize);
-        let mut at: Vec<[f64; 3]> = vec![];
-        let contours: Vec<Vec<P2>> = f
-            .contours
-            .iter()
-            .map(|ring| {
-                ring.iter()
-                    .map(|p| {
-                        let (q, z) = project(*p);
-                        sum += z;
-                        count += 1;
-                        at.push([q[0], q[1], z]);
-                        q
-                    })
-                    .collect()
-            })
-            .collect();
-        if let (Some(slot), [a, b, c]) = (corners.get_mut(fi), at.as_slice()) {
-            *slot = Some([*a, *b, *c]);
-        }
-        let depth = sum / count.max(1) as f64;
-        let rank = u8::from(!ordered && mesh.closed && !see_through && matches!(f.part, Part::Front | Part::Back));
-        // a model with vertex colours: each face its own colour (its corners' mean), each vertex its own when smooth
-        let colors = mesh.vertex_colors.get(fi);
-        let face_base = colors.map_or(base, |rings| {
-            let all: Vec<&[f64; 3]> = rings.iter().flatten().collect();
-            let n = all.len().max(1) as f64;
-            [0, 1, 2].map(|k| all.iter().map(|c| c[k]).sum::<f64>() / n)
-        });
-        let lit = |vn: V3, b: [f64; 3]| {
-            let (c, a) = shade_material(b, vn, view, lighting, material);
-            (c, if far { a * 0.55 } else { a })
-        };
-        // smooth shading: each vertex lit with its own normal, turned to the viewer's side like the face's
-        let vertex_rgb = mesh.vertex_normals.get(fi).map(|rings| {
-            rings
-                .iter()
-                .enumerate()
-                .map(|(ri, ring)| {
-                    ring.iter()
-                        .enumerate()
-                        .map(|(vi, vn)| {
-                            let vn = apply(&m, *vn);
-                            let vn = if facing < 0.0 { [-vn[0], -vn[1], -vn[2]] } else { vn };
-                            let b = colors.and_then(|c| c.get(ri)).and_then(|r| r.get(vi)).copied().unwrap_or(face_base);
-                            lit(vn, b)
-                        })
-                        .collect::<Vec<_>>()
-                })
-                .collect::<Vec<_>>()
-        });
-        let (rgb, alpha) = lit(n, face_base);
-        let (vertex_rgb, vertex_alpha) = match vertex_rgb {
-            Some(v) => (
-                Some(v.iter().map(|r| r.iter().map(|(c, _)| *c).collect()).collect()),
-                Some(v.iter().map(|r| r.iter().map(|(_, a)| *a).collect()).collect()),
-            ),
-            None => (None, None),
-        };
-        // the art mapped onto it: right after it (the sort below keeps equal keys in order)
-        let pieces: &[crate::map::Piece] = laid.faces.get(fi).map_or(&[], Vec::as_slice);
-        let host = (!pieces.is_empty()).then(|| contours.clone());
-        // art covering all of the face, opaque, hides it: only the art is drawn
-        let hidden = !see_through && pieces.first().is_some_and(|p| p.covers && p.alpha >= 1.0);
-        if !hidden {
-            out.push((
-                rank,
-                DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: false, clip: None, face: Some(fi) },
-            ));
-            owner.push(fi);
-        }
-        // art is lit like a printed (plastic) surface, opaque whatever the solid's material
-        let ink = Material::default();
-        let turn = |vn: V3| {
-            let vn = apply(&m, vn);
-            if facing < 0.0 { [-vn[0], -vn[1], -vn[2]] } else { vn }
-        };
-        for piece in pieces {
-            let contours: Vec<Vec<P2>> = piece.contours.iter().map(|ring| ring.iter().map(|p| project(*p).0).collect()).collect();
-            let alpha = if far { piece.alpha * 0.55 } else { piece.alpha };
-            let (rgb, vertex_rgb) = if !piece.shade {
-                (piece.rgb, None)
-            } else if let Some(normals) = &piece.normals {
-                let cols: Vec<Vec<[f64; 3]>> =
-                    normals.iter().map(|ring| ring.iter().map(|vn| shade_material(piece.rgb, turn(*vn), view, lighting, &ink).0).collect()).collect();
-                let n = cols.iter().map(Vec::len).sum::<usize>().max(1) as f64;
-                let mean = cols.iter().flatten().fold([0.0; 3], |a, c| [a[0] + c[0] / n, a[1] + c[1] / n, a[2] + c[2] / n]);
-                (mean, Some(cols))
-            } else {
-                (shade_material(piece.rgb, n, view, lighting, &ink).0, None)
+    // the faces are worked out on several threads, each a stretch of them: a large solid turns in a few milliseconds
+    let parts = crate::in_stretches(mesh.faces.len(), 1500, &|stretch: std::ops::Range<usize>| {
+        let mut part = Stretch { out: Vec::with_capacity(if window.is_some() { 32 } else { stretch.len() }), owner: vec![], corners: vec![] };
+        for (fi, f) in stretch.clone().zip(mesh.faces.get(stretch.clone()).unwrap_or_default()) {
+            let Some(first) = f.contours.first().and_then(|c| c.first()) else { continue };
+            if let Some(w) = window {
+                let (q, z) = project(*first);
+                if !w.near(q, pr.scale_at(z)) {
+                    continue;
+                }
+            }
+            let n = apply(&m, f.normal);
+            let p0 = apply(&m, sub(*first, c));
+            let view = match eye {
+                Some(d) => unit(sub([0.0, 0.0, d], p0)).unwrap_or([0.0, 0.0, 1.0]),
+                None => [0.0, 0.0, 1.0],
             };
-            let vertex_alpha = vertex_rgb.as_ref().map(|v: &Vec<Vec<[f64; 3]>>| v.iter().map(|r| vec![alpha; r.len()]).collect());
-            let clip = if piece.clipped { host.clone() } else { None };
-            out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: true, clip, face: None }));
-            owner.push(fi);
+            let facing = dot(n, view);
+            if mesh.closed && facing <= 1e-9 && !see_through {
+                continue;
+            }
+            // the far side of a transparent solid shows dimmer through the near side
+            let far = see_through && mesh.closed && facing < 0.0;
+            let n = if facing < 0.0 { [-n[0], -n[1], -n[2]] } else { n };
+            let (mut sum, mut count) = (0.0, 0usize);
+            let mut at: Vec<[f64; 3]> = vec![];
+            let contours: Vec<Vec<P2>> = f
+                .contours
+                .iter()
+                .map(|ring| {
+                    ring.iter()
+                        .map(|p| {
+                            let (q, z) = project(*p);
+                            sum += z;
+                            count += 1;
+                            at.push([q[0], q[1], z]);
+                            q
+                        })
+                        .collect()
+                })
+                .collect();
+            if let Some(w) = window {
+                // exactly: its picture's box and the window
+                let miss = |k: usize| at.iter().all(|q| q[k] < w.lo[k]) || at.iter().all(|q| q[k] > w.hi[k]);
+                if miss(0) || miss(1) {
+                    continue;
+                }
+            }
+            if ordered && let [a, b, c] = at.as_slice() {
+                part.corners.push((fi, [*a, *b, *c]));
+            }
+            let depth = sum / count.max(1) as f64;
+            let rank = u8::from(!ordered && mesh.closed && !see_through && matches!(f.part, Part::Front | Part::Back));
+            // a model with vertex colours: each face its own colour (its corners' mean), each vertex its own when smooth
+            let colors = mesh.vertex_colors.get(fi);
+            let face_base = colors.map_or(base, |rings| {
+                let all: Vec<&[f64; 3]> = rings.iter().flatten().collect();
+                let n = all.len().max(1) as f64;
+                [0, 1, 2].map(|k| all.iter().map(|c| c[k]).sum::<f64>() / n)
+            });
+            let lit = |vn: V3, b: [f64; 3]| {
+                let (c, a) = shade_material(b, vn, view, lighting, material);
+                (c, if far { a * 0.55 } else { a })
+            };
+            // smooth shading: each vertex lit with its own normal, turned to the viewer's side like the face's
+            let vertex_rgb = mesh.vertex_normals.get(fi).map(|rings| {
+                rings
+                    .iter()
+                    .enumerate()
+                    .map(|(ri, ring)| {
+                        ring.iter()
+                            .enumerate()
+                            .map(|(vi, vn)| {
+                                let vn = apply(&m, *vn);
+                                let vn = if facing < 0.0 { [-vn[0], -vn[1], -vn[2]] } else { vn };
+                                let b = colors.and_then(|c| c.get(ri)).and_then(|r| r.get(vi)).copied().unwrap_or(face_base);
+                                lit(vn, b)
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>()
+            });
+            let (rgb, alpha) = lit(n, face_base);
+            let (vertex_rgb, vertex_alpha) = match vertex_rgb {
+                Some(v) => (
+                    Some(v.iter().map(|r| r.iter().map(|(c, _)| *c).collect()).collect()),
+                    Some(v.iter().map(|r| r.iter().map(|(_, a)| *a).collect()).collect()),
+                ),
+                None => (None, None),
+            };
+            // the art mapped onto it: right after it (the sort below keeps equal keys in order)
+            let pieces: &[crate::map::Piece] = laid.faces.get(fi).map_or(&[], Vec::as_slice);
+            let host = (!pieces.is_empty()).then(|| contours.clone());
+            // art covering all of the face, opaque, hides it: only the art is drawn
+            let hidden = !see_through && pieces.first().is_some_and(|p| p.covers && p.alpha >= 1.0);
+            if !hidden {
+                part.out.push((
+                    rank,
+                    DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: false, clip: None, face: Some(fi) },
+                ));
+                part.owner.push(fi);
+            }
+            // art is lit like a printed (plastic) surface, opaque whatever the solid's material
+            let ink = Material::default();
+            let turn = |vn: V3| {
+                let vn = apply(&m, vn);
+                if facing < 0.0 { [-vn[0], -vn[1], -vn[2]] } else { vn }
+            };
+            for piece in pieces {
+                let contours: Vec<Vec<P2>> = piece.contours.iter().map(|ring| ring.iter().map(|p| project(*p).0).collect()).collect();
+                let alpha = if far { piece.alpha * 0.55 } else { piece.alpha };
+                let (rgb, vertex_rgb) = if !piece.shade {
+                    (piece.rgb, None)
+                } else if let Some(normals) = &piece.normals {
+                    let cols: Vec<Vec<[f64; 3]>> = normals
+                        .iter()
+                        .map(|ring| ring.iter().map(|vn| shade_material(piece.rgb, turn(*vn), view, lighting, &ink).0).collect())
+                        .collect();
+                    let n = cols.iter().map(Vec::len).sum::<usize>().max(1) as f64;
+                    let mean = cols.iter().flatten().fold([0.0; 3], |a, c| [a[0] + c[0] / n, a[1] + c[1] / n, a[2] + c[2] / n]);
+                    (mean, Some(cols))
+                } else {
+                    (shade_material(piece.rgb, n, view, lighting, &ink).0, None)
+                };
+                let vertex_alpha = vertex_rgb.as_ref().map(|v: &Vec<Vec<[f64; 3]>>| v.iter().map(|r| vec![alpha; r.len()]).collect());
+                let clip = if piece.clipped { host.clone() } else { None };
+                part.out
+                    .push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: true, clip, face: None }));
+                part.owner.push(fi);
+            }
+        }
+        part
+    });
+    let count = parts.iter().map(|p| p.out.len()).sum();
+    let mut out: Vec<(u8, DrawnFace)> = Vec::with_capacity(count);
+    // the face each drawn piece belongs to
+    let mut owner: Vec<usize> = Vec::with_capacity(count);
+    for mut p in parts {
+        out.append(&mut p.out);
+        owner.append(&mut p.owner);
+        for (fi, c) in p.corners {
+            if let Some(slot) = corners.get_mut(fi) {
+                *slot = Some(c);
+            }
         }
     }
     if ordered {
@@ -498,8 +650,11 @@ pub fn draw_mapped_with(
         keyed.sort_by_key(|k| (k.0, k.1));
         return keyed.into_iter().map(|(_, _, f)| f).collect();
     }
-    out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.depth.total_cmp(&b.1.depth)));
-    out.into_iter().map(|(_, f)| f).collect()
+    // (the order worked out on the keys alone: a drawn face is large to move about)
+    let mut order: Vec<(u8, f64, usize)> = out.iter().enumerate().map(|(i, (rank, f))| (*rank, f.depth, i)).collect();
+    order.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+    let mut faces: Vec<Option<DrawnFace>> = out.into_iter().map(|(_, f)| Some(f)).collect();
+    order.into_iter().filter_map(|(_, _, i)| faces.get_mut(i).and_then(Option::take)).collect()
 }
 
 /// The order to paint a concave solid's visible faces in (their place by face index), farthest first. Where two faces'
@@ -749,6 +904,76 @@ mod spin_tests {
                 }
                 assert!((on_page[i][2] - tilted.matrix()[i][2]).abs() < 1e-9);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod drawing_tests {
+    use super::*;
+    use crate::{Bevel, extrude_bevelled, inflate, revolve};
+
+    fn solids() -> Vec<(Mesh, bool)> {
+        let ring =
+            |n: usize, r: f64| (0..n).map(|k| k as f64 * std::f64::consts::TAU / n as f64).map(|a| [r * a.cos(), r * a.sin()]).collect::<Vec<P2>>();
+        let mut torus = revolve(&ring(24, 10.0), true, -30.0, 360.0, 90);
+        torus.smooth(40.0);
+        let cushion = inflate(&[ring(80, 60.0)], 30.0, true, 60);
+        // (its caps have more than four sides)
+        let coin = extrude_bevelled(&[ring(40, 50.0)], 12.0, true, Some(&Bevel::classic(3.0, 3.0)));
+        vec![(torus, true), (cushion, true), (coin, false)]
+    }
+
+    #[test]
+    fn triangles_are_the_drawn_faces_in_the_same_order_and_colours() {
+        let lighting = Lighting::default();
+        for (mesh, can) in solids() {
+            for perspective in [0.0, 40.0] {
+                let camera = Camera { x: -24.0, y: 31.0, z: 6.0, perspective };
+                let tris = draw_triangles(&mesh, &camera, &lighting, [0.2, 0.5, 0.8], None, &Material::default());
+                assert_eq!(tris.is_some(), can);
+                let Some(tris) = tris else { continue };
+                let faces = draw(&mesh, &camera, &lighting, [0.2, 0.5, 0.8]);
+                let want: Vec<FaceTriangle> = faces
+                    .iter()
+                    .flat_map(|f| {
+                        let (p, n) = (&f.contours[0], f.contours[0].len());
+                        let rgb = |k: usize| f.vertex_rgb.as_ref().map_or(f.rgb, |c| c[0][k]).map(|v| v as f32);
+                        (1..n - 1).map(|k| FaceTriangle { at: [p[0], p[k], p[k + 1]], rgb: [rgb(0), rgb(k), rgb(k + 1)] }).collect::<Vec<_>>()
+                    })
+                    .collect();
+                assert_eq!(tris, want);
+            }
+        }
+    }
+
+    #[test]
+    fn a_window_draws_the_faces_that_reach_it_as_the_whole_picture_does() {
+        for (mesh, _) in solids() {
+            let camera = Camera { x: -24.0, y: 31.0, z: 6.0, perspective: 30.0 };
+            let all = draw(&mesh, &camera, &Lighting::default(), [0.2, 0.5, 0.8]);
+            let c = mesh.center();
+            let reach = mesh.faces.iter().map(|f| {
+                let a = f.contours[0][0];
+                f.contours.iter().flatten().map(|q| dot(sub(*q, a), sub(*q, a)).sqrt()).fold(0.0, f64::max)
+            });
+            let w = Window { lo: [c[0] + 5.0, c[1] - 20.0], hi: [c[0] + 30.0, c[1] + 4.0], reach: reach.fold(0.0, f64::max) };
+            let seen = draw_window(
+                &mesh,
+                &camera,
+                &Lighting::default(),
+                [0.2, 0.5, 0.8],
+                None,
+                &Material::default(),
+                &crate::map_pieces(&mesh, &[]),
+                Some(&w),
+            );
+            let meets = |f: &&DrawnFace| {
+                let pts = || f.contours.iter().flatten();
+                (0..2).all(|k| pts().any(|q| q[k] >= w.lo[k]) && pts().any(|q| q[k] <= w.hi[k]))
+            };
+            assert_eq!(seen, all.iter().filter(meets).cloned().collect::<Vec<_>>());
+            assert!(!seen.is_empty() && seen.len() < all.len());
         }
     }
 }

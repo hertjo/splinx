@@ -1,0 +1,132 @@
+---
+title: "Detail views"
+description: "A zoom inset linked to a 3D object: a frame that shows part of a solid or model enlarged, turned, lit and animated with it, as mesh, shaded faces or a ray-traced close-up."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A **detail view** is a frame that shows part of a 3D object enlarged: the zoom panel of a paper's figure, with an
+outline on the object and two lines leading to the frame. It is drawn from the object itself, with the same mesh,
+camera, lights and material. When you drag the object's rotation or light on the canvas, change a number in the panel
+or play the Timeline, the detail changes in the same frame.
+
+<PyExample file="3d-detail-klein" title="A Klein bottle and the mesh around one point of it" />
+
+## Add a detail view
+
+<Steps>
+<Step>
+Select a solid, a model or a 3D scene: <Click><Ui kind="tool" icon="dt-select">Selection</Ui><Ui kind="canvas">click the object</Ui></Click>
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">Object</Ui><Ui>Add Detail View</Ui></Click>, or click **Add Detail View** in the bar
+under the object or in <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>.
+</Step>
+<Step>
+Move and resize the frame like any rectangle. The region on the object always has the frame's shape, reduced by the
+zoom.
+</Step>
+<Step>
+Drag the round handle in the middle of the region to look at another part of the object.
+</Step>
+<Step>
+Select the object again and drag its cube or its light. The frame follows.
+</Step>
+</Steps>
+
+<Clip name="guide-3d-detail-views" caption="The light and then the rotation of a metal Klein bottle dragged on the canvas. The reflection crosses the same faces in the frame, and the region stays on the same patch of the surface." />
+
+## What the frame shows
+
+With the detail view selected, <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click> has
+its settings:
+
+- **Mesh** draws the faces with their edges. **Edge Width** is in points and stays the same at any zoom.
+- **Shaded** draws the faces without edges.
+- **As Source** draws the part as the object itself is drawn. For a ray-traced object that is a ray-traced close-up at
+  the frame's own resolution.
+- **Zoom** runs from 1× to 40× here, and up to 200× from a command or a script.
+- **Stay on the surface** pins the region to a point of the surface, so it follows the same patch as the object turns.
+  Turned off, the region stays at one place of the picture. While a pinned point is behind the object, the region's
+  outline is dashed.
+- **Region outline**, **Leader lines**, **White halo** and **Scale label** switch the marks on and off.
+
+Mesh and Shaded are vector art in PDF and SVG; As Source is an image when the object is ray traced. The frame is an
+ordinary path: its stroke is the border and gives the outline and leaders their look, its fill is what lies behind the
+object, and any closed shape works, a circle for example.
+
+## Copies, deleting and unlinking
+
+- Duplicate the object and its detail together, and the new detail looks at the new object. Duplicate the detail alone,
+  and it is another view of the same object.
+- Delete the object, and the detail keeps its last look. If the object comes back, for example with Undo, it follows
+  it again.
+- <Click><Ui kind="menu">Object</Ui><Ui>Unlink from Source</Ui></Click> keeps the detail as it is for good.
+- A detail view can't show another detail view, or a scene that contains it.
+
+## From a script
+
+```python
+bottle = sx.model((V, F, colours), 40, 40, 380, 460, material="metal", render="raytraced", lights="studio")
+d = bottle.detail(at=(150, 380), rect=(470, 60, 200, 200), zoom=6)
+d.look_at(260, 120, zoom=9)     # another part of it
+```
+
+The script can end: the app keeps the two linked. `sx.detail` lists every option. The commands are `threeD.detail`,
+`threeD.detailRegion`, `threeD.unlink` and `threeD.links`.
+
+## Background
+
+<Background>
+
+### The region and the frame
+
+Let the frame be centred at $\mathbf{f}$ on the page, and let the region's centre be $\mathbf{c}$. A detail that
+enlarges $k$ times draws the object's page point $\mathbf{q}$ at
+
+$$
+\mathbf{q}' = \mathbf{f} + k\,(\mathbf{q} - \mathbf{c}).
+$$
+
+The region is the frame's shape under the inverse of this map: the frame divided by $k$, about $\mathbf{c}$. The map
+has one fixed point,
+
+$$
+\mathbf{h} = \frac{k\,\mathbf{c} - \mathbf{f}}{k - 1},
+$$
+
+and every point, its image and $\mathbf{h}$ lie on one line. The two leader lines are the lines through $\mathbf{h}$
+that touch the frame, so they touch the region too, at the corresponding points. For a rectangle they join corners; for
+a circle they are its tangents.
+
+### A point that stays on the surface
+
+A pinned region is stored as a triangle of the mesh and three numbers. A point $\mathbf{p}$ of the triangle with corners
+$\mathbf{a}, \mathbf{b}, \mathbf{d}$ is
+
+$$
+\mathbf{p} = u\,\mathbf{a} + v\,\mathbf{b} + w\,\mathbf{d}, \qquad u + v + w = 1,
+$$
+
+where $u$, $v$ and $w$ are its **barycentric coordinates**: the areas of the three triangles that $\mathbf{p}$ makes with
+the opposite sides, as shares of the whole. When the object turns, or bends, the corners move and $u, v, w$ stay, so
+$\mathbf{p}$ stays at the same place on the surface. Its page position is the projection of $\mathbf{p}$ through the
+object's camera, and that is the centre $\mathbf{c}$ of the region in every frame.
+
+<Figure file="bg-detail-anchor" caption="(a) Barycentric coordinates: each corner's weight is the area of the triangle opposite to it. (b) A patch of a torus at three rotations. The marked point keeps its triangle and its weights, and the region (blue) is centred on its projection." />
+
+To pin a region, every triangle is projected and the point under the pointer is written in the coordinates of the
+nearest triangle that contains it. Without perspective, projection is an affine map, which keeps barycentric
+coordinates, so the weights found on the page are those on the surface. With perspective they differ slightly inside one
+triangle, by less than the triangle's size on the page.
+
+### Lighting the faces of a ray-traced object
+
+Mesh and Shaded colour each corner of each face and blend the colours across the face. For a vector object the colour is
+the object's own shading at that corner. For a ray-traced object, camera paths are traced through the corner's place on
+the page, with the scene's lights, reflections and shadows, and averaged. The same random numbers are used at every
+corner. The remaining error is then nearly the same at neighbouring corners, so it shows neither as grain across the
+faces nor as flicker while the light moves. The detail of a reflection is limited by the size of the faces; As Source
+has no such limit. Light that glass or metal focuses onto other surfaces is left out of the corner colours.
+
+</Background>

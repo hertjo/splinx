@@ -19,11 +19,16 @@ use super::{Member, SCENE, base_color, build, is_three_d, map_arts, num, outline
 const KEEP: usize = 4;
 
 /// What the renderer needs to draw a ray-traced solid.
+#[derive(Clone)]
 pub struct RayJob {
     pub scene: Arc<TraceScene>,
     pub view: TraceView,
     pub lights: TraceLights,
+    /// How to trace it, without the light glass, water and metal focus ([`Self::with_caustics`] adds it).
     pub options: TraceOptions,
+    /// The photons that light needs, not traced yet: half a million of them take many frames' time, so a view that is
+    /// being turned or lit is drawn without.
+    pub focused: Option<Focused>,
     /// Where the solid shows on the page (its projection's bounds).
     pub bounds: Rect,
     /// Changes whenever the picture would: the scene, the camera or the lights.
@@ -32,6 +37,23 @@ pub struct RayJob {
     pub samples: u32,
     /// Smooth the noise while the samples are few.
     pub denoise: bool,
+}
+
+/// The photons of a job's focused light: how many, where the page catches them, and the view they are kept for.
+#[derive(Clone, Copy)]
+pub struct Focused {
+    count: u32,
+    page: Option<([f64; 3], [f64; 3])>,
+    key: u64,
+}
+
+impl RayJob {
+    /// [`Self::options`] with the focused light, its photons traced now unless they are kept from before.
+    pub fn with_caustics(&self) -> TraceOptions {
+        let caustics =
+            self.focused.and_then(|f| photons_for(f.key, || PhotonMap::build_in(&self.scene, &self.lights, self.options.fog, f.page, f.count, 0)));
+        TraceOptions { caustics, ..self.options.clone() }
+    }
 }
 
 /// Is `n` a 3D solid, plane or scene drawn ray traced?
@@ -60,6 +82,29 @@ pub fn lights_replaced(p: &Value) -> bool {
         })
 }
 
+/// [`ray_job`], worked out once for each state of an object: a frame asks for its source's from every detail view.
+pub fn ray_job_of(n: &Arc<Node>) -> Option<Arc<RayJob>> {
+    type Kept = Vec<(std::sync::Weak<Node>, Option<Arc<RayJob>>)>;
+    static KEPT: Mutex<Kept> = Mutex::new(Vec::new());
+    if !is_raytraced(n) {
+        return None;
+    }
+    // a light probe read from a file may change under the same object
+    let from_file = n.appearance.effects.iter().any(|e| e.params.pointer("/environment/file").is_some());
+    // (a weak hold keeps the address taken, so it can't come to mean another object)
+    let same = |w: &std::sync::Weak<Node>| std::ptr::eq(w.as_ptr(), Arc::as_ptr(n));
+    if !from_file && let Some(hit) = KEPT.lock().ok().and_then(|k| k.iter().find(|(w, _)| same(w)).map(|(_, j)| j.clone())) {
+        return hit;
+    }
+    let job = ray_job(n).map(Arc::new);
+    if !from_file && let Ok(mut k) = KEPT.lock() {
+        k.retain(|(w, _)| w.strong_count() > 0 && !same(w));
+        k.insert(0, (Arc::downgrade(n), job.clone()));
+        k.truncate(8);
+    }
+    job
+}
+
 /// The ray tracer's job for `n`, if it is a ray-traced solid or scene. Its water is one liquid simulated in 3D: every
 /// solid melting into water (standing where the solid was when time starts) and every `pour`, meeting and mixing,
 /// poured into the other solids and traced with them.
@@ -68,12 +113,12 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         return None;
     }
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
-    if fx.id == super::SPLATS {
+    if fx.id == super::SPLATS || fx.id == super::DETAIL {
         return None;
     }
     let p = crate::merged_params(&fx.id, &fx.params);
     // the solids (with their colours and materials), what they turn about, and the wall shadows may fall on
-    let mut bodies: Vec<(splinx_three::Mesh, [f64; 3], f64)> = vec![];
+    let mut bodies: Vec<(Arc<splinx_three::Mesh>, [f64; 3], f64)> = vec![];
     let (mut solids, (mut center, mut size)) = if fx.id == SCENE {
         let members = scene_members(n, true);
         let frame = scene_frame(&members)?;
@@ -117,7 +162,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
                         .flat_map(|(path, _)| crate::stylize::flatten(path))
                         .map(|r| r.iter().map(|q| [q.x, q.y]).collect())
                         .collect();
-                    let mesh = splinx_three::flat(&rings);
+                    let mesh = Arc::new(splinx_three::flat(&rings));
                     (!mesh.faces.is_empty()).then(|| {
                         (
                             TraceSolid {
@@ -137,8 +182,9 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         (solids, frame)
     } else {
         let b = build(n, fx, true);
-        let frame =
-            pivot_of(&b.p).filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0).unwrap_or((b.mesh.center(), b.mesh.size()));
+        let frame = pivot_of(&b.p)
+            .filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0)
+            .unwrap_or_else(|| super::extent::of(&b.mesh).pivot());
         if b.water {
             bodies.push((b.mesh, b.base, b.time));
             (vec![], frame)
@@ -167,10 +213,10 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
             let m = [[k, 0.0, 0.0], [0.0, k, 0.0], [0.0, 0.0, k]];
             let shift = [v[0] - k * t[0], v[1] - k * t[1], t[2] - k * t[2]];
             for (sol, _) in &mut solids {
-                sol.mesh.transform(m, shift);
+                Arc::make_mut(&mut sol.mesh).transform(m, shift);
             }
             for (mesh, _, _) in &mut bodies {
-                mesh.transform(m, shift);
+                Arc::make_mut(mesh).transform(m, shift);
             }
             center = [v[0], v[1], t[2]];
             size *= k;
@@ -180,30 +226,35 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     let pr = camera.projector(center, size);
     let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
     let mut back = f64::INFINITY;
+    // the scene's bounds in 3D (the fog fills a box round them)
+    let (mut b0, mut b1) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for m in solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m)) {
+        let (lo, hi) = super::extent::of(m).bounds;
+        for k in 0..3 {
+            b0[k] = b0[k].min(lo[k]);
+            b1[k] = b1[k].max(hi[k]);
+        }
+    }
+    let fog = fog_of(&p, (b0, b1), props_box(solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m)), (b0, b1)));
+    for m in solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m)) {
+        back = back.min(super::extent::of(m).bounds.0[2]);
+        // (the box round what a stretch of faces draws, on several threads for a large model)
+        let boxes = splinx_three::in_stretches(m.faces.len(), 4000, &|stretch| {
+            let pts = m.faces.get(stretch).unwrap_or_default().iter().flat_map(|f| f.contours.iter().flatten()).map(|q| pr.project(*q).0);
+            pts.fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), s| {
+                ([lo[0].min(s[0]), lo[1].min(s[1])], [hi[0].max(s[0]), hi[1].max(s[1])])
+            })
+        });
+        for (a, b) in boxes {
+            lo = [lo[0].min(a[0]), lo[1].min(a[1])];
+            hi = [hi[0].max(b[0]), hi[1].max(b[1])];
+        }
+    }
     let mut grow = |q: [f64; 3]| {
         let (s, _) = pr.project(q);
         lo = [lo[0].min(s[0]), lo[1].min(s[1])];
         hi = [hi[0].max(s[0]), hi[1].max(s[1])];
     };
-    // the scene's bounds in 3D (the fog fills a box round them)
-    let (mut b0, mut b1) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
-    for q in solids
-        .iter()
-        .map(|(s, _)| &s.mesh)
-        .chain(bodies.iter().map(|(m, _, _)| m))
-        .flat_map(|m| m.faces.iter().flat_map(|f| f.contours.iter().flatten()))
-    {
-        for k in 0..3 {
-            b0[k] = b0[k].min(q[k]);
-            b1[k] = b1[k].max(q[k]);
-        }
-    }
-    let fog = fog_of(&p, (b0, b1), props_box(solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m)), (b0, b1)));
-    let meshes = solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m));
-    for q in meshes.flat_map(|m| m.faces.iter().flat_map(|f| f.contours.iter().flatten())) {
-        grow(*q);
-        back = back.min(q[2]);
-    }
     // a pour's stream starts at its nozzle, maybe above everything
     for (pour, spacing, _) in &pours {
         let r = pour.radius + 2.0 * spacing;
@@ -267,11 +318,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     // the scene: by its meshes, colours and materials (the camera doesn't change it)
     let mut h = DefaultHasher::new();
     for (s, maps) in &solids {
-        for f in &s.mesh.faces {
-            for q in f.contours.iter().flatten() {
-                q.map(f64::to_bits).hash(&mut h);
-            }
-        }
+        super::extent::of(&s.mesh).print.hash(&mut h);
         s.mesh.vertex_normals.len().hash(&mut h);
         s.color.map(f64::to_bits).hash(&mut h);
         format!("{:?}", s.material).hash(&mut h);
@@ -323,7 +370,14 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
             let mut all = with_maps(solids);
             let mesh = splinx_three::liquid_surface(&pos, water.spacing);
             if !mesh.faces.is_empty() {
-                all.push(TraceSolid { mesh, color, material: Material::of(MaterialKind::Water), maps: vec![], image: None, surface: None });
+                all.push(TraceSolid {
+                    mesh: Arc::new(mesh),
+                    color,
+                    material: Material::of(MaterialKind::Water),
+                    maps: vec![],
+                    image: None,
+                    surface: None,
+                });
             }
             TraceScene::new(&all)
         })
@@ -369,22 +423,22 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     // lights turn with the camera)
     // the page catches the light glass and metal focus onto it
     let page = catcher.map(|c| (c.point, c.normal));
-    let caustics = (focusing && p.get("caustics").and_then(Value::as_bool).unwrap_or(true)).then(|| {
+    let focused = (focusing && p.get("caustics").and_then(Value::as_bool).unwrap_or(true)).then(|| {
         let count = match quality {
             "draft" => 100_000,
             "best" => 2_000_000,
             _ => 500_000,
         };
-        photons_for(signature, || PhotonMap::build_in(&scene, &lights, fog, page, count, 0))
+        Focused { count, page, key: signature }
     });
-    let caustics = caustics.flatten();
     // a pad of a few points so soft edges aren't cut
     let pad = 0.02 * (hi[0] - lo[0]).max(hi[1] - lo[1]) + 1.0;
     Some(RayJob {
         scene,
         view,
         lights,
-        options: TraceOptions { bounces, catcher, caustics, fog, ..Default::default() },
+        options: TraceOptions { bounces, catcher, fog, ..Default::default() },
+        focused,
         bounds: Rect::new(lo[0] - pad, lo[1] - pad, hi[0] + pad, hi[1] + pad),
         signature,
         samples,
@@ -398,9 +452,13 @@ const MAX_EXPORT_PIXELS: f64 = 16.0e6;
 /// A ray-traced solid or scene rendered to the end for export, at `ppi` (pixels per inch): the image (PNG, straight
 /// alpha) and where it goes on the page (its pixels mapped by `xf`).
 pub fn ray_image(n: &Node, ppi: f64) -> Option<(splinx_doc::ImageBlob, u32, u32, splinx_geom::Affine)> {
-    let job = ray_job(n)?;
+    render_job(&ray_job(n)?, ppi, 1200.0)
+}
+
+/// `job` rendered to the end at `ppi` pixels per inch (at most `most`), as [`ray_image`] gives it.
+pub(super) fn render_job(job: &RayJob, ppi: f64, most: f64) -> Option<(splinx_doc::ImageBlob, u32, u32, splinx_geom::Affine)> {
     let b = job.bounds;
-    let mut px = 72.0 / ppi.clamp(36.0, 1200.0);
+    let mut px = 72.0 / ppi.clamp(36.0, most.max(36.0));
     let count = (b.width() / px).ceil() * (b.height() / px).ceil();
     if count > MAX_EXPORT_PIXELS {
         px *= (count / MAX_EXPORT_PIXELS).sqrt();
@@ -408,7 +466,7 @@ pub fn ray_image(n: &Node, ppi: f64) -> Option<(splinx_doc::ImageBlob, u32, u32,
     let (w, h) = ((b.width() / px).ceil().max(1.0) as u32, (b.height() / px).ceil().max(1.0) as u32);
     let region = splinx_three::trace::Region { x0: b.x0, y0: b.y0, px, w, h };
     let mut film = splinx_three::trace::Film::new(region);
-    splinx_three::trace::render(&job.scene, &job.view, &job.lights, &job.options, &mut film, job.samples);
+    splinx_three::trace::render(&job.scene, &job.view, &job.lights, &job.with_caustics(), &mut film, job.samples);
     let blob = splinx_doc::ImageBlob::from_rgba(w, h, film.rgba8_straight())?;
     Some((blob, w, h, splinx_geom::Affine::translate((b.x0, b.y0)) * splinx_geom::Affine::scale(px)))
 }
@@ -497,7 +555,7 @@ fn pour_of(v: &Value) -> Option<(splinx_sim::Pour, f64, [f64; 3])> {
 /// floor and a backdrop give the air its extent).
 /// The bounds of the scene's props: what stands on a floor or a table, not the floor or table itself (a solid spanning
 /// most of the scene across); None when there are none.
-fn props_box<'a>(meshes: impl Iterator<Item = &'a splinx_three::Mesh>, (lo, hi): ([f64; 3], [f64; 3])) -> Option<([f64; 3], [f64; 3])> {
+fn props_box<'a>(meshes: impl Iterator<Item = &'a Arc<splinx_three::Mesh>>, (lo, hi): ([f64; 3], [f64; 3])) -> Option<([f64; 3], [f64; 3])> {
     let size = [0, 1, 2].map(|k| hi[k] - lo[k]);
     let (mut p0, mut p1) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
     for m in meshes {
@@ -607,7 +665,7 @@ struct Water {
 }
 
 impl Water {
-    fn of(bodies: &[(splinx_three::Mesh, [f64; 3], f64)], pours: &[(splinx_sim::Pour, f64, [f64; 3])], spacing: f64, gravity: f64) -> Water {
+    fn of(bodies: &[(Arc<splinx_three::Mesh>, [f64; 3], f64)], pours: &[(splinx_sim::Pour, f64, [f64; 3])], spacing: f64, gravity: f64) -> Water {
         let fill = |s: f64| bodies.iter().map(|(m, _, _)| splinx_three::fill_volume(m, s)).collect::<Vec<_>>();
         let mut spacing = spacing;
         let mut filled = fill(spacing);
@@ -836,7 +894,7 @@ mod pour_tests {
         let wall: Vec<[f64; 2]> = vec![[0.0, 100.0], [40.0, 100.0], [42.0, 96.0], [42.0, 0.0], [38.0, 0.0], [38.0, 92.0], [0.0, 92.0]];
         let mesh = splinx_three::revolve(&wall, true, 0.0, 360.0, 64);
         TraceScene::new(&[TraceSolid {
-            mesh,
+            mesh: mesh.into(),
             color: [1.0; 3],
             material: Material::of(MaterialKind::Glass),
             maps: vec![],

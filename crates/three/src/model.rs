@@ -78,6 +78,31 @@ impl Model {
         simplify(self, budget);
     }
 
+    /// Has the surface an inside and an outside? Not when neighbouring triangles disagree about which side is out (two
+    /// triangles run along their common edge the same way), however they are turned: a Klein bottle, a Möbius band, a
+    /// file wound carelessly. Hiding the faces turned away would then hide faces in plain view, so both sides are drawn.
+    fn has_inside(&self) -> bool {
+        // by place, not by index: files often repeat a vertex along a seam
+        let mut ids: HashMap<[u64; 3], u32> = HashMap::with_capacity(self.positions.len());
+        let id: Vec<u32> = self
+            .positions
+            .iter()
+            .map(|p| {
+                let next = ids.len() as u32;
+                *ids.entry(p.map(|v| (v + 0.0).to_bits())).or_insert(next)
+            })
+            .collect();
+        let mut seen: HashSet<(u32, u32)> = HashSet::with_capacity(self.triangles.len() * 3);
+        self.triangles.iter().all(|t| {
+            let c = t.map(|v| id.get(v).copied().unwrap_or(u32::MAX));
+            // (a triangle folded flat has no sides)
+            if c[0] == c[1] || c[1] == c[2] || c[0] == c[2] {
+                return true;
+            }
+            (0..3).all(|k| seen.insert((c[k], c[(k + 1) % 3])))
+        })
+    }
+
     /// The model as a solid in the document's space: y turned down (the model's up stays up on the page),
     /// scaled by `scale` about its centre and moved to `center`; every face's normal out of the solid.
     pub fn mesh(&self, scale: f64, center: V3) -> Mesh {
@@ -109,7 +134,7 @@ impl Model {
             }
         }
         // a model's own UVs may run either way round: they are the file's
-        Mesh { faces, closed: true, vertex_normals: vec![], vertex_colors, concave: false }
+        Mesh { faces, closed: self.has_inside(), vertex_normals: vec![], vertex_colors, concave: false }
     }
 }
 
@@ -665,4 +690,42 @@ fn simplify(m: &mut Model, budget: usize) {
     m.positions = positions;
     m.triangles = triangles;
     m.colors = col.map(|_| colors);
+}
+
+#[cfg(test)]
+mod side_tests {
+    use super::*;
+
+    #[test]
+    fn a_surface_without_an_inside_shows_both_its_sides() {
+        // a band of eight squares closed into a ring, joined straight or with a half turn
+        let band = |half_turn: bool| {
+            let n = 8;
+            let mut m = Model::default();
+            for i in 0..n {
+                let a = i as f64 / n as f64 * std::f64::consts::TAU;
+                let tilt = if half_turn { a / 2.0 } else { 0.0 };
+                for s in [-0.3, 0.3] {
+                    let r = 1.0 + s * f64::sin(tilt);
+                    m.positions.push([r * a.cos(), s * tilt.cos(), r * a.sin()]);
+                }
+            }
+            for i in 0..n {
+                let (a, b) = (2 * i, 2 * i + 1);
+                let (c, d) = if i + 1 < n {
+                    (a + 2, b + 2)
+                } else if half_turn {
+                    (1, 0)
+                } else {
+                    (0, 1)
+                };
+                m.triangles.extend([[a, b, c], [b, d, c]]);
+            }
+            m.mesh(10.0, [0.0; 3])
+        };
+        assert!(band(false).closed);
+        let moebius = band(true);
+        assert!(!moebius.closed, "no side of it is the outside");
+        assert_eq!(crate::draw(&moebius, &crate::Camera::default(), &crate::Lighting::default(), [0.5; 3]).len(), moebius.faces.len());
+    }
 }

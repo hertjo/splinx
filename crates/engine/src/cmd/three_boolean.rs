@@ -23,12 +23,9 @@ pub fn specs() -> Vec<CommandSpec> {
 
 /// Does `n` carry a 3D effect of its own that makes a closed solid (not a scene, plane or splats)?
 fn is_solid(n: &splinx_doc::Node) -> bool {
-    n.appearance
-        .effects
-        .iter()
-        .rev()
-        .find(|e| e.visible && effects::is_three_d(&e.id))
-        .is_some_and(|e| e.id != effects::THREE_D_SCENE && e.id != effects::THREE_D_SPLATS && e.id != "threeD.rotate")
+    n.appearance.effects.iter().rev().find(|e| e.visible && effects::is_three_d(&e.id)).is_some_and(|e| {
+        e.id != effects::THREE_D_SCENE && e.id != effects::THREE_D_SPLATS && e.id != effects::THREE_D_DETAIL && e.id != "threeD.rotate"
+    })
 }
 
 fn is_scene(n: &splinx_doc::Node) -> bool {

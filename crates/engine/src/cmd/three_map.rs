@@ -22,10 +22,10 @@ pub fn specs() -> Vec<CommandSpec> {
     )]
 }
 
-/// The 3D effect of `n` art can be mapped onto: a solid's or a plane's (not a scene's or splats').
+/// The 3D effect of `n` art can be mapped onto: a solid's or a plane's (not a scene's, splats' or a detail view's).
 fn mapped_effect(n: &Node) -> Option<usize> {
     let (i, e) = n.appearance.effects.iter().enumerate().rev().find(|(_, e)| e.visible && effects::is_three_d(&e.id))?;
-    (e.id != effects::THREE_D_SCENE && e.id != effects::THREE_D_SPLATS).then_some(i)
+    (![effects::THREE_D_SCENE, effects::THREE_D_SPLATS, effects::THREE_D_DETAIL].contains(&e.id.as_str())).then_some(i)
 }
 
 fn map_art(s: &mut Session, p: &Value) -> Result<Value> {

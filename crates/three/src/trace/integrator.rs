@@ -115,6 +115,55 @@ pub fn render(scene: &TraceScene, view: &TraceView, lights: &TraceLights, option
     film.samples += samples;
 }
 
+/// The colours (sRGB, straight, with coverage: as [`Film::rgba8_straight`] shows them) at points of the art plane, each a
+/// small square of the given side, from `samples` camera paths a point. Every point uses the same random numbers, so
+/// neighbouring points err the same way and their colours vary as smoothly as the light does.
+pub fn probe(
+    scene: &TraceScene,
+    view: &TraceView,
+    lights: &TraceLights,
+    options: &TraceOptions,
+    at: &[(crate::P2, f64)],
+    samples: u32,
+) -> Vec<[f64; 4]> {
+    let threads = if options.threads == 0 { crate::worker_threads() } else { options.threads };
+    let mut out = vec![[0.0; 4]; at.len()];
+    if samples == 0 {
+        return out;
+    }
+    let one = |(p, side): (crate::P2, f64)| -> [f64; 4] {
+        let region = Region { x0: p[0] - side / 2.0, y0: p[1] - side / 2.0, px: side, w: 1, h: 1 };
+        let mut sum = [0.0f64; 4];
+        for k in 0..samples {
+            let (c, _) = radiance(scene, view, lights, options, &region, 0, 0, &Sampler::new(0, 0, k, options.seed));
+            if c.iter().all(|v| v.is_finite()) {
+                (0..4).for_each(|i| sum[i] += c[i] / f64::from(samples));
+            }
+        }
+        super::film::shown(sum.map(|v| v as f32)).map(f64::from)
+    };
+    // (few points a piece: some paths, into glass or between mirrors, take much longer than others)
+    let size = at.len().div_ceil(threads.max(1) * 8).max(1);
+    if threads <= 1 || at.len() <= 1 {
+        out.iter_mut().zip(at).for_each(|(o, a)| *o = one(*a));
+        return out;
+    }
+    let queue = std::sync::Mutex::new(out.chunks_mut(size).zip(at.chunks(size)));
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(64) {
+            scope.spawn(|| {
+                loop {
+                    let next = queue.lock().ok().and_then(|mut q| q.next());
+                    let Some((out, at)) = next else { break };
+                    out.iter_mut().zip(at).for_each(|(o, a)| *o = one(*a));
+                }
+            });
+        }
+    });
+    drop(queue);
+    out
+}
+
 /// One path's light (linear RGB) and coverage for pixel (`x`, `y`). Coverage is what of the background the
 /// pixel hides: a path that only ever passed straight through see-through solids and left the scene shows the
 /// page behind (less coverage), tinted paths elsewhere show what they met.

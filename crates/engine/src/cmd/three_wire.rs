@@ -23,10 +23,10 @@ pub fn specs() -> Vec<CommandSpec> {
     )]
 }
 
-/// The 3D effect of `n` that draws it, if it can be drawn as edges (not Gaussian splats).
+/// The 3D effect of `n` that draws it, if it can be drawn as edges (not Gaussian splats or a detail view).
 fn wire_effect(n: &Node) -> Option<usize> {
     let (i, e) = n.appearance.effects.iter().enumerate().rev().find(|(_, e)| e.visible && effects::is_three_d(&e.id))?;
-    (e.id != effects::THREE_D_SPLATS).then_some(i)
+    (![effects::THREE_D_SPLATS, effects::THREE_D_DETAIL].contains(&e.id.as_str())).then_some(i)
 }
 
 fn can_expand_wireframes(s: &Session) -> std::result::Result<(), String> {

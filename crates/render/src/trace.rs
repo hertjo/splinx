@@ -41,12 +41,20 @@ struct Traced {
     level: f64,
     /// What a sample of a pixel has cost lately, in microseconds (sets the level of the next view).
     cost: f64,
+    /// What making the picture from a pixel's samples has cost lately (its noise smoothed, its colours encoded).
+    finish: f64,
+    /// Traced with the light glass and metal focus (its photons): once the view holds still, and in exports.
+    focused: bool,
     /// Its last samples came from the GPU (a turning view then aims at a few samples a frame, not one pass).
     gpu: bool,
 }
 
-/// A pass over a moving view's film should take about this long (microseconds): a turn redraws at once.
-const PASS: f64 = 120_000.0;
+/// Time all the traced pictures of a frame may take together while one of them moves (turned, lit, dragged), in
+/// microseconds: with the rest of the page drawn, a new picture for every frame of a 60 Hz screen. A moving film is
+/// made as coarse as lets its passes fit.
+const MOVING: f64 = 9_000.0;
+/// The coarsest a moving film gets (output pixels per film pixel).
+const COARSEST: f64 = 8.0;
 /// On the GPU, a moving view's film is as coarse as lets this many samples fit a frame: one noisy sample at full
 /// resolution, denoised, shows grain; a few at a coarser one look clean.
 const GPU_SAMPLES: f64 = 4.0;
@@ -90,6 +98,26 @@ fn pixmap(film: &Film) -> Arc<Pixmap> {
 #[derive(Default)]
 pub(crate) struct TraceCache {
     kept: HashMap<NodeId, Traced>,
+    /// The frame being drawn, the pictures traced in it so far, and in the one before: they share a frame's time, so a
+    /// source and its detail views refine at the same rate.
+    frame: u64,
+    now: u32,
+    before: u32,
+    /// The time (microseconds) working out the frame's 3D objects took, and the one before's: a detail view's traced
+    /// corners come out of the same frame.
+    pub(crate) working: u64,
+    worked: u64,
+}
+
+impl TraceCache {
+    /// At the first 3D object of frame `stamp`: what was counted belongs to the frame before.
+    pub(crate) fn turn_over(&mut self, stamp: u64) {
+        if self.frame != stamp {
+            (self.before, self.now) = (self.now, 0);
+            (self.worked, self.working) = (self.working, 0);
+            self.frame = stamp;
+        }
+    }
 }
 
 impl Renderer {
@@ -101,21 +129,37 @@ impl Renderer {
             self.traced.kept.clear();
         }
         let progressive = f.opts.progressive;
-        let known = self.traced.kept.get(&a.id).map(|e| (e.cost, e.gpu));
+        self.traced.turn_over(self.stamp);
+        self.traced.now += 1;
+        let share = f64::from(self.traced.now.max(self.traced.before));
+        let moving_time = (MOVING - self.traced.working.max(self.traced.worked) as f64).max(0.4 * MOVING);
+        let known = self.traced.kept.get(&a.id).map(|e| (e.cost, e.finish, e.gpu));
         // a new view on the canvas starts as coarse as a pass of PASS allows (on the GPU: as lets GPU_SAMPLES samples
         // fit a frame), from what samples cost lately
-        let level_for = |cost: f64, gpu: bool| {
-            let pass = if gpu { 0.6 * BUDGET as f64 / GPU_SAMPLES } else { PASS };
-            if progressive { ((f64::from(area.w) * f64::from(area.h) * cost) / pass).sqrt().clamp(1.0, 6.0) } else { 1.0 }
+        let level_for = |cost: f64, finish: f64, gpu: bool| {
+            let each = finish + cost * if gpu { GPU_SAMPLES } else { 1.0 };
+            if progressive { ((f64::from(area.w) * f64::from(area.h) * each) * share / moving_time).sqrt().clamp(1.0, COARSEST) } else { 1.0 }
         };
-        let fresh = |(cost, gpu): (f64, bool)| {
-            let level = level_for(cost, gpu);
-            Traced { signature: job.signature, film: Film::new(coarser(&area, level)), image: None, preview: None, takes_over: 1, level, cost, gpu }
+        let fresh = |(cost, finish, gpu): (f64, f64, bool)| {
+            let level = level_for(cost, finish, gpu);
+            Traced {
+                signature: job.signature,
+                film: Film::new(coarser(&area, level)),
+                image: None,
+                preview: None,
+                takes_over: 1,
+                level,
+                cost,
+                finish,
+                focused: false,
+                gpu,
+            }
         };
-        let entry = self.traced.kept.entry(a.id).or_insert_with(|| fresh(known.unwrap_or((1.5, false))));
+        let entry = self.traced.kept.entry(a.id).or_insert_with(|| fresh(known.unwrap_or((1.5, 0.2, false))));
+        let mut moving = progressive;
         if entry.signature != job.signature {
             // the scene or the view turned: a new render, coarse at first so the turn answers at once
-            let (cost, old) = ((entry.cost, entry.gpu), entry.image.take().map(|(_, pm)| (entry.film.region, pm)));
+            let (cost, old) = ((entry.cost, entry.finish, entry.gpu), entry.image.take().map(|(_, pm)| (entry.film.region, pm)));
             *entry = fresh(cost);
             // the last picture stays up until the new one has a couple of samples
             entry.preview = old;
@@ -126,19 +170,38 @@ impl Renderer {
             let old_samples = entry.film.samples;
             let old =
                 entry.image.take().or_else(|| (old_samples > 0).then(|| (old_samples, pixmap(&entry.film)))).map(|(_, pm)| (entry.film.region, pm));
-            let (cost, gpu) = (entry.cost, entry.gpu);
-            *entry = Traced { signature: job.signature, film: Film::new(area), image: None, preview: old, takes_over: 1, level: 1.0, cost, gpu };
+            let (cost, finish, gpu) = (entry.cost, entry.finish, entry.gpu);
+            *entry = Traced {
+                signature: job.signature,
+                film: Film::new(area),
+                image: None,
+                preview: old,
+                takes_over: 1,
+                level: 1.0,
+                cost,
+                finish,
+                focused: false,
+                gpu,
+            };
             entry.takes_over = old_samples.clamp(1, 48);
+        } else {
+            // the same view as the frame before: it may take its time
+            moving = false;
         }
         // still and coarse enough for a while: the full resolution takes over
-        if entry.level > 1.0 && entry.film.samples >= COARSE_SAMPLES {
+        let unfocused = job.focused.is_some() && !entry.focused;
+        if progressive && (entry.level > 1.0 || unfocused) && entry.film.samples >= COARSE_SAMPLES.min(job.samples) {
             let old = entry.image.take().map(|(_, pm)| (entry.film.region, pm));
             entry.film = Film::new(area);
             entry.level = 1.0;
             entry.preview = old;
             // the sharp film replaces the coarse picture once it is about as clean
-            entry.takes_over = 6;
+            entry.takes_over = 6.min(job.samples);
+            entry.focused = true;
         }
+        entry.focused |= !progressive;
+        let options = if entry.focused { job.with_caustics() } else { job.options.clone() };
+        let budget = if moving { (moving_time / share) as u64 } else { (BUDGET as f64 / share) as u64 };
         entry.film.denoise = job.denoise;
         let t0 = crate::now();
         let pixels = f64::from(entry.film.region.w) * f64::from(entry.film.region.h);
@@ -155,7 +218,7 @@ impl Renderer {
                 // (an export: about EXPORT_CALL a call, timed as it goes, so no one call keeps the GPU long at a large
                 // size, nor is the film read back after every sample)
                 let fit = if progressive {
-                    (0.6 * BUDGET as f64 / (entry.cost * pixels).max(1e-9)).floor()
+                    (0.6 * budget as f64 / (entry.cost * pixels).max(1e-9)).floor()
                 } else if export_cost > 0.0 {
                     (EXPORT_CALL as f64 / export_cost).floor()
                 } else {
@@ -163,11 +226,11 @@ impl Renderer {
                 };
                 let n = (fit.clamp(1.0, 64.0) as u32).min(left);
                 let started = crate::now();
-                if a.render(&job.scene, &job.view, &job.lights, &job.options, &mut entry.film, n) {
+                if a.render(&job.scene, &job.view, &job.lights, &options, &mut entry.film, n) {
                     export_cost = crate::now().saturating_sub(started) as f64 / f64::from(n);
                     passes += n;
                     entry.gpu = true;
-                    if progressive && (t0 == 0 || crate::now().saturating_sub(t0) > BUDGET) {
+                    if progressive && (t0 == 0 || crate::now().saturating_sub(t0) > budget) {
                         break;
                     }
                     continue;
@@ -175,10 +238,10 @@ impl Renderer {
                 gpu = None;
                 entry.gpu = false;
             }
-            render(&job.scene, &job.view, &job.lights, &job.options, &mut entry.film, 1);
+            render(&job.scene, &job.view, &job.lights, &options, &mut entry.film, 1);
             passes += 1;
             // the canvas: as many passes as fit the frame (one where time can't be read)
-            if progressive && (t0 == 0 || crate::now().saturating_sub(t0) > BUDGET) {
+            if progressive && (t0 == 0 || crate::now().saturating_sub(t0) > budget) {
                 break;
             }
         }
@@ -186,7 +249,7 @@ impl Renderer {
         if t0 != 0 && passes > 0 && pixels > 0.0 {
             entry.cost = 0.5 * entry.cost + 0.5 * spent / (pixels * f64::from(passes));
         }
-        if entry.film.samples < job.samples || entry.level > 1.0 {
+        if entry.film.samples < job.samples || (progressive && (entry.level > 1.0 || (job.focused.is_some() && !entry.focused))) {
             self.stats.refining = true;
         }
         let samples = entry.film.samples;
@@ -202,7 +265,11 @@ impl Renderer {
         // so refining spends its time on samples rather than on redrawing
         let due = |n: u32| n == job.samples || n <= 2 || n.is_power_of_two() || (n.is_multiple_of(3) && (n / 3).is_power_of_two());
         if entry.image.is_none() || (entry.image.as_ref().is_some_and(|(n, _)| *n != samples) && due(samples)) {
+            let t0 = crate::now();
             entry.image = Some((samples, pixmap(&entry.film)));
+            if t0 != 0 && pixels > 0.0 {
+                entry.finish = 0.5 * entry.finish + 0.5 * crate::now().saturating_sub(t0) as f64 / pixels;
+            }
         }
         let shown = entry.film.region;
         paint(ctx, f, &shown, entry.image.as_ref().map(|i| i.1.clone()));

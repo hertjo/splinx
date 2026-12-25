@@ -56,6 +56,7 @@ pub mod swatches;
 pub mod symbol_libs;
 pub mod text;
 pub mod textexpr;
+pub mod three_link;
 pub mod tikz;
 pub mod variables;
 

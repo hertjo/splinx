@@ -541,6 +541,7 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
     }
     if lead && !app.session.tool_busy() && app.ui.screen_mode < 3 {
         three_d_gizmo(app, ui, &xf);
+        detail_handles(app, ui, &xf);
         uv_highlight(app, ui, &xf);
     }
     // Cursor.
@@ -2025,6 +2026,10 @@ fn three_d_gizmo(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
     let Some((index, e)) = n.appearance.effects.iter().enumerate().rev().find(|(_, e)| e.visible && splinx_effects::is_three_d(&e.id)) else {
         return;
     };
+    // a detail view has no camera or light of its own: its source's handles turn and light both
+    if e.id == splinx_effects::THREE_D_DETAIL {
+        return;
+    }
     let p = splinx_effects::merged_params(&e.id, &e.params);
     let flat = e.id == splinx_effects::THREE_D_ROTATE;
     // a splat scene has no lights: its camera alone turns
@@ -2114,6 +2119,74 @@ fn three_d_gizmo(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
         }
         resp.on_hover_text(tl!("Drag the light round the object; towards the centre raises it; Alt puts it behind"));
     });
+}
+
+/// The detail views to show a region handle for: the selected one, or those looking at the selected 3D object, each with
+/// the region it shows now. Worked out once per state of the document.
+fn shown_regions(app: &SplinxApp) -> std::rc::Rc<Vec<(u64, splinx_effects::DetailRegion)>> {
+    use std::cell::RefCell;
+    type Kept = Option<((u64, u64, u64), std::rc::Rc<Vec<(u64, splinx_effects::DetailRegion)>>)>;
+    thread_local! {
+        static KEPT: RefCell<Kept> = const { RefCell::new(None) };
+    }
+    let Some(st) = app.session.active().filter(|st| st.selection.len() == 1) else { return Default::default() };
+    let Some(chosen) = st.selection.objects.first().copied() else { return Default::default() };
+    let key = (st.uid, st.revision, chosen.0);
+    KEPT.with(|k| {
+        if let Some((held, regions)) = k.borrow().as_ref()
+            && *held == key
+        {
+            return regions.clone();
+        }
+        let solid = st.doc.node(chosen).is_some_and(splinx_effects::has_three_d);
+        let mut found = vec![];
+        if solid {
+            st.doc.walk(|n| {
+                let source = splinx_doc::three_link::source_of(n);
+                if source.is_some()
+                    && n.visible
+                    && (n.id == chosen || source == Some(chosen))
+                    && let Some(r) = splinx_effects::detail_region(n)
+                {
+                    found.push((n.id.0, r));
+                }
+            });
+        }
+        let regions = std::rc::Rc::new(found);
+        *k.borrow_mut() = Some((key, regions.clone()));
+        regions
+    })
+}
+
+/// A handle in the middle of each region a detail view shows of its source, dragged over the source to look at another
+/// part of it: a region pinned to the surface is pinned again under the pointer, live, one undo step a drag.
+fn detail_handles(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
+    use crate::panels::live_run;
+    use crate::widgets::Live;
+    if !matches!(app.session.tool_id(), "selection" | "directSelection" | "groupSelection") {
+        return;
+    }
+    let t = Tokens::get(ui.ctx());
+    for (id, region) in shown_regions(app).iter() {
+        let c = xf.to_screen(region.center);
+        egui::Area::new(egui::Id::new(("detail-region", *id))).order(egui::Order::Middle).fixed_pos(c - vec2(11.0, 11.0)).show(ui.ctx(), |ui| {
+            let (r, resp) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::drag());
+            let pt = ui.painter();
+            let hot = resp.hovered() || resp.dragged();
+            pt.circle_filled(r.center(), 6.0, if hot { t.accent } else { t.panel });
+            pt.circle_stroke(r.center(), 6.0, Stroke::new(1.6, if hot { t.panel } else { t.accent }));
+            if region.anchored {
+                // pinned to the surface
+                pt.circle_filled(r.center(), 2.0, if hot { t.panel } else { t.accent });
+            }
+            if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.drag_stopped()) {
+                let at = xf.to_doc(pos);
+                let phase = if resp.drag_stopped() { Live::Released } else { Live::Dragging };
+                live_run(app, "Move Detail Region", "threeD.detailRegion", json!({"id": id, "at": [at.x, at.y]}), phase);
+            }
+            resp.on_hover_text(tl!("Drag to look at another part of the object"));
+        });
+    }
 }
 
 /// Where the 3D gizmo goes: its centre and ring radius, from the object's centre on screen and the ring it would
@@ -2286,6 +2359,17 @@ pub(crate) fn task_items(doc: &splinx_doc::Document, sel: &splinx_doc::selection
             if c.label.is_none() {
                 v.push(task(tl!("Add Label"), "dt-type", "connector.set", json!({"label": "label"}), tl!("Text that rides along the connector")));
             }
+        } else if let Some(source) = splinx_doc::three_link::source_of(f) {
+            v.push(task(tl!("Select Source"), "dt-connector", "select.set", json!({"ids": [source.0]}), tl!("Its handles turn and light both")));
+            v.push(task(tl!("Unlink"), "ungroup", "threeD.unlink", json!({}), tl!("Keep it as it looks now")));
+        } else if splinx_effects::has_three_d(f) && !splinx_effects::is_splats(f) && !splinx_effects::is_detail(f) {
+            v.push(task(
+                tl!("Add Detail View"),
+                "zoom-in",
+                "threeD.detail",
+                json!({}),
+                tl!("A frame showing part of it enlarged, turned and lit with it"),
+            ));
         } else if f.equation.is_some() {
             v.push(task(tl!("Edit Equation"), "dt-equation", "equation.editor", json!({}), tl!("Edit its LaTeX")));
             v.push(task(tl!("Label Size"), "dt-type", "equation.edit", json!({"size": label}), tl!("The document's label size")));

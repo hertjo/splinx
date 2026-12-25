@@ -19,7 +19,7 @@ from .scene import *  # noqa: F401,F403
 from .gaussians import splats  # noqa: F401
 from .iso import Grid, Mesh, isosurface  # noqa: F401
 from .axes3d import ThreeDAxes  # noqa: F401
-from .live import (Solid, checker, decal, expand_wireframes, export_3d, extrude, inflate, intersect, material_presets, model, obj_text, plane,  # noqa: F401
+from .live import (Detail, Solid, checker, decal, detail, expand_wireframes, export_3d, extrude, inflate, intersect, material_presets, model, obj_text, plane,  # noqa: F401
                    revolve, solids, splat_scene, subtract, union)
 from .video import render_video, turntable  # noqa: F401
 from .gltf import ImportedScene, Member, import_scene  # noqa: F401

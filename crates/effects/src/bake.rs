@@ -95,6 +95,13 @@ fn bake_node(d: &mut Document, n: &Node) -> Option<Node> {
     if let Some(m) = crop_marks_art(n) {
         return Some(bake_pieces(d, m));
     }
+    // a detail view showing its source ray traced: its picture as an image, cut to the frame, between the art round it
+    if crate::is_detail(n)
+        && let Some((art, key, blob)) = crate::detail_image(n, d.raster_effects_ppi.max(150.0))
+    {
+        d.images.entry(key).or_insert(blob);
+        return Some(bake_pieces(d, art));
+    }
     // 3D ray traced: the render, as an image at the document's raster effects resolution (at least 150 ppi)
     if crate::is_raytraced(n)
         && let Some((blob, width, height, xf)) = crate::ray_image(n, d.raster_effects_ppi.max(150.0))
@@ -224,6 +231,7 @@ fn piece(d: &mut Document, n: &Node, path: PathData, rule: FillRule, item: Appea
         graph: None,
         equation: None,
         connector: None,
+        linked: None,
         tikz: None,
         // The group keeps the URL (one link around the pieces).
         attrs: None,

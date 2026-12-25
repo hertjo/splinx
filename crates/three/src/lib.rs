@@ -41,11 +41,14 @@ pub use export::{ExportOptions, ExportSolid, METRES_PER_POINT, to_glb, to_gltf, 
 pub use liquid::{fill_volume, liquid_surface};
 pub use map::{MapArt, MapPieces, MapShape, map_pieces};
 pub use material::{Material, MaterialKind, shade_material};
-pub use mesh::{Bevel, Face, Island, MAX_FACES, Mesh, Part, cast_shadow, extrude, extrude_bevelled, flat, inflate, newell, revolve};
+pub use mesh::{Bevel, Face, Island, MAX_FACES, Mesh, Part, cast_shadow, extrude, extrude_bevelled, flat, inflate, inside, newell, revolve};
 pub use model::{MAX_READ, Model, UV_SPAN};
 pub use shadow::{ShadowPlane, cast_shadow_on};
 pub use unwrap::Unwrap;
-pub use view::{Camera, DrawnFace, FaceGradient, Light, Lighting, Projector, draw, draw_about, draw_mapped, draw_mapped_with, draw_with, shade};
+pub use view::{
+    Camera, DrawnFace, FaceGradient, FaceTriangle, Light, Lighting, Projector, Window, draw, draw_about, draw_mapped, draw_mapped_with,
+    draw_triangles, draw_window, draw_with, shade,
+};
 pub use wire::{MAX_WIRE_EDGES, Wire, WireEdges, WireOptions, wireframe};
 
 /// A point in the art plane.
@@ -85,4 +88,26 @@ pub fn worker_threads() -> usize {
 /// [`worker_threads`] for a given `RAYON_NUM_THREADS` value and core count.
 fn threads_for(setting: Option<&str>, cores: usize) -> usize {
     setting.and_then(|v| v.trim().parse::<usize>().ok()).filter(|n| *n > 0).unwrap_or(cores.saturating_sub(1).max(1))
+}
+
+/// `f` of each stretch of `0..n`, in order: on several threads when there are more than `few` things to do.
+pub fn in_stretches<R: Send>(n: usize, few: usize, f: &(dyn Fn(std::ops::Range<usize>) -> R + Sync)) -> Vec<R> {
+    let threads = if n <= few { 1 } else { worker_threads().min(16).min(n.div_ceil(few.max(1)).max(2)) };
+    if threads <= 1 {
+        return vec![f(0..n)];
+    }
+    let size = n.div_ceil(threads);
+    let ranges: Vec<_> = (0..threads).map(|k| (k * size).min(n)..((k + 1) * size).min(n)).collect();
+    let mut out: Vec<Option<R>> = ranges.iter().map(|_| None).collect();
+    std::thread::scope(|s| {
+        let mut work = out.iter_mut().zip(&ranges);
+        let first = work.next();
+        for (slot, range) in work {
+            s.spawn(move || *slot = Some(f(range.clone())));
+        }
+        if let Some((slot, range)) = first {
+            *slot = Some(f(range.clone()));
+        }
+    });
+    out.into_iter().flatten().collect()
 }

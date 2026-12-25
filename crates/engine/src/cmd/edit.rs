@@ -330,6 +330,7 @@ fn paste_clip(s: &mut Session, p: &Value, mode: PasteMode, clip: &Clipboard, cho
         let mut placed: BTreeMap<Option<NodeId>, usize> = BTreeMap::new();
         let mut new_ids = vec![];
         for xf in placements {
+            let first = new_ids.len();
             for (k, n) in clip.nodes.iter().enumerate() {
                 let mut c = d.reid(n);
                 imported.apply(&mut c);
@@ -354,6 +355,8 @@ fn paste_clip(s: &mut Session, p: &Value, mode: PasteMode, clip: &Clipboard, cho
                 *placed.entry(par).or_default() += 1;
                 new_ids.push(d.insert(par, idx, c)?);
             }
+            let copies: Vec<(&Node, NodeId)> = clip.nodes.iter().zip(new_ids[first..].iter().copied()).collect();
+            splinx_doc::three_link::join_copies(d, &copies, !same_doc);
         }
         sel.set(new_ids.iter().copied());
         Ok((new_ids, imported))
@@ -389,14 +392,17 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Duplicate `roots` directly above each original, transform the copies, select them.
 pub(crate) fn duplicate_in(d: &mut Document, sel: &mut splinx_doc::Selection, roots: &[NodeId], xf: Affine) -> Result<Vec<NodeId>> {
-    let mut out = vec![];
+    let (mut out, mut originals) = (vec![], vec![]);
     for id in roots {
         let Some((par, idx, _)) = d.position(*id) else { continue };
         let Some(n) = d.node(*id).cloned() else { continue };
         let mut c = d.reid(&n);
         c.transform(xf, true);
         out.push(d.insert(par, idx + 1, c)?);
+        originals.push(n);
     }
+    let copies: Vec<(&Node, NodeId)> = originals.iter().zip(out.iter().copied()).collect();
+    splinx_doc::three_link::join_copies(d, &copies, false);
     sel.set(out.iter().copied());
     Ok(out)
 }

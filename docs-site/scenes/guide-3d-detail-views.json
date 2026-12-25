@@ -1,0 +1,69 @@
+{
+ "size": [
+  1100,
+  700
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 640,
+    "height": 440
+   }
+  ],
+  [
+   "file.place",
+   {
+    "path": "scenes/assets/klein-bottle.ply",
+    "rect": [
+     50,
+     30,
+     300,
+     380
+    ]
+   }
+  ],
+  [
+   "effect.setParams",
+   {
+    "index": 0,
+    "params": {
+     "rotateX": 32,
+     "rotateY": 19,
+     "rotateZ": -10,
+     "lightAngle": 130,
+     "lightHeight": 45,
+     "lights": "studio",
+     "ambient": 48,
+     "material": "metal",
+     "roughness": 21,
+     "render": "raytraced",
+     "samples": 48
+    }
+   }
+  ],
+  [
+   "threeD.detail",
+   {
+    "at": [
+     118,
+     280
+    ],
+    "rect": [
+     410,
+     90,
+     190,
+     190
+    ],
+    "zoom": 5,
+    "stroke": "#16143C"
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.6
+  }
+ ]
+}

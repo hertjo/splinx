@@ -46,6 +46,8 @@ fn list(_: &mut Session, _: &Value) -> Result<Value> {
 fn solids_under(n: &splinx_doc::Node, out: &mut Vec<NodeId>) {
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && effects::is_three_d(&e.id));
     match fx {
+        // a detail view has its source's material
+        Some(e) if e.id == effects::THREE_D_DETAIL => {}
         Some(e) if e.id != effects::THREE_D_SCENE => out.push(n.id),
         _ => {
             for c in n.children().into_iter().flatten() {

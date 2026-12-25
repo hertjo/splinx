@@ -2117,6 +2117,10 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             None => Err("missing `tool`".into()),
         },
         "tool.setOption" => app.session.set_tool_option_cmd(p),
+        // Detail View from the menu: a frame of its own beside the selected 3D object
+        "effect.dialog" if p.get("item").is_none() && p.get("effect").and_then(Value::as_str) == Some(splinx_effects::THREE_D_DETAIL) => {
+            app.run("threeD.detail", json!({}))
+        }
         // a 3D effect from the menu: applied, and edited where its controls are (the 3D and Materials panel, with
         // its trackball, light ball, materials and render), not as a list of numbers. Extrude & Bevel, Revolve,
         // Inflate and Rotate switch a solid that is 3D already to that kind (threeD.setKind) instead of stacking a

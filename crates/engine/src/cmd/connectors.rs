@@ -374,6 +374,10 @@ fn list(s: &mut Session, _p: &Value) -> Result<Value> {
 
 /// The art an object is drawn as when that isn't its geometry: a 3D effect's solid (connectors join it there).
 pub fn drawn(n: &splinx_doc::Node) -> Option<splinx_doc::Node> {
+    // (a detail view is joined at its frame, not at the region it outlines on its source)
+    if splinx_render::effects::is_detail(n) {
+        return None;
+    }
     if splinx_render::effects::has_three_d(n) { splinx_render::effects::three_d_art(n) } else { None }
 }
 

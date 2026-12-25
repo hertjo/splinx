@@ -62,6 +62,8 @@ impl PoseCache {
         if self.camera {
             anim.through_camera(doc, &mut out, t);
         }
+        // detail views are drawn from their sources as this frame has them
+        crate::three_link::refresh(&mut out);
         let unchanged = match &self.prev {
             Some(prev) => share_list(&mut out.layers, prev),
             None => false,

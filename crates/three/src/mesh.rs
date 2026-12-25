@@ -242,7 +242,7 @@ fn area2(c: &[P2]) -> f64 {
 }
 
 /// Even-odd containment of `p` in contour `c`.
-pub(crate) fn inside(p: P2, c: &[P2]) -> bool {
+pub fn inside(p: P2, c: &[P2]) -> bool {
     let n = c.len();
     let mut odd = false;
     for i in 0..n {

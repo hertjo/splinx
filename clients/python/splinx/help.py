@@ -811,6 +811,10 @@ FIELDS  sx.iso_bands(P, f | F, levels, colors, xs=None, ys=None, n=96, opacity=N
   s.turn(x, y, z)  s.set(**options)  s.id  (one effect.setParams; per frame in an animation)
   s.map_art(symbol="Logo" | art=[obj, …], island="front"|"back"|"sides"|"all", x=, y=, scale=, rotate=)  a symbol or
     drawn art printed onto the faces (threeD.mapArt): front and back caps, an extrusion's walls, a revolve's side
+  d = s.detail(at=(x, y), rect=(x, y, w, h), zoom=6, look="mesh"|"shaded"|"source", shape="rectangle"|"circle",
+    anchor=True, edge_width=, edge_color=, label=True|text)  / sx.detail(s, …)  a linked zoom inset: the app draws it
+    from the solid itself, turned, lit and animated with it (never redraw one from a polling script)
+    d.look_at(x, y, zoom=)  d.unlink()
   shadow=True, shadow_position="behind"|"below", shadow_distance=30 (pt), shadow_bounds=100 (%), light_softness=0..100
   render="wireframe": the edges, live; wire_edges="all"|"outline", wire_hidden="show"|"hide"|"dash", wire_width, wire_color
   sx.expand_wireframes(s, edges="outline", hidden="dash", color=, width=) / s.expand_wireframes(...)  the solid

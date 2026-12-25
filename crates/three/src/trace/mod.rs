@@ -43,7 +43,7 @@ pub use accel::{Accelerator, accelerator, gpu_exports, set_accelerator, set_gpu_
 pub use environment::Environment;
 pub use film::{Film, Region};
 pub use fog::{Fog, Smoke, SmokeShape};
-pub use integrator::{Catcher, TraceOptions, render};
+pub use integrator::{Catcher, TraceOptions, probe, render};
 pub use light::TraceLights;
 pub use photons::PhotonMap;
 pub(crate) use scene::triangles as face_triangles;

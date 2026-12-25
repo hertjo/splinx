@@ -394,6 +394,10 @@ pub struct Node {
     /// Connector: the path joins two objects and is drawn again when they move ([`crate::connector`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connector: Option<Box<crate::connector::Connector>>,
+    /// The 3D object a Detail View is drawn from ([`crate::three_link`]); written to files only when the document no
+    /// longer holds that object.
+    #[serde(default, skip_serializing_if = "crate::three_link::unsaved")]
+    pub linked: Option<Box<crate::three_link::Linked>>,
     /// Objects on Path: the group's objects sit along one of its children, a path
     /// ([`crate::onpath`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -525,6 +529,7 @@ impl Node {
             graph: None,
             equation: None,
             connector: None,
+            linked: None,
             on_path: None,
             place3d: None,
             anchor: None,

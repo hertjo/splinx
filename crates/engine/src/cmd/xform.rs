@@ -394,12 +394,16 @@ fn artboard_move(s: &mut Session, p: &Value) -> Result<Value> {
         }
         let index = super::panelcmds::push_artboard_copy(d, &src, src.rect + dv);
         let mut copies = Vec::with_capacity(art.len());
+        let mut originals = Vec::with_capacity(art.len());
         for id in &art {
             let (Some((parent, at, _)), Some(n)) = (d.position(*id), d.node(*id).cloned()) else { continue };
             let mut c = d.reid(&n);
             c.transform(Affine::translate(dv), scale_strokes);
             copies.push(d.insert(parent, at + 1, c)?);
+            originals.push(n);
         }
+        let pairs: Vec<_> = originals.iter().zip(copies.iter().copied()).collect();
+        splinx_doc::three_link::join_copies(d, &pairs, false);
         Ok((index, copies))
     })?;
     Ok(json!({ "index": index, "moved": moved.iter().map(|i| i.0).collect::<Vec<_>>() }))
