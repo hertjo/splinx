@@ -148,19 +148,20 @@ pub fn probe(
         out.iter_mut().zip(at).for_each(|(o, a)| *o = one(*a));
         return out;
     }
-    let queue = std::sync::Mutex::new(out.chunks_mut(size).zip(at.chunks(size)));
-    std::thread::scope(|scope| {
-        for _ in 0..threads.min(64) {
-            scope.spawn(|| {
-                loop {
-                    let next = queue.lock().ok().and_then(|mut q| q.next());
-                    let Some((out, at)) = next else { break };
-                    out.iter_mut().zip(at).for_each(|(o, a)| *o = one(*a));
-                }
-            });
-        }
-    });
-    drop(queue);
+    {
+        let queue = std::sync::Mutex::new(out.chunks_mut(size).zip(at.chunks(size)));
+        std::thread::scope(|scope| {
+            for _ in 0..threads.min(64) {
+                scope.spawn(|| {
+                    loop {
+                        let next = queue.lock().ok().and_then(|mut q| q.next());
+                        let Some((out, at)) = next else { break };
+                        out.iter_mut().zip(at).for_each(|(o, a)| *o = one(*a));
+                    }
+                });
+            }
+        });
+    }
     out
 }
 

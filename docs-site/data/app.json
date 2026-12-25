@@ -7853,6 +7853,19 @@
         "Effect",
         "3D and Materials"
       ],
+      "label": "Detail View…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "threeD.detail"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "3D and Materials"
+      ],
       "label": "Inflate…",
       "command": "effect.dialog",
       "params": {
@@ -12847,7 +12860,13 @@
       "id": "agent.permission",
       "label": "Answer Agent Permission",
       "shortcut": "",
-      "params": "{request, option} answer the agent's permission request with one of its options (an option id: allow once, allow for the session, deny…)"
+      "params": "{request, option: once|workspace|deny} answer the agent's permission request: allow once, allow for this workspace (remembered for the working folder), or deny (denied for the rest of the turn)"
+    },
+    {
+      "id": "agent.permissions",
+      "label": "Agent Workspace Permissions",
+      "shortcut": "",
+      "params": "{forget?: bool} what was allowed for the agent's working folder → {folder, allowed: [keys]}; forget: true forgets it → {folder, forgotten}"
     },
     {
       "id": "agent.stop",

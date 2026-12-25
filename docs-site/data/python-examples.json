@@ -4088,6 +4088,10 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.three.live.Detail": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.three.live.Solid": {
   "media": "shot",
   "ok": true
@@ -4097,6 +4101,10 @@
   "ok": true
  },
  "splinx.three.live.decal": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.detail": {
   "media": "shot",
   "ok": true
  },

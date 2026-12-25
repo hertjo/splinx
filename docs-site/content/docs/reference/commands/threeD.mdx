@@ -157,6 +157,111 @@ Returns:
 
 </Example>
 
+### Add Detail View [#threeD-detail]
+
+`threeD.detail`
+
+```text
+{source?: id of a 3D object (a solid, a model, a scene or a member of one; default: the selected one), at?: [x, y] the point of the page, on the source, it shows (default: near the source's middle), anchor?: bool (true: pinned to the surface there, so it follows the same patch as the source turns; false: a fixed place on the source), zoom?: 1..200 (6), rect?: [x, y, width, height] the frame (default: beside the source), shape?: "rectangle"|"circle" (rectangle), look?: "mesh"|"shaded"|"source" (mesh: the faces with their edges, lit as the source is; shaded: without edges; source: drawn as the source is, ray traced when it is), edgeColor?, edgeWidth?: pt, outline?, leaders?, halo?, label?, labelSize?, lineColor?, lineWidth? (as the effect's), fill?: #rrggbb | "none" (white: behind the picture), stroke?: #rrggbb (#1f2a37: the border), width?: pt (1.5)}
+```
+
+a live zoom inset: a frame showing part of a 3D object enlarged, drawn from the object as it is now by the same renderer, camera, lights and material; rotating, relighting or animating the source updates it in the same frame, with no script → \{id, source, region: [x, y], anchored\}
+
+<Example title="The mesh round one point of a cushion, five times larger">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue cushion of small faces, selected
+s.ex("file.new", width=320, height=200)
+ball = s.ex(
+    "shape.ellipse",
+    x=25,
+    y=35,
+    width=130,
+    height=130,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex(
+    "effect.apply",
+    effect="threeD.inflate",
+    params=dict(depth=60, rotateX=-20, rotateY=0, rotateZ=0, resolution=28),
+)
+
+s.ex(
+    "threeD.detail",
+    source=ball,
+    at=[115, 80],
+    rect=[190, 40, 110, 110],
+    stroke="#16143C",
+    zoom=5,
+)
+```
+
+<Shot name="ref/threeD-detail" small alt="The result of threeD.detail" />
+
+Returns:
+
+```json
+{"region": [115.0, 80.0], "anchored": true, "hidden": false, "zoom": 5.0, "id": 3, "source": 2}
+```
+
+</Example>
+
+### Move Detail Region [#threeD-detailRegion]
+
+`threeD.detailRegion`
+
+```text
+{id?: the detail view (default: the selected one), at?: [x, y] the point of the page, on the source, to show, anchor?: bool (true pins it to the surface there, false leaves it at that place on the page; default: as it is; without `at`, the change is made where the region is), zoom?: 1..200}
+```
+
+move the part of the source a detail view shows, or pin or unpin it; a point off the surface leaves a pinned region where it was → \{region: [x, y], anchored, moved\}
+
+<Example title="Look at a point lower on the left, closer">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue cushion of small faces, selected
+s.ex("file.new", width=320, height=200)
+ball = s.ex(
+    "shape.ellipse",
+    x=25,
+    y=35,
+    width=130,
+    height=130,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex(
+    "effect.apply",
+    effect="threeD.inflate",
+    params=dict(depth=60, rotateX=-20, rotateY=0, rotateZ=0, resolution=28),
+)
+
+view = s.ex(
+    "threeD.detail",
+    source=ball,
+    at=[115, 80],
+    rect=[190, 40, 110, 110],
+    stroke="#16143C",
+    zoom=3,
+)["id"]
+s.ex("threeD.detailRegion", id=view, at=[70, 125], zoom=8)
+```
+
+<Shot name="ref/threeD-detailRegion" small alt="The result of threeD.detailRegion" />
+
+Returns:
+
+```json
+{"region": [70.0, 125.0], "anchored": true, "hidden": false, "zoom": 8.0, "moved": true}
+```
+
+</Example>
+
 ### Expand as Wireframes [#threeD-expandWireframes]
 
 `threeD.expandWireframes` · <Click><Ui kind="menu">Object</Ui><Ui>Expand as Wireframes</Ui></Click>
@@ -267,6 +372,57 @@ Returns:
 
 </Example>
 
+### List 3D Links [#threeD-links]
+
+`threeD.links`
+
+```text
+{}
+```
+
+→ [\{id, source, state: "live"|"gone"|"cut" (gone: the source was deleted, cut: unlinked), region?: [x, y], hidden?: bool (the pinned point is behind the surface), anchored?, zoom?\}] every detail view of the document
+
+<Example title="What each detail view looks at">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue cushion of small faces, selected
+s.ex("file.new", width=320, height=200)
+ball = s.ex(
+    "shape.ellipse",
+    x=25,
+    y=35,
+    width=130,
+    height=130,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex(
+    "effect.apply",
+    effect="threeD.inflate",
+    params=dict(depth=60, rotateX=-20, rotateY=0, rotateZ=0, resolution=28),
+)
+
+s.ex(
+    "threeD.detail",
+    source=ball,
+    at=[115, 80],
+    rect=[190, 40, 110, 110],
+    stroke="#16143C",
+    zoom=5,
+)
+s.ex("threeD.links")
+```
+
+Returns:
+
+```json
+[{"region": [115.0, 80.0], "anchored": true, "hidden": false, "zoom": 5.0, "id": 3, "source": 2, "state": "live"}]
+```
+
+</Example>
+
 ### Map Art [#threeD-mapArt]
 
 `threeD.mapArt`
@@ -364,6 +520,62 @@ Returns:
 
 ```json
 {"ids": [2], "effect": "threeD.inflate", "created": "…"}
+```
+
+</Example>
+
+### Unlink from Source [#threeD-unlink]
+
+`threeD.unlink`
+
+```text
+{ids?: detail views (default: the selected ones)}
+```
+
+keep each detail view looking as it does now and stop following its source → \{ids\}
+
+<Example title="Keep a detail as it is, then turn the solid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue cushion of small faces, selected
+s.ex("file.new", width=320, height=200)
+ball = s.ex(
+    "shape.ellipse",
+    x=25,
+    y=35,
+    width=130,
+    height=130,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex(
+    "effect.apply",
+    effect="threeD.inflate",
+    params=dict(depth=60, rotateX=-20, rotateY=0, rotateZ=0, resolution=28),
+)
+
+view = s.ex(
+    "threeD.detail",
+    source=ball,
+    at=[115, 80],
+    rect=[190, 40, 110, 110],
+    stroke="#16143C",
+    zoom=4,
+    shape="circle",
+    look="shaded",
+)["id"]
+s.ex("threeD.unlink", ids=[view])
+s.ex("effect.setParams", ids=[ball], index=0, params=dict(rotateY=50, lightAngle=300))
+```
+
+<Shot name="ref/threeD-unlink" small alt="The result of threeD.unlink" />
+
+Returns:
+
+```json
+{"ids": [3]}
 ```
 
 </Example>
