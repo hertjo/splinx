@@ -1177,7 +1177,7 @@ fn scaled_box(core: &Value, k: f64) -> Option<Value> {
 fn crop_scale(crop: Option<&Value>, core: &Value) -> Option<f64> {
     let (a, b) = (box_of(crop?)?, box_of(core)?);
     let (wa, wb) = (a.1[0] - a.0[0], b.1[0] - b.0[0]);
-    (wb.abs() > 1e-12).then(|| wa / wb)
+    (wb.abs() > 1e-12).then_some(wa / wb)
 }
 
 /// A labelled slider of a percentage `key`, live while dragged (one undo step).

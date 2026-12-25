@@ -93,6 +93,8 @@ impl Bench {
             time: Some(self.start.elapsed().as_secs_f64()),
             events,
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SCREEN)),
+            // (egui assumes 2,048 px, narrower than this canvas)
+            max_texture_side: Some(8192),
             ..Default::default()
         };
         // a retina screen, as the laptops have

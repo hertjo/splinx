@@ -1444,7 +1444,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                     sum += pr.project(*q).1;
                     cnt += 1;
                 }
-                (cnt > 0).then(|| (lo, hi, sum / cnt as f64))
+                (cnt > 0).then_some((lo, hi, sum / cnt as f64))
             }
             _ => None,
         })
@@ -1859,7 +1859,7 @@ pub fn member_depth(n: &Node, p: &Value, ids: &[splinx_doc::NodeId]) -> Option<f
             cnt += 1;
         }
     }
-    (cnt > 0).then(|| sum / cnt as f64)
+    (cnt > 0).then_some(sum / cnt as f64)
 }
 
 /// Where member `id` of scene `n` is in the scene's space (x, y on the page, z off it): a flat member's centre at its

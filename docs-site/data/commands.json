@@ -602,6 +602,38 @@
   "params": "{preset: id or name (threeD.materialPresets: e.g. \"chrome\", \"hammered-copper\", \"frosted-glass\", \"oak\", \"marble\", \"neon\"), ids?: [..] (default: the selection)} give the 3D solids and planes a material preset in one undo step: its material options (material, roughness, opacity, subsurface, emission, dispersion, surface detail; the ones it doesn't set back to their defaults) and its fill colour where the preset has one; a selected scene's solids all take it → {ids, preset}"
  },
  {
+  "id": "threeD.detail",
+  "label": "Add Detail View",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{source?: id of a 3D object (a solid, a model, a scene or a member of one; default: the selected one), at?: [x, y] the point of the page, on the source, it shows (default: near the source's middle), anchor?: bool (true: pinned to the surface there, so it follows the same patch as the source turns; false: a fixed place on the source), zoom?: 1..200 (6), rect?: [x, y, width, height] the frame (default: beside the source), shape?: \"rectangle\"|\"circle\" (rectangle), look?: \"mesh\"|\"shaded\"|\"source\" (mesh: the faces with their edges, lit as the source is; shaded: without edges; source: drawn as the source is, ray traced when it is), edgeColor?, edgeWidth?: pt, outline?, leaders?, halo?, label?, labelSize?, lineColor?, lineWidth? (as the effect's), fill?: #rrggbb | \"none\" (white: behind the picture), stroke?: #rrggbb (#1f2a37: the border), width?: pt (1.5)} a live zoom inset: a frame showing part of a 3D object enlarged, drawn from the object as it is now by the same renderer, camera, lights and material; rotating, relighting or animating the source updates it in the same frame, with no script → {id, source, region: [x, y], anchored}"
+ },
+ {
+  "id": "threeD.detailRegion",
+  "label": "Move Detail Region",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?: the detail view (default: the selected one), at?: [x, y] the point of the page, on the source, to show, anchor?: bool (true pins it to the surface there, false leaves it at that place on the page; default: as it is; without `at`, the change is made where the region is), zoom?: 1..200} move the part of the source a detail view shows, or pin or unpin it; a point off the surface leaves a pinned region where it was → {region: [x, y], anchored, moved}"
+ },
+ {
+  "id": "threeD.unlink",
+  "label": "Unlink from Source",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{ids?: detail views (default: the selected ones)} keep each detail view looking as it does now and stop following its source → {ids}"
+ },
+ {
+  "id": "threeD.links",
+  "label": "List 3D Links",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} → [{id, source, state: \"live\"|\"gone\"|\"cut\" (gone: the source was deleted, cut: unlinked), region?: [x, y], hidden?: bool (the pinned point is behind the surface), anchored?, zoom?}] every detail view of the document"
+ },
+ {
   "id": "threeD.addLine",
   "label": "Add Line in Space",
   "menu": [],

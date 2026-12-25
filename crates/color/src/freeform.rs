@@ -402,7 +402,7 @@ impl Tri {
     fn new(a: Source, b: Source, c: Source) -> Option<Self> {
         let (e1, e2) = (b.at - a.at, c.at - a.at);
         let det = e1.x * e2.y - e1.y * e2.x;
-        (det.abs() > 1e-12).then(|| Tri { s: [a, b, c], inv: [e2.y / det, -e2.x / det, -e1.y / det, e1.x / det] })
+        (det.abs() > 1e-12).then_some(Tri { s: [a, b, c], inv: [e2.y / det, -e2.x / det, -e1.y / det, e1.x / det] })
     }
 
     /// The barycentric weights of `p` (they sum to 1; all ≥ 0 inside).

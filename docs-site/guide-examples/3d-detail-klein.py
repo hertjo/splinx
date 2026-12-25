@@ -1,7 +1,7 @@
 import numpy as np
 from splinx import draw as sx
 
-INK, DIM = "#16143C", "#6B6F86"
+INK = "#16143C"
 
 
 def klein(n=108, m=48):
@@ -23,6 +23,5 @@ def klein(n=108, m=48):
 with sx.doc("3d-detail-klein", 640, 460):
     bottle = sx.model(klein(), 40, 30, 330, 400, turn=(32, 19, -10), material="metal", roughness=21,
                       render="raytraced", lights="studio", ambient=48, samples=96)
-    bottle.detail(at=(128, 300), rect=(420, 70, 180, 180), zoom=5, stroke=INK, width=1.4, label_size=14)
+    bottle.detail(at=(142, 226), rect=(420, 70, 180, 180), zoom=5, stroke=INK, width=1.4, label_size=14)
     sx.text("Local mesh", 420, 60, 14, INK)
-    sx.text("10,368 faces", 420, 274, 13, DIM)

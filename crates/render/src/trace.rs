@@ -53,8 +53,10 @@ struct Traced {
 /// microseconds: with the rest of the page drawn, a new picture for every frame of a 60 Hz screen. A moving film is
 /// made as coarse as lets its passes fit.
 const MOVING: f64 = 9_000.0;
+/// What making a picture of a film takes however small it is (its passes handed to threads), in microseconds.
+const SET_UP: f64 = 1_500.0;
 /// The coarsest a moving film gets (output pixels per film pixel).
-const COARSEST: f64 = 8.0;
+const COARSEST: f64 = 6.0;
 /// On the GPU, a moving view's film is as coarse as lets this many samples fit a frame: one noisy sample at full
 /// resolution, denoised, shows grain; a few at a coarser one look clean.
 const GPU_SAMPLES: f64 = 4.0;
@@ -138,7 +140,10 @@ impl Renderer {
         // fit a frame), from what samples cost lately
         let level_for = |cost: f64, finish: f64, gpu: bool| {
             let each = finish + cost * if gpu { GPU_SAMPLES } else { 1.0 };
-            if progressive { ((f64::from(area.w) * f64::from(area.h) * each) * share / moving_time).sqrt().clamp(1.0, COARSEST) } else { 1.0 }
+            // (what is left of its part of the frame once the picture's passes are set going, but never less than a third)
+            let part = moving_time / share;
+            let time = (part - SET_UP).max(part / 3.0);
+            if progressive { (f64::from(area.w) * f64::from(area.h) * each / time).sqrt().clamp(1.0, COARSEST) } else { 1.0 }
         };
         let fresh = |(cost, finish, gpu): (f64, f64, bool)| {
             let level = level_for(cost, finish, gpu);
@@ -268,7 +273,8 @@ impl Renderer {
             let t0 = crate::now();
             entry.image = Some((samples, pixmap(&entry.film)));
             if t0 != 0 && pixels > 0.0 {
-                entry.finish = 0.5 * entry.finish + 0.5 * crate::now().saturating_sub(t0) as f64 / pixels;
+                let spent = (crate::now().saturating_sub(t0) as f64 - SET_UP).max(0.0);
+                entry.finish = 0.5 * entry.finish + 0.5 * spent / pixels;
             }
         }
         let shown = entry.film.region;

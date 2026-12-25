@@ -11,6 +11,11 @@ FIXTURES = {
         (None, "paint.setFill", {"color": "#3B5BDB"}),
         (None, "effect.apply", {"effect": "threeD.extrude", "params": {"depth": 50}}),
     ],
+    "threeD-ball": [
+        (None, "file.new", {"width": 320, "height": 200}),
+        ("ball", "shape.ellipse", {"x": 25, "y": 35, "width": 130, "height": 130, "appearance": {"fill": "#3B5BDB", "stroke": None}}),
+        (None, "effect.apply", {"effect": "threeD.inflate", "params": {"depth": 60, "rotateX": -20, "rotateY": 0, "rotateZ": 0, "resolution": 28}}),
+    ],
     "threeD-cloud": [
         (None, "file.new", {"width": 320, "height": 200}),
         ("q", "shape.ellipse", {"x": 140, "y": 80, "width": 16, "height": 16, "appearance": {"fill": "#E8590C", "stroke": None}}),
@@ -28,9 +33,24 @@ FIXTURES = {
     ],
 }
 FIXTURE_NOTES = {"threeD-block": "a document with a blue extruded block, selected",
+                 "threeD-ball": "a document with a blue cushion of small faces, selected",
                  "threeD-cloud": "a query (orange) and three points at different heights in a 3D scene"}
 
+_VIEW = {"source": "$ball", "at": [115, 80], "rect": [190, 40, 110, 110], "stroke": "#16143C"}
+
 EXAMPLES = {
+    "threeD.detail": {"title": "The mesh round one point of a cushion, five times larger", "fixture": "threeD-ball", "calls": [
+        ("threeD.detail", {**_VIEW, "zoom": 5})]},
+    "threeD.detailRegion": {"title": "Look at a point lower on the left, closer", "fixture": "threeD-ball", "calls": [
+        ("view", "threeD.detail", {**_VIEW, "zoom": 3}),
+        ("threeD.detailRegion", {"id": "$view", "at": [70, 125], "zoom": 8})]},
+    "threeD.unlink": {"title": "Keep a detail as it is, then turn the solid", "fixture": "threeD-ball", "calls": [
+        ("view", "threeD.detail", {**_VIEW, "zoom": 4, "shape": "circle", "look": "shaded"}),
+        ("threeD.unlink", {"ids": ["$view"]}),
+        ("effect.setParams", {"ids": ["$ball"], "index": 0, "params": {"rotateY": 50, "lightAngle": 300}})]},
+    "threeD.links": {"title": "What each detail view looks at", "fixture": "threeD-ball", "picture": False, "calls": [
+        ("threeD.detail", {**_VIEW, "zoom": 5}),
+        ("threeD.links", {})]},
     "threeD.export": {"title": "Write a solid as a glTF file", "fixture": "threeD-block", "picture": False, "calls": [
         ("threeD.export", {"path": "/tmp/sx-docs/threeD/block.glb", "ids": ["$block"]})]},
     "threeD.importScene": {"title": "Import a glTF scene: a block written as GLB, removed, and read back as a 3D scene framed on the artboard", "fixture": "threeD-block", "calls": [

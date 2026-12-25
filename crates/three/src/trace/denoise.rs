@@ -305,7 +305,8 @@ fn chroma(img: Vec<[f32; 4]>, g: &Guides) -> Vec<[f32; 4]> {
 /// `f(y, row)` for every row of `img` (`w` wide), the rows shared among the machine's threads.
 fn rows_in_parallel(img: &mut [[f32; 3]], w: usize, f: &(dyn Fn(usize, &mut [[f32; 3]]) + Sync)) {
     let rows: Vec<(usize, &mut [[f32; 3]])> = img.chunks_mut(w).enumerate().collect();
-    let threads = crate::worker_threads();
+    // (a small picture is done before many threads have started)
+    let threads = crate::worker_threads().min(1 + rows.len() * w / 4000);
     if threads <= 1 {
         for (y, out) in rows {
             f(y, out);
