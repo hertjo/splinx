@@ -11,6 +11,13 @@ FIXTURES = {
         (None, "paint.setFill", {"color": "#3B5BDB"}),
         (None, "effect.apply", {"effect": "threeD.extrude", "params": {"depth": 50}}),
     ],
+    "threeD-pair": [
+        (None, "file.new", {"width": 320, "height": 200}),
+        ("a", "shape.rectangle", {"x": 50, "y": 60, "width": 80, "height": 80, "appearance": {"fill": "#3B5BDB", "stroke": None}}),
+        (None, "effect.apply", {"effect": "threeD.extrude", "params": {"depth": 40}}),
+        ("b", "shape.ellipse", {"x": 195, "y": 60, "width": 80, "height": 80, "appearance": {"fill": "#1EAAF3", "stroke": None}}),
+        (None, "effect.apply", {"effect": "threeD.extrude", "params": {"depth": 24, "rotateX": 0, "rotateY": 0, "rotateZ": 0}}),
+    ],
     "threeD-ball": [
         (None, "file.new", {"width": 320, "height": 200}),
         ("ball", "shape.ellipse", {"x": 25, "y": 35, "width": 130, "height": 130, "appearance": {"fill": "#3B5BDB", "stroke": None}}),
@@ -33,6 +40,7 @@ FIXTURES = {
     ],
 }
 FIXTURE_NOTES = {"threeD-block": "a document with a blue extruded block, selected",
+                 "threeD-pair": "a document with a blue block and a disc, each with its own turn",
                  "threeD-ball": "a document with a blue cushion of small faces, selected",
                  "threeD-cloud": "a query (orange) and three points at different heights in a 3D scene"}
 
@@ -44,6 +52,9 @@ EXAMPLES = {
     "threeD.detailRegion": {"title": "Look at a point lower on the left, closer", "fixture": "threeD-ball", "calls": [
         ("view", "threeD.detail", {**_VIEW, "zoom": 3}),
         ("threeD.detailRegion", {"id": "$view", "at": [70, 125], "zoom": 8})]},
+    "threeD.link": {"title": "Two blocks turned as one", "fixture": "threeD-pair", "calls": [
+        ("threeD.link", {"ids": ["$b"], "to": "$a"}),
+        ("effect.setParams", {"ids": ["$a"], "index": 0, "params": {"rotateY": 40, "rotateX": -30}})]},
     "threeD.unlink": {"title": "Keep a detail as it is, then turn the solid", "fixture": "threeD-ball", "calls": [
         ("view", "threeD.detail", {**_VIEW, "zoom": 4, "shape": "circle", "look": "shaded"}),
         ("threeD.unlink", {"ids": ["$view"]}),

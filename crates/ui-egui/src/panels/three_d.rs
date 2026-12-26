@@ -139,6 +139,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Render"));
         render_mode(app, ui, index, &p);
+        follow(app, ui, &n);
         export_button(app, ui);
         return;
     }
@@ -176,6 +177,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         if !traced {
             dim_label(ui, tl!("Vector: the art itself, turned. Ray traced: a lit surface with a material."));
         }
+        follow(app, ui, &n);
         export_button(app, ui);
     } else {
         widgets::divider(ui);
@@ -184,6 +186,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Render"));
         render_mode(app, ui, index, &p);
+        follow(app, ui, &n);
         export_button(app, ui);
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Map Art"));
@@ -197,6 +200,57 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             .clicked()
         {
             app.run("window.panel", json!({"panel": "UV Map"})).ok();
+        }
+    }
+}
+
+/// Follow: the 3D object this one takes its rotation, lights, camera or material from, and which of them.
+fn follow(app: &mut SplinxApp, ui: &mut Ui, n: &Node) {
+    use splinx_doc::three_link;
+    let link = three_link::link_of(n);
+    let mut others: Vec<(u64, String)> = vec![];
+    if let Some(st) = app.session.active() {
+        st.doc.walk(|o| {
+            if o.id != n.id && three_link::solid_effect(o).is_some() && three_link::refuse_loop(&st.doc, n.id, o.id).is_ok() {
+                others.push((o.id.0, format!("{} ({})", o.display_name(), o.id.0)));
+            }
+        });
+    }
+    if others.is_empty() && link.is_none() {
+        return;
+    }
+    widgets::divider(ui);
+    widgets::section_header(ui, tl!("Follow"));
+    let current = link.and_then(|l| others.iter().find(|(id, _)| *id == l.to.0));
+    let shown = match (&link, current) {
+        (Some(_), Some((_, name))) => name.as_str(),
+        (Some(_), None) => tl!("A deleted object"),
+        _ => tl!("Nothing"),
+    };
+    let names: Vec<&str> = std::iter::once(tl!("Nothing")).chain(others.iter().map(|(_, name)| name.as_str())).collect();
+    let mut pick = None;
+    widgets::label_row(ui, tl!("Object"), 92.0, |ui| {
+        pick = widgets::dropdown_names(ui, "3d-follow", shown, &names, 130.0);
+    });
+    let done = match pick {
+        Some(0) if link.is_some() => app.run("threeD.unlink", json!({"ids": [n.id.0]})),
+        Some(k) if k > 0 => match others.get(k - 1) {
+            Some((id, _)) => app.run("threeD.link", json!({"ids": [n.id.0], "to": id})),
+            None => Ok(Value::Null),
+        },
+        _ => Ok(Value::Null),
+    };
+    if let Err(e) = done {
+        app.status(e);
+    }
+    let Some(l) = link else { return };
+    for (label, key, on) in
+        [("Rotation", "rotation", l.rotation), ("Lighting", "lights", l.lights), ("Camera", "camera", l.camera), ("Material", "material", l.material)]
+    {
+        if widgets::check(ui, tl!(label), on, true)
+            && let Err(e) = app.run("threeD.link", json!({"ids": [n.id.0], "to": l.to.0, key: !on}))
+        {
+            app.status(e);
         }
     }
 }

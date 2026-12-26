@@ -815,6 +815,8 @@ FIELDS  sx.iso_bands(P, f | F, levels, colors, xs=None, ys=None, n=96, opacity=N
     anchor=True, edge_width=, edge_color=, label=True|text)  / sx.detail(s, …)  a linked zoom inset: the app draws it
     from the solid itself, turned, lit and animated with it (never redraw one from a polling script)
     d.look_at(x, y, zoom=)  d.unlink()
+  b.follow(a, rotation=True, lights=True, camera=True, material=False)  b takes a's settings from then on, however a is
+    changed (by hand too); b.unlink() lets go, keeping them
   shadow=True, shadow_position="behind"|"below", shadow_distance=30 (pt), shadow_bounds=100 (%), light_softness=0..100
   render="wireframe": the edges, live; wire_edges="all"|"outline", wire_hidden="show"|"hide"|"dash", wire_width, wire_color
   sx.expand_wireframes(s, edges="outline", hidden="dash", color=, width=) / s.expand_wireframes(...)  the solid

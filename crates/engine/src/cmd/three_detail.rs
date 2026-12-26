@@ -36,11 +36,20 @@ pub fn specs() -> Vec<CommandSpec> {
             region
         ),
         cmd!(
+            "threeD.link",
+            "Link to 3D Object",
+            ["Object"],
+            None,
+            "{ids?: 3D objects (default: the selected ones but the last), to?: the 3D object to follow (default: the last selected), rotation?: bool, lights?: bool, camera?: bool, material?: bool (what is followed; new links: true, true, true, false; a link changed keeps what isn't given)} make 3D objects (solids, models, planes, scenes) follow another's rotation, lights, camera (perspective, depth of field) and material, each switchable: turned, lit or animated, the source and every object linked to it change in the same frame, and setting a followed option on a linked object sets it on its source. A link that would lead back to its own object is refused → {ids, to, rotation, lights, camera, material}",
+            has_doc,
+            link
+        ),
+        cmd!(
             "threeD.unlink",
             "Unlink from Source",
             ["Object"],
             None,
-            "{ids?: detail views (default: the selected ones)} keep each detail view looking as it does now and stop following its source → {ids}",
+            "{ids?: detail views and linked 3D objects (default: the selected ones)} keep each looking as it does now and stop following its source → {ids}",
             has_doc,
             unlink
         ),
@@ -49,7 +58,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "List 3D Links",
             [],
             None,
-            "{} → [{id, source, state: \"live\"|\"gone\"|\"cut\" (gone: the source was deleted, cut: unlinked), region?: [x, y], hidden?: bool (the pinned point is behind the surface), anchored?, zoom?}] every detail view of the document",
+            "{} → [{id, source, kind: \"detail\"|\"link\", state: \"live\"|\"gone\"|\"cut\" (gone: the source was deleted, cut: unlinked); a detail view: region?: [x, y], hidden?: bool (the pinned point is behind the surface), anchored?, zoom?; a link: rotation, lights, camera, material: bool}] every detail view and linked 3D object of the document",
             has_doc,
             links
         ),
@@ -268,10 +277,132 @@ fn region(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(out)
 }
 
+/// `new`, set on 3D object `id` (its effect at `index`): the options `id` takes from another object, set on the object they
+/// come from instead (through a chain of links), whose followers then all take them.
+pub(crate) fn set_at_source(d: &mut Document, id: NodeId, index: usize, new: &Map<String, Value>) {
+    if d.node(id).and_then(three_link::solid_effect) != Some(index) || d.node(id).and_then(three_link::link_of).is_none() {
+        return;
+    }
+    for (key, value) in new {
+        let mut at = id;
+        // (as many steps as there are links: a file may hold a loop)
+        for next in three_link::chain(d, id) {
+            if !d.node(at).and_then(three_link::link_of).is_some_and(|l| l.takes(key)) || d.node(next).is_none() {
+                break;
+            }
+            at = next;
+        }
+        if at != id
+            && let Some(n) = d.node_mut(at)
+            && let Some(k) = three_link::solid_effect(n)
+            && let Some(e) = n.appearance.effects.get_mut(k)
+        {
+            if !e.params.is_object() {
+                e.params = effects::merged_params(&e.id, &Value::Null);
+            }
+            if let Some(o) = e.params.as_object_mut() {
+                o.insert(key.clone(), value.clone());
+            }
+        }
+    }
+}
+
+const LINK: &str = "threeD.link";
+
+fn link(s: &mut Session, p: &Value) -> Result<Value> {
+    let st = s.doc()?;
+    let selected = st.selection.objects.to_vec();
+    let to = match p.get("to") {
+        None | Some(Value::Null) => *selected
+            .last()
+            .filter(|_| selected.len() > 1 || p.get("ids").is_some())
+            .ok_or_else(|| bad(LINK, "to: the 3D object to follow (or select the objects to link and, last, the one to follow)"))?,
+        Some(v) => NodeId(v.as_u64().ok_or_else(|| bad(LINK, "to: an object's id"))?),
+    };
+    let ids: Vec<NodeId> = match p.get("ids").and_then(Value::as_array) {
+        Some(a) => a.iter().filter_map(Value::as_u64).map(NodeId).collect(),
+        None => selected.into_iter().filter(|id| *id != to).collect(),
+    };
+    if ids.is_empty() {
+        return Err(bad(LINK, "ids: the 3D objects to link, or select them"));
+    }
+    let d = st.doc.clone();
+    let effect = |id: NodeId| -> Result<splinx_doc::Effect> {
+        let n = d.node(id).ok_or(EngineError::NoNode(id))?;
+        let e = three_link::solid_effect(n).and_then(|k| n.appearance.effects.get(k)).cloned();
+        e.ok_or_else(|| bad(LINK, format!("{} isn't a 3D solid, model, plane or scene (Effect › 3D and Materials)", id.0)))
+    };
+    let source = effect(to)?;
+    let choice = |key: &str| match p.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v.as_bool().map(Some).ok_or_else(|| bad(LINK, format!("{key}: true or false"))),
+    };
+    let (rotation, lights, camera, material) = (choice("rotation")?, choice("lights")?, choice("camera")?, choice("material")?);
+    let mut made = vec![];
+    for id in &ids {
+        let e = effect(*id)?;
+        three_link::refuse_loop(&d, *id, to).map_err(|m| bad(LINK, m))?;
+        let old = d.node(*id).and_then(three_link::link_of);
+        let l = three_link::Link {
+            to,
+            rotation: rotation.unwrap_or(old.is_none_or(|l| l.rotation)),
+            lights: lights.unwrap_or(old.is_none_or(|l| l.lights)),
+            camera: camera.unwrap_or(old.is_none_or(|l| l.camera)),
+            material: material.unwrap_or(old.is_some_and(|l| l.material)),
+        };
+        if !(l.rotation || l.lights || l.camera || l.material) {
+            return Err(bad(LINK, "a link follows at least one of rotation, lights, camera and material (threeD.unlink lets go of the source)"));
+        }
+        if l.material && (e.id == effects::THREE_D_SCENE || source.id == effects::THREE_D_SCENE) {
+            return Err(bad(LINK, "a scene has no material of its own: its members do. Link one of them, or leave material out"));
+        }
+        if l.rotation && effects::is_stage(&e.params) != effects::is_stage(&source.params) {
+            return Err(bad(
+                LINK,
+                "a stage scene turns on its floor and other 3D objects about their centre: the same angles would not look the same. Link the lights or the camera",
+            ));
+        }
+        made.push((*id, l));
+    }
+    s.edit("Link to 3D Object", |d, _| {
+        for (id, l) in &made {
+            if let Some(n) = d.node_mut(*id)
+                && let Some(k) = three_link::solid_effect(n)
+                && let Some(e) = n.appearance.effects.get_mut(k)
+            {
+                if !e.params.is_object() {
+                    e.params = effects::merged_params(&e.id, &Value::Null);
+                }
+                e.params["link"] = l.to_value();
+            }
+        }
+        Ok(())
+    })?;
+    let mut out = made.first().map_or(Value::Null, |(_, l)| l.to_value());
+    out["ids"] = json!(ids.iter().map(|i| i.0).collect::<Vec<_>>());
+    Ok(out)
+}
+
 fn unlink(s: &mut Session, p: &Value) -> Result<Value> {
-    let ids = details(s, "threeD.unlink", p)?;
+    const C: &str = "threeD.unlink";
+    let st = s.doc()?;
+    let ids: Vec<NodeId> = match p.get("ids").and_then(Value::as_array) {
+        Some(a) => a.iter().filter_map(Value::as_u64).map(NodeId).collect(),
+        None => st.selection.objects.to_vec(),
+    };
+    let ids: Vec<NodeId> = ids.into_iter().filter(|id| st.doc.node(*id).is_some_and(three_link::is_linked)).collect();
+    if ids.is_empty() {
+        return Err(bad(C, "select a detail view or a linked 3D object"));
+    }
     s.edit("Unlink from Source", |d, _| {
         for id in &ids {
+            // its settings are its own numbers already: letting go changes nothing it shows
+            if let Some(n) = d.node_mut(*id)
+                && let Some(k) = three_link::solid_effect(n)
+                && let Some(o) = n.appearance.effects.get_mut(k).and_then(|e| e.params.as_object_mut())
+            {
+                o.remove("link");
+            }
             set_params(d, *id, &Map::from_iter([("source".to_string(), Value::Null)]));
             if let Some(l) = d.node_mut(*id).and_then(|n| n.linked.as_mut())
                 && l.state == State::Live
@@ -288,8 +419,20 @@ fn links(s: &mut Session, _p: &Value) -> Result<Value> {
     let d = &s.doc()?.doc;
     let mut out = vec![];
     d.walk(|n| {
+        if let Some(l) = three_link::link_of(n) {
+            let mut o = l.to_value();
+            if let Some(m) = o.as_object_mut() {
+                m.remove("to");
+            }
+            o["id"] = json!(n.id.0);
+            o["source"] = json!(l.to.0);
+            o["kind"] = json!("link");
+            o["state"] = json!(if d.node(l.to).is_some() { "live" } else { "gone" });
+            out.push(o);
+        }
         if three_link::detail_of(n).is_some() {
             let mut o = region_json(d, n.id);
+            o["kind"] = json!("detail");
             o["id"] = json!(n.id.0);
             o["source"] = json!(three_link::source_of(n).map(|s| s.0));
             o["state"] = json!(match n.linked.as_ref().map(|l| l.state) {
@@ -572,5 +715,92 @@ mod tests {
             assert!((held - 40.0 * t).abs() < 1e-9, "{held} at {t}");
         }
         assert!(poses.pose(&a, d, 0.5).unchanged, "a frame that holds still is not drawn again");
+    }
+
+    /// Three blocks, each with its own turn and colours.
+    fn blocks() -> (Session, [NodeId; 3]) {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 700, "height": 400})).unwrap();
+        let ids = [0, 1, 2].map(|k| {
+            let id = s.execute("shape.rectangle", &json!({"x": 40 + 200 * k, "y": 100, "width": 90, "height": 90})).unwrap()["id"].as_u64().unwrap();
+            s.execute("effect.apply", &json!({"effect": "threeD.extrude", "params": {"depth": 20 + 10 * k, "rotateY": 10 * k}})).unwrap();
+            NodeId(id)
+        });
+        (s, ids)
+    }
+
+    fn value(s: &Session, id: NodeId, key: &str) -> Value {
+        node(s, id).appearance.effects[0].params[key].clone()
+    }
+
+    #[test]
+    fn linked_objects_follow_what_they_are_linked_by_in_one_undo_step() {
+        let (mut s, [a, b, c]) = blocks();
+        let r = s.execute("threeD.link", &json!({"ids": [b.0], "to": a.0})).unwrap();
+        assert_eq!((&r["rotation"], &r["lights"], &r["camera"], &r["material"]), (&json!(true), &json!(true), &json!(true), &json!(false)));
+        s.execute("threeD.link", &json!({"ids": [c.0], "to": b.0, "lights": false, "material": true})).unwrap();
+        assert_eq!(value(&s, b, "rotateY"), 0, "as the source stands now");
+        set(&mut s, a, json!({"rotateY": 35, "lightAngle": 250, "perspective": 40, "material": "metal"}));
+        assert_eq!((value(&s, b, "rotateY"), value(&s, b, "lightAngle"), value(&s, b, "perspective")), (json!(35), json!(250), json!(40)));
+        assert_eq!((value(&s, b, "depth"), value(&s, b, "material")), (json!(30), json!("plastic")), "its own shape and material");
+        // through the chain, by what the last link takes
+        assert_eq!((value(&s, c, "rotateY"), value(&s, c, "lightAngle")), (json!(35), json!(130.0)));
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!((value(&s, a, "rotateY"), value(&s, b, "rotateY"), value(&s, c, "rotateY")), (json!(0), json!(0), json!(0)));
+        // its own handle turns the source, so all of them; what it doesn't follow stays its own
+        set(&mut s, c, json!({"rotateY": 12, "lightAngle": 77}));
+        assert_eq!((value(&s, a, "rotateY"), value(&s, b, "rotateY"), value(&s, c, "rotateY")), (json!(12), json!(12), json!(12)));
+        assert_eq!((value(&s, c, "lightAngle"), value(&s, a, "lightAngle") == json!(77)), (json!(77), false));
+        // the picture is the source's settings, drawn
+        let art = |s: &Session, id| effects::three_d_art(&node(s, id)).unwrap();
+        let mut alone = node(&s, b);
+        alone.appearance.effects[0].params.as_object_mut().unwrap().remove("link");
+        assert_eq!(art(&s, b), effects::three_d_art(&alone).unwrap());
+    }
+
+    #[test]
+    fn loops_are_refused_and_unlinking_keeps_the_look() {
+        let (mut s, [a, b, c]) = blocks();
+        s.execute("threeD.link", &json!({"ids": [b.0], "to": a.0})).unwrap();
+        s.execute("threeD.link", &json!({"ids": [c.0], "to": b.0})).unwrap();
+        let e = s.execute("threeD.link", &json!({"ids": [a.0], "to": c.0})).unwrap_err().to_string();
+        assert!(e.contains("loop") && e.contains(&format!("through {}", b.0)), "{e}");
+        assert!(s.execute("threeD.link", &json!({"ids": [a.0], "to": a.0})).unwrap_err().to_string().contains("itself"));
+        let none = json!({"ids": [b.0], "to": a.0, "rotation": false, "lights": false, "camera": false});
+        assert!(s.execute("threeD.link", &none).unwrap_err().to_string().contains("at least one"));
+        set(&mut s, a, json!({"rotateY": 33}));
+        s.execute("threeD.unlink", &json!({"ids": [b.0]})).unwrap();
+        set(&mut s, a, json!({"rotateY": 70}));
+        assert_eq!((value(&s, b, "rotateY"), value(&s, c, "rotateY")), (json!(33), json!(33)));
+        let list = s.execute("threeD.links", &json!({})).unwrap();
+        assert_eq!((list.as_array().unwrap().len(), &list[0]["kind"], &list[0]["source"]), (1, &json!("link"), &json!(b.0)));
+        // the source deleted: the last settings stay, saved and reopened too; undone, it follows again
+        s.execute("edit.clear", &json!({"ids": [b.0]})).unwrap();
+        assert_eq!(s.execute("threeD.links", &json!({})).unwrap()[0]["state"], "gone");
+        let mut again = Session::new();
+        again.add_document(splinx_format::load(&splinx_format::save_file(&s.doc().unwrap().doc)).unwrap(), None);
+        assert_eq!(value(&again, c, "rotateY"), 33);
+        s.execute("edit.undo", &json!({})).unwrap();
+        set(&mut s, b, json!({"rotateY": 5}));
+        assert_eq!(value(&s, c, "rotateY"), 5);
+    }
+
+    #[test]
+    fn copied_links_join_the_copies_and_a_detail_shows_a_linked_source() {
+        let (mut s, [a, b, _]) = blocks();
+        s.execute("threeD.link", &json!({"ids": [b.0], "to": a.0})).unwrap();
+        s.execute("select.set", &json!({"ids": [a.0, b.0]})).unwrap();
+        let ids: Vec<u64> = s.execute("edit.duplicate", &json!({})).unwrap()["ids"].as_array().unwrap().iter().filter_map(Value::as_u64).collect();
+        assert_eq!(three_link::link_of(&node(&s, NodeId(ids[1]))).unwrap().to, NodeId(ids[0]));
+        // a detail of the follower, in the edit that turns what it follows
+        let d = NodeId(s.execute("threeD.detail", &json!({"source": b.0})).unwrap()["id"].as_u64().unwrap());
+        set(&mut s, a, json!({"rotateY": 28}));
+        assert_eq!(node(&s, d).linked.unwrap().node.appearance.effects[0].params["rotateY"], 28);
+        // pasted where its source isn't: its settings, no link
+        s.execute("select.set", &json!({"ids": [b.0]})).unwrap();
+        s.execute("edit.copy", &json!({})).unwrap();
+        s.execute("file.new", &json!({"width": 700, "height": 400})).unwrap();
+        let p = NodeId(s.execute("edit.paste", &json!({})).unwrap()["ids"][0].as_u64().unwrap());
+        assert_eq!((three_link::link_of(&node(&s, p)), value(&s, p, "rotateY")), (None, json!(28)));
     }
 }
