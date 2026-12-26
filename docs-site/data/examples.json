@@ -23672,6 +23672,20 @@
   },
   "picture": true
  },
+ "threeD.link": {
+  "ok": true,
+  "result": {
+   "to": 2,
+   "rotation": true,
+   "lights": true,
+   "material": false,
+   "camera": true,
+   "ids": [
+    3
+   ]
+  },
+  "picture": true
+ },
  "threeD.links": {
   "ok": true,
   "result": [
@@ -23683,6 +23697,7 @@
     "anchored": true,
     "hidden": false,
     "zoom": 5.0,
+    "kind": "detail",
     "id": 3,
     "source": 2,
     "state": "live"

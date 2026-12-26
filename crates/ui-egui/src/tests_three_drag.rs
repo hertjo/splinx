@@ -56,6 +56,8 @@ struct Bench {
     docs: BTreeMap<u64, Arc<Document>>,
     bottle: u64,
     insets: usize,
+    /// Bottles linked to it.
+    followers: Vec<u64>,
     /// The last frame asked for another one soon.
     awake: bool,
 }
@@ -78,12 +80,31 @@ impl Bench {
         app.run("select.set", json!({"ids": [bottle]})).unwrap();
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
-        let mut b = Self { app, ctx, start: Instant::now(), docs: BTreeMap::new(), bottle, insets, awake: true };
+        let mut b = Self { app, ctx, start: Instant::now(), docs: BTreeMap::new(), bottle, insets, followers: vec![], awake: true };
         for _ in 0..12 {
             b.frame(vec![]);
             std::thread::sleep(Duration::from_millis(30));
         }
         b
+    }
+
+    /// `n` more bottles beside this one, smaller, that follow its rotation, lights and camera; this one selected again.
+    fn link(&mut self, n: usize, size: (usize, usize), params: &Value) {
+        let bytes = splinx_format::base64_encode(&klein(size.0, size.1));
+        for k in 0..n {
+            let place = json!({"name": "Follower.ply", "dataBase64": bytes, "rect": [470 + 140 * k, 200, 130, 180]});
+            let id = self.app.run("file.place", place).unwrap()["ids"][0].as_u64().unwrap();
+            self.app.run("effect.setParams", json!({"ids": [id], "index": 0, "params": params})).unwrap();
+            self.app.run("threeD.link", json!({"ids": [id], "to": self.bottle})).unwrap();
+            self.followers.push(id);
+        }
+        self.app.run("select.set", json!({"ids": [self.bottle]})).unwrap();
+        // (a picture still being drawn may be of a state before they were all there)
+        self.docs.clear();
+        for _ in 0..12 {
+            self.frame(vec![]);
+            std::thread::sleep(Duration::from_millis(30));
+        }
     }
 
     /// One frame of the window with `events` → its time on the UI thread (ms).
@@ -136,6 +157,15 @@ impl Bench {
                 }
             });
             assert_eq!(linked, self.insets, "revision {r}");
+            for id in &self.followers {
+                let n = d.node(splinx_doc::NodeId(*id)).unwrap();
+                for key in splinx_doc::three_link::link_of(n).unwrap().keys() {
+                    let of = |n: &splinx_doc::Node| {
+                        splinx_effects::merged_params(&n.appearance.effects[0].id, &n.appearance.effects[0].params)[key].clone()
+                    };
+                    assert_eq!(of(n), of(&bottle), "revision {r}: {key}");
+                }
+            }
         }
         r
     }
@@ -282,6 +312,27 @@ fn detail_views_follow_a_drag_picture_by_picture_and_rest_after_it() {
     }
 }
 
+/// Linked bottles turn and light with the one dragged, picture by picture; dragged themselves, they turn it too.
+#[test]
+fn linked_objects_follow_a_drag_picture_by_picture() {
+    let mut b = Bench::new((24, 12), json!({}), 1);
+    b.link(2, (24, 12), &json!({"material": "matte"}));
+    let (light, turn) = (b.param("lightAngle"), b.param("rotateY"));
+    let d = drag(&mut b, "three-d-light", 15);
+    assert!(!d.latency.is_empty(), "a picture while it is dragged");
+    drag(&mut b, "three-d-orbit", 15);
+    assert!(b.param("lightAngle") != light && b.param("rotateY") != turn);
+    // by a follower's own handle
+    let (turn, follower) = (b.param("rotateY"), b.followers[0]);
+    b.app.run("select.set", json!({"ids": [follower]})).unwrap();
+    b.frame(vec![]);
+    b.frame(vec![]);
+    let steps = b.app.session.active().unwrap().history.undo.len();
+    drag(&mut b, "three-d-orbit", 15);
+    assert_ne!(b.param("rotateY"), turn, "the source turned with it");
+    assert_eq!(b.app.session.active().unwrap().history.undo.len(), steps + 1);
+}
+
 /// The handle in the middle of a region looks at another part of the bottle.
 #[test]
 fn the_region_handle_is_dragged_over_the_source() {
@@ -321,7 +372,12 @@ fn three_drag_times() {
             continue;
         }
         for &n in &insets {
-            let mut b = Bench::new((216, 96), params.clone(), n);
+            // (SX_LINKED: that many linked bottles instead of detail views)
+            let linked = std::env::var_os("SX_LINKED").is_some();
+            let mut b = Bench::new((216, 96), params.clone(), if linked { 0 } else { n });
+            if linked {
+                b.link(n, (216, 96), &params);
+            }
             for (name, handle) in [("light", "three-d-light"), ("rotate", "three-d-orbit")] {
                 let d = drag(&mut b, handle, moves);
                 shoot(&b, &format!("{}-{n}-{name}", label.split(',').next().unwrap_or_default().replace(' ', "-")));

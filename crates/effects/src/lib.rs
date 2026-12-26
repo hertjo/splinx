@@ -120,8 +120,9 @@ pub use three::{Deform, register_deform};
 pub use three::{
     EXTRUDE as THREE_D_EXTRUDE, INFLATE as THREE_D_INFLATE, MODEL as THREE_D_MODEL, REVOLVE as THREE_D_REVOLVE, ROTATE as THREE_D_ROTATE, RayJob,
     SCENE as THREE_D_SCENE, SPLATS as THREE_D_SPLATS, SPLATS_MIME_PLY, SPLATS_MIME_SPLAT, SplatJob, UvMap, bake_three_d, faces_on_page, has_model,
-    has_splats, has_three_d, is_raytraced, is_splats, is_three_d, model_size, ray_image, ray_job, ray_job_of, register_model, register_splats,
-    solid_triangles, splat_camera, splat_filter, splat_image, splat_job, splat_render_region, splat_reset_view, splats_of, three_d_art, uv_map,
+    has_splats, has_three_d, is_raytraced, is_splats, is_stage, is_three_d, model_size, ray_image, ray_job, ray_job_of, register_model,
+    register_splats, solid_triangles, splat_camera, splat_filter, splat_image, splat_job, splat_render_region, splat_reset_view, splats_of,
+    three_d_art, uv_map,
 };
 pub use three::{Lens as SceneLens, member_bounds as scene_member_bounds, member_depth, member_point as scene_member_point, scene_fit, scene_lens};
 pub use three::{MaterialPreset, material_preset, material_presets, preset_params};

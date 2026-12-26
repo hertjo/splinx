@@ -372,6 +372,61 @@ Returns:
 
 </Example>
 
+### Link to 3D Object [#threeD-link]
+
+`threeD.link`
+
+```text
+{ids?: 3D objects (default: the selected ones but the last), to?: the 3D object to follow (default: the last selected), rotation?: bool, lights?: bool, camera?: bool, material?: bool (what is followed; new links: true, true, true, false; a link changed keeps what isn't given)}
+```
+
+make 3D objects (solids, models, planes, scenes) follow another's rotation, lights, camera (perspective, depth of field) and material, each switchable: turned, lit or animated, the source and every object linked to it change in the same frame, and setting a followed option on a linked object sets it on its source. A link that would lead back to its own object is refused → \{ids, to, rotation, lights, camera, material\}
+
+<Example title="Two blocks turned as one">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue block and a disc, each with its own turn
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=50,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("effect.apply", effect="threeD.extrude", params=dict(depth=40))
+b = s.ex(
+    "shape.ellipse",
+    x=195,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex(
+    "effect.apply",
+    effect="threeD.extrude",
+    params=dict(depth=24, rotateX=0, rotateY=0, rotateZ=0),
+)
+
+s.ex("threeD.link", ids=[b], to=a)
+s.ex("effect.setParams", ids=[a], index=0, params=dict(rotateY=40, rotateX=-30))
+```
+
+<Shot name="ref/threeD-link" small alt="The result of threeD.link" />
+
+Returns:
+
+```json
+{"to": 2, "rotation": true, "lights": true, "material": false, "camera": true, "ids": [3]}
+```
+
+</Example>
+
 ### List 3D Links [#threeD-links]
 
 `threeD.links`
@@ -380,7 +435,7 @@ Returns:
 {}
 ```
 
-→ [\{id, source, state: "live"|"gone"|"cut" (gone: the source was deleted, cut: unlinked), region?: [x, y], hidden?: bool (the pinned point is behind the surface), anchored?, zoom?\}] every detail view of the document
+→ [\{id, source, kind: "detail"|"link", state: "live"|"gone"|"cut" (gone: the source was deleted, cut: unlinked); a detail view: region?: [x, y], hidden?: bool (the pinned point is behind the surface), anchored?, zoom?; a link: rotation, lights, camera, material: bool\}] every detail view and linked 3D object of the document
 
 <Example title="What each detail view looks at">
 
@@ -418,7 +473,7 @@ s.ex("threeD.links")
 Returns:
 
 ```json
-[{"region": [115.0, 80.0], "anchored": true, "hidden": false, "zoom": 5.0, "id": 3, "source": 2, "state": "live"}]
+[{"region": [115.0, 80.0], "anchored": true, "hidden": false, "zoom": 5.0, "kind": "detail", "id": 3, "source": 2, "state": "live"}]
 ```
 
 </Example>
@@ -529,10 +584,10 @@ Returns:
 `threeD.unlink`
 
 ```text
-{ids?: detail views (default: the selected ones)}
+{ids?: detail views and linked 3D objects (default: the selected ones)}
 ```
 
-keep each detail view looking as it does now and stop following its source → \{ids\}
+keep each looking as it does now and stop following its source → \{ids\}
 
 <Example title="Keep a detail as it is, then turn the solid">
 
