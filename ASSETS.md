@@ -540,6 +540,7 @@ the whole folder (`cargo xtask assets` accepts a listed folder, a path ending in
 | `docs-site/src/app/icon.png` | Johannes Herter | Copy of `assets/app-icon/splinx-mark-128.png` | MIT (`assets/app-icon/LICENSE.txt`) | The docs site's favicon |
 | `docs-site/public/og.png` | Johannes Herter | The docs site's link preview (1200 × 630): a singular value decomposition figure beside the Splinx mark | MIT |  |
 | `docs-site/figs/files-and-export-tikz.pdf` | Splinx contributors | Rendered by Splinx from `docs-site/guide-examples/files-and-export-tikz.py` (the Transformer TikZ example imported) | MIT |  |
+| `docs-site/scenes/assets/klein-bottle.ply` | Splinx contributors | A Klein bottle of 5,760 vertices computed from its parametric formula, placed in the Detail views clip | MIT |  |
 | `docs-site/scenes/assets/cells.png` | Splinx contributors | A generated picture of glowing cells (no photograph), placed in the Images clips | MIT |  |
 | `docs-site/scenes/assets/acp-sample/` | Splinx contributors | The sample agent sessions filmed for the AI agent pages: documents, PDFs and the growth-curve plot those sessions make with Splinx | MIT |  |
 | `docs-site/scenes/pronounce-owner-hermite.wav`, `docs-site/guide-examples/assets/pronounce-hermite.wav`, `docs-site/guide-examples/assets/pronounce-llama.wav` | Johannes Herter | The owner's own recordings of the words, made for the Pronunciation pages | MIT |  |

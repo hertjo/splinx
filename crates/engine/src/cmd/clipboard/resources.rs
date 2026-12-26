@@ -119,6 +119,10 @@ fn node_refs(n: &Node, f: Visit) {
         if let Some(mask) = &m.mask {
             node_refs(&mask.art, f);
         }
+        // the 3D object a detail view shows
+        if let Some(l) = &m.linked {
+            node_refs(&l.node, f);
+        }
         match &m.kind {
             NodeKind::Text(t) => {
                 for r in &t.runs {
@@ -442,6 +446,9 @@ impl Relink {
         n.graphic_style = n.graphic_style.and_then(|id| self.styles.get(&id).copied());
         if let Some(m) = &mut n.mask {
             self.node(Arc::make_mut(&mut m.art));
+        }
+        if let Some(l) = &mut n.linked {
+            self.node(Arc::make_mut(&mut l.node));
         }
         match &mut n.kind {
             NodeKind::Text(t) => {

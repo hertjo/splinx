@@ -11,7 +11,8 @@ mod depthblur;
 mod diamond;
 mod domain;
 pub mod encode;
-pub mod finish;
+pub mod faces;
+mod finish;
 mod flow;
 mod freeform;
 mod fx;
@@ -359,6 +360,11 @@ pub struct Renderer {
     shape_of: usize,
     /// The art drawn for objects with effects that apply through it (see `fx::has_object_fx`).
     fx_arts: PtrMap<usize, (Held, Arc<Node>)>,
+    /// What the 3D objects of the page draw, worked out once per state of the object: its bounds and its drawing, and
+    /// each frame a ray-traced picture refines in, ask for it.
+    solids: HashMap<(usize, bool), (Held, Arc<fx::Solid>)>,
+    /// Drawing the canvas ([`RenderOptions::progressive`]) rather than an export or a still.
+    canvas: bool,
     /// Ray-traced solids being refined, per object (see `trace`).
     traced: trace::TraceCache,
     splats: splats::SplatCache,
@@ -460,6 +466,8 @@ impl Renderer {
             knockout: false,
             shape_of: 0,
             fx_arts: PtrMap::default(),
+            solids: HashMap::new(),
+            canvas: false,
             traced: trace::TraceCache::default(),
             splats: splats::SplatCache::default(),
             domains: domain::DomainCache::default(),
@@ -493,6 +501,7 @@ impl Renderer {
         // main context is multithreaded (see `fx::with_filters`).
         let threads = self.threads;
         self.stats = FrameStats::default();
+        self.canvas = opts.progressive && !opts.outline;
         let inv = view.inverse();
         let visible = inv.transform_rect_bbox(Rect::new(0.0, 0.0, w as f64, h as f64));
         let px = 1.0 / view.determinant().abs().sqrt().max(1e-12);
@@ -533,6 +542,7 @@ impl Renderer {
     fn sweep(&mut self) {
         // first the caches holding art built from nodes: what they drop may empty the entries below
         self.fx_arts.retain(|_, e| e.0.alive());
+        self.solids.retain(|_, e| e.0.alive());
         self.clip_paints.retain(|_, e| e.0.alive());
         self.live.sweep();
         self.texts.retain(|_, e| e.0.alive());
@@ -699,6 +709,7 @@ impl Renderer {
                 }
                 acc
             }
+            _ if effects::has_three_d(a) && !effects::has_crop_marks(a) => self.solid_of(a).bounds,
             _ => brush_fx::cull_bounds(a),
         };
         self.geom.insert(key, GeomEntry { node: Held::of(a), bounds: b, path: None, stamp: self.stamp });
@@ -1068,8 +1079,22 @@ impl Renderer {
         if knockout {
             self.draw_knockout(ctx, f, children);
         } else {
-            for c in children {
+            // (faces looked at and left as paths, up to here: a long run isn't looked at again from each of them)
+            let (mut at, mut paths) = (0, 0);
+            while let Some(c) = children.get(at) {
+                // on the canvas a solid's faces are drawn together
+                if f.opts.progressive && !f.opts.outline && self.shape_of == 0 && at >= paths {
+                    let n = self.draw_faces(ctx, f, &children[at..]);
+                    match n {
+                        Ok(n) => {
+                            at += n;
+                            continue;
+                        }
+                        Err(n) => paths = at + n,
+                    }
+                }
                 self.draw_arc(ctx, f, c);
+                at += 1;
             }
         }
     }

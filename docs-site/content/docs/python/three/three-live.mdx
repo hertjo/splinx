@@ -25,6 +25,32 @@ them in snake_case (`bevel_width`, `light_color`) or in the engine's camelCase. 
 rotation in degrees. `maps=[…]` lays art on the surface (`checker`, `decal`) through the solid's UV
 layout, which `unwrap=` chooses.
 
+### Detail [#detail-c]
+
+A detail view made by `detail`: a frame that shows part of a 3D object enlarged, linked to the object.
+
+```python
+class sx.Detail(made: Pending)
+```
+
+`d.id` is the frame's object id. The app draws it from the source as it is at that moment, so nothing has to be
+redrawn from the script when the source turns or its light moves.
+
+<Example title="Detail">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("three-live-detail-class", 440, 210):
+    ring = sx.revolve(sx.circle(150, 105, 26, fill="#1EAAF3"), offset=34, turn=(-55, 0, 12), segments=44)
+    d = ring.detail(rect=(270, 30, 140, 140), zoom=4, shape="circle", look="shaded", stroke="#16143C")
+    d.look_at(92, 152, zoom=5)                # another part of it, closer
+```
+
+<Shot name="py/three-live-detail-c" small alt="The figure the example draws with Detail" />
+
+</Example>
+
 ### Solid [#solid-c]
 
 A live 3D solid in the document, that is an object (or a group, for `solids`) with a 3D effect on it.
@@ -113,6 +139,47 @@ with sx.doc("three-live-decal", 220, 200):
 ```
 
 <Shot name="py/three-live-decal" small alt="The figure the example draws with decal" />
+
+</Example>
+
+### detail [#detail]
+
+Add a detail view: a frame that shows part of a live 3D object enlarged, always as the object is now.
+
+```python
+sx.detail(source, at=None, rect=None, zoom: float = 6, look: str = 'mesh', shape: str = 'rectangle', anchor: bool = True, edge_color=None, edge_width: float | None = None, outline: bool = True, leaders: bool = True, halo: bool = True, label=True, label_size: float | None = None, line_color=None, line_width: float | None = None, fill=None, stroke=None, width: float | None = None) -> Detail
+```
+
+The app draws the frame from the source itself, with the same mesh, camera, lights and material. When the source is
+turned, relit or animated, from a script or by hand on the canvas, the detail changes in the same frame.
+
+`source`: a `Solid`, a scene from `solids`, or an object id. `at=(x, y)`: the page point on the
+source to show (default: near its middle). `anchor=True` pins the region to the surface there, so it follows the
+same patch as the source turns; `False` keeps it at that place. `rect=(x, y, w, h)`: the frame (default: beside
+the source), a `shape` "rectangle" or "circle". `zoom`: how many times enlarged (1 to 200).
+
+`look`: "mesh" (the faces with their edges, `edge_width` points wide at any zoom), "shaded" (the faces alone),
+both vector and lit as the source is, or "source" (drawn as the source is, ray traced when it is). `outline`,
+`leaders` and `halo` draw the region on the source and the lines to the frame; `label`: the zoom (True), your
+own text, or False. `fill`, `stroke` and `width` paint the frame.
+
+```python
+s = sx.model("bunny.obj", 40, 40, 300, 300, material="metal", render="raytraced", lights="studio")
+s.detail(at=(150, 160), rect=(380, 60, 160, 160), zoom=6)
+```
+
+<Example title="detail">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("three-live-detail", 440, 210):
+    ball = sx.inflate(sx.circle(105, 105, 80, fill="#3B5BDB", stroke=None), depth=70, turn=(-20, 0, 0), lights="studio")
+    sx.detail(ball, at=(130, 85), rect=(250, 30, 150, 150), zoom=5, stroke="#16143C", label_size=11)
+    ball.turn(-20, 24, 0)                     # the region goes with the surface, and the frame with both
+```
+
+<Shot name="py/three-live-detail" small alt="The figure the example draws with detail" />
 
 </Example>
 

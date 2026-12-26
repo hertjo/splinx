@@ -112,12 +112,16 @@ pub use three::lights_replaced as three_d_lights_replaced;
 pub use three::line::{LINE as THREE_D_LINE, MAX_POINTS as THREE_D_LINE_MAX_POINTS};
 pub use three::map_art_shapes;
 pub use three::renders_wireframe as three_d_renders_wireframe;
+pub use three::{
+    DETAIL as THREE_D_DETAIL, DETAIL_ZOOM, DetailAnchor, DetailParts, DetailPicture, DetailRegion, detail_image, detail_parts, detail_region,
+    is_detail, pick_surface, region_at, surface_near_middle,
+};
 pub use three::{Deform, register_deform};
 pub use three::{
     EXTRUDE as THREE_D_EXTRUDE, INFLATE as THREE_D_INFLATE, MODEL as THREE_D_MODEL, REVOLVE as THREE_D_REVOLVE, ROTATE as THREE_D_ROTATE, RayJob,
     SCENE as THREE_D_SCENE, SPLATS as THREE_D_SPLATS, SPLATS_MIME_PLY, SPLATS_MIME_SPLAT, SplatJob, UvMap, bake_three_d, faces_on_page, has_model,
-    has_splats, has_three_d, is_raytraced, is_splats, is_three_d, model_size, ray_image, ray_job, register_model, register_splats, splat_camera,
-    splat_filter, splat_image, splat_job, splat_render_region, splat_reset_view, splats_of, three_d_art, uv_map,
+    has_splats, has_three_d, is_raytraced, is_splats, is_three_d, model_size, ray_image, ray_job, ray_job_of, register_model, register_splats,
+    solid_triangles, splat_camera, splat_filter, splat_image, splat_job, splat_render_region, splat_reset_view, splats_of, three_d_art, uv_map,
 };
 pub use three::{Lens as SceneLens, member_bounds as scene_member_bounds, member_depth, member_point as scene_member_point, scene_fit, scene_lens};
 pub use three::{MaterialPreset, material_preset, material_presets, preset_params};
@@ -183,6 +187,7 @@ fn lengths_of(id: &str) -> Lengths {
         "stylize.dropShadow" => always(&["x", "y", "blur"]),
         "stylize.innerGlow" | "stylize.outerGlow" => always(&["blur"]),
         svg_filter::SVG_FILTER => always(&["scale"]),
+        three::DETAIL => always(&["edgeWidth", "lineWidth", "labelSize"]),
         three::EXTRUDE => always(&["depth", "bevelWidth", "bevelHeight"]),
         three::REVOLVE => always(&["offset"]),
         three::INFLATE => always(&["depth"]),
@@ -476,6 +481,13 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         THREE_D,
         "{key: the model file's key in the document's blobs (File › Place an OBJ or PLY), detail: triangles (8000, 100..20000; the model simplified to at most this many; ray traced: all of it up to 500000 unless art is mapped onto it, or this many), unwrap: \"auto\"|\"smart\"|\"box\"|\"spherical\"|\"cylindrical\"|\"planar\" (auto: the file's own UVs, else smart), maps, rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, smooth: bool (true), material, opacity, offsetZ, pivotX, pivotY, pivotZ, pivotSize, ambient, lightAngle, lightHeight, lights, lightColor, shadow, shadowDistance, shadowDarkness, lightIntensity, highlight, highlightSize, render, quality, samples, denoise, caustics; an imported scene's member (threeD.importScene) is anchored instead of fitted: unit: pt per file unit (its size and place kept, its origin at the frame's centre), axes: \"stage\"|\"page\" (how the file's y-up axes lie in the scene: stage y up → z up; page y up → up the page), turnX, turnY, turnZ: ° (turned about the scene's axes, x first), scaleX, scaleY, scaleZ (1), open: bool (false; true draws both sides of a surface that doesn't close), texture: {image: a texture key in the document's blobs, width, height: px, wrap: [\"repeat\"|\"clamp\"|\"mirror\", …]} (an image laid on the surface through the file's texture coordinates, multiplying its colour), source: the member's path of names in the file} an imported 3D model fitted inside the object's bounds (its colour the object's fill), drawn as shaded vector faces",
         json!({"detail": 8000, "rotateX": -18.0, "rotateY": -26.0, "rotateZ": 0.0, "perspective": 0.0, "smooth": true, "material": "plastic", "ambient": 50.0, "lightAngle": 130.0, "lightHeight": 45.0, "lightIntensity": 100.0, "highlight": 60.0, "highlightSize": 90.0}),
+    ));
+    v.push(g(
+        three::DETAIL,
+        "Detail View…",
+        THREE_D,
+        "{source: id of the 3D object it shows (a solid, a model or a scene; threeD.detail makes one with its frame), zoom: 1..200 (6: how many times enlarged; the region shown is the frame reduced that many times), anchor: {member?: id, face, bary: [u, v, w], faces, at} | null (a point of the source's surface the region stays on as the source turns; threeD.detailRegion pins it) or atX, atY: the region's centre from the source's centre, in shares of its size (0, 0), look: \"mesh\"|\"shaded\"|\"source\" (mesh: the faces with their edges; shaded: the faces alone; both vector, coloured by the source's own lights and, when it is ray traced, its ray tracer; source: drawn as the source is, ray traced when it is), edgeColor: #rrggbb (white), edgeWidth: pt (0.75, at any zoom), outline: bool (true: the region outlined on the source; dashed while the surface point is out of sight), leaders: bool (true: two lines from the outline to the frame), halo: bool (true: white under the outline and the leaders), lineColor: #rrggbb, lineWidth: pt (the outline's and leaders' stroke; unset: the frame's own), label: true|false|text (true: the zoom, ×6), labelSize: pt (12)} a frame showing a magnified part of another 3D object, drawn from that object as it is now: turn it, light it or play its animation and the detail follows in the same frame. The frame's fill lies behind the picture, its stroke is the border",
+        json!({"zoom": 6.0, "atX": 0.0, "atY": 0.0, "look": "mesh", "edgeColor": "#ffffff", "edgeWidth": 0.75, "outline": true, "leaders": true, "halo": true, "lineWidth": null, "label": true, "labelSize": 12.0}),
     ));
     v.push(g(
         three::INFLATE,

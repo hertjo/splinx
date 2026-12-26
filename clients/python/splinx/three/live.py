@@ -26,9 +26,9 @@ import numpy as np
 
 from ..client import Pending
 
-__all__ = ["Solid", "extrude", "revolve", "inflate", "model", "plane", "solids",
+__all__ = ["Solid", "Detail", "detail", "extrude", "revolve", "inflate", "model", "plane", "solids",
            "union", "subtract", "intersect", "checker", "decal", "obj_text", "expand_wireframes", "material_presets", "splat_scene", "export_3d",
-           "MATERIALS", "LIGHTS", "BEVELS", "UNWRAPS", "ISLANDS", "WIRE_EDGES", "WIRE_HIDDEN"]
+           "MATERIALS", "LIGHTS", "BEVELS", "UNWRAPS", "ISLANDS", "WIRE_EDGES", "WIRE_HIDDEN", "LOOKS"]
 
 MATERIALS = ("plastic", "matte", "metal", "glass", "jelly", "water")
 LIGHTS = ("standard", "studio", "soft", "dramatic")
@@ -37,6 +37,7 @@ UNWRAPS = ("auto", "smart", "box", "spherical", "cylindrical", "planar")
 ISLANDS = ("all", "front", "back", "sides", "surface")
 WIRE_EDGES = ("all", "outline")
 WIRE_HIDDEN = ("show", "hide", "dash")
+LOOKS = ("mesh", "shaded", "source")
 _SHADOW = ("shadowPosition", "shadowBounds", "lightSoftness")
 _WIRE = ("wireEdges", "wireHidden", "wireCrease", "wireColor", "wireWidth")
 
@@ -179,6 +180,10 @@ class Solid:
                 params[k] = v
         return _session().queue("threeD.mapArt", **params)
 
+    def detail(self, **opts) -> "Detail":
+        """Add a detail view of it: a frame showing part of it enlarged, turned and lit with it (:func:`detail`)."""
+        return detail(self, **opts)
+
     def expand_wireframes(self, edges: str | None = None, hidden: str | None = None, color=None,
                           width: float | None = None, crease: float | None = None) -> Pending:
         """Replace the solid with the edges of its faces as plain stroked paths (:func:`expand_wireframes`)."""
@@ -186,6 +191,85 @@ class Solid:
 
     def __repr__(self):
         return f"<Solid {self.effect.split('.')[1]} {self.id}>"
+
+
+class Detail:
+    """A detail view made by :func:`detail`: a frame that shows part of a 3D object enlarged, linked to the object.
+
+    ``d.id`` is the frame's object id. The app draws it from the source as it is at that moment, so nothing has to be
+    redrawn from the script when the source turns or its light moves."""
+
+    __slots__ = ("_made",)
+
+    def __init__(self, made: Pending):
+        self._made = made
+
+    @property
+    def id(self) -> int | None:
+        return (self._made.result or {}).get("id")
+
+    def look_at(self, x: float | None = None, y: float | None = None, anchor: bool | None = None, zoom: float | None = None) -> "Detail":
+        """Show the part of the source at page point (``x``, ``y``), or change the ``zoom``; ``anchor`` pins the region
+        to the surface there or leaves it at that place on the page (``threeD.detailRegion``)."""
+        p = {"id": self.id}
+        if (x is None) != (y is None):
+            raise ValueError("look_at: give x and y together")
+        if x is not None:
+            p["at"] = [float(x), float(y)]
+        if anchor is not None:
+            p["anchor"] = bool(anchor)
+        if zoom is not None:
+            p["zoom"] = float(zoom)
+        _session().queue("threeD.detailRegion", **p)
+        return self
+
+    def unlink(self) -> "Detail":
+        """Keep it as it looks now and stop following the source (``threeD.unlink``)."""
+        _session().queue("threeD.unlink", ids=[self.id])
+        return self
+
+    def __repr__(self):
+        return f"<Detail {self.id}>"
+
+
+def detail(source, at=None, rect=None, zoom: float = 6, look: str = "mesh", shape: str = "rectangle", anchor: bool = True,
+           edge_color=None, edge_width: float | None = None, outline: bool = True, leaders: bool = True, halo: bool = True,
+           label=True, label_size: float | None = None, line_color=None, line_width: float | None = None, fill=None,
+           stroke=None, width: float | None = None) -> Detail:
+    """Add a detail view: a frame that shows part of a live 3D object enlarged, always as the object is now.
+
+    The app draws the frame from the source itself, with the same mesh, camera, lights and material. When the source is
+    turned, relit or animated, from a script or by hand on the canvas, the detail changes in the same frame.
+
+    ``source``: a :class:`Solid`, a scene from :func:`solids`, or an object id. ``at=(x, y)``: the page point on the
+    source to show (default: near its middle). ``anchor=True`` pins the region to the surface there, so it follows the
+    same patch as the source turns; ``False`` keeps it at that place. ``rect=(x, y, w, h)``: the frame (default: beside
+    the source), a ``shape`` "rectangle" or "circle". ``zoom``: how many times enlarged (1 to 200).
+
+    ``look``: "mesh" (the faces with their edges, ``edge_width`` points wide at any zoom), "shaded" (the faces alone),
+    both vector and lit as the source is, or "source" (drawn as the source is, ray traced when it is). ``outline``,
+    ``leaders`` and ``halo`` draw the region on the source and the lines to the frame; ``label``: the zoom (True), your
+    own text, or False. ``fill``, ``stroke`` and ``width`` paint the frame.
+
+        s = sx.model("bunny.obj", 40, 40, 300, 300, material="metal", render="raytraced", lights="studio")
+        s.detail(at=(150, 160), rect=(380, 60, 160, 160), zoom=6)
+    """
+    if look not in LOOKS:
+        raise ValueError(f"look={look!r}: one of {', '.join(LOOKS)}")
+    if shape not in ("rectangle", "circle"):
+        raise ValueError(f"shape={shape!r}: rectangle or circle")
+    i = source.id if isinstance(source, (Solid, Pending)) else int(source)
+    p = {"source": i, "zoom": float(zoom), "look": look, "shape": shape, "anchor": bool(anchor), "outline": bool(outline),
+         "leaders": bool(leaders), "halo": bool(halo), "label": label if isinstance(label, (bool, str)) else str(label)}
+    if at is not None:
+        p["at"] = [float(at[0]), float(at[1])]
+    if rect is not None:
+        p["rect"] = [float(v) for v in rect]
+    for k, v in (("edgeColor", edge_color), ("edgeWidth", edge_width), ("labelSize", label_size), ("lineColor", line_color),
+                 ("lineWidth", line_width), ("fill", fill), ("stroke", stroke), ("width", width)):
+        if v is not None:
+            p[k] = v
+    return Detail(_session().queue("threeD.detail", **p))
 
 
 def _shape(shape, x: float, y: float, fill, closed: bool) -> Pending | int:

@@ -1,4 +1,7 @@
 {
+ "3d-detail-klein": {
+  "media": "shot"
+ },
  "3d-import-blender": {
   "media": "shot"
  },
@@ -378,6 +381,9 @@
   "media": "shot"
  },
  "bg-desk-stagger": {
+  "media": "shot"
+ },
+ "bg-detail-anchor": {
   "media": "shot"
  },
  "bg-dijkstra-steps": {

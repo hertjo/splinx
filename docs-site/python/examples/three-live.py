@@ -181,3 +181,19 @@ with sx.doc("three-live-expand_wireframes", 440, 176):
     sx.expand_wireframes(shapes[2], edges="outline", hidden="dash", color="#16143C", width=1)
     for k, label in enumerate(["the solid", "all edges, hidden left out", "outline, hidden dashed"]):
         sx.text(label, 70 + 140 * k, 164, 10, "#6C6A8E", anchor="center")
+
+# %% detail
+from splinx import draw as sx
+
+with sx.doc("three-live-detail", 440, 210):
+    ball = sx.inflate(sx.circle(105, 105, 80, fill="#3B5BDB", stroke=None), depth=70, turn=(-20, 0, 0), lights="studio")
+    sx.detail(ball, at=(130, 85), rect=(250, 30, 150, 150), zoom=5, stroke="#16143C", label_size=11)
+    ball.turn(-20, 24, 0)                     # the region goes with the surface, and the frame with both
+
+# %% Detail
+from splinx import draw as sx
+
+with sx.doc("three-live-detail-class", 440, 210):
+    ring = sx.revolve(sx.circle(150, 105, 26, fill="#1EAAF3"), offset=34, turn=(-55, 0, 12), segments=44)
+    d = ring.detail(rect=(270, 30, 140, 140), zoom=4, shape="circle", look="shaded", stroke="#16143C")
+    d.look_at(92, 152, zoom=5)                # another part of it, closer

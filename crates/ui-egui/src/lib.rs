@@ -176,6 +176,8 @@ mod tests_tabstrip;
 #[cfg(test)]
 mod tests_textkeys;
 #[cfg(test)]
+mod tests_three_drag;
+#[cfg(test)]
 mod tests_tikz;
 #[cfg(test)]
 mod tests_touchtype;

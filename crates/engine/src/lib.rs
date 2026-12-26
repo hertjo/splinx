@@ -213,6 +213,8 @@ pub struct Transaction {
     /// document after every edit made large batches slow), set when an edit selects one; the commit looks again.
     on_path: Option<bool>,
     connectors: Option<bool>,
+    /// Does it hold detail views ([`splinx_doc::three_link`])? Found and set as for connectors.
+    linked: Option<bool>,
 }
 
 /// Per-document editing state.
@@ -340,6 +342,7 @@ impl DocState {
                 fields: None,
                 on_path: None,
                 connectors: None,
+                linked: None,
             });
         }
     }
@@ -367,6 +370,10 @@ impl DocState {
         }
         if t.connectors != Some(true) && splinx_doc::connector::any(&self.doc) {
             cmd::connectors::refresh(Arc::make_mut(&mut self.doc));
+            self.revision += 1;
+        }
+        if t.linked != Some(true) && splinx_doc::three_link::any(&self.doc) {
+            splinx_doc::three_link::refresh(Arc::make_mut(&mut self.doc));
             self.revision += 1;
         }
         let label = if t.commands == 1 && !t.label.is_empty() { t.label } else { label.to_string() };
@@ -437,6 +444,11 @@ impl DocState {
             if *t.connectors.get_or_insert_with(|| splinx_doc::connector::any(doc)) || selected(doc, |n| n.connector.is_some()) {
                 t.connectors = Some(true);
                 cmd::connectors::refresh(doc);
+            }
+            if *t.linked.get_or_insert_with(|| splinx_doc::three_link::any(doc)) || selected(doc, |n| splinx_doc::three_link::detail_of(n).is_some())
+            {
+                t.linked = Some(true);
+                splinx_doc::three_link::refresh(doc);
             }
             if !doc.assets.is_empty() {
                 doc.prune_assets();
@@ -1261,6 +1273,7 @@ impl Session {
     /// Add a document and make it active.
     pub fn add_document(&mut self, mut doc: Document, path: Option<String>) -> usize {
         Self::refresh_text_bounds(&mut doc);
+        splinx_doc::three_link::refresh(&mut doc);
         // The grid is the preferences' (Guides & Grid), whatever the file kept.
         doc.grid.spacing = self.prefs.gridline_every;
         doc.grid.subdivisions = self.prefs.grid_subdivisions;
@@ -1279,6 +1292,7 @@ impl Session {
             return false;
         }
         Self::refresh_text_bounds(&mut doc);
+        splinx_doc::three_link::refresh(&mut doc);
         if self.active == Some(index) {
             // Pending tool work (typing, a drag) belongs to the content being thrown away.
             self.reset_tool_for_doc_switch();
@@ -1682,12 +1696,17 @@ impl Session {
                     cmd::threads::reflow(&before, Arc::make_mut(&mut st.doc));
                 }
                 // Objects on Path go back on their paths.
-                if splinx_doc::onpath::any(&st.doc) {
+                let follow = splinx_doc::three_link::followers(&st.doc);
+                if follow.on_path {
                     splinx_doc::onpath::refresh(Arc::make_mut(&mut st.doc));
                 }
                 // Connectors follow the objects they join.
-                if splinx_doc::connector::any(&st.doc) {
+                if follow.connectors {
                     cmd::connectors::refresh(Arc::make_mut(&mut st.doc));
+                }
+                // Detail views are drawn from their sources as this edit leaves them.
+                if follow.linked {
+                    splinx_doc::three_link::refresh(Arc::make_mut(&mut st.doc));
                 }
                 // Asset Export: assets let go of deleted art.
                 if !st.doc.assets.is_empty() {

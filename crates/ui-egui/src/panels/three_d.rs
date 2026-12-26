@@ -8,7 +8,8 @@ use egui::{Color32, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Map, Value, json};
 use splinx_doc::Node;
 use splinx_effects::{
-    THREE_D_EXTRUDE, THREE_D_INFLATE, THREE_D_MODEL, THREE_D_REVOLVE, THREE_D_ROTATE, THREE_D_SCENE, THREE_D_SPLATS, is_three_d, merged_params,
+    THREE_D_DETAIL, THREE_D_EXTRUDE, THREE_D_INFLATE, THREE_D_MODEL, THREE_D_REVOLVE, THREE_D_ROTATE, THREE_D_SCENE, THREE_D_SPLATS, is_three_d,
+    merged_params,
 };
 use splinx_three::{Camera, Light, Lighting, shade};
 
@@ -141,6 +142,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         export_button(app, ui);
         return;
     }
+    if id == THREE_D_DETAIL {
+        detail_view(app, ui, &n, index, &p);
+        return;
+    }
     if id == THREE_D_SPLATS {
         splats(app, ui, &n, index, &p);
         return;
@@ -192,6 +197,69 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             .clicked()
         {
             app.run("window.panel", json!({"panel": "UV Map"})).ok();
+        }
+    }
+}
+
+/// A detail view: the object it shows, how it draws it and how much enlarged, whether its region stays on the surface,
+/// the marks that join it to its source, and Unlink. Its camera and lights are the source's.
+fn detail_view(app: &mut SplinxApp, ui: &mut Ui, n: &Node, index: usize, p: &Value) {
+    use splinx_doc::three_link::State;
+    let source = n.linked.as_deref().filter(|l| l.state == State::Live).map(|l| (l.node.id.0, l.node.display_name().to_string()));
+    match &source {
+        Some((id, name)) => {
+            dim_label(ui, &format!("{} {name}", tl!("Detail view of")));
+            if widgets::flat_button(ui, tl!("Select Source"), 120.0).on_hover_text(tl!("Its handles turn and light both")).clicked() {
+                app.run("select.set", json!({"ids": [id]})).ok();
+            }
+        }
+        None => {
+            let why = if n.linked.is_some() { tl!("Not linked: it keeps its last look.") } else { tl!("No 3D object to show.") };
+            dim_label(ui, why);
+        }
+    }
+    widgets::divider(ui);
+    let looks = ["mesh", "shaded", "source"];
+    let labels = [tl!("Mesh"), tl!("Shaded"), tl!("As Source")];
+    let current = p.get("look").and_then(Value::as_str).and_then(|l| looks.iter().position(|k| *k == l)).unwrap_or(0);
+    if let Some(l) = widgets::tab_bar(ui, &labels, current).filter(|i| *i != current).and_then(|i| looks.get(i)) {
+        set(app, "Detail Look", index, json!({"look": l}), Live::Released);
+    }
+    // live: the detail is drawn again at every step of the drag
+    let mut zoom = None;
+    widgets::label_row(ui, tl!("Zoom"), 92.0, |ui| {
+        let mut v = num(p, "zoom", 6.0);
+        let r = ui.add(egui::Slider::new(&mut v, 1.0..=40.0).logarithmic(true).suffix("×").max_decimals(1));
+        if r.changed() || r.drag_stopped() {
+            zoom = Some((v, if r.dragged() { Live::Dragging } else { Live::Released }));
+        }
+    });
+    if let Some((v, phase)) = zoom {
+        set(app, "Detail Zoom", index, json!({"zoom": (v * 10.0).round() / 10.0}), phase);
+    }
+    if current == 0 {
+        row(app, ui, index, "Edge Width", "edgeWidth", (num(p, "edgeWidth", 0.75), " pt", 0.25));
+    }
+    let pinned = p.get("anchor").is_some_and(Value::is_object);
+    if source.is_some()
+        && widgets::check(ui, tl!("Stay on the surface"), pinned, true)
+        && let Err(e) = app.run("threeD.detailRegion", json!({"id": n.id.0, "anchor": !pinned}))
+    {
+        app.status(e);
+    }
+    widgets::divider(ui);
+    for (label, key) in [("Region outline", "outline"), ("Leader lines", "leaders"), ("White halo", "halo"), ("Scale label", "label")] {
+        let on = p.get(key).is_none_or(|v| v.as_bool() != Some(false));
+        if widgets::check(ui, tl!(label), on, true) {
+            set(app, "Detail View", index, json!({key: !on}), Live::Released);
+        }
+    }
+    if source.is_some() {
+        widgets::divider(ui);
+        if widgets::flat_button(ui, tl!("Unlink from Source"), 140.0).on_hover_text(tl!("Keep it as it looks now")).clicked()
+            && let Err(e) = app.run("threeD.unlink", json!({"ids": [n.id.0]}))
+        {
+            app.status(e);
         }
     }
 }
@@ -929,6 +997,13 @@ fn export_button(app: &mut SplinxApp, ui: &mut Ui) {
     {
         app.status(e);
     }
+    if widgets::secondary_button(ui, tl!("Add Detail View"))
+        .on_hover_text(tl!("A frame showing part of it enlarged, turned and lit with it"))
+        .clicked()
+        && let Err(e) = app.run("threeD.detail", json!({}))
+    {
+        app.status(e);
+    }
 }
 
 /// A lit sphere of radius `r` at `c` as one smooth mesh: rings packed towards the rim (where the
@@ -1102,7 +1177,7 @@ fn scaled_box(core: &Value, k: f64) -> Option<Value> {
 fn crop_scale(crop: Option<&Value>, core: &Value) -> Option<f64> {
     let (a, b) = (box_of(crop?)?, box_of(core)?);
     let (wa, wb) = (a.1[0] - a.0[0], b.1[0] - b.0[0]);
-    (wb.abs() > 1e-12).then(|| wa / wb)
+    (wb.abs() > 1e-12).then_some(wa / wb)
 }
 
 /// A labelled slider of a percentage `key`, live while dragged (one undo step).

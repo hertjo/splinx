@@ -61,6 +61,53 @@ pub(crate) fn has_object_fx(n: &Node) -> bool {
         || effects::has_flow(n)
 }
 
+/// What a 3D object draws.
+pub(crate) struct Solid {
+    pub bounds: Option<Rect>,
+    pub draws: Draws,
+}
+
+pub(crate) enum Draws {
+    /// The faces of one solid on the canvas, as triangles on the page in paint order.
+    Faces(Vec<splinx_three::FaceTriangle>),
+    /// Vector art (none: nothing to make a solid of).
+    Art(Option<Arc<Node>>),
+    /// A ray-traced picture.
+    Traced(Arc<effects::RayJob>),
+    /// A detail view: the art below its traced picture, the picture, the art above.
+    Detail(Arc<Node>, Box<effects::DetailPicture>, Option<Arc<Node>>),
+}
+
+impl Solid {
+    fn of(n: &Arc<Node>, canvas: bool) -> Solid {
+        if canvas
+            && !effects::is_raytraced(n)
+            && let Some(tris) = effects::solid_triangles(n).filter(|t| t.len() >= crate::faces::FEWEST)
+        {
+            let at = |q: [f64; 2]| splinx_geom::Point::new(q[0], q[1]);
+            let bounds =
+                tris.iter().flat_map(|t| t.at).map(at).fold(None, |r: Option<Rect>, q| Some(r.map_or(Rect::from_points(q, q), |r| r.union_pt(q))));
+            return Solid { bounds, draws: Draws::Faces(tris) };
+        }
+        if let Some(job) = effects::ray_job_of(n) {
+            return Solid { bounds: Some(job.bounds), draws: Draws::Traced(job) };
+        }
+        if effects::is_detail(n)
+            && let Some(parts) = effects::detail_parts(n)
+        {
+            let (under, over) = (Arc::new(parts.under), parts.over.map(Arc::new));
+            let Some(picture) = parts.picture else {
+                return Solid { bounds: cull_bounds(&under), draws: Draws::Art(Some(under)) };
+            };
+            let bounds = splinx_geom::union_opt(cull_bounds(&under), over.as_deref().and_then(cull_bounds));
+            let bounds = splinx_geom::union_opt(bounds, n.geometric_bounds());
+            return Solid { bounds, draws: Draws::Detail(under, Box::new(picture), over) };
+        }
+        let art = effects::three_d_art(n).map(Arc::new);
+        Solid { bounds: art.as_deref().and_then(cull_bounds), draws: Draws::Art(art) }
+    }
+}
+
 /// Is `n` a group or layer (whose evaluated art keeps its knockout setting)?
 fn is_container(n: &Node) -> bool {
     matches!(n.kind, NodeKind::Group { .. } | NodeKind::Layer { .. })
@@ -407,11 +454,21 @@ impl Renderer {
     /// What [`Self::draw_object_fx`] draws inside the object's transparency group.
     fn draw_object_fx_art(&mut self, ctx: &mut RenderContext, f: &Frame, a: &Arc<Node>, cache: bool) {
         // a ray-traced 3D solid: pixels at the output's resolution, refined over the frames
-        if !f.opts.outline
-            && let Some(job) = effects::ray_job(a)
-        {
-            self.draw_traced(ctx, f, a, &job);
-            return;
+        if !f.opts.outline && effects::has_three_d(a) && !effects::has_crop_marks(a) {
+            let solid = self.solid_of(a);
+            match &solid.draws {
+                Draws::Traced(job) => return self.draw_traced(ctx, f, a, job),
+                Draws::Detail(under, picture, over) => {
+                    self.draw_node(ctx, f, under, true);
+                    self.draw_detail(ctx, f, a, picture);
+                    if let Some(over) = over {
+                        self.draw_node(ctx, f, over, true);
+                    }
+                    return;
+                }
+                Draws::Faces(tris) => return self.draw_triangles(ctx, f, tris),
+                Draws::Art(_) => {}
+            }
         }
         // a domain colouring: its picture at the output's resolution
         if !f.opts.outline
@@ -453,6 +510,37 @@ impl Renderer {
         }
     }
 
+    /// What 3D object `a` draws, worked out once per state of it.
+    pub(crate) fn solid_of(&mut self, a: &Arc<Node>) -> Arc<Solid> {
+        let key = (Arc::as_ptr(a) as usize, self.canvas);
+        if let Some((held, s)) = self.solids.get(&key)
+            && held.is(a)
+        {
+            return s.clone();
+        }
+        self.traced.turn_over(self.stamp);
+        let t0 = crate::now();
+        let s = Arc::new(Solid::of(a, self.canvas));
+        self.traced.working += crate::now().saturating_sub(t0);
+        self.solids.insert(key, (crate::Held::of(a), s.clone()));
+        s
+    }
+
+    /// A detail view's traced picture: the source's own render of that part, at the detail's resolution, cut to the frame.
+    fn draw_detail(&mut self, ctx: &mut RenderContext, f: &Frame, a: &Arc<Node>, d: &effects::DetailPicture) {
+        let k = d.xf.determinant().abs().sqrt().max(1e-12);
+        let mut clip = d.clip.clone();
+        clip.transform(d.xf.inverse());
+        // drawn in the source's own page space, seen through the enlargement
+        let inner = Frame { view: f.view * d.xf, visible: d.xf.inverse().transform_rect_bbox(f.visible), px: f.px / k, ..*f };
+        ctx.set_transform(inner.view);
+        ctx.set_fill_rule(fill_rule(d.rule));
+        ctx.push_clip_layer(&clip.to_bezpath());
+        self.draw_traced(ctx, &inner, a, &d.job);
+        ctx.pop_layer();
+        ctx.set_transform(Affine::IDENTITY);
+    }
+
     /// The art [`Self::draw_object_fx`] draws for `a` (cached by `Arc` identity when `cache`):
     /// reshaped by its geometry effects, else type, images and paths as themselves and the others
     /// as their evaluated art (groups and layers: [`effects::evaluate_container`], keeping their
@@ -473,7 +561,16 @@ impl Renderer {
             _ => None,
         };
         let container = is_container(a);
-        let art = match effects::crop_marks_art(a).or_else(|| effects::three_d_art(a)).or_else(|| effects::reshape(a, symbol.as_ref())) {
+        let three_d = if effects::has_three_d(a) && !effects::has_crop_marks(a) {
+            match &self.solid_of(a).draws {
+                Draws::Art(art) => art.as_deref().cloned(),
+                // Outline view shows a ray-traced solid's faces
+                _ => effects::three_d_art(a),
+            }
+        } else {
+            None
+        };
+        let art = match effects::crop_marks_art(a).or(three_d).or_else(|| effects::reshape(a, symbol.as_ref())) {
             Some(r) => r,
             None if container => effects::evaluate_container(a).unwrap_or_else(|| (**a).clone()),
             None if matches!(a.kind, NodeKind::Text(_) | NodeKind::Image(_) | NodeKind::Path { .. } | NodeKind::Compound { .. }) => (**a).clone(),

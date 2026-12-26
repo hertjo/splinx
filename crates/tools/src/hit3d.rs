@@ -73,6 +73,19 @@ fn faces(n: &Node) -> std::sync::Arc<Faces> {
 
 /// Is `p` on the faces `n`'s 3D effect draws (within `tol`)?
 fn on_solid(n: &Node, p: Point, tol: f64) -> bool {
+    // a detail view is its frame: the outline it draws on its source must not take the source's clicks
+    if splinx_effects::is_detail(n) {
+        let tol = tol + n.appearance.outset();
+        return match &n.kind {
+            NodeKind::Path { path, rule, .. } => {
+                n.geometric_bounds().is_some_and(|b| b.inflate(tol, tol).contains(p)) && {
+                    let bez = path.to_bezpath();
+                    fill_contains(&bez, *rule, p) || splinx_geom::hit::stroke_contains(&bez, 0.0, tol, p)
+                }
+            }
+            _ => false,
+        };
+    }
     let f = faces(n);
     let Some((bounds, paths)) = f.as_ref() else { return false };
     if !bounds.inflate(tol, tol).contains(p) {

@@ -13,19 +13,25 @@ use splinx_geom::{FillRule, PathData, Point, SubPath};
 use splinx_three::{Bevel, Camera, Light, Lighting, Material, MaterialKind, Mesh, P2};
 
 mod deform;
+mod detail;
+mod extent;
 mod imported;
 pub mod line;
 mod presets;
 mod splats;
 mod trace;
 pub use deform::{Deform, register_deform};
+pub use detail::{
+    Anchor as DetailAnchor, DETAIL, DetailParts, DetailPicture, Region as DetailRegion, ZOOM as DETAIL_ZOOM, detail_image, detail_parts,
+    detail_region, is_detail, pick_surface, region_at, surface_near_middle,
+};
 pub use imported::{eye_size, has_texture, register_texture};
 pub use presets::{MaterialPreset, material_preset, material_presets, preset_params};
 pub use splats::{
     MIME_PLY as SPLATS_MIME_PLY, MIME_SPLAT as SPLATS_MIME_SPLAT, SPLATS, SplatJob, camera_of as splat_camera, filter_of as splat_filter, has_splats,
     is_splats, register_splats, render_region as splat_render_region, reset_view as splat_reset_view, splat_image, splat_job, splats_of,
 };
-pub use trace::{RayJob, is_raytraced, lights_replaced, ray_image, ray_job};
+pub use trace::{RayJob, is_raytraced, lights_replaced, ray_image, ray_job, ray_job_of};
 
 /// Effect → 3D and Materials → Extrude & Bevel.
 pub const EXTRUDE: &str = "threeD.extrude";
@@ -44,7 +50,7 @@ pub const MODEL: &str = "threeD.model";
 
 /// Is `id` a 3D effect?
 pub fn is_three_d(id: &str) -> bool {
-    matches!(id, EXTRUDE | REVOLVE | INFLATE | ROTATE | SCENE | MODEL | SPLATS)
+    matches!(id, EXTRUDE | REVOLVE | INFLATE | ROTATE | SCENE | MODEL | SPLATS | DETAIL)
 }
 
 /// Does `n` carry a visible 3D effect?
@@ -358,7 +364,8 @@ fn solid(id: &str, p: &Value, polys: &[(Vec<P2>, bool)]) -> Mesh {
 /// A solid built from an object's 3D effect, ready to draw: its mesh (with its depth offset and any
 /// jelly bounce applied), material and colour, and the effect's parameters.
 struct Built {
-    mesh: Mesh,
+    /// Shared with the kept models: turning or lighting a solid never copies it.
+    mesh: Arc<Mesh>,
     /// The solid's bounds at rest (before a jelly's drop or bounce moves it): a scene turns about these,
     /// so an animated member doesn't move the camera.
     rest: ([f64; 3], [f64; 3]),
@@ -424,9 +431,9 @@ const TRACED_MODEL_DETAIL: usize = 500_000;
 /// The solid an imported model makes: simplified to `detail` triangles, fitted inside the object's bounds
 /// (centred, its depth about the art plane), laid out in UV space (`unwrap`: the file's own coordinates,
 /// else smart charts).
-fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
-    let Some(key) = p.get("key").and_then(Value::as_str) else { return Mesh::default() };
-    let Some(frame) = n.geometric_bounds() else { return Mesh::default() };
+fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Arc<Mesh> {
+    let Some(key) = p.get("key").and_then(Value::as_str) else { return Default::default() };
+    let Some(frame) = n.geometric_bounds() else { return Default::default() };
     let method = p.get("unwrap").and_then(Value::as_str).and_then(splinx_three::Unwrap::parse).unwrap_or_default();
     let mapped = p.get("maps").and_then(Value::as_array).is_some_and(|m| !m.is_empty());
     // a traced model with no art mapped onto it needs no chart layout (its surface detail needs no UVs): smart charts
@@ -441,8 +448,8 @@ fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
     // an anchored model (an imported scene's member) keeps the file's size and place: built once about its origin,
     // then turned, scaled and moved to its frame's centre on every call
     let anchor = imported::anchor_of(p);
-    let finish = |m: Mesh| match &anchor {
-        Some(a) => imported::place(m, a, [(frame.x0 + frame.x1) / 2.0, (frame.y0 + frame.y1) / 2.0, 0.0]),
+    let finish = |m: Arc<Mesh>| match &anchor {
+        Some(a) => Arc::new(imported::place((*m).clone(), a, [(frame.x0 + frame.x1) / 2.0, (frame.y0 + frame.y1) / 2.0, 0.0])),
         None => m,
     };
     let sig = {
@@ -455,14 +462,14 @@ fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
         }
         h.finish()
     };
-    let Ok(mut r) = models().lock() else { return Mesh::default() };
+    let Ok(mut r) = models().lock() else { return Default::default() };
     r.clock += 1;
     let now = r.clock;
     if let Some(hit) = r.solids.get_mut(&sig) {
         hit.0 = now;
-        return finish((*hit.1).clone());
+        return finish(hit.1.clone());
     }
-    let Some(full) = r.parsed.get(key).cloned() else { return Mesh::default() };
+    let Some(full) = r.parsed.get(key).cloned() else { return Default::default() };
     // a bending member: its stored mesh bent by its numbers now (then simplified, if it must be, every time)
     let bent = deform::deform_of(p).and_then(|(d, morph, joints)| {
         let positions = d.apply(&full.positions, &morph, &joints)?;
@@ -481,7 +488,7 @@ fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
             m
         }
     };
-    let Some((lo, hi)) = model.bounds() else { return Mesh::default() };
+    let Some((lo, hi)) = model.bounds() else { return Default::default() };
     let mut mesh = match &anchor {
         Some(a) => model.mesh_anchored(a.axes, a.unit),
         None => {
@@ -507,7 +514,8 @@ fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
     {
         r.solids.remove(&oldest);
     }
-    r.solids.insert(sig, (now, Arc::new(mesh.clone())));
+    let mesh = Arc::new(mesh);
+    r.solids.insert(sig, (now, mesh.clone()));
     finish(mesh)
 }
 
@@ -530,22 +538,30 @@ fn build(n: &Node, fx: &splinx_doc::Effect, traced: bool) -> Built {
             (ring.iter().map(|q| [q.x, q.y]).collect(), closed)
         })
         .collect();
-    let mut mesh =
-        if fx.id == MODEL { model_solid(n, &p, traced, fx.params.get("detail").and_then(Value::as_f64)) } else { solid(&fx.id, &p, &polys) };
+    let mut mesh = if fx.id == MODEL {
+        model_solid(n, &p, traced, fx.params.get("detail").and_then(Value::as_f64))
+    } else {
+        Arc::new(solid(&fx.id, &p, &polys))
+    };
     // laid out again in UV space when asked (a model's own layout is chosen with its mesh, and kept)
     if fx.id != MODEL
         && let Some(method) = p.get("unwrap").and_then(Value::as_str).and_then(splinx_three::Unwrap::parse)
     {
-        mesh.unwrap(method);
+        Arc::make_mut(&mut mesh).unwrap(method);
     }
     if !smoothed(&p) {
         // faceted, as asked (a mesh made with smooth normals drops them)
-        mesh.vertex_normals.clear();
+        if !mesh.vertex_normals.is_empty() {
+            Arc::make_mut(&mut mesh).vertex_normals.clear();
+        }
     } else if fx.id != MODEL {
-        mesh.smooth(SMOOTH_CREASE);
+        Arc::make_mut(&mut mesh).smooth(SMOOTH_CREASE);
     }
     // a solid can stand in front of the art plane (offsetZ)
-    mesh.translate([0.0, 0.0, num(&p, "offsetZ", 0.0)]);
+    let forward = num(&p, "offsetZ", 0.0);
+    if forward != 0.0 {
+        Arc::make_mut(&mut mesh).translate([0.0, 0.0, forward]);
+    }
     // jelly bounces: it hops (higher first, then settling), squashes as it lands and stretches as
     // it leaves, and sways; time in seconds, jiggle the hop's height in points
     let (jiggle, time) = (num(&p, "jiggle", 0.0), num(&p, "time", 0.0));
@@ -562,15 +578,13 @@ fn build(n: &Node, fx: &splinx_doc::Effect, traced: bool) -> Built {
         let stretch = 0.08 * decay * phase.sin().abs();
         let sy = 1.0 - squash + stretch;
         let sx = 1.0 + 0.7 * squash - 0.5 * stretch;
-        mesh.warp(|q| {
+        Arc::make_mut(&mut mesh).warp(|q| {
             let up = (hi - q[1]) / span;
             let sway = 0.25 * jiggle * decay * (11.0 * time).sin() * up;
             [(q[0] - cx) * (sx - 1.0) + sway, -(hi - q[1]) * (sy - 1.0) - hop, 0.0]
         });
     }
-    let rest = mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).fold(([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]), |(lo, hi), q| {
-        ([lo[0].min(q[0]), lo[1].min(q[1]), lo[2].min(q[2])], [hi[0].max(q[0]), hi[1].max(q[1]), hi[2].max(q[2])])
-    });
+    let rest = extent::of(&mesh).bounds;
     // jelly dropped onto what lies below it (along the depth): it falls from dropHeight, lands and
     // bounces lower each time (restitution 0.45), squashes flat on each landing and stretches as it
     // leaves, then wobbles as it settles (time in seconds since the drop)
@@ -585,7 +599,7 @@ fn build(n: &Node, fx: &splinx_doc::Effect, traced: bool) -> Built {
         let span = (xhi - xlo).max(yhi - ylo).max(1.0);
         let h = (zhi - zlo).max(1.0);
         let energy = (st.squash.abs() + 1.5 * (st.sway[0].abs() + st.sway[1].abs())).min(0.6);
-        mesh.warp(|q| {
+        Arc::make_mut(&mut mesh).warp(|q| {
             // u: how far up the body (0 at the bottom); r: where across it (−½…½)
             let u = (q[2] - zlo) / h;
             let r = [(q[0] - cx) / span, (q[1] - cy) / span];
@@ -892,13 +906,14 @@ fn laid_maps(p: &Value, mesh: &Mesh) -> Arc<splinx_three::MapPieces> {
 /// A built solid's faces as drawn, back to front.
 fn drawn_faces(b: &Built, camera: &Camera, lighting: &Lighting, pivot: Option<([f64; 3], f64)>) -> Vec<splinx_three::DrawnFace> {
     let laid = if b.water { Arc::new(splinx_three::map_pieces(&b.mesh, &[])) } else { laid_maps(&b.p, &b.mesh) };
+    let pivot = pivot.or_else(|| Some(extent::of(&b.mesh).pivot()));
     splinx_three::draw_mapped_with(&b.mesh, camera, lighting, b.base, pivot, &b.material, &laid)
 }
 
 fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: Option<([f64; 3], f64)>) -> Vec<Arc<Node>> {
     let faces = drawn_faces(b, camera, lighting, pivot);
     if b.water {
-        let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
+        let (c, size) = pivot.unwrap_or_else(|| extent::of(&b.mesh).pivot());
         return water_nodes(n, &[WaterSource { node: n, p: &b.p, faces }], camera, (c, size), lighting, b.time);
     }
     solid_face_nodes(n, b, faces)
@@ -1008,12 +1023,12 @@ pub struct UvMap {
 /// a solid (no 3D effect, or a scene or 3D Rotate).
 pub fn uv_map(n: &Node) -> Option<UvMap> {
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
-    if fx.id == SCENE || fx.id == ROTATE || fx.id == SPLATS {
+    if fx.id == SCENE || fx.id == ROTATE || fx.id == SPLATS || fx.id == DETAIL {
         return None;
     }
     let b = build(n, fx, false);
     let art = map_arts(&b.p, &b.mesh).into_iter().map(|m| (m.island, m.shapes)).collect();
-    Some(UvMap { faces: b.mesh.faces.into_iter().map(|f| (f.island, f.uv)).collect(), art })
+    Some(UvMap { faces: b.mesh.faces.iter().map(|f| (f.island, f.uv.clone())).collect(), art })
 }
 
 pub fn three_d_art(n: &Node) -> Option<Node> {
@@ -1035,11 +1050,14 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
     if fx.id == SPLATS {
         return Some(splat_frame_art(n));
     }
+    if fx.id == DETAIL {
+        return detail::detail_art(n);
+    }
     let b = build(n, fx, false);
     let (camera, lighting) = view(&b.p);
     let pivot = pivot_of(&b.p);
     if renders_wireframe(&b.p) {
-        let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
+        let (c, size) = pivot.unwrap_or_else(|| extent::of(&b.mesh).pivot());
         return Some(group_like(n, wire_nodes(n, &[&b.mesh], &camera.projector(c, size), &wire_look(n, &b.p))));
     }
     let mut art = vec![];
@@ -1048,7 +1066,7 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
         && !b.water
         && let Some(plane) = shadow_plane(&b.p, &b.mesh)
     {
-        let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
+        let (c, size) = pivot.unwrap_or_else(|| extent::of(&b.mesh).pivot());
         let pr = camera.projector(c, size);
         let darkness = num(&b.p, "shadowDarkness", 45.0) / 100.0;
         let v = ShadowView { camera: &camera, lighting: &lighting, pr: &pr, darkness, softness: softness_of(&b.p) };
@@ -1056,6 +1074,27 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
     }
     art.extend(draw_built(n, &b, &camera, &lighting, pivot));
     Some(group_like(n, art))
+}
+
+/// A solid of `n` alone as triangles in paint order, the picture [`three_d_art`] gives as one path a face: what the canvas
+/// draws while the solid is turned and lit. `None` when there is more to it than its opaque faces (a scene, a shadow,
+/// mapped art, a texture, water, a wireframe, an adjustment of its own).
+pub fn solid_triangles(n: &Node) -> Option<Vec<splinx_three::FaceTriangle>> {
+    let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
+    if !matches!(fx.id.as_str(), EXTRUDE | REVOLVE | INFLATE | MODEL) || n.appearance.effects.iter().filter(|e| e.visible).count() > 1 {
+        return None;
+    }
+    let shown = |k: &str| fx.params.get(k).is_some_and(|v| !(v.is_null() || v.as_bool() == Some(false) || v.as_array().is_some_and(Vec::is_empty)));
+    if shown("shadow") || shown("maps") || renders_wireframe(&fx.params) || melts(&fx.params) {
+        return None;
+    }
+    let b = build(n, fx, false);
+    if b.water || imported::shade_of(&b.p).is_some() {
+        return None;
+    }
+    let (camera, lighting) = view(&b.p);
+    let pivot = pivot_of(&b.p).or_else(|| Some(extent::of(&b.mesh).pivot()));
+    splinx_three::draw_triangles(&b.mesh, &camera, &lighting, b.base, pivot, &b.material)
 }
 
 /// One member of a scene: a solid, or flat art turned with the scene.
@@ -1114,7 +1153,7 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
             match c.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id)) {
                 // a plane is the art itself in a vector scene, a surface with its material in a traced one
                 // a splat scene has no solid to share a scene with: left out of it
-                Some(fx) if fx.id == SPLATS => {}
+                Some(fx) if fx.id == SPLATS || fx.id == DETAIL => {}
                 Some(fx) if fx.id != SCENE && (fx.id != ROTATE || traced) => {
                     let mut b = Box::new(build(c, fx, traced));
                     // (an imported member keeps the file's height)
@@ -1182,7 +1221,7 @@ fn lift(b: &mut Built, dz: f64) {
     if dz == 0.0 || !dz.is_finite() {
         return;
     }
-    b.mesh.translate([0.0, 0.0, dz]);
+    Arc::make_mut(&mut b.mesh).translate([0.0, 0.0, dz]);
     if let Some(d) = &mut b.material.detail {
         d.origin[2] += dz;
     }
@@ -1214,7 +1253,7 @@ fn combine_members<'a>(members: &mut Vec<Member<'a>>, op: splinx_three::csg::Op)
         Member::Solid(_, b) => Some(&**b),
         Member::Flat(_) | Member::Line(_) => None,
     };
-    let meshes: Vec<&Mesh> = at.iter().filter_map(|i| built(*i)).map(|b| &b.mesh).collect();
+    let meshes: Vec<&Mesh> = at.iter().filter_map(|i| built(*i)).map(|b| &*b.mesh).collect();
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (op as u8).hash(&mut h);
     for m in &meshes {
@@ -1259,7 +1298,7 @@ fn combine_members<'a>(members: &mut Vec<Member<'a>>, op: splinx_three::csg::Op)
             if smoothed(&base.p) {
                 mesh.smooth(SMOOTH_CREASE);
             }
-            (node, Built { mesh, rest, material: base.material, base: base.base, water: false, time: base.time, p: base.p.clone() })
+            (node, Built { mesh: Arc::new(mesh), rest, material: base.material, base: base.base, water: false, time: base.time, p: base.p.clone() })
         }
         Member::Flat(_) | Member::Line(_) => return,
     };
@@ -1323,10 +1362,10 @@ pub fn faces_on_page(root: &Node, solid: splinx_doc::NodeId, faces: &[usize]) ->
         }) else {
             return vec![];
         };
-        (b.mesh, view(&p).0, (frame.0, eye_size(&p, frame.1)))
-    } else if root.id == solid && fx.id != ROTATE && fx.id != SPLATS {
+        (b.mesh.clone(), view(&p).0, (frame.0, eye_size(&p, frame.1)))
+    } else if root.id == solid && fx.id != ROTATE && fx.id != SPLATS && fx.id != DETAIL {
         let b = build(root, fx, false);
-        let frame = pivot_of(&b.p).unwrap_or((b.mesh.center(), b.mesh.size()));
+        let frame = pivot_of(&b.p).unwrap_or_else(|| extent::of(&b.mesh).pivot());
         (b.mesh, view(&b.p).0, frame)
     } else {
         return vec![];
@@ -1373,7 +1412,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
         let meshes: Vec<&Mesh> = members
             .iter()
             .filter_map(|m| match m {
-                Member::Solid(_, b) => Some(&b.mesh),
+                Member::Solid(_, b) => Some(&*b.mesh),
                 Member::Flat(_) | Member::Line(_) => None,
             })
             .chain(flats.iter())
@@ -1405,7 +1444,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                     sum += pr.project(*q).1;
                     cnt += 1;
                 }
-                (cnt > 0).then(|| (lo, hi, sum / cnt as f64))
+                (cnt > 0).then_some((lo, hi, sum / cnt as f64))
             }
             _ => None,
         })
@@ -1603,7 +1642,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 Some(Member::Solid(_, b)) => Some(b),
                 _ => None,
             };
-            let meshes: Vec<&Mesh> = casters.iter().filter_map(|i| built(*i)).map(|b| &b.mesh).collect();
+            let meshes: Vec<&Mesh> = casters.iter().filter_map(|i| built(*i)).map(|b| &*b.mesh).collect();
             if !meshes.is_empty() {
                 let clip: Vec<Vec<P2>> = receivers
                     .iter()
@@ -1820,7 +1859,7 @@ pub fn member_depth(n: &Node, p: &Value, ids: &[splinx_doc::NodeId]) -> Option<f
             cnt += 1;
         }
     }
-    (cnt > 0).then(|| sum / cnt as f64)
+    (cnt > 0).then_some(sum / cnt as f64)
 }
 
 /// Where member `id` of scene `n` is in the scene's space (x, y on the page, z off it): a flat member's centre at its
@@ -1992,70 +2031,77 @@ pub fn scene_fit(n: &Node, p: &Value, ids: &[splinx_doc::NodeId], margin: f64, a
 
 /// The faces as filled paths (see [`three_d_art`]).
 fn face_nodes(n: &Node, faces: Vec<splinx_three::DrawnFace>, see_through: bool) -> Vec<Arc<Node>> {
-    faces
-        .into_iter()
-        .map(|f| {
-            let subs = f.contours.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
-            let rgb = |c: [f64; 3]| Color::rgb(c[0] as f32, c[1] as f32, c[2] as f32);
-            let paint = match f.gradient() {
-                Some(g) => {
-                    let mut gp = GradientPaint::new(Gradient::new(
-                        GradientKind::Linear,
-                        vec![
-                            GradientStop { opacity: g.from_alpha as f32, ..GradientStop::new(0.0, rgb(g.from)) },
-                            GradientStop { opacity: g.to_alpha as f32, ..GradientStop::new(1.0, rgb(g.to)) },
-                        ],
-                    ));
-                    gp.geom = Some(GradientGeom {
-                        start: Point::new(g.start[0], g.start[1]),
-                        end: Point::new(g.end[0], g.end[1]),
-                        aspect: 1.0,
-                        focal: None,
-                    });
-                    // and the exact shading behind it: the corners' colours interpolated across triangles, which
-                    // the renderer draws (two faces then agree along the edge they share: no grid of faces, nothing
-                    // to crawl as the solid turns); exports keep the linear gradient
-                    gp.freeform = shading_triangles(&f);
-                    Paint::Gradient(Box::new(gp))
+    let made = splinx_three::in_stretches(faces.len(), 1500, &|stretch| {
+        faces
+            .get(stretch)
+            .unwrap_or_default()
+            .iter()
+            .map(|f| {
+                let subs =
+                    f.contours.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
+                let rgb = |c: [f64; 3]| Color::rgb(c[0] as f32, c[1] as f32, c[2] as f32);
+                let paint = match f.gradient() {
+                    Some(g) => {
+                        let mut gp = GradientPaint::new(Gradient::new(
+                            GradientKind::Linear,
+                            vec![
+                                GradientStop { opacity: g.from_alpha as f32, ..GradientStop::new(0.0, rgb(g.from)) },
+                                GradientStop { opacity: g.to_alpha as f32, ..GradientStop::new(1.0, rgb(g.to)) },
+                            ],
+                        ));
+                        gp.geom = Some(GradientGeom {
+                            start: Point::new(g.start[0], g.start[1]),
+                            end: Point::new(g.end[0], g.end[1]),
+                            aspect: 1.0,
+                            focal: None,
+                        });
+                        // and the exact shading behind it: the corners' colours interpolated across triangles, which
+                        // the renderer draws (two faces then agree along the edge they share: no grid of faces, nothing
+                        // to crawl as the solid turns); exports keep the linear gradient
+                        gp.freeform = shading_triangles(f);
+                        Paint::Gradient(Box::new(gp))
+                    }
+                    None => Paint::solid(rgb(f.rgb)),
+                };
+                let gradient = matches!(paint, Paint::Gradient(_));
+                // a see-through face: its opacity on the fill (a gradient carries it in its stops), and no
+                // seam hairline (overlapping translucent edges would show as darker lines)
+                let mut fill = FillLayer::new(paint.clone());
+                if !gradient {
+                    fill.opacity = f.alpha as f32;
                 }
-                None => Paint::solid(rgb(f.rgb)),
-            };
-            let gradient = matches!(paint, Paint::Gradient(_));
-            // a see-through face: its opacity on the fill (a gradient carries it in its stops), and no
-            // seam hairline (overlapping translucent edges would show as darker lines)
-            let mut fill = FillLayer::new(paint.clone());
-            if !gradient {
-                fill.opacity = f.alpha as f32;
-            }
-            // (mapped art overlaps its neighbours a hair already: no hairline, which would fatten it)
-            let items = if see_through || f.mapped {
-                vec![AppearanceItem::Fill(fill)]
-            } else {
-                // round joins: a mitred hairline would shoot spikes out of the sliver triangles along a silhouette
-                let mut seam = StrokeLayer::new(paint, 0.3);
-                seam.join = splinx_doc::LineJoin::Round;
-                vec![AppearanceItem::Fill(fill), AppearanceItem::Stroke(seam)]
-            };
-            let mut face = Node::path(n.id, PathData::new(subs), Appearance { items, ..Appearance::default() });
-            if let NodeKind::Path { rule, .. } = &mut face.kind {
-                *rule = FillRule::EvenOdd;
-            }
-            // art on a face that isn't convex: clipped to the face's outline
-            if let Some(outline) = &f.clip {
-                let subs = outline.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
-                let mut mask = Node::path(n.id, PathData::new(subs), Appearance::default());
-                if let NodeKind::Path { clipping, rule, .. } = &mut mask.kind {
-                    (*clipping, *rule) = (true, FillRule::EvenOdd);
+                // (mapped art overlaps its neighbours a hair already: no hairline, which would fatten it)
+                let items = if see_through || f.mapped {
+                    vec![AppearanceItem::Fill(fill)]
+                } else {
+                    // round joins: a mitred hairline would shoot spikes out of the sliver triangles along a silhouette
+                    let mut seam = StrokeLayer::new(paint, 0.3);
+                    seam.join = splinx_doc::LineJoin::Round;
+                    vec![AppearanceItem::Fill(fill), AppearanceItem::Stroke(seam)]
+                };
+                let mut face = Node::path(n.id, PathData::new(subs), Appearance { items, ..Appearance::default() });
+                if let NodeKind::Path { rule, .. } = &mut face.kind {
+                    *rule = FillRule::EvenOdd;
                 }
-                let mut g = Node::group(n.id, vec![Arc::new(mask), Arc::new(face)]);
-                if let NodeKind::Group { clip, .. } = &mut g.kind {
-                    *clip = true;
+                // art on a face that isn't convex: clipped to the face's outline
+                if let Some(outline) = &f.clip {
+                    let subs =
+                        outline.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
+                    let mut mask = Node::path(n.id, PathData::new(subs), Appearance::default());
+                    if let NodeKind::Path { clipping, rule, .. } = &mut mask.kind {
+                        (*clipping, *rule) = (true, FillRule::EvenOdd);
+                    }
+                    let mut g = Node::group(n.id, vec![Arc::new(mask), Arc::new(face)]);
+                    if let NodeKind::Group { clip, .. } = &mut g.kind {
+                        *clip = true;
+                    }
+                    return Arc::new(g);
                 }
-                return Arc::new(g);
-            }
-            Arc::new(face)
-        })
-        .collect()
+                Arc::new(face)
+            })
+            .collect::<Vec<Arc<Node>>>()
+    });
+    made.into_iter().flatten().collect()
 }
 
 /// A smooth face's exact shading: its corners with their colours and opacities, and the fan of triangles across
@@ -2923,7 +2969,7 @@ pub fn export_solids(n: &Node) -> Option<Vec<splinx_three::ExportSolid>> {
     use splinx_three::ExportSolid;
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
     let name_of = |c: &Node, k: usize| c.name.clone().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| format!("solid {}", k + 1));
-    if fx.id == SPLATS {
+    if fx.id == SPLATS || fx.id == DETAIL {
         return None;
     }
     if fx.id != SCENE {
@@ -2933,7 +2979,14 @@ pub fn export_solids(n: &Node) -> Option<Vec<splinx_three::ExportSolid>> {
         }
         let (camera, _) = view(&b.p);
         let pivot = pivot_of(&b.p).map(|(c, _)| c).filter(|c| c.iter().all(|v| v.is_finite())).unwrap_or_else(|| b.mesh.center());
-        return Some(vec![ExportSolid { name: name_of(n, 0), mesh: b.mesh, color: b.base, material: b.material, turn: Some(camera), pivot }]);
+        return Some(vec![ExportSolid {
+            name: name_of(n, 0),
+            mesh: (*b.mesh).clone(),
+            color: b.base,
+            material: b.material,
+            turn: Some(camera),
+            pivot,
+        }]);
     }
     let p = crate::merged_params(&fx.id, &fx.params);
     let members = scene_members(n, true);
@@ -2943,7 +2996,14 @@ pub fn export_solids(n: &Node) -> Option<Vec<splinx_three::ExportSolid>> {
     for (k, m) in members.iter().enumerate() {
         match m {
             Member::Solid(c, b) if !b.water && !b.mesh.faces.is_empty() => {
-                out.push(ExportSolid { name: name_of(c, k), mesh: b.mesh.clone(), color: b.base, material: b.material, turn: Some(camera), pivot });
+                out.push(ExportSolid {
+                    name: name_of(c, k),
+                    mesh: (*b.mesh).clone(),
+                    color: b.base,
+                    material: b.material,
+                    turn: Some(camera),
+                    pivot,
+                });
             }
             Member::Flat(c) => {
                 let rings: Vec<Vec<P2>> =

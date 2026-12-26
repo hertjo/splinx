@@ -209,6 +209,7 @@ pub static ITEMS: &[Item] = &[
     it("highlight", "Highlight box", "Annotate", "frame emphasis region dashed", true, highlight),
     it("marker", "Numbered marker", "Annotate", "step number badge circle", true, marker),
     it("scale-bar", "Scale bar", "Annotate", "microscopy length micrometre ruler", true, scale_bar),
+    it("detail-view", "3D detail view", "Annotate", "zoom inset magnifier close-up local mesh linked solid", true, detail_view),
     it("axes", "Axes", "Math", "coordinate system x y axis ticks", true, axes),
     it("plot", "Function plot", "Math", "graph curve sine axes", true, plot),
     it("vector", "Vector", "Math", "arrow origin linear algebra", true, vector),
@@ -479,6 +480,25 @@ fn scale_bar(b: &mut B) -> Result<()> {
     let u = b.u;
     b.rect(0.0, 0.0, 6.0 * u, 0.45 * u, 0.0, Some(INK), None)?;
     b.text("10 µm", pt(3.0 * u, 1.3 * u), 1.0, INK, None, "c")?;
+    Ok(())
+}
+
+/// A torus and a round detail view of its mesh, linked to it: turning or lighting the torus turns and lights both.
+fn detail_view(b: &mut B) -> Result<()> {
+    let u = b.u;
+    let r = b.run("shape.ellipse", json!({"x": 5.0 * u, "y": 3.0 * u, "width": 5.0 * u, "height": 5.0 * u, "fill": SKY, "stroke": "none"}))?;
+    let ring = b.keep(&r)?;
+    b.run(
+        "effect.apply",
+        json!({"effect": "threeD.revolve", "ids": [ring.0], "params": {
+            "offset": 2.4 * u, "segments": 40, "rotateX": -58, "rotateY": 0, "rotateZ": 14, "lights": "studio"
+        }}),
+    )?;
+    let d = b.run(
+        "threeD.detail",
+        json!({"source": ring.0, "rect": [14.0 * u, -1.5 * u, 7.5 * u, 7.5 * u], "shape": "circle", "zoom": 5, "stroke": INK, "width": b.w(), "labelSize": u}),
+    )?;
+    b.keep(&d)?;
     Ok(())
 }
 

@@ -40,9 +40,9 @@ fn main() -> std::io::Result<()> {
     let mut frosted = Material::of(MaterialKind::Glass);
     frosted.roughness = Some(0.35);
     let opaque = std::env::var_os("OPAQUE").is_some();
-    let solid = |mesh, color, material: Material| {
+    let solid = |mesh: splinx_three::Mesh, color, material: Material| {
         let material = if opaque && material.transparent() { Material::default() } else { material };
-        TraceSolid { mesh, color, material, maps: vec![], image: None, surface: None }
+        TraceSolid { mesh: mesh.into(), color, material, maps: vec![], image: None, surface: None }
     };
     let scene = TraceScene::new(&[
         solid(floor, [0.85, 0.85, 0.82], Material::of(MaterialKind::Matte)),

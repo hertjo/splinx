@@ -127,6 +127,7 @@ pub mod textstyles;
 pub(crate) mod textwrap;
 pub(crate) mod threads;
 mod three_boolean;
+pub(crate) mod three_detail;
 mod three_export;
 pub mod three_import;
 mod three_kind;
@@ -281,6 +282,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(variables::specs());
         v.extend(safe_areas::specs());
         v.extend(three_material::specs());
+        v.extend(three_detail::specs());
         v.extend(three_line::specs());
         v.extend(three_wire::specs());
         v.extend(create::specs());

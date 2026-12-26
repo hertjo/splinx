@@ -823,7 +823,7 @@ pub fn incircle(a: P, b: P, c: P) -> Option<(P, f64)> {
         return None;
     }
     let o = [(la * a[0] + lb * b[0] + lc * c[0]) / s, (la * a[1] + lb * b[1] + lc * c[1]) / s];
-    finite(o).then(|| (o, 2.0 * area / s))
+    finite(o).then_some((o, 2.0 * area / s))
 }
 
 /// The intersections of two lines or circles, in the order of the module docs (empty: they don't meet).

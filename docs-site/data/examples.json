@@ -23592,6 +23592,35 @@
   },
   "picture": true
  },
+ "threeD.detail": {
+  "ok": true,
+  "result": {
+   "region": [
+    115.0,
+    80.0
+   ],
+   "anchored": true,
+   "hidden": false,
+   "zoom": 5.0,
+   "id": 3,
+   "source": 2
+  },
+  "picture": true
+ },
+ "threeD.detailRegion": {
+  "ok": true,
+  "result": {
+   "region": [
+    70.0,
+    125.0
+   ],
+   "anchored": true,
+   "hidden": false,
+   "zoom": 8.0,
+   "moved": true
+  },
+  "picture": true
+ },
  "threeD.expandWireframes": {
   "ok": true,
   "result": {
@@ -23642,6 +23671,24 @@
    "warnings": []
   },
   "picture": true
+ },
+ "threeD.links": {
+  "ok": true,
+  "result": [
+   {
+    "region": [
+     115.0,
+     80.0
+    ],
+    "anchored": true,
+    "hidden": false,
+    "zoom": 5.0,
+    "id": 3,
+    "source": 2,
+    "state": "live"
+   }
+  ],
+  "picture": false
  },
  "threeD.mapArt": {
   "ok": true,
@@ -23929,6 +23976,15 @@
    ],
    "effect": "threeD.inflate",
    "created": "…"
+  },
+  "picture": true
+ },
+ "threeD.unlink": {
+  "ok": true,
+  "result": {
+   "ids": [
+    3
+   ]
   },
   "picture": true
  },

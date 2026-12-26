@@ -29,7 +29,14 @@ fn square(size: f64, mirror: bool) -> Mesh {
 }
 
 fn solid(mesh: Mesh, surface: Option<SurfaceMaps>) -> TraceSolid {
-    TraceSolid { mesh, color: [1.0; 3], material: Material::of(MaterialKind::Matte), maps: vec![], image: None, surface: surface.map(Arc::new) }
+    TraceSolid {
+        mesh: mesh.into(),
+        color: [1.0; 3],
+        material: Material::of(MaterialKind::Matte),
+        maps: vec![],
+        image: None,
+        surface: surface.map(Arc::new),
+    }
 }
 
 /// The shading normal where a ray straight down the view (−z) meets `scene` at (x, y).
@@ -159,7 +166,7 @@ fn a_metallic_roughness_map_switches_metal_per_texel() {
         ..Default::default()
     };
     let solid = TraceSolid {
-        mesh: square(100.0, false),
+        mesh: square(100.0, false).into(),
         color: [0.9, 0.05, 0.05],
         material: Material { roughness: Some(0.5), ..Material::of(MaterialKind::Plastic) },
         maps: vec![],
@@ -191,7 +198,7 @@ fn a_metallic_roughness_map_switches_metal_per_texel() {
 fn an_emissive_map_glows_per_texel() {
     let maps = SurfaceMaps { emissive: Some(halves([1.0; 3], [0.0; 3], true)), emissive_mean: [0.5; 3], ..Default::default() };
     let solid = TraceSolid {
-        mesh: square(100.0, false),
+        mesh: square(100.0, false).into(),
         color: [1.0; 3],
         material: Material { emission: 1.0, ..Material::of(MaterialKind::Matte) },
         maps: vec![],

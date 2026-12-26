@@ -80,16 +80,17 @@ fn num(p: &Value, key: &str, default: f64) -> f64 {
     p.get(key).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(default)
 }
 
-/// The 3D objects to animate: the selection's, else every one in the document.
+/// The 3D objects to animate: the selection's, else every one in the document (detail views follow theirs).
 fn targets(app: &SplinxApp) -> Vec<NodeId> {
+    let turns = |n: &splinx_doc::Node| splinx_effects::has_three_d(n) && !splinx_effects::is_detail(n);
     let Some(doc) = app.session.active() else { return vec![] };
-    let chosen: Vec<NodeId> = doc.selection.objects.iter().copied().filter(|id| doc.doc.node(*id).is_some_and(splinx_effects::has_three_d)).collect();
+    let chosen: Vec<NodeId> = doc.selection.objects.iter().copied().filter(|id| doc.doc.node(*id).is_some_and(turns)).collect();
     if !chosen.is_empty() {
         return chosen;
     }
     let mut all = vec![];
     doc.doc.walk(|n| {
-        if splinx_effects::has_three_d(n) {
+        if turns(n) {
             all.push(n.id);
         }
     });
@@ -288,6 +289,9 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
                 if let Some(e) = doc.node_mut(*id).and_then(|nd| nd.appearance.effects.get_mut(*fx)) {
                     e.params = at_time(base, t, (turn, drift), degrees, seconds, samples);
                 }
+            }
+            if !bases.is_empty() {
+                splinx_doc::three_link::refresh(&mut doc);
             }
             // keyframes posed sharing what held still: a frame in which nothing changed (and no 3D motion) is the
             // last picture again, written without drawing it

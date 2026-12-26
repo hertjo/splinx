@@ -13,7 +13,7 @@ use crate::{Island, MapArt, Material, Mesh, P2, V3, dot, newell, sub, unit};
 /// the art mapped onto it through its UVs (painted into textures once, when the scene is made).
 #[derive(Clone, Debug)]
 pub struct TraceSolid {
-    pub mesh: Mesh,
+    pub mesh: std::sync::Arc<Mesh>,
     pub color: [f64; 3],
     pub material: Material,
     pub maps: Vec<MapArt>,
