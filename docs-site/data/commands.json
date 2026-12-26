@@ -618,20 +618,29 @@
   "params": "{id?: the detail view (default: the selected one), at?: [x, y] the point of the page, on the source, to show, anchor?: bool (true pins it to the surface there, false leaves it at that place on the page; default: as it is; without `at`, the change is made where the region is), zoom?: 1..200} move the part of the source a detail view shows, or pin or unpin it; a point off the surface leaves a pinned region where it was → {region: [x, y], anchored, moved}"
  },
  {
+  "id": "threeD.link",
+  "label": "Link to 3D Object",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{ids?: 3D objects (default: the selected ones but the last), to?: the 3D object to follow (default: the last selected), rotation?: bool, lights?: bool, camera?: bool, material?: bool (what is followed; new links: true, true, true, false; a link changed keeps what isn't given)} make 3D objects (solids, models, planes, scenes) follow another's rotation, lights, camera (perspective, depth of field) and material, each switchable: turned, lit or animated, the source and every object linked to it change in the same frame, and setting a followed option on a linked object sets it on its source. A link that would lead back to its own object is refused → {ids, to, rotation, lights, camera, material}"
+ },
+ {
   "id": "threeD.unlink",
   "label": "Unlink from Source",
   "menu": [
    "Object"
   ],
   "shortcut": null,
-  "params": "{ids?: detail views (default: the selected ones)} keep each detail view looking as it does now and stop following its source → {ids}"
+  "params": "{ids?: detail views and linked 3D objects (default: the selected ones)} keep each looking as it does now and stop following its source → {ids}"
  },
  {
   "id": "threeD.links",
   "label": "List 3D Links",
   "menu": [],
   "shortcut": null,
-  "params": "{} → [{id, source, state: \"live\"|\"gone\"|\"cut\" (gone: the source was deleted, cut: unlinked), region?: [x, y], hidden?: bool (the pinned point is behind the surface), anchored?, zoom?}] every detail view of the document"
+  "params": "{} → [{id, source, kind: \"detail\"|\"link\", state: \"live\"|\"gone\"|\"cut\" (gone: the source was deleted, cut: unlinked); a detail view: region?: [x, y], hidden?: bool (the pinned point is behind the surface), anchored?, zoom?; a link: rotation, lights, camera, material: bool}] every detail view and linked 3D object of the document"
  },
  {
   "id": "threeD.addLine",

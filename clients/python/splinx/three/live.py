@@ -180,6 +180,26 @@ class Solid:
                 params[k] = v
         return _session().queue("threeD.mapArt", **params)
 
+    def follow(self, source, rotation: bool | None = None, lights: bool | None = None, camera: bool | None = None,
+               material: bool | None = None) -> "Solid":
+        """Take another 3D object's rotation, lights, camera and material, always as they are now (``threeD.link``).
+
+        ``source``: a :class:`Solid` or an object id. A new link follows the rotation, the lights and the camera
+        (perspective and depth of field) and leaves the material; set each with True or False. The app keeps the objects
+        together, whether the source is changed by a script, by hand on the canvas or by an animation, and an option set
+        on this object that it follows is set on the source. A link that would lead back here is refused."""
+        p = {"ids": [self.id], "to": source.id if isinstance(source, (Solid, Pending)) else int(source)}
+        for k, v in (("rotation", rotation), ("lights", lights), ("camera", camera), ("material", material)):
+            if v is not None:
+                p[k] = bool(v)
+        _session().queue("threeD.link", **p)
+        return self
+
+    def unlink(self) -> "Solid":
+        """Stop following: it keeps the settings it has now (``threeD.unlink``)."""
+        _session().queue("threeD.unlink", ids=[self.id])
+        return self
+
     def detail(self, **opts) -> "Detail":
         """Add a detail view of it: a frame showing part of it enlarged, turned and lit with it (:func:`detail`)."""
         return detail(self, **opts)

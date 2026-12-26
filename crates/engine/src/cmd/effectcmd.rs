@@ -98,10 +98,23 @@ fn edit_effects(
     cmd: &str,
     label: &str,
     none: &str,
+    f: impl FnMut(&mut Vec<Effect>) -> bool,
+) -> Result<Vec<NodeId>> {
+    edit_effects_after(s, p, item, (cmd, label, none), |_, _| {}, f)
+}
+
+/// [`edit_effects`], with `first` done to the document before, in the same edit.
+fn edit_effects_after(
+    s: &mut Session,
+    p: &Value,
+    item: ItemTarget,
+    (cmd, label, none): (&str, &str, &str),
+    first: impl FnOnce(&mut splinx_doc::Document, &[NodeId]),
     mut f: impl FnMut(&mut Vec<Effect>) -> bool,
 ) -> Result<Vec<NodeId>> {
     let roots = appearance_targets(s, p)?;
     s.edit(label, |d, _| {
+        first(d, &roots);
         let mut done = vec![];
         for id in &roots {
             let Some(n) = d.node_mut(*id) else { continue };
@@ -278,7 +291,15 @@ pub(crate) fn set_params(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let visible = p.get("visible").and_then(Value::as_bool);
     let item = item_target(s, p, C)?;
-    let ids = edit_effects(s, p, item, C, "Effect Options", &format!("{C}: no effect at index {index}"), |fx| {
+    // a setting an object takes from another 3D object is set there: its own handles and panel turn and light them all
+    let to_sources = |d: &mut splinx_doc::Document, roots: &[NodeId]| {
+        if let Value::Object(new) = &params {
+            for id in roots {
+                super::three_detail::set_at_source(d, *id, index, new);
+            }
+        }
+    };
+    let ids = edit_effects_after(s, p, item, (C, "Effect Options", &format!("{C}: no effect at index {index}")), to_sources, |fx| {
         let Some(e) = fx.get_mut(index) else { return false };
         if let (Value::Object(new), cur) = (&params, &mut e.params) {
             if !cur.is_object() {

@@ -1,6 +1,6 @@
 ---
-title: "Detail views"
-description: "A zoom inset linked to a 3D object: a frame that shows part of a solid or model enlarged, turned, lit and animated with it, as mesh, shaded faces or a ray-traced close-up."
+title: "Detail views and linked objects"
+description: "A zoom inset linked to a 3D object: a frame that shows part of a solid or model enlarged, turned, lit and animated with it, as mesh, shaded faces or a ray-traced close-up. And 3D objects that take another's rotation, lights, camera or material."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -64,6 +64,34 @@ object, and any closed shape works, a circle for example.
 - <Click><Ui kind="menu">Object</Ui><Ui>Unlink from Source</Ui></Click> keeps the detail as it is for good.
 - A detail view can't show another detail view, or a scene that contains it.
 
+## Objects that follow another
+
+Any solid, model, plane or 3D scene can take its **rotation**, **lighting**, **camera** (perspective and depth of
+field) and **material** from another one, each on its own.
+
+<Steps>
+<Step>
+Select the object that is to follow, and open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>.
+</Step>
+<Step>
+Under **Follow**, choose the other object: <Click><Ui kind="field">Object</Ui><Ui kind="option">its name</Ui></Click>.
+</Step>
+<Step>
+Tick what it follows. A new link follows the rotation, the lighting and the camera, and leaves the material.
+</Step>
+</Steps>
+
+<PyExample file="3d-linked-solids" title="A torus, its wireframe and a coarser copy, all turned and lit by the first" />
+
+Turn or light the source, and everything linked to it changes in the same frame, along a chain of links too. The
+handles of a linked object work as well: what it follows is set on its source, so they all turn. To let go, choose
+**Nothing**, or <Click><Ui kind="menu">Object</Ui><Ui>Unlink from Source</Ui></Click>. The object keeps the settings
+it has. It keeps them too when its source is deleted.
+
+A link that would lead back to its own object is refused, and the message names the objects in between. Scenes have
+no material of their own, so a material link joins solids. The settings a linked object follows are written into it,
+so keyframes on those settings of its own have no effect while it is linked.
+
 ## From a script
 
 ```python
@@ -72,8 +100,14 @@ d = bottle.detail(at=(150, 380), rect=(470, 60, 200, 200), zoom=6)
 d.look_at(260, 120, zoom=9)     # another part of it
 ```
 
-The script can end: the app keeps the two linked. `sx.detail` lists every option. The commands are `threeD.detail`,
-`threeD.detailRegion`, `threeD.unlink` and `threeD.links`.
+```python
+b.follow(a)                     # rotation, lights and camera
+b.follow(a, material=True)      # and the material
+b.unlink()
+```
+
+The script can end: the app keeps the objects linked. `sx.detail` lists every option. The commands are
+`threeD.detail`, `threeD.detailRegion`, `threeD.link`, `threeD.unlink` and `threeD.links`.
 
 ## Background
 

@@ -445,8 +445,7 @@ impl DocState {
                 t.connectors = Some(true);
                 cmd::connectors::refresh(doc);
             }
-            if *t.linked.get_or_insert_with(|| splinx_doc::three_link::any(doc)) || selected(doc, |n| splinx_doc::three_link::detail_of(n).is_some())
-            {
+            if *t.linked.get_or_insert_with(|| splinx_doc::three_link::any(doc)) || selected(doc, splinx_doc::three_link::is_linked) {
                 t.linked = Some(true);
                 splinx_doc::three_link::refresh(doc);
             }
@@ -1135,6 +1134,8 @@ impl Session {
     pub fn new() -> Self {
         // an animation's frames join connectors where their ends are drawn (3D scene members through the camera)
         splinx_doc::connector::set_frame_ends(cmd::connectors::frame_end);
+        // what a 3D object that follows another takes of settings the other leaves at their defaults
+        splinx_doc::three_link::set_defaults(splinx_render::effects::merged_params);
         Self {
             docs: vec![],
             active: None,

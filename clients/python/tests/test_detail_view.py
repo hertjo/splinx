@@ -48,3 +48,28 @@ def test_wrong_options_are_refused_before_they_are_sent():
         sx.detail(1, look="wire")
     with pytest.raises(ValueError, match="circle"):
         sx.detail(1, shape="star")
+
+
+def test_a_solid_follows_another_and_lets_go(s):
+    a = sx.extrude(sx.rect(40, 40, 80, 80, fill="#3b5bdb"), depth=30, turn=(-10, 20, 0))
+    b = sx.extrude(sx.rect(240, 40, 80, 80, fill="#e64980"), depth=60, turn=(0, 0, 0)).follow(a, camera=False)
+    a.turn(-10, 50, 0)
+    a.set(light_angle=200, material="metal")
+    s.flush()
+
+    def params(o):
+        s.ex("select.set", ids=[o.id])
+        return s.ex("effect.list")["applied"][0]["effects"][0]["params"]
+
+    p = params(b)
+    assert (p["rotateY"], p["lightAngle"], p["depth"]) == (50, 200, 60) and p.get("material") != "metal"
+    b.turn(-10, 5, 0)  # set where it comes from: both turn
+    s.flush()
+    assert params(a)["rotateY"] == params(b)["rotateY"] == 5
+    with pytest.raises(Exception, match="loop"):
+        a.follow(b)
+        s.flush()
+    b.unlink()
+    a.turn(0, 80, 0)
+    s.flush()
+    assert params(b)["rotateY"] == 5

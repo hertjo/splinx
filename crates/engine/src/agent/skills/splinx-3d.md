@@ -19,8 +19,7 @@ sx.model("bunny.obj", 520, 40, 200, 200, maps=[sx.checker(10)])
 s.turn(-20, 45, 0)
 ```
 
-- `shape`: a drawn object (or id), n×2 points or an SVG path at `x`, `y`; its fill is the solid's colour. y points
-  down: a revolve profile lists its top first.
+- `shape`: a drawn object (or id), n×2 points or an SVG path at `x`, `y`; its fill is the colour. y points down.
 - `sx.model(source, x, y, w, h)` fits an OBJ/PLY file, an `sx.isosurface` mesh or `(V, F)` arrays in the box.
 - `sx.solids(a, b, turn=, lights="studio", shadows=True)`: one camera and light; nearer solids cover farther ones.
 - Options (snake_case; misspelt ones raise): `turn=(x, y, z)` degrees, `perspective`, `material` (plastic, matte,
@@ -37,12 +36,13 @@ s.turn(-20, 45, 0)
 - Gaussian splats (`.ply`, `.splat`, `.sog`, `.spz`): `sx.splat_scene(path, x, y, w, h, camera={…})`;
   `s.set(turn=(elevation, azimuth), distance=)` flies round it.
 
-## Linked zoom insets
+## Linked objects and zoom insets
 
-A close-up of a 3D object (a local mesh, say) is a detail view, never a script that polls the object and redraws:
+A close-up of a 3D object is a detail view, never a script that polls and redraws:
 `s.detail(at=(x, y), rect=(x, y, w, h), zoom=6, look="mesh"|"shaded"|"source", shape="circle")` or `threeD.detail`.
 The app draws it from the object, so it follows the user's own rotating and relighting. `threeD.detailRegion` moves
-it, `threeD.unlink` freezes it, `threeD.links` lists them.
+it, `threeD.unlink` freezes it, `threeD.links` lists them. `b.follow(a, material=True)` (`threeD.link`) makes a solid take another's rotation,
+lights and camera.
 
 ## Without Python
 
