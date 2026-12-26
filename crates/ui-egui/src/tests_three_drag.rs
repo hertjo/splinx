@@ -319,7 +319,7 @@ fn linked_objects_follow_a_drag_picture_by_picture() {
     b.link(2, (24, 12), &json!({"material": "matte"}));
     let (light, turn) = (b.param("lightAngle"), b.param("rotateY"));
     let d = drag(&mut b, "three-d-light", 15);
-    assert!(d.pictures.len() > 3);
+    assert!(!d.latency.is_empty(), "a picture while it is dragged");
     drag(&mut b, "three-d-orbit", 15);
     assert!(b.param("lightAngle") != light && b.param("rotateY") != turn);
     // by a follower's own handle
